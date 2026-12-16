@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.13](https://github.com/LedFx/aubio-ledfx/compare/v0.4.12...v0.4.13) (2026-12-16)
+
+
+### Bug Fixes
+
+* **build:** let Python.h set _POSIX_C_SOURCE in the extension ([#83](https://github.com/LedFx/aubio-ledfx/issues/83)) ([672a40b](https://github.com/LedFx/aubio-ledfx/commit/672a40b480e2b89d1478f3629633b7e7f1e2814f))
+* isolate PyPI upload sidecars from verified distributions ([#66](https://github.com/LedFx/aubio-ledfx/issues/66)) ([5f29159](https://github.com/LedFx/aubio-ledfx/commit/5f29159851c02413a94e7ff95aff7c81d5c25362))
+* take window types as const strings, and stop writing through a const log message ([#80](https://github.com/LedFx/aubio-ledfx/issues/80)) ([519e588](https://github.com/LedFx/aubio-ledfx/commit/519e588924ad30064665e74358f18361e38d2641))
+
+
+### Performance Improvements
+
+* skip the phase in onset and tempo when the descriptor never reads it ([#81](https://github.com/LedFx/aubio-ledfx/issues/81)) ([cd765bc](https://github.com/LedFx/aubio-ledfx/commit/cd765bcefe308e6fa1104ccc968ab64940391f0e))
+
 ## [0.4.12](https://github.com/LedFx/aubio-ledfx/compare/v0.4.11...v0.4.12) (2026-10-03)
 
 
