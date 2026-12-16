@@ -179,6 +179,7 @@ int test_quadratic_peak_mag_last_half_sample (void)
   uint_t i;
   fvec_t *x = new_fvec(10);
   fvec_t *one = new_fvec(1);
+  assert(x && one);
   for (i = 0; i < x->length; i++) {
     x->data[i] = (smpl_t)i + 1;
   }
