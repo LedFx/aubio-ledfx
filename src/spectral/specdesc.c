@@ -23,6 +23,7 @@
 #include "cvec.h"
 #include "spectral/fft.h"
 #include "spectral/specdesc.h"
+#include "spectral/spectral_priv.h"
 #include "mathutils.h"
 #include "utils/hist.h"
 
@@ -426,6 +427,18 @@ beach:
   if (o->histog) del_aubio_hist(o->histog);
   AUBIO_FREE(o);
   return NULL;
+}
+
+uint_t aubio_specdesc_reads_phase (const aubio_specdesc_t *o)
+{
+  switch (o->onset_type) {
+    case aubio_onset_complex:
+    case aubio_onset_phase:
+    case aubio_onset_wphase:
+      return 1;
+    default:
+      return 0;
+  }
 }
 
 void del_aubio_specdesc (aubio_specdesc_t *o){
