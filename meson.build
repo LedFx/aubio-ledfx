@@ -1,5 +1,5 @@
 project('aubio', 'c',
-  version: '0.4.12', # x-release-please-version
+  version: '0.4.13', # x-release-please-version
   license: 'GPL-3.0-or-later',
   default_options: [
     'warning_level=2',
@@ -70,8 +70,8 @@ host_system = host_machine.system()
 
 # Ensure POSIX feature macros expose prototypes like strerror_r on glibc
 if host_system != 'windows'
-  # 200809L, as Python.h defines it: a different value is a redefinition
-  # warning in every file of the extension
+  # The Python extension drops this again (python/meson.build): Python.h sets
+  # its own value, which differs between Python versions.
   add_project_arguments('-D_POSIX_C_SOURCE=200809L', language: 'c')
 endif
 

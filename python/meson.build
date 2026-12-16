@@ -84,6 +84,14 @@ pyaubio_c_args = [
 # the public headers pick smpl_t: the bindings must agree with the library
 pyaubio_c_args += aubio_public_c_args
 
+# Python.h defines _POSIX_C_SOURCE itself (200809L up to 3.14, 202405L from
+# 3.15) and every extension source includes it first, through aubio-types.h.
+# The project-wide define (meson.build) would redefine it in every file, so the
+# extension leaves the value to Python.h.
+if host_system != 'windows'
+  pyaubio_c_args += ['-U_POSIX_C_SOURCE']
+endif
+
 # MSVC reads sources and writes string literals in the system code page
 # unless told otherwise, which mangles the non-ASCII note names (♯, ♭) and
 # paths the bindings pass around (upstream 6595ed6a, gh-293/316/371/385).

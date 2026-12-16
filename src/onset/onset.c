@@ -24,6 +24,7 @@
 #include "spectral/specdesc.h"
 #include "spectral/phasevoc.h"
 #include "spectral/awhitening.h"
+#include "spectral/spectral_priv.h"
 #include "onset/peakpicker.h"
 #include "mathutils.h"
 #include "onset/onset.h"
@@ -50,13 +51,18 @@ struct _aubio_onset_t {
   smpl_t lambda_compression;
   uint_t apply_awhitening;      /**< apply adaptive spectral whitening */
   aubio_spectral_whitening_t *spectral_whitening;
+  uint_t reads_phase;           /**< the descriptor reads fftgrain->phas */
 };
 
 /* execute onset detection function on iput buffer */
 void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
 {
   smpl_t isonset = 0;
-  aubio_pvoc_do (o->pv,input, o->fftgrain);
+  if (o->reads_phase) {
+    aubio_pvoc_do (o->pv, input, o->fftgrain);
+  } else {
+    aubio_pvoc_do_norm (o->pv, input, o->fftgrain);
+  }
   /*
   if (apply_filtering) {
   }
@@ -268,6 +274,8 @@ aubio_onset_t * new_aubio_onset (const char_t * onset_mode,
   if (!o->pv || !o->pp || !o->od || !o->fftgrain
       || !o->desc || !o->spectral_whitening)
     goto beach;
+
+  o->reads_phase = aubio_specdesc_reads_phase(o->od);
 
   /* initialize internal variables */
   aubio_onset_set_default_parameters (o, onset_mode);

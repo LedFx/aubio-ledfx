@@ -6,8 +6,9 @@ int main (void)
   uint_t length = 0;
   uint_t n_length = 4, n_types = 10, i, t;
   uint_t lengths[4] = { 8, 10, 15, 16 };
-  char *method = "default";
-  char *window_types[11] = { "default",
+  /* const: the window type is only read, and string literals are const */
+  const char_t *method = "default";
+  const char_t *window_types[11] = { "default",
     "ones", "rectangle", "hamming", "hanning", "hanningz",
     "blackman", "blackman_harris", "gaussian", "welch", "parzen"};
 

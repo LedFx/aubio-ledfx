@@ -3,7 +3,7 @@
 PyObject *
 Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args)
 {
-  char_t *wintype = NULL;
+  const char_t *wintype = NULL;
   uint_t winlen = 0;
   fvec_t *window = NULL;
 
