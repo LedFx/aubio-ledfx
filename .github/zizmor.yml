@@ -7,6 +7,8 @@
 #   workflow_run: the default-branch version always executes, it never checks
 #   out or executes PR code, and PR-controlled values only reach `gh` as API
 #   arguments.
+# - dangerous-triggers/runner-retry.yml: workflow_run in the same shape: it
+#   checks out nothing and sends only run and job ids to the API.
 # - secrets-outside-env: AUTOMATION_APP_* is the org's ledfx-automation app.
 #   lint-notify.yml and pr-title.yml mint a comment-only token; release-please
 #   mints a contents/PR/issues token for the release PR, tag and draft release.
@@ -15,6 +17,7 @@ rules:
   dangerous-triggers:
     ignore:
       - lint-notify.yml
+      - runner-retry.yml
   secrets-outside-env:
     ignore:
       - lint-notify.yml
