@@ -401,16 +401,20 @@ static struct PyModuleDef moduledef = {
 void
 aubio_log_function(int level, const char *message, void *Py_UNUSED(data))
 {
-  // remove trailing \n
-  char *pos;
-  if ((pos=strchr(message, '\n')) != NULL) {
-        *pos = '\0';
+  // drop the trailing \n; message is const, so trim a copy of it
+  // (512: the size of aubio_log's own buffer, so nothing is lost)
+  char text[512];
+  size_t len = strcspn(message, "\n");
+  if (len >= sizeof(text)) {
+    len = sizeof(text) - 1;
   }
+  memcpy(text, message, len);
+  text[len] = '\0';
   // warning or error
   if (level == AUBIO_LOG_ERR) {
-    PyErr_Format(PyExc_RuntimeError, "%s", message);
+    PyErr_Format(PyExc_RuntimeError, "%s", text);
   } else {
-    PyErr_WarnEx(PyExc_UserWarning, message, 1);
+    PyErr_WarnEx(PyExc_UserWarning, text, 1);
   }
 }
 
