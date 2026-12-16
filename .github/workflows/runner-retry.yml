@@ -63,8 +63,11 @@ jobs:
             if [ "$name" = "CI passed" ]; then
               continue # the gate fails whenever another job did
             fi
-            if [ "$conclusion" = cancelled ] && gh api "repos/$REPO/check-runs/$id/annotations" \
-                --jq '.[].message' | grep -q 'was not acquired by Runner'; then
+            notes=""
+            if [ "$conclusion" = cancelled ]; then
+              notes="$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')"
+            fi
+            if grep -q 'was not acquired by Runner' <<< "$notes"; then
               echo "no runner: $name"
               missed=$((missed + 1))
             else
