@@ -13,16 +13,18 @@ from aubio import (cvec, filterbank, float_type, min_removal, pitch, shift,
 
 
 def alternating(n):
-    x = np.zeros(n, dtype=float_type)
-    x[1::2] = 1.
+    # +1, -1, +1, ...: every sample is a zero crossing
+    x = np.ones(n, dtype=float_type)
+    x[1::2] = -1.
     return x
 
 
 class aubio_strided_inputs(TestCase):
 
     def test_every_other_sample(self):
-        # x[::2] is all zeros: no crossings, not the alternating buffer
+        # x[::2] is all +1 and x[1::2] all -1: no crossings, unlike x
         x = alternating(1024)
+        assert zero_crossing_rate(x) > .9
         assert_equal(zero_crossing_rate(x[::2]), 0.)
         assert_equal(zero_crossing_rate(x[1::2]), 0.)
 
@@ -40,6 +42,7 @@ class aubio_strided_inputs(TestCase):
     def test_byte_swapped(self):
         x = alternating(512)
         swapped = x.astype(x.dtype.newbyteorder())
+        assert zero_crossing_rate(x) > .9
         assert_equal(zero_crossing_rate(swapped), zero_crossing_rate(x))
 
     def test_read_only(self):

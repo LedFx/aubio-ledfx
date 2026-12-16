@@ -7,6 +7,7 @@ int test_miditofreq (void);
 int test_freqtomidi (void);
 int test_aubio_window (void);
 int test_quadratic_peak_mag_boundary (void);
+int test_quadratic_peak_mag_last_half_sample (void);
 
 int test_next_power_of_two (void)
 {
@@ -173,6 +174,27 @@ int test_quadratic_peak_mag_boundary (void)
   return 0;
 }
 
+int test_quadratic_peak_mag_last_half_sample (void)
+{
+  uint_t i;
+  fvec_t *x = new_fvec(10);
+  fvec_t *one = new_fvec(1);
+  for (i = 0; i < x->length; i++) {
+    x->data[i] = (smpl_t)i + 1;
+  }
+  one->data[0] = 3;
+  // in the last sample's half there is no right neighbour to interpolate
+  // with: these used to read x->data[10] and one->data[1]
+  assert(fvec_quadratic_peak_mag(x, (smpl_t)8.5) == 10);
+  assert(fvec_quadratic_peak_mag(x, (smpl_t)8.75) == 10);
+  assert(fvec_quadratic_peak_mag(x, (smpl_t)9.5) == 10);
+  assert(fvec_quadratic_peak_mag(one, 0) == 3);
+  assert(fvec_quadratic_peak_mag(one, (smpl_t)0.5) == 3);
+  del_fvec(x);
+  del_fvec(one);
+  return 0;
+}
+
 int main (void)
 {
   test_next_power_of_two();
@@ -180,5 +202,6 @@ int main (void)
   test_freqtomidi();
   test_aubio_window();
   test_quadratic_peak_mag_boundary();
+  test_quadratic_peak_mag_last_half_sample();
   return 0;
 }

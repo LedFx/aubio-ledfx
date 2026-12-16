@@ -507,8 +507,11 @@ smpl_t fvec_quadratic_peak_mag (fvec_t *x, smpl_t pos) {
   uint_t index = (uint_t)(pos - (smpl_t)0.5) + 1;
   if (pos >= (smpl_t)x->length || pos < 0) return 0;
   if ((smpl_t)index == pos) return x->data[index];
-  // Ensure we can safely access index + 1
-  if (index + 1 >= x->length) return x->data[index];
+  // no sample right of index to interpolate with: return the nearest one.
+  // index is x->length when pos is in the last sample's half, so it must
+  // not be read itself.
+  if (index + 1 >= x->length)
+    return x->data[MIN((uint_t)(pos + (smpl_t)0.5), x->length - 1)];
   x0 = x->data[index - 1];
   x1 = x->data[index];
   x2 = x->data[index + 1];
