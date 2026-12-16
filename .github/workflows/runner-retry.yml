@@ -7,7 +7,10 @@
 #
 # It re-runs only when every failed job is such a cancellation, apart from
 # the "CI passed" gate that fails because of them, so a real failure is never
-# retried; and at most twice for one run (run_attempt 1 and 2).
+# retried; at most twice for one run (run_attempt 1 and 2); and only the
+# newest CI run of its branch or tag. A re-run joins CI's concurrency group
+# again, so re-running an older run would cancel a newer one waiting there
+# (2026-12-16: a re-run of an old weekly run cancelled main's pending run).
 #
 # workflow_run, so the default-branch version of this file runs. It checks
 # out nothing and sends only run and job ids to the API. workflow_dispatch
@@ -51,7 +54,16 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
         run: |
           set -euo pipefail
-          attempt="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .run_attempt)"
+          run="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '{attempt: .run_attempt, branch: .head_branch, workflow: .workflow_id}')"
+          attempt="$(jq -r .attempt <<< "$run")"
+          branch="$(jq -r .branch <<< "$run")"
+          workflow="$(jq -r .workflow <<< "$run")"
+          newest="$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" \
+            -f branch="$branch" -F per_page=1 --jq '.workflow_runs[0].id')"
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $RUN_ID is not the newest CI run of $branch ($newest is); not re-running it."
+            exit 0
+          fi
           jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "\(.id)\t\(.conclusion)\t\(.name)"')"
           if [ -z "$jobs" ]; then
