@@ -24,6 +24,7 @@
 #include "mathutils.h"
 #include "spectral/fft.h"
 #include "spectral/phasevoc.h"
+#include "spectral/spectral_priv.h"
 
 /** phasevocoder internal object */
 struct _aubio_pvoc_t {
@@ -49,15 +50,26 @@ static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new);
 /** do additive synthesis from 'old' and 'cur' */
 static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t * synthnew);
 
-void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t * datanew, cvec_t *fftgrain) {
+/* slide, window and shift the analysis frame, ready for the fft */
+static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t * datanew) {
   /* slide  */
   aubio_pvoc_swapbuffers(pv, datanew);
   /* windowing */
   fvec_weight(pv->data, pv->w);
   /* shift */
   fvec_shift(pv->data);
+}
+
+void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t * datanew, cvec_t *fftgrain) {
+  aubio_pvoc_frame(pv, datanew);
   /* calculate fft */
   aubio_fft_do (pv->fft,pv->data,fftgrain);
+}
+
+void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t * datanew, cvec_t *fftgrain) {
+  aubio_pvoc_frame(pv, datanew);
+  /* calculate fft, magnitudes only */
+  aubio_fft_do_norm (pv->fft,pv->data,fftgrain);
 }
 
 void aubio_pvoc_rdo(aubio_pvoc_t *pv,cvec_t * fftgrain, fvec_t * synthnew) {

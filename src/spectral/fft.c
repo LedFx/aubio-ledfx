@@ -23,6 +23,7 @@
 #include "cvec.h"
 #include "mathutils.h"
 #include "spectral/fft.h"
+#include "spectral/spectral_priv.h"
 
 #ifdef HAVE_FFTW3             // using FFTW3
 /* note that <complex.h> is not included here but only in aubio_priv.h, so that
@@ -358,6 +359,11 @@ void del_aubio_fft(aubio_fft_t * s) {
 void aubio_fft_do(aubio_fft_t * s, const fvec_t * input, cvec_t * spectrum) {
   aubio_fft_do_complex(s, input, s->compspec);
   aubio_fft_get_spectrum(s->compspec, spectrum);
+}
+
+void aubio_fft_do_norm(aubio_fft_t * s, const fvec_t * input, cvec_t * spectrum) {
+  aubio_fft_do_complex(s, input, s->compspec);
+  aubio_fft_get_norm(s->compspec, spectrum);
 }
 
 void aubio_fft_rdo(aubio_fft_t * s, const cvec_t * spectrum, fvec_t * output) {

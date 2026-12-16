@@ -24,6 +24,7 @@
 #include "spectral/specdesc.h"
 #include "tempo/beattracking.h"
 #include "spectral/phasevoc.h"
+#include "spectral/spectral_priv.h"
 #include "onset/peakpicker.h"
 #include "mathutils.h"
 #include "tempo/tempo.h"
@@ -52,6 +53,7 @@ struct _aubio_tempo_t {
   smpl_t latency;                /** analysis latency taken back, in frames */
   uint_t last_tatum;             /** time of latest detected tatum, in samples */
   uint_t tatum_signature;        /** number of tatum between each beats */
+  uint_t reads_phase;            /** the descriptor reads fftgrain->phas */
 };
 
 /* Latency of the detection function, in samples, as
@@ -124,7 +126,11 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   uint_t winlen = o->winlen;
   uint_t step   = o->step;
   fvec_t * thresholded;
-  aubio_pvoc_do (o->pv, input, o->fftgrain);
+  if (o->reads_phase) {
+    aubio_pvoc_do (o->pv, input, o->fftgrain);
+  } else {
+    aubio_pvoc_do_norm (o->pv, input, o->fftgrain);
+  }
   aubio_specdesc_do (o->od, o->fftgrain, o->of);
   /*if (usedoubled) {
     aubio_specdesc_do(o2,fftgrain, onset2);
@@ -301,6 +307,7 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     AUBIO_ERR("tempo: failed creating tempo object\n");
     goto beach;
   }
+  o->reads_phase = aubio_specdesc_reads_phase(o->od);
   o->last_tatum = 0;
   o->tatum_signature = 4;
   return o;
