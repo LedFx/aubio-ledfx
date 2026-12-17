@@ -105,6 +105,12 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
         / dfwvnorm);
   }
 
+  /* Rayleigh weighting of the periods, peaking at rayparam. Element i of
+   * the filterbank is lag i, but is weighted as lag i + 1, so the prior
+   * peaks one frame short of rayparam: at 124.1 bpm at 30000Hz with a hop
+   * of 500, 122.8 bpm at 44100/512. Weighting lag i as i lowered the share
+   * of tempos found within 4% (0.626 to 0.612 on 160 synthetic tracks at
+   * 30000/500), so it is kept until the prior is tuned again. */
   for (i = 0; i < (laglen); i++) {
     p->rwv->data[i] = (smpl_t)(((i + 1.) / SQR (rayparam)) *
         exp ((-SQR (i + 1.) / (2. * SQR (rayparam)))));
@@ -341,7 +347,10 @@ aubio_beattracking_checkstate (aubio_beattracking_t * bt)
   fvec_t *acfout = bt->acfout;
 
   if (gp != 0) {
-    // compute shift invariant comb filterbank
+    /* compute shift invariant comb filterbank. Unlike the general model's
+     * in aubio_beattracking_do, its teeth are not divided by their width,
+     * 2a + 1: the higher harmonics weigh more here. Inherited from
+     * upstream, and not measured. */
     fvec_zeros (acfout);
     for (i = 1; i < laglen - 1; i++) {
       for (a = 1; a <= bt->timesig; a++) {

@@ -57,7 +57,14 @@ aubio_tempo_t * new_aubio_tempo (const char_t * method,
 
   \param o beat tracking object
   \param input new samples
-  \param tempo output beats
+  \param tempo output beats: `tempo->data[0]` is 0 when no beat falls in
+  this hop, and otherwise where the beat falls in it, as a fraction of the
+  hop, from 0 to 1. A beat on the first sample of the hop reads 1e-6, so
+  that any non-zero value means a beat.
+
+  A beat is not reported once the input has been below the silence threshold
+  (see aubio_tempo_set_silence()) for longer than a beat period, and
+  aubio_tempo_get_last() moves only when a beat is reported.
 
 */
 void aubio_tempo_do (aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo);

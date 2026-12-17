@@ -226,6 +226,56 @@ class aubio_tempo_silence(TestCase):
         assert not beats[silent:].any(), np.nonzero(beats[silent:])
 
 
+def gapped_clicks(bpm, samplerate, seconds, first=.5):
+    """ 30 ms clicks with digital silence between them """
+    signal = np.zeros(int(seconds * samplerate), dtype=float_type)
+    n = int(.03 * samplerate)
+    s = np.arange(n) / samplerate
+    click = .5 * np.sin(2 * np.pi * 1000. * s) * np.exp(-s / .005)
+    starts = np.arange(first, seconds - .03, 60. / bpm)
+    for t in starts:
+        start = int(round(t * samplerate))
+        signal[start:start + n] += click
+    return signal, len(starts)
+
+
+class aubio_tempo_silence_gate(TestCase):
+    """ the silence gate tested only the hop of each beat, and beats come a
+    few milliseconds early: on clicks with digital silence between them,
+    every beat fell in the silent hop before its click and was dropped, at
+    any silence threshold, while get_last() moved on regardless """
+
+    def check(self, samplerate, hop_size, win_s, first):
+        signal, clicks = gapped_clicks(120., samplerate, 12., first=first)
+        signal = np.concatenate([signal,
+            np.zeros(4 * samplerate, dtype=float_type)])
+        o = tempo("default", win_s, hop_size, samplerate)
+        beats, ghosts, after, last = 0, 0, 0, o.get_last()
+        for i in range(0, len(signal) - hop_size + 1, hop_size):
+            if o(signal[i:i + hop_size])[0]:
+                beats += 1
+                if i > 12 * samplerate:
+                    after += 1
+            elif o.get_last() != last:
+                ghosts += 1
+            last = o.get_last()
+        # the first two seconds or so go to finding the tempo
+        assert beats + 5 >= clicks, (beats, clicks)
+        assert ghosts == 0, ghosts
+        # only the beat due one period after the last click can be reported
+        assert after <= 1, after
+
+    def test_ledfx_rate(self):
+        for first in (.5, .508, .514):
+            self.check(30000, 500, 4096, first)
+
+    def test_44100(self):
+        self.check(44100, 512, 1024, .5)
+
+    def test_48000(self):
+        self.check(48000, 1024, 2048, .5)
+
+
 class aubio_tempo_change(TestCase):
     """ at low detection frame rates the step change threshold, 2 * 3.9
     frames, spans most of a beat: at 48000/1024, after 174 bpm, 120 bpm was
