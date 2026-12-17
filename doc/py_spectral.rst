@@ -12,6 +12,7 @@ This section contains the documentation for:
 - :class:`fft`
 - :class:`filterbank`
 - :class:`mfcc`
+- :class:`pcen`
 - :class:`pvoc`
 - :class:`specdesc`
 - :class:`tss`
@@ -25,6 +26,8 @@ This section contains the documentation for:
   :members:
 
 .. autoclass:: mfcc
+
+.. autoclass:: pcen
 
 .. autoclass:: pvoc
   :members:

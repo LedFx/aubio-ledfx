@@ -60,6 +60,56 @@
     "Onset detection object. `method` should be one of method supported by\n"\
     ":class:`specdesc`.\n"
 
+#define PYAUBIO_pcen_doc \
+    "pcen(n_channels=40, hop_size=512, samplerate=44100)\n"\
+    "\n"\
+    "Per-channel energy normalisation (PCEN) of filterbank outputs.\n"\
+    "\n"\
+    "`pcen` creates a callable which takes an `fvec` of `n_channels`\n"\
+    "non-negative values, typically the output of a :class:`filterbank`,\n"\
+    "and returns the normalised frame. Each channel is divided by its own\n"\
+    "smoothed level raised to `gain`, then compressed::\n"\
+    "\n"\
+    "    M = (1 - b) * M + b * E\n"\
+    "    P = (E / (eps + M) ** gain + bias) ** power - bias ** power\n"\
+    "\n"\
+    "This is ``librosa.pcen`` run one frame at a time, with no added\n"\
+    "latency. The smoother starts from the first frame (`M = E`), so a\n"\
+    "steady input gives a steady output from the start; librosa matches\n"\
+    "with `zi=(1 - b) * S[:, :1]`. :meth:`reset` is not exposed: create a\n"\
+    "new object to start again.\n"\
+    "\n"\
+    "The defaults (gain 0.98, bias 2, power 0.5, time constant 0.4 s,\n"\
+    "eps 1e-6) are librosa's, which expect raw audio values in\n"\
+    "[-2**31, 2**31[: scale a filterbank of samples in [-1, 1[ by 2**31.\n"\
+    "\n"\
+    "Parameters\n"\
+    "----------\n"\
+    "n_channels : int\n"\
+    "    number of values in each frame\n"\
+    "hop_size : int\n"\
+    "    samples between two frames\n"\
+    "samplerate : int\n"\
+    "    sampling rate of the audio\n"\
+    "\n"\
+    "Methods `set_time_constant`, `set_smoothing` (librosa's `b`),\n"\
+    "`set_gain`, `set_bias`, `set_power`, `set_eps` and the matching\n"\
+    "`get_*` methods change and read each parameter.\n"\
+    "\n"\
+    "Example\n"\
+    "-------\n"\
+    ">>> fb = aubio.filterbank(24, 2048)\n"\
+    ">>> fb.set_mel_coeffs(44100, 20, 16000)\n"\
+    ">>> p = aubio.pcen(24, 512, 44100)\n"\
+    ">>> p(fb(aubio.cvec(2048))).shape\n"\
+    "(24,)\n"\
+    "\n"\
+    "References\n"\
+    "----------\n"\
+    "V. Lostanlen et al., `Per-channel energy normalization: why and how\n"\
+    "<https://doi.org/10.1109/LSP.2018.2878620>`_, IEEE Signal Processing\n"\
+    "Letters, 26(1), 2019.\n"
+
 #define PYAUBIO_pitch_doc \
     "pitch(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n"\
     "\n"\
