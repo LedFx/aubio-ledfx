@@ -6,6 +6,7 @@
 int test_wrong_params(void);
 int test_past_2_32_samples(void);
 int test_low_latency(void);
+int test_digital_silence(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
     smpl_t *hops_late);
 
@@ -101,6 +102,7 @@ int test_wrong_params(void)
 
   if (test_past_2_32_samples()) return 1;
   if (test_low_latency()) return 1;
+  if (test_digital_silence()) return 1;
 
   return run_on_default_source(main);
 }
@@ -246,4 +248,72 @@ int test_low_latency(void)
     return 1;
   }
   return 0;
+}
+
+// Clicks over exact zeros, at LedFx's settings. The silence gate tested only
+// the hop where the peak picker confirms the peak, some hops after the click,
+// which is silent here: hfc found 0 of 64 clicks (#120). With quiet noise
+// instead of zeros, so that no hop is silent, it found all of them. An onset
+// in a silence longer than the window is still dropped.
+int test_digital_silence(void)
+{
+  const uint_t win_size = 4096, hop_size = 500, samplerate = 30000;
+  const uint_t n_clicks = 64, click_len = 450;
+  const smpl_t period = 60. / 128. * samplerate;
+  uint_t i, j, k, n_hops, found = 0, err = 0;
+  uint_t low_latency, starts[64];
+  fvec_t *signal, *in = new_fvec(hop_size), *out = new_fvec(1);
+  n_hops = (uint_t)((n_clicks * period + samplerate) / hop_size);
+  signal = new_fvec(n_hops * hop_size);
+  if (!signal || !in || !out) return 1;
+  for (k = 0; k < n_clicks; k++) {
+    uint_t start = (uint_t)floor(samplerate + k * period + .5);
+    starts[k] = start;
+    for (j = 0; j < click_len; j++) {
+      smpl_t t = (smpl_t)j / samplerate;
+      signal->data[start + j] = (smpl_t)(.7 * sin(2. * M_PI * 1000. * t)
+          * exp(-t / .01));
+    }
+  }
+  for (low_latency = 0; low_latency < 2; low_latency++) {
+    aubio_onset_t *o = new_aubio_onset("hfc", win_size, hop_size, samplerate);
+    uint_t hit[64] = { 0 };
+    if (!o || aubio_onset_set_low_latency(o, low_latency)) return 1;
+    found = 0;
+    for (i = 0; i < n_hops; i++) {
+      for (j = 0; j < hop_size; j++) in->data[j] = signal->data[i * hop_size + j];
+      aubio_onset_do(o, in, out);
+      if (out->data[0] > 0) {
+        smpl_t last = (smpl_t)aubio_onset_get_last(o);
+        for (k = 0; k < n_clicks; k++) {
+          if (!hit[k] && fabs(last - (smpl_t)starts[k]) < .05 * samplerate) {
+            hit[k] = 1;
+            found++;
+          }
+        }
+      }
+    }
+    PRINT_MSG("hfc, low latency %d, clicks over digital silence: %d of %d\n",
+        low_latency, found, n_clicks);
+    if (found != n_clicks) err = 1;
+    // a peak in a silence longer than the window is dropped: after this
+    // long silence, noise far below the threshold gives no onset
+    fvec_zeros(in);
+    for (i = 0; i < 2 * win_size / hop_size; i++) aubio_onset_do(o, in, out);
+    for (i = 0; i < 40; i++) {
+      for (j = 0; j < hop_size; j++) {
+        in->data[j] = (i % 8 == 0 && j < 50) ? (smpl_t)1e-5 : 0.;
+      }
+      aubio_onset_do(o, in, out);
+      if (out->data[0] > 0) {
+        PRINT_ERR("an onset in digital silence was reported\n");
+        err = 1;
+      }
+    }
+    del_aubio_onset(o);
+  }
+  del_fvec(signal);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
 }
