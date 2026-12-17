@@ -467,5 +467,98 @@ class aubio_tempo_change(TestCase):
         assert np.all(abs(last - 120.) < .02 * 120.), (last.min(), last.max())
 
 
+def drum_noise(n, seed):
+    """ uniform in [-0.5, 0.5), the generator of test-tempo.c """
+    out = np.empty(n)
+    for i in range(n):
+        seed = (seed * 1664525 + 1013904223) & 0xffffffff
+        out[i] = (seed >> 8) / 16777216. - .5
+    return out
+
+
+def drum_groove(bpm, lead, samplerate, seconds=30., fills=True,
+        shift_at=None):
+    """ a rock groove in 16th-note steps, every fourth bar a fill of kicks
+    and snares on every 16th, as test-tempo.c makes it; with shift_at, half
+    a beat later from that time. Returns the signal and the beat times """
+    n = int((seconds + lead) * samplerate)
+    signal = np.zeros(n)
+    t = np.arange(int(.3 * samplerate)) / samplerate
+    kick = np.sin(2 * np.pi * np.cumsum(50 + 110 * np.exp(-t * 35))
+            / samplerate) * np.exp(-t * 9)
+    t = np.arange(int(.2 * samplerate)) / samplerate
+    snare = drum_noise(len(t), 3) * np.exp(-t * 18) * 1.2 \
+        + np.sin(2 * np.pi * 185 * t) * np.exp(-t * 25) * .7
+    hat_len = int(.06 * samplerate)
+    hihat = np.diff(drum_noise(hat_len + 1, 7)) \
+        * np.exp(-np.arange(hat_len) / samplerate * 70) * .5
+    sounds = {"k": kick, "K": kick * .6, "s": snare, "w": snare * .3,
+            "h": hihat}
+    groove = ["kh", "", "h", "", "sh", "", "h", ""] * 2
+    fill = ["k", "K", "s", "w", "k", "K", "s", "s",
+            "K", "k", "s", "w", "s", "s", "s", "s"]
+    step = 60. / bpm / 4
+    beats = []
+    i = 0
+    while True:
+        at = lead + i * step
+        if shift_at is not None and at >= shift_at:
+            at += 2 * step
+        if at >= seconds + lead - .3:
+            break
+        hits = (fill if fills and (i // 16) % 4 == 3 else groove)[i % 16]
+        if i % 4 == 0:
+            beats.append(at)
+        b = int(np.floor(at * samplerate + .5))
+        for c in hits:
+            s = sounds[c][:n - b]
+            signal[b:b + len(s)] += s
+        i += 1
+    signal += drum_noise(n, 11) * 2e-3
+    return (signal / np.abs(signal).max() * .9).astype(float_type), \
+        np.array(beats)
+
+
+def phase_errors(signal, beats, fast, samplerate=30000, hop_size=500,
+        win_s=4096):
+    """ the beat phase at each beat, from the last hop ending at or before
+    it, as a distance to the beat in beats """
+    o = tempo("default", win_s, hop_size, samplerate)
+    o.set_fast_response(fast)
+    phase = []
+    for i in range(0, len(signal) - hop_size + 1, hop_size):
+        o(signal[i:i + hop_size])
+        phase.append(o.get_phase())
+    phase = np.array(phase)
+    ends = (np.arange(len(phase)) + 1) * hop_size / samplerate
+    at = phase[np.searchsorted(ends, beats, side='right') - 1]
+    return np.minimum(at, 1 - at)
+
+
+class aubio_tempo_phase_fills(TestCase):
+    """ on drum fills the beat phase followed the snare rolls between the
+    beats: at 110 bpm with a fill every fourth bar it read 0.2 to 0.43 beat
+    late for each fill and about two beats after it """
+
+    def test_fills(self):
+        for fast in (0, 1):
+            for lead in (0., .1):
+                signal, beats = drum_groove(110., lead, 30000)
+                errors = phase_errors(signal, beats[beats >= 8.], fast)
+                assert len(errors) >= 30, len(errors)
+                assert np.mean(errors < .1) >= .95, (fast, lead,
+                        np.mean(errors < .1))
+
+    def test_real_shift(self):
+        """ a change of phase that lasts is followed after the hold """
+        for fast in (0, 1):
+            signal, beats = drum_groove(110., 0., 30000, seconds=40.,
+                    fills=False, shift_at=15.)
+            errors = phase_errors(signal, beats, fast)
+            bad = np.nonzero((errors >= .1) & (beats >= 15.))[0]
+            settled = beats[bad[-1] + 1] - 15. if len(bad) else 0.
+            assert settled < 7., (fast, settled)
+
+
 if __name__ == '__main__':
     main()
