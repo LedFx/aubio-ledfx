@@ -59,6 +59,13 @@ struct _aubio_tempo_t {
   uint_t reads_phase;            /** the descriptor reads fftgrain->phas */
   uint_t silent_hops;            /** hops in a row below the silence threshold */
   uint_t fast_response;          /** see aubio_tempo_set_fast_response */
+  fvec_t * phdf;                 /** detection function for the phase, by age */
+  fvec_t * phwin;                /** half-Hann weighting of phdf, by age */
+  uint_t phpos;                  /** where the newest frame of phdf is */
+  smpl_t phmean;                 /** running mean of the detection function */
+  smpl_t phalpha;                /** its smoothing, a time constant of 1 s */
+  smpl_t phase;                  /** beat phase at the end of the hop, [0, 1) */
+  smpl_t pulse;                  /** max (cos (2 pi phase), 0) */
 };
 
 /* Latency of the detection function, in samples, as
@@ -144,6 +151,61 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
   return silent > aubio_beattracking_get_period (o->bt);
 }
 
+/* The beat phase, every hop. It is the phase of one DFT bin, at the beat
+ * period the tracker holds, over the last 6 s of the detection function:
+ * with its mean over the last second taken off, half-wave rectified, and
+ * weighted from 0 for the oldest frame to 1 for the newest. This is the
+ * idea of librosa's predominant local pulse (beat.plp), made causal: plp
+ * centres its window on each frame, and so needs the frames after it. No
+ * librosa code is used. Advanced by the latency of the detection function,
+ * the phase is where the beat is now: 0 on the beat, 0.5 half way to the
+ * next. */
+static void aubio_tempo_update_phase (aubio_tempo_t *o)
+{
+  uint_t i, len = o->phdf->length, pos;
+  smpl_t v = o->of->data[0], period;
+  double f, re = 0., im = 0., cr, ci, sr, si, tmp, ph;
+  /* the newest frame */
+  o->phmean = o->phalpha * o->phmean + (1 - o->phalpha) * v;
+  o->phpos = (o->phpos + 1) % len;
+  o->phdf->data[o->phpos] = v > o->phmean ? v - o->phmean : 0;
+  period = aubio_beattracking_get_period (o->bt) / (smpl_t)o->hop_size;
+  if (period <= 0) {
+    o->phase = 0;
+    o->pulse = 0;
+    return;
+  }
+  /* sum of phdf[age] * phwin[age] * exp(2 pi j f age), the phasor turned
+   * by one frame at each age */
+  f = 1. / period;
+  cr = 1.; ci = 0.;
+  sr = cos (2. * PI * f); si = sin (2. * PI * f);
+  pos = o->phpos;
+  for (i = 0; i < len; i++) {
+    double x = o->phdf->data[pos] * o->phwin->data[i];
+    re += x * cr;
+    im += x * ci;
+    tmp = cr * sr - ci * si;
+    ci = cr * si + ci * sr;
+    cr = tmp;
+    pos = pos ? pos - 1 : len - 1;
+  }
+  if (re == 0. && im == 0.) {
+    o->phase = 0;
+    o->pulse = 0;
+    return;
+  }
+  /* the angle is how far, in periods, the newest pulse is behind the
+   * newest frame; the beat was heard latency frames before the detection
+   * function showed it */
+  ph = atan2 (im, re) / (2. * PI) + f * o->latency;
+  ph -= floor (ph);
+  if (ph >= 1.) ph = 0.;
+  o->phase = (smpl_t)ph;
+  tmp = cos (2. * PI * ph);
+  o->pulse = (smpl_t)(tmp > 0. ? tmp : 0.);
+}
+
 /* execute tempo detection function on iput buffer */
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
 {
@@ -184,6 +246,8 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   } else {
     o->silent_hops = 0;
   }
+  /* with the period of this step, when it was just estimated */
+  aubio_tempo_update_phase (o);
   /* end of second level loop */
   tempo->data[0] = 0; /* reset tactus */
   //i=0;
@@ -324,6 +388,16 @@ static uint_t aubio_tempo_new_tracker (aubio_tempo_t *o, uint_t fast)
   return AUBIO_OK;
 }
 
+smpl_t aubio_tempo_get_phase (aubio_tempo_t *o)
+{
+  return o->phase;
+}
+
+smpl_t aubio_tempo_get_pulse (aubio_tempo_t *o)
+{
+  return o->pulse;
+}
+
 uint_t aubio_tempo_set_fast_response (aubio_tempo_t *o, uint_t fast)
 {
   fast = fast ? 1 : 0;
@@ -388,6 +462,22 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     / (smpl_t)hop_size;
   o->of       = new_fvec(1);
   o->onset    = new_fvec(1);
+  {
+    /* 6 s of detection function for the phase */
+    uint_t phlen = (uint_t)floor (6. * samplerate / hop_size + .5), i;
+    if (phlen < 2) phlen = 2;
+    o->phdf = new_fvec (phlen);
+    o->phwin = new_fvec (phlen);
+    if (!o->phdf || !o->phwin) {
+      AUBIO_ERR("tempo: failed creating tempo object\n");
+      goto beach;
+    }
+    for (i = 0; i < phlen; i++) {
+      double s = sin (.5 * PI * (phlen - 1. - i) / (phlen - 1.));
+      o->phwin->data[i] = (smpl_t)(s * s);
+    }
+    o->phalpha = (smpl_t)exp (-(double)hop_size / samplerate);
+  }
   if (aubio_tempo_new_tracker (o, 1) != AUBIO_OK) {
     AUBIO_ERR("tempo: failed creating tempo object\n");
     goto beach;
@@ -500,5 +590,9 @@ void del_aubio_tempo (aubio_tempo_t *o)
     del_fvec(o->dfframe);
   if (o->onset)
     del_fvec(o->onset);
+  if (o->phdf)
+    del_fvec(o->phdf);
+  if (o->phwin)
+    del_fvec(o->phwin);
   AUBIO_FREE(o);
 }

@@ -10,6 +10,7 @@ int test_past_2_32_samples(void);
 int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate);
 int test_prior(void);
 int test_fast_response(void);
+int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate);
 
 int main (int argc, char **argv)
 {
@@ -122,6 +123,10 @@ int test_wrong_params(void)
 
   if (test_prior()) return 1;
   if (test_fast_response()) return 1;
+
+  if (test_phase(4096, 500, 30000)) return 1;
+  if (test_phase(1024, 512, 44100)) return 1;
+  if (test_phase(2048, 1024, 48000)) return 1;
 
   t = new_aubio_tempo("default", win_size, hop_size, samplerate);
   if (!t) return 1;
@@ -404,4 +409,62 @@ int test_fast_response(void)
   del_fvec(in);
   del_fvec(out);
   return 0;
+}
+
+// the beat phase: 0 before any tempo and in silence, in [0, 1), the pulse is
+// max(cos(2 pi phase), 0), and on clicks at 120 bpm it is near 0 at the end
+// of each hop a click starts in, once the tempo is found
+int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate)
+{
+  uint_t i, j, n = 0, period = samplerate / 2, clicks = 0, near = 0;
+  uint_t click_len = 3 * samplerate / 100;
+  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size,
+      samplerate);
+  fvec_t *in = new_fvec(hop_size);
+  fvec_t *out = new_fvec(1);
+  int err = 0;
+  if (!t || !in || !out) return 1;
+  aubio_tempo_do(t, in, out);
+  if (aubio_tempo_get_phase(t) != 0 || aubio_tempo_get_pulse(t) != 0)
+    return 1;
+  for (i = 0; n + hop_size <= 16 * samplerate; i++) {
+    uint_t onset = 0;
+    double ph, d;
+    for (j = 0; j < hop_size; j++, n++) {
+      uint_t k = n % period;
+      in->data[j] = 0.;
+      if (n < 12 * samplerate && k < click_len) {
+        double s = (double)k / samplerate;
+        in->data[j] = (smpl_t)(0.5 * sin(2. * M_PI * 1000. * s)
+            * exp(-s / 0.005));
+        if (k == 0) onset = 1;
+      }
+    }
+    aubio_tempo_do(t, in, out);
+    ph = aubio_tempo_get_phase(t);
+    if (ph < 0 || ph >= 1) {
+      PRINT_ERR("phase %f out of [0, 1)\n", ph);
+      err = 1;
+    }
+    d = cos(2. * M_PI * ph);
+    // both 0: no phase, before the tempo is found or in silence
+    if ((ph != 0 || aubio_tempo_get_pulse(t) != 0)
+        && fabs(aubio_tempo_get_pulse(t) - (d > 0 ? d : 0)) > 1e-5) {
+      PRINT_ERR("pulse %f for phase %f\n", aubio_tempo_get_pulse(t), ph);
+      err = 1;
+    }
+    if (onset && n > 6 * samplerate) {
+      clicks++;
+      d = ph > .5 ? 1. - ph : ph;
+      if (d < .1) near++;
+    }
+  }
+  PRINT_MSG("tempo(%d, %d, %d): phase within 0.1 of the beat at %d of %d "
+      "clicks, %.2f bpm\n", win_size, hop_size, samplerate, near, clicks,
+      aubio_tempo_get_bpm(t));
+  if (near + 1 < clicks) err = 1;
+  del_aubio_tempo(t);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
 }
