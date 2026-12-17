@@ -86,6 +86,13 @@ class aubio_filterbank_wrong_values(TestCase):
         with self.assertRaises(ValueError):
             f(cvec(256))
 
+    def test_set_coeffs_wrong_shape(self):
+        f = filterbank(40, 512)
+        for shape in [(41, 257), (40, 256)]:
+            with self.assertRaises(ValueError):
+                f.set_coeffs(np.ones(shape, dtype=float_type))
+        assert_equal(f.get_coeffs(), 0)
+
 if __name__ == '__main__':
     from unittest import main
     main()

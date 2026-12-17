@@ -48,6 +48,10 @@ class aubio_mfcc_wrong_params(TestCase):
         with self.assertRaises(ValueError):
             mfcc(samplerate = -1)
 
+    def test_more_coeffs_than_filters(self):
+        with self.assertRaises((ValueError, RuntimeError)):
+            mfcc(1024, 20, 40, 44100)
+
     def test_wrong_input_size(self):
         m = mfcc(buf_size = 1024)
         with self.assertRaises(ValueError):

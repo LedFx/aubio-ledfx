@@ -67,6 +67,11 @@ new_aubio_mfcc (uint_t win_s, uint_t n_filters, uint_t n_coefs,
     AUBIO_ERR("mfcc: samplerate should be > 0, got %d\n", samplerate);
     goto failure;
   }
+  if ((sint_t)n_filters > 0 && n_coefs > n_filters) {
+    AUBIO_ERR("mfcc: n_coefs should be <= n_filters, got %d coefs for"
+        " %d filters\n", n_coefs, n_filters);
+    goto failure;
+  }
 
   mfcc->win_s = win_s;
   mfcc->samplerate = samplerate;
@@ -121,7 +126,7 @@ del_aubio_mfcc (aubio_mfcc_t * mf)
 void
 aubio_mfcc_do (aubio_mfcc_t * mf, const cvec_t * in, fvec_t * out)
 {
-  fvec_t tmp;
+  fvec_t tmp, dst;
 
   /* compute filterbank */
   aubio_filterbank_do (mf->fb, in, mf->in_dct);
@@ -133,11 +138,11 @@ aubio_mfcc_do (aubio_mfcc_t * mf, const cvec_t * in, fvec_t * out)
 
   /* compute mfccs */
   aubio_dct_do(mf->dct, mf->in_dct, mf->output);
-  // copy only first n_coeffs elements
-  // TODO assert mf->output->length == n_coeffs
+  // copy only first n_coeffs elements, never more than the dct computed
   tmp.data = mf->output->data;
-  tmp.length = out->length;
-  fvec_copy(&tmp, out);
+  dst.data = out->data;
+  tmp.length = dst.length = MIN(out->length, mf->output->length);
+  fvec_copy(&tmp, &dst);
 
   return;
 }

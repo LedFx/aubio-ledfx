@@ -133,6 +133,15 @@ class Test_aubio_pvoc_test_case(object):
 
 class aubio_pvoc_strange_params(TestCase):
 
+    def test_hop_above_half_window(self):
+        """rdo with hop_s > win_s / 2 stays inside its overlap buffer"""
+        win_s, hop_s = 1024, 735
+        f = pvoc(win_s, hop_s)
+        for _ in range(4):
+            r = f.rdo(f(create_noise(hop_s)))
+            assert_equal(r.shape, (hop_s,))
+            assert np.isfinite(r).all()
+
     def test_win_size_short(self):
         with self.assertRaises(RuntimeError):
             pvoc(1, 1)

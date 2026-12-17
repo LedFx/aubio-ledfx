@@ -89,6 +89,19 @@ int test_wrong_params()
   EXPECT_LOGGED(if (new_aubio_mfcc(win_s,         0, n_coeffs, samplerate)) return 1);
   EXPECT_LOGGED(if (new_aubio_mfcc(win_s, n_filters,        0, samplerate)) return 1);
   EXPECT_LOGGED(if (new_aubio_mfcc(win_s, n_filters, n_coeffs,          0)) return 1);
+  // more coefficients than filters: the dct has only n_filters outputs
+  EXPECT_LOGGED(if (new_aubio_mfcc(win_s,        20,       40, samplerate)) return 1);
+
+  // as many coefficients as filters is fine
+  aubio_mfcc_t *o = new_aubio_mfcc(win_s, 20, 20, samplerate);
+  cvec_t *spec = new_cvec(win_s);
+  fvec_t *coeffs = new_fvec(20);
+  if (!o || !spec || !coeffs) return 1;
+  cvec_norm_set_all(spec, 1.);
+  aubio_mfcc_do(o, spec, coeffs);
+  del_aubio_mfcc(o);
+  del_cvec(spec);
+  del_fvec(coeffs);
 
   return run_on_default_source(main);
 }

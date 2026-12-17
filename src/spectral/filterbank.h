@@ -78,7 +78,9 @@ fmat_t *aubio_filterbank_get_coeffs (const aubio_filterbank_t * f);
 /** copy filter coefficients to the filterbank
 
   \param f filterbank object, as returned by new_aubio_filterbank()
-  \param filters filter bank coefficients to copy from
+  \param filters filter bank coefficients to copy from, a matrix of
+  n_filters rows and win_s / 2 + 1 columns
+  \return 0 on success, non-zero if filters has another shape
 
  */
 uint_t aubio_filterbank_set_coeffs (aubio_filterbank_t * f, const fmat_t * filters);
