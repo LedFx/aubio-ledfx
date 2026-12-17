@@ -97,6 +97,14 @@ extern "C" {
   systems](http://aubio.org/phd/), Chapter 3, Pitch Analysis, PhD thesis,
   Centre for Digital music, Queen Mary University of London, London, UK, 2006.
 
+  \b \p pyinfft : probabilistic YIN on the yin function of yinfft
+
+  The pYIN observation model and a hidden Markov model, decoded as the audio
+  streams in, smooth the pitch track. See pitch/pitchpyinfft.h.
+
+  Matthias Mauch and Simon Dixon, "pYIN: A fundamental frequency estimator
+  using probabilistic threshold distributions", ICASSP 2014, pp. 659-663.
+
   \example pitch/test-pitch.c
   \example examples/aubiopitch.c
 

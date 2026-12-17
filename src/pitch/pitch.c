@@ -34,6 +34,7 @@
 #include "pitch/pitchyinfft.h"
 #include "pitch/pitchyinfast.h"
 #include "pitch/pitchspecacf.h"
+#include "pitch/pitchpyinfft.h"
 #include "pitch/pitch.h"
 
 #define DEFAULT_PITCH_SILENCE -50.
@@ -48,6 +49,7 @@ typedef enum
   aubio_pitcht_yinfft,     /**< `yinfft`, Spectral YIN */
   aubio_pitcht_yinfast,    /**< `yinfast`, YIN fast */
   aubio_pitcht_specacf,    /**< `specacf`, Spectral autocorrelation */
+  aubio_pitcht_pyinfft,    /**< `pyinfft`, probabilistic YIN on yinfft */
   aubio_pitcht_default
     = aubio_pitcht_yinfft, /**< `default` */
 } aubio_pitch_type;
@@ -98,6 +100,7 @@ static void aubio_pitch_do_fcomb (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t
 static void aubio_pitch_do_yinfft (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * obuf);
 static void aubio_pitch_do_yinfast (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * obuf);
 static void aubio_pitch_do_specacf (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * obuf);
+static void aubio_pitch_do_pyinfft (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * obuf);
 
 /* internal functions for frequency conversion */
 static smpl_t freqconvbin (smpl_t f, uint_t samplerate, uint_t bufsize);
@@ -138,6 +141,8 @@ new_aubio_pitch (const char_t * pitch_mode,
     pitch_type = aubio_pitcht_fcomb;
   else if (strcmp (pitch_mode, "specacf") == 0)
     pitch_type = aubio_pitcht_specacf;
+  else if (strcmp (pitch_mode, "pyinfft") == 0)
+    pitch_type = aubio_pitcht_pyinfft;
   else if (strcmp (pitch_mode, "default") == 0)
     pitch_type = aubio_pitcht_default;
   else {
@@ -221,6 +226,13 @@ new_aubio_pitch (const char_t * pitch_mode,
       p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchspecacf_get_confidence;
       aubio_pitchspecacf_set_tolerance (p->p_object, (smpl_t)0.85);
       break;
+    case aubio_pitcht_pyinfft:
+      p->buf = new_fvec (bufsize);
+      p->p_object = new_aubio_pitchpyinfft (samplerate, bufsize, hopsize);
+      if (!p->buf || !p->p_object) goto beach;
+      p->detect_cb = aubio_pitch_do_pyinfft;
+      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchpyinfft_get_confidence;
+      break;
     default:
       break;
   }
@@ -263,6 +275,9 @@ del_aubio_pitch (aubio_pitch_t * p)
         break;
       case aubio_pitcht_specacf:
         del_aubio_pitchspecacf (p->p_object);
+        break;
+      case aubio_pitcht_pyinfft:
+        del_aubio_pitchpyinfft (p->p_object);
         break;
       default:
         break;
@@ -480,6 +495,14 @@ aubio_pitch_do_specacf (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * out)
     pitch = 0.;
   }
   out->data[0] = pitch;
+}
+
+void
+aubio_pitch_do_pyinfft (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * out)
+{
+  // pyinfft returns Hz, or 0 when unvoiced
+  aubio_pitch_slideblock (p, ibuf);
+  aubio_pitchpyinfft_do (p->p_object, p->buf, out);
 }
 
 void

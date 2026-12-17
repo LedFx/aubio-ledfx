@@ -31,6 +31,7 @@ default_skip_objects = [
     'pitchyin',
     'pitchyinfft',
     'pitchyinfast',
+    'pitchpyinfft',
     'sink',
     'sink_apple_audio',
     'sink_sndfile',

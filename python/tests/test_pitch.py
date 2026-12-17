@@ -70,7 +70,8 @@ class aubio_pitch_Sinusoid(TestCase):
         #print 'median errors: ', median(errors), 'median pitches: ', median(pitches)
 
 pitch_algorithms = [ "default", "yinfft", "yin", "yinfast", "schmitt", "mcomb", "fcomb" , "specacf" ]
-pitch_algorithms = [ "default", "yinfft", "yin", "yinfast", "schmitt", "mcomb", "fcomb" ]
+pitch_algorithms = [ "default", "yinfft", "yin", "yinfast", "schmitt", "mcomb", "fcomb",
+        "pyinfft" ]
 
 #freqs = [ 27.5, 55., 110., 220., 440., 880., 1760., 3520. ]
 freqs = [             110., 220., 440., 880., 1760., 3520. ]
@@ -173,6 +174,56 @@ class aubio_pitch_confidence(TestCase):
         assert .9 < confidence <= 1., confidence
         _, confidence = self.sine_confidence('specacf', 2048, 512, 44100, 0.)
         assert_equal(confidence, 0.)
+
+class aubio_pitch_pyinfft(TestCase):
+
+    def run_frames(self, p, freqs):
+        """ feed one hop of a sine per entry of freqs (0: silence) """
+        hop_size, samplerate = p.hop_size, p.samplerate
+        found, confidence, pos = [], [], 0
+        for freq in freqs:
+            t = (pos + arange(hop_size, dtype=float_type)) / samplerate
+            pos += hop_size
+            found.append(p((.5 * sin(2. * pi * freq * t)).astype(float_type))[0])
+            confidence.append(p.get_confidence())
+        return found, confidence
+
+    def test_sines_and_silence(self):
+        """ pyinfft follows steady tones, and is unvoiced (0) in silence """
+        # LedFx's settings
+        p = pitch('pyinfft', 4096, 500, 30000)
+        for freq in [110., 440., 1760., 3520.]:
+            found, confidence = self.run_frames(p, [freq] * 30 + [0.] * 30)
+            for f in found[15:30]:
+                # rounded to 10 cents; yinfft reads low sines a little sharp
+                assert abs(1200 * log2(f / freq)) < 25., (freq, found)
+            assert min(confidence[15:30]) > .9, (freq, confidence)
+            assert_equal(found[45:], [0.] * 15)
+            assert max(confidence[45:]) < .1, (freq, confidence)
+
+    def test_midi_unit(self):
+        p = pitch('pyinfft', 2048, 512, 44100)
+        p.set_unit('midi')
+        found, _ = self.run_frames(p, [440.] * 20)
+        assert abs(median(found[10:]) - 69.) < .1, found
+
+    def test_tolerance_ignored(self):
+        """ pyinfft has no tolerance; setting one (as LedFx does) is harmless """
+        p = pitch('pyinfft', 4096, 500, 30000)
+        p.set_tolerance(.8)
+        assert_equal(p.get_tolerance(), 1.)
+        found, _ = self.run_frames(p, [440.] * 20)
+        assert abs(1200 * log2(median(found[10:]) / 440.)) < 10., found
+
+    def test_small_buffer(self):
+        """ too short for two periods of C8: refused, not overrun """
+        with self.assertRaises(RuntimeError):
+            pitch('pyinfft', 16, 16, 44100)
+        # odd sizes have no Nyquist bin (fftw3f builds accept them)
+        with self.assertRaises(RuntimeError):
+            pitch('pyinfft', 4095, 512, 44100)
+        p = pitch('pyinfft', 32, 16, 44100)
+        p(fvec(16))
 
 class aubio_pitch_wrong_params(TestCase):
 

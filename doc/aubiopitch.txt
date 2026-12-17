@@ -126,6 +126,17 @@ PITCH METHODS
   to the original YIN algorithm, while reducing its computational cost from
   O(n^2) to O(n log(n)).
 
+  pyinfft  probabilistic YIN on yinfft
+
+  The yin function of yinfft feeds the observation model of probabilistic
+  YIN (pYIN), and a hidden Markov model smooths the pitch track as it streams.
+  Each output is the pitch of the most likely state, rounded to a tenth of a
+  semitone between C1 and C8, or 0 when that state is unvoiced. The confidence
+  is the probability that the frame is voiced. The tolerance is ignored.
+
+  Mauch, M., Dixon, S. (2014) "pYIN: A fundamental frequency estimator using
+  probabilistic threshold distributions", ICASSP 2014, 659-663.
+
 SEE ALSO
 
   aubioonset(1),
