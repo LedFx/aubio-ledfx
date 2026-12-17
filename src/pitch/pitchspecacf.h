@@ -91,7 +91,8 @@ uint_t aubio_pitchspecacf_set_tolerance (aubio_pitchspecacf_t * o, smpl_t tol);
 /** get currenct confidence for `specacf` pitch detection object
 
   \param o pitch detection object
-  \return confidence parameter
+  \return depth of the autocorrelation minimum against the zero-lag energy,
+  in [0, 1]: near 1 for a pure tone, 0 for silence
 
 */
 smpl_t aubio_pitchspecacf_get_confidence (const aubio_pitchspecacf_t * o);

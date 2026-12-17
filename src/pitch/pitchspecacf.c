@@ -84,6 +84,15 @@ aubio_pitchspecacf_do (aubio_pitchspecacf_t * p, const fvec_t * input, fvec_t * 
   }
   // get the minimum
   tau = fvec_min_elem (p->acf);
+  // confidence: depth of that minimum against the zero-lag energy, 1 when
+  // the minimum is a full anti-correlation (a pure tone at half a period),
+  // 0 for silence or when nothing anti-correlates
+  if (p->acf->data[0] > 0 && p->acf->data[tau] < 0) {
+    p->confidence = - p->acf->data[tau] / p->acf->data[0];
+    if (p->confidence > 1) p->confidence = 1;
+  } else {
+    p->confidence = 0;
+  }
   // get the interpolated minimum
   output->data[0] = fvec_quadratic_peak_pos (p->acf, tau) * 2;
 }
@@ -102,15 +111,18 @@ del_aubio_pitchspecacf (aubio_pitchspecacf_t * p)
 
 smpl_t
 aubio_pitchspecacf_get_confidence (const aubio_pitchspecacf_t * o) {
-  // no confidence for now
   return o->confidence;
 }
 
 uint_t
 aubio_pitchspecacf_set_tolerance (aubio_pitchspecacf_t * p, smpl_t tol)
 {
+  if (!isfinite(tol)) {
+    AUBIO_ERR ("pitchspecacf: tolerance must be a finite number\n");
+    return AUBIO_FAIL;
+  }
   p->tol = tol;
-  return 0;
+  return AUBIO_OK;
 }
 
 smpl_t

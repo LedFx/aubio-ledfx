@@ -217,7 +217,7 @@ new_aubio_pitch (const char_t * pitch_mode,
       p->p_object = new_aubio_pitchspecacf (bufsize);
       if (!p->buf || !p->p_object) goto beach;
       p->detect_cb = aubio_pitch_do_specacf;
-      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchspecacf_get_tolerance;
+      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchspecacf_get_confidence;
       aubio_pitchspecacf_set_tolerance (p->p_object, (smpl_t)0.85);
       break;
     default:
@@ -343,16 +343,17 @@ aubio_pitch_set_unit (aubio_pitch_t * p, const char_t * pitch_unit)
 uint_t
 aubio_pitch_set_tolerance (aubio_pitch_t * p, smpl_t tol)
 {
+  if (!isfinite(tol)) {
+    AUBIO_ERR ("pitch: tolerance must be a finite number\n");
+    return AUBIO_FAIL;
+  }
   switch (p->type) {
     case aubio_pitcht_yin:
-      aubio_pitchyin_set_tolerance (p->p_object, tol);
-      break;
+      return aubio_pitchyin_set_tolerance (p->p_object, tol);
     case aubio_pitcht_yinfft:
-      aubio_pitchyinfft_set_tolerance (p->p_object, tol);
-      break;
+      return aubio_pitchyinfft_set_tolerance (p->p_object, tol);
     case aubio_pitcht_yinfast:
-      aubio_pitchyinfast_set_tolerance (p->p_object, tol);
-      break;
+      return aubio_pitchyinfast_set_tolerance (p->p_object, tol);
     default:
       break;
   }

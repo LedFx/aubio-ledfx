@@ -118,6 +118,7 @@ void aubio_pitch_do (aubio_pitch_t * o, const fvec_t * in, fvec_t * out);
 
   \param o pitch detection object as returned by new_aubio_pitch()
   \param tol tolerance default is 0.15 for yin and 0.85 for yinfft
+  \return 0 on success, non-zero if tol is not a finite number
 
 */
 uint_t aubio_pitch_set_tolerance (aubio_pitch_t * o, smpl_t tol);

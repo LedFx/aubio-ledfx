@@ -184,7 +184,6 @@ aubio_pitchmcomb_spectral_pp (aubio_pitchmcomb_t * p, const fvec_t * newmag)
   fvec_min_removal (mag);       /* min removal          */
   fvec_alpha_normalise (mag, p->alpha); /* alpha normalisation  */
   /* skipped *//* low pass filtering   */
-  /** \bug fvec_moving_thres may write out of bounds */
   fvec_adapt_thres (mag, tmp, p->win_post, p->win_pre);      /* adaptative threshold */
   fvec_add (mag, -p->threshold);        /* fixed threshold      */
   {
@@ -368,13 +367,12 @@ aubio_pitchmcomb_t *
 new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
 {
   aubio_pitchmcomb_t *p = AUBIO_NEW (aubio_pitchmcomb_t);
+  uint_t i, j;
+  uint_t spec_size;
 
   if (!p) {
     return NULL;
   }
-  /* bug: should check if size / 8 > post+pre+1 */
-  uint_t i, j;
-  uint_t spec_size;
   p->spec_partition = 2;
   p->ncand = 5;
   p->npartials = 5;
@@ -390,6 +388,14 @@ new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
   p->phasefreq = (smpl_t)((double)bufsize / hopsize / TWO_PI);
   p->phasediff = (smpl_t)(TWO_PI * hopsize / bufsize);
   spec_size = bufsize / p->spec_partition + 1;
+  // the adaptive threshold reads win_post + win_pre + 1 bins around each bin
+  // of the spectrum (fvec_moving_thres): a shorter spectrum is read past its end
+  if (spec_size < p->win_post + p->win_pre + 1) {
+    AUBIO_ERR ("pitchmcomb: got buffer_size %d, but can not be < %d\n",
+        bufsize, (p->win_post + p->win_pre) * p->spec_partition);
+    AUBIO_FREE (p);
+    return NULL;
+  }
   //p->pickerfn = quadpick;
   //p->biquad = new_biquad(0.1600,0.3200,0.1600, -0.5949, 0.2348);
   /* allocate temp memory */

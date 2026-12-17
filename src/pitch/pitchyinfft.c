@@ -54,6 +54,46 @@ static const double weight[] = {
   -7.40,  -17.8,  -17.8,  -17.8
 };
 
+// how far above the global minimum of the yin function a shorter period's
+// dips may be, for that period to be preferred (see shortest_period below)
+#define YINFFT_SUBMULTIPLE_MARGIN ((smpl_t)0.1)
+
+// the lowest of yin[lag - 1], yin[lag] and yin[lag + 1], staying below tau
+static uint_t
+aubio_pitchyinfft_dip (const fvec_t * yin, uint_t lag, uint_t tau)
+{
+  uint_t pos = lag;
+  if (yin->data[lag - 1] < yin->data[pos]) pos = lag - 1;
+  if (lag + 1 < tau && yin->data[lag + 1] < yin->data[pos]) pos = lag + 1;
+  return pos;
+}
+
+// When the period is not a whole number of samples, the lag nearest to k
+// periods can be closer to it than the lag nearest to one period, and the
+// global minimum of yin lands on that multiple: 3000 Hz at 44100 Hz has a
+// period of 14.7 samples, the minimum was at 44, and 1000 Hz was returned
+// (aubio#255, aubio#414). Return the shortest period tau / k whose multiples
+// j * tau / k, for every j < k, are all dips of yin within a margin of the
+// minimum, or tau when there is none.
+static uint_t
+aubio_pitchyinfft_shortest_period (const fvec_t * yin, uint_t tau)
+{
+  const smpl_t limit = yin->data[tau] + YINFFT_SUBMULTIPLE_MARGIN;
+  uint_t k, j, period;
+  // k <= tau / 2 keeps every lag at 2 or more
+  for (k = tau / 2; k >= 2; k--) {
+    // nearest lag to j * tau / k: (2 * j * tau + k) / (2 * k)
+    period = aubio_pitchyinfft_dip (yin, (2 * tau + k) / (2 * k), tau);
+    if (yin->data[period] > limit) continue;
+    for (j = 2; j < k; j++) {
+      uint_t lag = (2 * j * tau + k) / (2 * k);
+      if (yin->data[aubio_pitchyinfft_dip (yin, lag, tau)] > limit) break;
+    }
+    if (j == k) return period;
+  }
+  return tau;
+}
+
 aubio_pitchyinfft_t *
 new_aubio_pitchyinfft (uint_t samplerate, uint_t bufsize)
 {
@@ -165,6 +205,10 @@ aubio_pitchyinfft_do (aubio_pitchyinfft_t * p, const fvec_t * input, fvec_t * ou
     //return fvec_quadratic_peak_pos (yin,tau,1);
     /* additional check for (unlikely) octave doubling in higher frequencies */
     if (tau > p->short_period) {
+      // prefer the period itself to a multiple of it
+      tau = aubio_pitchyinfft_shortest_period (yin, tau);
+      // keep the selected lag for aubio_pitchyinfft_get_confidence
+      p->peak_pos = tau;
       output->data[0] = fvec_quadratic_peak_pos (yin, tau);
     } else {
       /* should compare the minimum value of each interpolated peaks */
@@ -202,8 +246,12 @@ aubio_pitchyinfft_get_confidence (aubio_pitchyinfft_t * o) {
 uint_t
 aubio_pitchyinfft_set_tolerance (aubio_pitchyinfft_t * p, smpl_t tol)
 {
+  if (!isfinite(tol)) {
+    AUBIO_ERR ("pitchyinfft: tolerance must be a finite number\n");
+    return AUBIO_FAIL;
+  }
   p->tol = tol;
-  return 0;
+  return AUBIO_OK;
 }
 
 smpl_t

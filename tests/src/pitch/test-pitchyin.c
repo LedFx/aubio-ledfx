@@ -24,6 +24,14 @@ int main (void)
   del_fvec(input_signal);
   del_fvec(output_cands);
   del_aubio_pitchyin(p);
+
+  // a 1-sample buffer has no lag to compare: rejected, not a NULL yin vector
+  if (new_aubio_pitchyin(1)) return 1;
+  if (new_aubio_pitchyin(0)) return 1;
+  p = new_aubio_pitchyin(2);
+  if (!p) return 1;
+  del_aubio_pitchyin(p);
+
   aubio_cleanup();
 
   return 0;
