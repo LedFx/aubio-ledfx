@@ -52,6 +52,81 @@ class aubio_notes_midi_range(TestCase):
     def test_high_notes(self):
         self.assert_valid(self.note_ons(13000., .5, -70.))
 
+def harmonic_notes(midis, samplerate, attack=.005, note_len=.6, gap=.1):
+    """ a harmonic tone (6 harmonics) for each MIDI note, after 0.2s of
+    silence; returns the signal and the start of each note in samples """
+    parts, starts, pos = [np.zeros(int(.2 * samplerate))], [], int(.2 * samplerate)
+    for m in midis:
+        f = 440. * 2 ** ((m - 69) / 12.)
+        t = np.arange(int(note_len * samplerate)) / samplerate
+        env = np.minimum(1., t / attack) * np.exp(-2. * t)
+        x = sum(np.sin(2 * np.pi * k * f * t) / k for k in range(1, 7))
+        starts.append(pos)
+        parts += [.3 * env * x, np.zeros(int(gap * samplerate))]
+        pos += len(parts[-2]) + len(parts[-1])
+    return np.concatenate(parts).astype(float_type), starts
+
+def run_notes(o, signal, hop_size):
+    """ the note-ons and note-offs of o on signal, as (sample, note) lists """
+    ons, offs = [], []
+    for i in range(0, len(signal) - hop_size + 1, hop_size):
+        out = o(signal[i:i + hop_size])
+        if out[2] > 0: offs.append((i, out[2]))
+        if out[0] > 0: ons.append((i, out[0]))
+    return ons, offs
+
+class aubio_notes_low_notes(TestCase):
+    """ notes at or below MIDI 45 were dropped, but their note-off was sent """
+
+    def test_midi_30_to_60(self):
+        samplerate, hop_size = 44100, 512
+        midis = list(range(30, 61))
+        signal, starts = harmonic_notes(midis, samplerate)
+        o = notes("default", 1024, hop_size, samplerate)
+        ons, offs = run_notes(o, signal, hop_size)
+        for m, s in zip(midis, starts):
+            found = [n for i, n in ons if s <= i < s + .6 * samplerate]
+            assert_equal(found, [m])
+        # every note-off names the note that is sounding
+        sounding = None
+        for i, kind, n in sorted([(i, 0, n) for i, n in offs] +
+                                 [(i, 1, n) for i, n in ons]):
+            if kind == 0:
+                assert_equal(n, sounding)
+                sounding = None
+            else:
+                sounding = n
+
+class aubio_notes_onset_method(TestCase):
+    """ the method argument selects the onset detection function """
+
+    def test_methods(self):
+        for method in ['hfc', 'energy', 'specflux', 'complex', 'phase',
+                       'wphase', 'specdiff', 'kl', 'mkl']:
+            o = notes(method, 1024, 512, 44100)
+            assert_equal(o.method, method)
+        with self.assertRaises(RuntimeError):
+            notes('unknown', 1024, 512, 44100)
+
+    def test_default_is_hfc(self):
+        signal, _ = harmonic_notes([48, 55, 60, 64], 44100)
+        a = run_notes(notes('default', 1024, 512, 44100), signal, 512)
+        b = run_notes(notes('hfc', 1024, 512, 44100), signal, 512)
+        assert_equal(a, b)
+
+    def test_energy_soft_attacks(self):
+        """ with an 80 ms attack, hfc (the default) finds most notes twice,
+        and energy once """
+        samplerate, hop_size = 44100, 256
+        midis = [60, 64, 67, 72, 67, 64] * 4
+        signal, starts = harmonic_notes(midis, samplerate, attack=.08, gap=0.)
+        ons, _ = run_notes(notes('energy', 1024, hop_size, samplerate),
+                signal, hop_size)
+        assert_equal(len(ons), len(midis))
+        for m, s in zip(midis, starts):
+            found = [n for i, n in ons if s <= i < s + .6 * samplerate]
+            assert_equal(found, [m])
+
 class aubio_notes_params(TestCase):
 
     samplerate = 44100
