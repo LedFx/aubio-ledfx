@@ -79,13 +79,37 @@ struct _aubio_specdesc_t {
   /** Pointer to aubio_specdesc_<type> function */
   void (*funcpointer)(aubio_specdesc_t *o,
       const cvec_t * fftgrain, fvec_t * onset);
-  smpl_t threshold;      /**< minimum norm threshold for phase and specdiff */
+  smpl_t threshold;      /**< minimum norm for phase and specdiff, relative to peak */
   fvec_t *oldmag;        /**< previous norm vector */
   fvec_t *dev1 ;         /**< current onset detection measure vector */
   fvec_t *theta1;        /**< previous phase vector, one frame behind */
   fvec_t *theta2;        /**< previous phase vector, two frames behind */
   aubio_hist_t * histog; /**< histogram */
+  smpl_t peak;           /**< running peak of the frame maxima */
 };
+
+/* phase, wphase and specdiff leave out the bins quieter than a threshold.
+ * It was an absolute magnitude of 0.1, so the result changed with the
+ * input level: 20 dB quieter, F dropped by 0.09 (phase) to 0.15 (wphase)
+ * on synthetic music. It is now o->threshold times a running peak of the
+ * frame maxima, which falls by half in about 700 frames (11.5 s at 60
+ * frames per second) and follows any rise at once. At usual levels, frame
+ * maxima of 50 to 100 with a window of 4096, 1e-3 of it is about the old
+ * 0.1. A running peak, rather than each frame's own maximum, keeps the
+ * noise of near-silent frames out as the absolute threshold did. */
+#define AUBIO_SPECDESC_PEAK_DECAY 0.999
+
+static smpl_t
+aubio_specdesc_norm_threshold (aubio_specdesc_t *o, const cvec_t * fftgrain)
+{
+  uint_t j;
+  smpl_t frame_max = 0.;
+  for (j = 0; j < fftgrain->length; j++) {
+    if (fftgrain->norm[j] > frame_max) frame_max = fftgrain->norm[j];
+  }
+  o->peak = MAX(frame_max, o->peak * (smpl_t)AUBIO_SPECDESC_PEAK_DECAY);
+  return o->threshold * o->peak;
+}
 
 
 /* Energy based onset detection function */
@@ -137,6 +161,7 @@ void aubio_specdesc_phase(aubio_specdesc_t *o,
     const cvec_t * fftgrain, fvec_t * onset){
   uint_t j;
   uint_t nbins = fftgrain->length;
+  smpl_t threshold = aubio_specdesc_norm_threshold (o, fftgrain);
   onset->data[0] = 0.0;
   o->dev1->data[0]=0.;
   for ( j=0;j<nbins; j++ )  {
@@ -145,7 +170,7 @@ void aubio_specdesc_phase(aubio_specdesc_t *o,
           fftgrain->phas[j]
           -2*o->theta1->data[j]
           +o->theta2->data[j]);
-    if ( o->threshold < fftgrain->norm[j] )
+    if ( threshold < fftgrain->norm[j] )
       o->dev1->data[j] = ABS(o->dev1->data[j]);
     else
       o->dev1->data[j] = 0.0;
@@ -184,12 +209,13 @@ void aubio_specdesc_specdiff(aubio_specdesc_t *o,
     const cvec_t * fftgrain, fvec_t * onset){
   uint_t j;
   uint_t nbins = fftgrain->length;
+  smpl_t threshold = aubio_specdesc_norm_threshold (o, fftgrain);
     onset->data[0] = 0.0;
     for (j=0;j<nbins; j++)  {
       o->dev1->data[j] = SQRT(
           ABS(SQR( fftgrain->norm[j])
             - SQR(o->oldmag->data[j])));
-      if (o->threshold < fftgrain->norm[j] )
+      if (threshold < fftgrain->norm[j] )
         o->dev1->data[j] = ABS(o->dev1->data[j]);
       else
         o->dev1->data[j] = 0.0;
@@ -206,8 +232,8 @@ void aubio_specdesc_specdiff(aubio_specdesc_t *o,
 }
 
 /* Kullback Liebler onset detection function
- * note we use ln(1+Xn/(Xn-1+0.0001)) to avoid
- * negative (1.+) and infinite values (+1.e-10) */
+ * note we use ln(1+Xn/(Xn-1+0.1)) to avoid
+ * negative (1.+) and infinite values (+0.1) */
 void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset){
   uint_t j;
     onset->data[0] = 0.;
@@ -220,8 +246,8 @@ void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * on
 }
 
 /* Modified Kullback Liebler onset detection function
- * note we use ln(1+Xn/(Xn-1+0.0001)) to avoid
- * negative (1.+) and infinite values (+1.e-10) */
+ * note we use ln(1+Xn/(Xn-1+0.1)) to avoid
+ * negative (1.+) and infinite values (+0.1) */
 void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset){
   uint_t j;
     onset->data[0] = 0.;
@@ -314,6 +340,7 @@ new_aubio_specdesc (const char_t * onset_mode, uint_t size){
   o->theta1 = NULL;
   o->theta2 = NULL;
   o->histog = NULL;
+  o->peak = 0.;
 
   switch(onset_type) {
     /* for both energy and hfc, only fftgrain->norm is required */
@@ -342,7 +369,7 @@ new_aubio_specdesc (const char_t * onset_mode, uint_t size){
       if (!o->theta2) goto beach;
       o->histog = new_aubio_hist(0, SMPL_PI, 10);
       if (!o->histog) goto beach;
-      o->threshold = (smpl_t)0.1;
+      o->threshold = (smpl_t)1e-3; /* of the running peak */
       break;
     case aubio_onset_specdiff:
       o->oldmag = new_fvec(rsize);
@@ -351,7 +378,7 @@ new_aubio_specdesc (const char_t * onset_mode, uint_t size){
       if (!o->dev1) goto beach;
       o->histog = new_aubio_hist(0, SMPL_PI, 10);
       if (!o->histog) goto beach;
-      o->threshold = (smpl_t)0.1;
+      o->threshold = (smpl_t)1e-3; /* of the running peak */
       break;
     case aubio_onset_kl:
     case aubio_onset_mkl:

@@ -1,9 +1,12 @@
 #include <aubio.h>
 #include "utils_tests.h"
+#include <stdint.h>
+#include "tempo/tempo_priv.h"
 
 int test_wrong_params(void);
 int test_hop_larger_than_win_message(void);
 int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate);
+int test_past_2_32_samples(void);
 
 int main (int argc, char **argv)
 {
@@ -109,6 +112,8 @@ int test_wrong_params(void)
   if (test_small_step(4096, 4096, 8000)) return 1;
   if (test_small_step(1024, 512, 1000)) return 1;
 
+  if (test_past_2_32_samples()) return 1;
+
   t = new_aubio_tempo("default", win_size, hop_size, samplerate);
   if (!t) return 1;
 
@@ -189,4 +194,52 @@ int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate)
   del_fvec(in);
   del_fvec(out);
   return 0;
+}
+
+// The sample counts were 32 bit: past 2^32 samples (39.8 hours at 30000 Hz)
+// the time of the last beat went back to 0. The count is moved to 1000 hops
+// before the wrap.
+int test_past_2_32_samples(void)
+{
+  const uint_t win_size = 4096, hop_size = 4000, samplerate = 30000;
+  const uint_t period = 8;      // a click every 8 hops, 56 bpm
+  const uint_t span = 1000;     // hops on each side of the wrap
+  uint_t i, j, beats = 0, err = 0;
+  uint32_t seed = 1;
+  smpl_t last_s;
+  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size,
+      samplerate);
+  fvec_t *quiet = new_fvec(hop_size);
+  fvec_t *click = new_fvec(hop_size);
+  fvec_t *out = new_fvec(1);
+  if (!t || !quiet || !click || !out) return 1;
+  for (j = 0; j < hop_size; j++) {
+    seed = seed * 1664525u + 1013904223u;
+    quiet->data[j] = (smpl_t)(2e-3 * ((seed >> 8) / 16777216. - .5));
+    click->data[j] = quiet->data[j];
+    if (j >= 100 && j < 400) {
+      click->data[j] += (smpl_t)(.5 - .5 * cos(2. * M_PI * (j - 100) / 300.));
+    }
+  }
+  aubio_tempo_skip(t, ((uint64_t)1 << 32) - (uint64_t)span * hop_size - 1234);
+  for (i = 0; i < 2 * span; i++) {
+    aubio_tempo_do(t, (i % period == 0) ? click : quiet, out);
+    if (out->data[0] != 0 && i >= span) beats++;
+  }
+  last_s = aubio_tempo_get_last_s(t);
+  PRINT_MSG("past 2^32 samples: %d beats in the %d hops after, last at "
+      "%.2fs, %.2f bpm\n", beats, span, last_s, aubio_tempo_get_bpm(t));
+  if (beats == 0) {
+    PRINT_ERR("no beats past 2^32 samples\n");
+    err = 1;
+  }
+  if (last_s < (smpl_t)(4294967296. / samplerate)) {
+    PRINT_ERR("aubio_tempo_get_last_s wrapped: %.2fs\n", last_s);
+    err = 1;
+  }
+  del_aubio_tempo(t);
+  del_fvec(quiet);
+  del_fvec(click);
+  del_fvec(out);
+  return err;
 }

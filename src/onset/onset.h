@@ -96,6 +96,10 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset);
 
   \return onset detection timestamps (in samples)
 
+  The time is counted on 64 bits, but returned modulo 2^32: past 2^32
+  samples (27 hours at 44100 Hz, 39.8 hours at 30000 Hz), use
+  aubio_onset_get_last_s() or aubio_onset_get_last_ms(), which do not wrap.
+
 */
 uint_t aubio_onset_get_last (const aubio_onset_t *o);
 

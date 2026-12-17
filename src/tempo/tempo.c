@@ -28,6 +28,7 @@
 #include "onset/peakpicker.h"
 #include "mathutils.h"
 #include "tempo/tempo.h"
+#include "tempo/tempo_priv.h"
 
 /* structure to store object state */
 struct _aubio_tempo_t {
@@ -47,11 +48,13 @@ struct _aubio_tempo_t {
   uint_t step;                   /** dfframe hopsize */
   uint_t samplerate;             /** sampling rate of the signal */
   uint_t hop_size;               /** get hop_size */
-  uint_t total_frames;           /** total frames since beginning */
-  uint_t last_beat;              /** time of latest detected beat, in samples */
+  /* sample counts are 64 bit, so that they do not wrap after 2^32 samples
+   * (39.8 hours at 30000 Hz) */
+  uint64_t total_frames;         /** total samples since beginning */
+  uint64_t last_beat;            /** time of latest detected beat, in samples */
   sint_t delay;                  /** delay to remove to last beat, in samples */
   smpl_t latency;                /** analysis latency taken back, in frames */
-  uint_t last_tatum;             /** time of latest detected tatum, in samples */
+  uint64_t last_tatum;           /** time of latest detected tatum, in samples */
   uint_t tatum_signature;        /** number of tatum between each beats */
   uint_t reads_phase;            /** the descriptor reads fftgrain->phas */
 };
@@ -167,7 +170,8 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
       if (aubio_silence_detection(input, o->silence)==1) {
         tempo->data[0] = 0; // unset beat if silent
       }
-      o->last_beat = o->total_frames + (uint_t)ROUND(tempo->data[0] * (smpl_t)o->hop_size);
+      o->last_beat = o->total_frames
+        + (uint64_t)ROUND(tempo->data[0] * (smpl_t)o->hop_size);
       o->last_tatum = o->last_beat;
     }
   }
@@ -177,12 +181,25 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
 
 uint_t aubio_tempo_get_last (aubio_tempo_t *o)
 {
-  return o->last_beat + o->delay;
+  /* modulo 2^32, as the return type is 32 bit */
+  return (uint_t)(o->last_beat + (uint64_t)(int64_t)o->delay);
 }
 
 smpl_t aubio_tempo_get_last_s (aubio_tempo_t *o)
 {
-  return (smpl_t)aubio_tempo_get_last (o) / (smpl_t)o->samplerate;
+  int64_t last = (int64_t)o->last_beat + o->delay;
+  /* a negative delay before the first beat: keep the value
+   * aubio_tempo_get_last gives */
+  if (last < 0) {
+    return (smpl_t)aubio_tempo_get_last (o) / (smpl_t)o->samplerate;
+  }
+  /* from the 64-bit count, so it stays right past 2^32 samples */
+  return (smpl_t)((double)last / (double)o->samplerate);
+}
+
+void aubio_tempo_skip (aubio_tempo_t *o, uint64_t samples)
+{
+  o->total_frames += samples;
 }
 
 smpl_t aubio_tempo_get_last_ms (aubio_tempo_t *o)
@@ -337,7 +354,8 @@ smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o) {
 
 uint_t aubio_tempo_was_tatum (aubio_tempo_t *o)
 {
-  uint_t last_tatum_distance = o->total_frames - o->last_tatum;
+  /* modulo 2^32, as before the counts were 64 bit */
+  uint_t last_tatum_distance = (uint_t)(o->total_frames - o->last_tatum);
   smpl_t beat_period = aubio_tempo_get_period(o);
   smpl_t tatum_period = beat_period / (smpl_t)o->tatum_signature;
   if (last_tatum_distance < o->hop_size) {
@@ -356,7 +374,7 @@ uint_t aubio_tempo_was_tatum (aubio_tempo_t *o)
 }
 
 smpl_t aubio_tempo_get_last_tatum (aubio_tempo_t *o) {
-  return (smpl_t)o->last_tatum - (smpl_t)o->delay;
+  return (smpl_t)((double)o->last_tatum - (double)o->delay);
 }
 
 uint_t aubio_tempo_set_tatum_signature (aubio_tempo_t *o, uint_t signature) {
