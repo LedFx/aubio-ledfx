@@ -11,6 +11,7 @@ aubiodefvalue = {
     # now for the non obvious ones
     'n_filters': '40',
     'n_coeffs': '13',
+    'n_channels': '40',
     'nelems': '10',
     'flow': '0.',
     'fhig': '1.',
@@ -93,6 +94,7 @@ objoutsize = {
         'tss': 'self->buf_size',
         'pitchshift': 'self->hop_size',
         'dct': 'self->size',
+        'pcen': 'self->n_channels',
         }
 
 objinputsize = {
@@ -106,6 +108,7 @@ objinputsize = {
         'wavetable': 'self->hop_size',
         'tss': 'self->buf_size / 2 + 1',
         'pitchshift': 'self->hop_size',
+        'pcen': 'self->n_channels',
         }
 
 def get_name(proto):
