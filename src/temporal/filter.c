@@ -70,6 +70,13 @@ aubio_filter_do (aubio_filter_t * f, fvec_t * in)
       y[l] = y[l - 1];
     }
   }
+  /* a NaN or infinite sample would stay in the recursion for good, and every
+     later output would be NaN: once the newest output is not finite, clear
+     the memory so that the next call starts clean. A finite y[0] means every
+     term of the last sum, and so every value kept in x and y, was finite. */
+  if (!isfinite (y[0])) {
+    aubio_filter_do_reset (f);
+  }
 }
 
 /* The rough way: reset memory of filter between each run to avoid end effects. */

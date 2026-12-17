@@ -295,6 +295,11 @@ Py_{shortname}_new (PyTypeObject * pytype, PyObject * args, PyObject * kwds)
 """
         return out
 
+    # every error after tp_alloc releases self: the dealloc copes with the
+    # members that are still NULL
+    new_error_return = """Py_DECREF (self);
+        return NULL;"""
+
     def check_valid(self, p):
         if p['type'] == 'uint_t':
             return self.check_valid_uint(p)
@@ -313,18 +318,22 @@ Py_{shortname}_new (PyTypeObject * pytype, PyObject * args, PyObject * kwds)
         self->{name} = {name};
     }} else if ((sint_t){name} < 0) {{
         PyErr_SetString (PyExc_ValueError, "can not use negative value for {name}");
-        return NULL;
+        {error_return}
     }}
-""".format(defval = aubiodefvalue[name], name = name)
+""".format(defval = aubiodefvalue[name], name = name,
+        error_return = self.new_error_return)
 
     def check_valid_char(self, p):
         name = p['name']
+        # keep a copy: the parsed char* belongs to the argument, a Python str
+        # that can be freed while this object still reads self->{name}
         return """
-    self->{name} = {defval};
-    if ({name} != NULL) {{
-        self->{name} = {name};
+    self->{name} = PyAubio_StrDup ({name} != NULL ? {name} : {defval});
+    if (self->{name} == NULL) {{
+        {error_return}
     }}
-""".format(defval = aubiodefvalue[name], name = name)
+""".format(defval = aubiodefvalue[name], name = name,
+        error_return = self.new_error_return)
 
     def check_valid_smpl(self, p):
         name = p['name']
@@ -361,7 +370,10 @@ Py_{shortname}_init (Py_{shortname} * self, PyObject * Py_UNUSED(args),
         output_create = ""
         for o in self.outputs:
             output_create += """
-  self->{name} = {create_fn}({output_size});""".format(name = o['name'], create_fn = newfromtype_fn[o['type']], output_size = objoutsize[self.shortname])
+  self->{name} = {create_fn}({output_size});
+  if (self->{name} == NULL) {{
+    return -1;
+  }}""".format(name = o['name'], create_fn = newfromtype_fn[o['type']], output_size = objoutsize[self.shortname])
         out += """
   // TODO get internal params after actual object creation?
 """
@@ -404,6 +416,10 @@ Py_{shortname}_del  (Py_{shortname} * self)
   if (self->{name}) {{
     {del_out}(self->{name});
   }}""".format(del_out = del_out, name = name)
+        for p in self.input_params:
+            if p['type'] == 'char_t*':
+                out += """
+  PyMem_Free(self->{name});""".format(name = p['name'])
         del_fn = get_name(self.del_proto)
         out += """
   if (self->o) {{
@@ -445,6 +461,9 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
         refs = ", ".join(["&py_%s" % p['name'] for p in input_params])
         pyparamtypes = "".join([pyargparse_chars[p['type']] for p in input_params])
         out += """
+    if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {{
+        return NULL;
+    }}
     if (!PyArg_ParseTuple (args, "{pyparamtypes}", {refs})) {{
         return NULL;
     }}""".format(refs = refs, pyparamtypes = pyparamtypes, **self.__dict__)
@@ -482,8 +501,7 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
 
     if (!{pytoaubio}(self->{0[name]}, &(self->c_{0[name]}))) {{{release}
         return NULL;
-    }}
-    Py_INCREF(self->{0[name]});""".format(output_param, release = release,
+    }}""".format(output_param, release = release,
             pytoaubio = pytoaubio_fn[output_param['type']])
         do_fn = get_name(self.do_proto)
         inputs = ", ".join(['&(self->'+p['name']+')' for p in input_params])
@@ -492,18 +510,28 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
         out += """
 
     {do_fn}(self->o, {inputs}, {c_outputs});{release}
+
+    // an error logged by aubio is a Python exception: raise it
+    if (PyErr_Occurred() != NULL) {{
+        return NULL;
+    }}
 """.format(
         do_fn = do_fn, release = release_done,
         inputs = inputs, c_outputs = c_outputs,
         )
         if len(self.do_outputs) > 1:
             out += """
-    outputs = PyTuple_New({:d});""".format(len(self.do_outputs))
+    outputs = PyTuple_New({:d});
+    if (outputs == NULL) {{
+        return NULL;
+    }}""".format(len(self.do_outputs))
             for i, p in enumerate(self.do_outputs):
                 out += """
+    Py_INCREF(self->{p[name]});
     PyTuple_SetItem( outputs, {i}, self->{p[name]});""".format(i = i, p = p)
         else:
             out += """
+    Py_INCREF(self->{p[name]});
     outputs = self->{p[name]};""".format(p = self.do_outputs[0])
         out += """
 
@@ -521,15 +549,28 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
         for set_param in self.prototypes['set']:
             params = get_params_types_names(set_param)[1:]
             param = self.shortname.split('_set_')[-1]
+            # uint_t arguments are parsed signed, so that a negative value is
+            # refused instead of wrapping around ("I" does no range check)
             paramdecls = "".join(["""
-   {0} {1};""".format(p['type'], p['name']) for p in params])
+   {0} {1};""".format('sint_t' if p['type'] == 'uint_t' else p['type'],
+                p['name']) for p in params])
             method_name = get_name(set_param)
             param = method_name.split('aubio_'+self.shortname+'_set_')[-1]
             refs = ", ".join(["&%s" % p['name'] for p in params])
-            paramlist = ", ".join(["%s" % p['name'] for p in params])
+            paramlist = ", ".join([("(uint_t)%s" if p['type'] == 'uint_t'
+                else "%s") % p['name'] for p in params])
             if len(params):
                 paramlist = "," + paramlist
-            pyparamtypes = ''.join([pyargparse_chars[p['type']] for p in params])
+            pyparamtypes = ''.join(['i' if p['type'] == 'uint_t'
+                else pyargparse_chars[p['type']] for p in params])
+            check_negative = "".join(["""
+  if ({name} < 0) {{
+    PyErr_SetString (PyExc_ValueError,
+        "{method}: can not use negative value for {name}");
+    return NULL;
+  }}""".format(name = p['name'], method = get_name(set_param).replace(
+                'aubio_' + self.shortname + '_', self.shortname + '.'))
+                for p in params if p['type'] == 'uint_t'])
             args = "args" if len(refs) and len(pyparamtypes) else "Py_UNUSED(args)"
             out += """
 static PyObject *
@@ -537,6 +578,10 @@ Pyaubio_{shortname}_set_{param} (Py_{shortname} *self, PyObject *{args})
 {{
   uint_t err = 0;
   {paramdecls}
+
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {{
+    return NULL;
+  }}
 """.format(param = param, paramdecls = paramdecls, args = args, **self.__dict__)
 
             if len(refs) and len(pyparamtypes):
@@ -544,13 +589,14 @@ Pyaubio_{shortname}_set_{param} (Py_{shortname} *self, PyObject *{args})
 
   if (!PyArg_ParseTuple (args, "{pyparamtypes}", {refs})) {{
     return NULL;
-  }}
-""".format(pyparamtypes = pyparamtypes, refs = refs)
+  }}{check_negative}
+""".format(pyparamtypes = pyparamtypes, refs = refs,
+        check_negative = check_negative)
 
             out += """
   err = aubio_{shortname}_set_{param} (self->o {paramlist});
 
-  if (err > 0) {{
+  if (err > 0 || PyErr_Occurred() != NULL) {{
     if (PyErr_Occurred() == NULL) {{
       PyErr_SetString (PyExc_ValueError, "error running aubio_{shortname}_set_{param}");
     }} else {{
@@ -586,7 +632,11 @@ Pyaubio_{shortname}_set_{param} (Py_{shortname} *self, PyObject *{args})
 static PyObject *
 Pyaubio_{shortname}_get_{param} (Py_{shortname} *self, PyObject *Py_UNUSED(unused))
 {{
-  {ptype} {param} = aubio_{shortname}_get_{param} (self->o);
+  {ptype} {param};
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {{
+    return NULL;
+  }}
+  {param} = aubio_{shortname}_get_{param} (self->o);
   return (PyObject *){ptypeconv} ({param});
 }}
 """.format(param = param, ptype = paramtype, ptypeconv = ptypeconv,

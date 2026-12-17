@@ -63,6 +63,16 @@ static char Py_filter_set_biquad_doc[] = ""
 "    Feedback filter coefficient.\n"
 "";
 
+static char Py_filter_reset_doc[] = ""
+"reset()\n"
+"\n"
+"Clear the filter memory (past inputs and outputs), as if the filter\n"
+"had only processed silence. The coefficients are kept.\n"
+"\n"
+"A non-finite output (NaN or infinity) already resets the memory at the\n"
+"end of the call that produced it, so the next call starts clean.\n"
+"";
+
 static PyObject *
 Py_filter_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 {
@@ -120,6 +130,10 @@ Py_filter_do(Py_filter * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input, *owner;
 
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, "O:digital_filter.do", &input)) {
     return NULL;
   }
@@ -132,9 +146,16 @@ Py_filter_do(Py_filter * self, PyObject * args, PyObject * Py_UNUSED(kwds))
     return NULL;
   }
 
-  // initialize output now
-  if (self->out == NULL) {
+  // the output array is made on the first call, and made again when the
+  // input length changes: the filter memory carries over either way
+  if (self->out == NULL
+      || PyArray_SIZE ((PyArrayObject *)self->out) != (npy_intp)self->vec.length) {
+    Py_XDECREF(self->out);
     self->out = new_py_fvec(self->vec.length);
+    if (self->out == NULL) {
+      Py_DECREF(owner);
+      return NULL;
+    }
   }
 
   if (!PyAubio_ArrayToCFvec(self->out, &(self->c_out)) ) {
@@ -144,8 +165,21 @@ Py_filter_do(Py_filter * self, PyObject * args, PyObject * Py_UNUSED(kwds))
   // compute the function
   aubio_filter_do_outplace (self->o, &(self->vec), &(self->c_out));
   Py_DECREF(owner);
+  if (PyErr_Occurred() != NULL) {
+    return NULL;
+  }
   Py_INCREF(self->out);
   return self->out;
+}
+
+static PyObject *
+Py_filter_reset (Py_filter * self, PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  aubio_filter_do_reset (self->o);
+  Py_RETURN_NONE;
 }
 
 static PyObject *
@@ -153,12 +187,15 @@ Py_filter_set_c_weighting (Py_filter * self, PyObject *args)
 {
   uint_t err = 0;
   uint_t samplerate;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
   if (!PyArg_ParseTuple (args, "I", &samplerate)) {
     return NULL;
   }
 
   err = aubio_filter_set_c_weighting (self->o, samplerate);
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError,
           "error when setting filter to C-weighting");
@@ -181,12 +218,15 @@ Py_filter_set_a_weighting (Py_filter * self, PyObject *args)
 {
   uint_t err = 0;
   uint_t samplerate;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
   if (!PyArg_ParseTuple (args, "I", &samplerate)) {
     return NULL;
   }
 
   err = aubio_filter_set_a_weighting (self->o, samplerate);
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError,
           "error when setting filter to A-weighting");
@@ -209,12 +249,15 @@ Py_filter_set_biquad(Py_filter * self, PyObject *args)
 {
   uint_t err = 0;
   lsmp_t b0, b1, b2, a1, a2;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
   if (!PyArg_ParseTuple (args, "ddddd", &b0, &b1, &b2, &a1, &a2)) {
     return NULL;
   }
 
   err = aubio_filter_set_biquad (self->o, b0, b1, b2, a1, a2);
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError,
           "error when setting filter with biquad coefficients");
@@ -246,6 +289,8 @@ static PyMethodDef Py_filter_methods[] = {
       Py_filter_set_a_weighting_doc},
   {"set_biquad", (PyCFunction) Py_filter_set_biquad, METH_VARARGS,
       Py_filter_set_biquad_doc},
+  {"reset", (PyCFunction) Py_filter_reset, METH_NOARGS,
+      Py_filter_reset_doc},
   {0}
 };
 
