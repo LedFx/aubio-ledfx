@@ -7,6 +7,7 @@ int test_wrong_params(void);
 int test_past_2_32_samples(void);
 int test_low_latency(void);
 int test_digital_silence(void);
+int test_quiet_start(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
     smpl_t *hops_late);
 
@@ -103,6 +104,7 @@ int test_wrong_params(void)
   if (test_past_2_32_samples()) return 1;
   if (test_low_latency()) return 1;
   if (test_digital_silence()) return 1;
+  if (test_quiet_start()) return 1;
 
   return run_on_default_source(main);
 }
@@ -313,6 +315,40 @@ int test_digital_silence(void)
     del_aubio_onset(o);
   }
   del_fvec(signal);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+// Noise below the silence threshold from the start: the window fills with
+// it, and the descriptor rises to a peak a few hops in. The silent hops
+// before the start count as silent, so that peak is dropped.
+int test_quiet_start(void)
+{
+  const uint_t win_size = 4096, hop_size = 500, samplerate = 30000;
+  const char_t *methods[] = { "hfc", "energy", "specflux", "complex" };
+  uint_t i, j, m, err = 0;
+  uint32_t seed = 1;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+  if (!in || !out) return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+    aubio_onset_t *o = new_aubio_onset(methods[m], win_size, hop_size,
+        samplerate);
+    uint_t found = 0;
+    if (!o) return 1;
+    for (i = 0; i < 40; i++) {
+      for (j = 0; j < hop_size; j++) {
+        seed = seed * 1664525u + 1013904223u;
+        // about -80 dB, after 3 hops of zeros
+        in->data[j] = i < 3 ? 0. : (smpl_t)(3.5e-4 * ((seed >> 8) / 16777216. - .5));
+      }
+      aubio_onset_do(o, in, out);
+      if (out->data[0] > 0) found++;
+    }
+    PRINT_MSG("%s, quiet noise from the start: %d onsets\n", methods[m], found);
+    if (found) err = 1;
+    del_aubio_onset(o);
+  }
   del_fvec(in);
   del_fvec(out);
   return err;

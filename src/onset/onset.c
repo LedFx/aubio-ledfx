@@ -442,7 +442,10 @@ beach:
 void aubio_onset_reset (aubio_onset_t *o) {
   o->last_onset = 0;
   o->total_frames = 0;
-  o->silent_hops = 0;
+  /* the window starts full of zeros: count the input before the start as
+   * silent, so that noise below the threshold at the start, which the
+   * window fills with, is not reported */
+  o->silent_hops = UINT_MAX;
 }
 
 /* threshold and delay of the default picker for the method */
