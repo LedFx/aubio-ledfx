@@ -246,21 +246,20 @@ smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
   change is followed about 2 s sooner, and the first beat comes about half a
   second earlier.
 
-  `fast` = 1 was the default in 0.5.0 only. It places the reported beats on
-  the off-beat more often, while the tempo and aubio_tempo_get_phase() stay
-  right (#121): at 30000Hz with a buffer of 4096 and a hop of 500, the beat
-  F-measure of a 54-clip corpus fell from 0.774 to 0.731. At 44100Hz with a
-  buffer of 1024 and a hop of 512, or at 48000Hz with 2048 and 1024 (a
-  buffer of two hops), it also lowers the steady-state beat accuracy
-  slightly. It reads 80 to 100 bpm at double speed more often, and 160 to
+  `fast` = 1 was the default in 0.5.0 only. Its beats were then
+  extrapolated from the phase the beat tracker chooses every step, which on
+  grooves whose off-beat is about as strong as the beat (open hi-hats on
+  house) locked on the off-beat a third of the time (#121). With `fast` = 1
+  the beats aubio_tempo_do() reports are now where the beat phase,
+  aubio_tempo_get_phase(), wraps from 1 to 0. At 30000Hz with a buffer of
+  4096 and a hop of 500, the beat F-measure of a 54-clip corpus is 0.487 on
+  its hard clips and 0.787 on its controls, against 0.461 and 0.774 with
+  `fast` = 0 (0.436 and 0.731 in 0.5.0). At 44100Hz with a buffer of 1024
+  and a hop of 512, or at 48000Hz with 2048 and 1024 (a buffer of two hops),
+  the hard clips score higher than with `fast` = 0 and the controls up to
+  0.013 lower. It reads 80 to 100 bpm at double speed more often, and 160 to
   180 bpm at half speed less often: aubio_tempo_set_prior() corrects both.
-
-  With `fast` = 1, the beats aubio_tempo_do() reports are where the beat
-  phase, aubio_tempo_get_phase(), wraps from 1 to 0, instead of extrapolated
-  from the phase the beat tracker chooses every step: on grooves whose
-  off-beat is as strong as the beat (open hi-hats on house) the tracker
-  locked on the off-beat a third of the time. `fast` = 0 keeps the beats of
-  earlier releases.
+  `fast` = 0 keeps the beats of earlier releases.
 
   \param o tempo detection object as returned by new_aubio_tempo()
   \param fast 1 to follow changes fast, 0 for the default analysis
