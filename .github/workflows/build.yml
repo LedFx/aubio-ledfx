@@ -261,7 +261,7 @@ jobs:
           persist-credentials: false
       - uses: j178/prek-action@4e14d07f9231acabce116ccfca13b13dd9755ece # v3.0.0
         with:
-          prek-version: "0.5.3"
+          prek-version: "v0.6.0"
           extra-args: --all-files # the action adds --show-diff-on-failure itself
       - name: Shared publication wiring contracts
         run: python3 ci/test_shared_release.py
