@@ -162,6 +162,12 @@ new_aubio_pitchpyinfft (uint_t samplerate, uint_t bufsize, uint_t hopsize)
         " but none can be < 1\n", samplerate, bufsize, hopsize);
     return NULL;
   }
+  if (bufsize % 2 != 0) {
+    // the yin function pairs bin l with bin bufsize - l, and takes bin
+    // bufsize / 2 as the Nyquist bin, which only an even size has
+    AUBIO_ERR ("pitchpyinfft: buf_size %d is odd, but must be even\n", bufsize);
+    return NULL;
+  }
   o = AUBIO_NEW (aubio_pitchpyinfft_t);
   if (!o) return NULL;
   o->samplerate = samplerate;

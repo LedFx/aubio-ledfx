@@ -107,6 +107,8 @@ int main (void)
   if (new_aubio_pitchpyinfft (0, BUF, HOP)) failed = 1;
   if (new_aubio_pitchpyinfft (SR, 0, HOP)) failed = 1;
   if (new_aubio_pitchpyinfft (SR, BUF, 0)) failed = 1;
+  // odd sizes have no Nyquist bin (fftw3f builds accept them)
+  if (new_aubio_pitchpyinfft (SR, 4095, HOP)) failed = 1;
   // too short to hold two periods of C8
   if (new_aubio_pitchpyinfft (44100, 16, 16)) failed = 1;
   p = new_aubio_pitchpyinfft (44100, 32, 16);

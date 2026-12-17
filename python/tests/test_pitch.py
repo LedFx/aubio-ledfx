@@ -219,6 +219,9 @@ class aubio_pitch_pyinfft(TestCase):
         """ too short for two periods of C8: refused, not overrun """
         with self.assertRaises(RuntimeError):
             pitch('pyinfft', 16, 16, 44100)
+        # odd sizes have no Nyquist bin (fftw3f builds accept them)
+        with self.assertRaises(RuntimeError):
+            pitch('pyinfft', 4095, 512, 44100)
         p = pitch('pyinfft', 32, 16, 44100)
         p(fvec(16))
 
