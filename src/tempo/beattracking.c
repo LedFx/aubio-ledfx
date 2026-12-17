@@ -188,6 +188,12 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
 
   /* find non-zero Rayleigh period */
   maxindex = fvec_max_elem (bt->acfout);
+  /* nothing periodic (digital silence): keep the last period instead of
+   * falling back to the 120 bpm prior, and predict no beats */
+  if (bt->acfout->data[maxindex] <= 0) {
+    fvec_zeros (output);
+    return;
+  }
   if (maxindex > 0 && maxindex < bt->acfout->length - 1) {
     bt->rp = fvec_quadratic_peak_pos (bt->acfout, maxindex);
   } else {
@@ -271,17 +277,25 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
     beat += bp;
   }
 
+  /* output holds the count and at most output->length - 1 beats: with a
+   * small step (a hop of a quarter of the samplerate or more) and a short
+   * period, more beats fall in one step than it has room for. Keep
+   * counting them, for lastbeat, but store only those that fit. */
   if (beat >= 0) {
     //AUBIO_DBG ("beat: %d, %f, %f\n", i, bp, beat);
-    output->data[i] = beat;
-    i++;
+    if (i < output->length) {
+      output->data[i] = beat;
+      i++;
+    }
   }
 
   while (beat + bp <= (smpl_t)step) {
     beat += bp;
     //AUBIO_DBG ("beat: %d, %f, %f\n", i, bp, beat);
-    output->data[i] = beat;
-    i++;
+    if (i < output->length) {
+      output->data[i] = beat;
+      i++;
+    }
   }
 
   bt->lastbeat = beat;
@@ -347,7 +361,10 @@ aubio_beattracking_checkstate (aubio_beattracking_t * bt)
   //now look for step change - i.e. a difference between gp and rp that
   // is greater than 2*constthresh - always true in first case, since gp = 0
   if (counter == 0) {
-    if (ABS (gp - rp) > 2 * bt->g_var) {
+    /* g_var is in detection frames, tuned at 86 frames/s: at lower frame
+     * rates 2 * g_var spans most of a beat, and a context period a 3:2 or
+     * 2:3 ratio away from rp was never flagged as a change */
+    if (ABS (gp - rp) > MIN (2 * bt->g_var, (smpl_t)0.2 * rp)) {
       flagstep = 1;             // have observed  step change.
       counter = 3;              // setup 3 frame counter
     } else {
@@ -465,9 +482,16 @@ smpl_t
 aubio_beattracking_get_confidence (const aubio_beattracking_t * bt)
 {
   if (bt->gp != 0) {
-    smpl_t acf_sum = fvec_sum(bt->acfout);
-    if (acf_sum != 0.) {
-      return fvec_quadratic_peak_mag (bt->acfout, bt->gp) / acf_sum;
+    /* the detection function is mean-removed, so acfout has negative
+     * lobes and its plain sum can be near zero: normalise by the positive
+     * part, which bounds the result to [0, 1] */
+    uint_t j;
+    smpl_t acf_sum = 0., peak;
+    for (j = 0; j < bt->acfout->length; j++)
+      if (bt->acfout->data[j] > 0) acf_sum += bt->acfout->data[j];
+    if (acf_sum > 0.) {
+      peak = fvec_quadratic_peak_mag (bt->acfout, bt->gp) / acf_sum;
+      return peak < 0 ? 0 : (peak > 1 ? 1 : peak);
     }
   }
   return 0.;

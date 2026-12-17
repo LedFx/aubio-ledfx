@@ -2,6 +2,8 @@
 #include "utils_tests.h"
 
 int test_wrong_params(void);
+int test_hop_larger_than_win_message(void);
+int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate);
 
 int main (int argc, char **argv)
 {
@@ -85,6 +87,7 @@ int test_wrong_params(void)
 
   // test hop > win fails
   EXPECT_LOGGED(if (new_aubio_tempo("default", hop_size, win_size, samplerate)) return 1);
+  if (test_hop_larger_than_win_message()) return 1;
 
   // test null hop_size fails
   EXPECT_LOGGED(if (new_aubio_tempo("default", win_size, 0, samplerate)) return 1);
@@ -100,6 +103,11 @@ int test_wrong_params(void)
   if (!t) return 1;
 
   del_aubio_tempo(t);
+
+  // a hop of a quarter of the samplerate or more leaves a step of 3
+  // detection frames: more beats fall in one step than o->out holds
+  if (test_small_step(4096, 4096, 8000)) return 1;
+  if (test_small_step(1024, 512, 1000)) return 1;
 
   t = new_aubio_tempo("default", win_size, hop_size, samplerate);
   if (!t) return 1;
@@ -123,4 +131,62 @@ int test_wrong_params(void)
   del_fvec(out);
 
   return run_on_default_source(main);
+}
+
+static char_t tempo_last_error[256];
+
+static void
+tempo_keep_error (sint_t level, const char_t *message, void *data)
+{
+  (void)level; (void)data;
+  strncpy (tempo_last_error, message, sizeof (tempo_last_error) - 1);
+  tempo_last_error[sizeof (tempo_last_error) - 1] = '\0';
+}
+
+// the error named the window size as the hop size and the other way round
+int test_hop_larger_than_win_message(void)
+{
+  aubio_tempo_t *t;
+  tempo_last_error[0] = '\0';
+  aubio_log_set_level_function (AUBIO_LOG_ERR, tempo_keep_error, NULL);
+  t = new_aubio_tempo("default", 256, 1024, 44100);
+  aubio_log_reset ();
+  if (t) {
+    del_aubio_tempo(t);
+    return 1;
+  }
+  if (!strstr (tempo_last_error,
+        "hop size (1024) is larger than window size (256)")) {
+    PRINT_ERR("unexpected error message: %s", tempo_last_error);
+    return 1;
+  }
+  return 0;
+}
+
+// clicks four times a second over a tone, 200 hops: the beat tracker wrote
+// more beats than its step-long output holds, and aubio_tempo_do read them
+// back (heap-buffer-overflow under AddressSanitizer)
+int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate)
+{
+  uint_t i, j, n = 0, beats = 0;
+  uint_t click = samplerate / 4;
+  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size,
+      samplerate);
+  fvec_t *in = new_fvec(hop_size);
+  fvec_t *out = new_fvec(1);
+  if (!t || !in || !out) return 1;
+  for (i = 0; i < 200; i++) {
+    for (j = 0; j < hop_size; j++, n++) {
+      in->data[j] = (smpl_t)(0.3 * sin(2. * M_PI * 220. * n / samplerate));
+      if (n % click == 0) in->data[j] += (smpl_t)0.9;
+    }
+    aubio_tempo_do(t, in, out);
+    if (out->data[0] != 0) beats++;
+  }
+  PRINT_MSG("tempo(%d, %d, %d): %d beats, %.2f bpm\n", win_size, hop_size,
+      samplerate, beats, aubio_tempo_get_bpm(t));
+  del_aubio_tempo(t);
+  del_fvec(in);
+  del_fvec(out);
+  return 0;
 }
