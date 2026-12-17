@@ -139,6 +139,10 @@ py.extension_module('_aubio',
   link_args: pyaubio_link_args,
   link_with: pyaubio_link_with,
   install: true,
+  # Meson tags an extension module 'runtime', like the shared libaubio; this
+  # tag lets the wheel install the Python package alone (pyproject.toml
+  # [tool.meson-python.args]).
+  install_tag: 'python-runtime',
   subdir: 'aubio',
 )
 

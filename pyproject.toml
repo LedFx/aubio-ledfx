@@ -155,6 +155,15 @@ repair-wheel-command = "delvewheel repair --add-path \"%CD%\\vcpkg_installed\\x6
 # Required since we use dynamic linking (x64-windows-release) due to rubberband not supporting static
 allow-windows-internal-shared-libs = true
 
+[tool.meson-python.args]
+# The wheel installs only the Python package: the extension module, which links
+# libaubio statically (python/meson.build), and its Python sources. Without
+# this it also carried what `meson install` installs for C users: the shared
+# libaubio (a second copy of the library and its static dependencies, 33.6 MB
+# beside a 33.7 MB extension on linux x86_64 in 0.4.13), its headers and
+# aubio.pc. python/tests/test_packaging.py checks the installed files.
+install = ["--tags=python-runtime"]
+
 [tool.ruff]
 # Inherited upstream code: hold it to pyflakes' real-error classes (syntax
 # errors, undefined names, bad comparisons) rather than restyling it.
