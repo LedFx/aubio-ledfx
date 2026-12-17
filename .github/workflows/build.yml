@@ -38,19 +38,29 @@ jobs:
   # wait forever, and skipped jobs count as passed. Also checks that the tag,
   # pyproject.toml, meson.build, VERSION and vcpkg.json agree on the version.
   #
-  # Pushes (main, tags), the weekly run and manual runs build everything. A pull
-  # request builds what its changed files can affect:
+  # Tags, the weekly run and manual runs build everything. A pull request, and
+  # a push to main, builds what its changed files can affect:
   # - prose, docs, other workflows, bot config: lint only;
   # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table, its
   #   vcpkg triplets or its platform-only sources: that platform's wheels;
-  # - Python bindings and tests: every wheel (the tests run inside each wheel
-  #   build, against that platform's backends);
-  # - the C library, its tests, meson.build: the C tests and every wheel
-  #   (meson.build is one file for every platform, so any change builds all);
-  # - this workflow, or anything not classified here: everything.
+  # - Python bindings and tests: every Linux and Windows wheel (the tests run
+  #   inside each wheel build, against that platform's backends);
+  # - the C library, its tests, meson.build: the C tests and every Linux and
+  #   Windows wheel (meson.build is one file for every platform);
+  # - vcpkg.json and vcpkg-ports (the dependencies): every wheel, macOS too;
+  # - this workflow, or anything not classified here: everything, macOS only
+  #   for this workflow.
+  # macOS wheels build on a pull request or main push only for those
+  # macOS-specific changes, the dependencies and this workflow. GitHub's macOS
+  # runners are scarce: in December 2026 nearly every red run was a macOS job
+  # cancelled before any runner took it, never a macOS test failure. Before a
+  # release PR is merged, a manual run on main (workflow_dispatch: every
+  # platform) must pass; the tag run builds every platform again and publishes
+  # nothing unless all of them pass.
   # Stacked pull requests: one with another open PR on top of it builds only
-  # Linux x86_64 (its tree is tested in full by the top of the stack); the top
-  # of a stack (based on another PR's branch) builds everything.
+  # Linux x86_64 (its tree is tested by the top of the stack); the top of a
+  # stack (based on another PR's branch) plans from everything the stack
+  # changes against main.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -133,6 +143,7 @@ jobs:
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
           WHEEL_MATRIX: ${{ steps.wheels.outputs.matrix }}
+          BEFORE: ${{ github.event.before }}
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           # PR-controlled on PR runs; it ends up in outputs and release names.
@@ -163,16 +174,34 @@ jobs:
           fi
 
           c_tests=true linux=true windows=true macos=true
-          if [ -n "$PR" ]; then
-            c_tests=false linux=false windows=false macos=false
-            build_all() { c_tests=true linux=true windows=true macos=true; }
-            build_wheels() { linux=true windows=true macos=true; }
+          base=""
+          if [ -n "$PR" ] && [ "$BASE_REF" != main ]; then
+            # The top of a stack (based on another PR's branch): its tree is
+            # the whole stack's, so plan from everything the stack changes
+            # against main, macOS sources in lower PRs included.
+            base=$(git merge-base origin/main HEAD)
+            files=$(git diff --name-only --no-renames "$base" HEAD)
+          elif [ -n "$PR" ]; then
+            base=$BASE_SHA
             # previous_filename: a rename out of a path still changes that path
             files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          elif [[ "$EVENT" == push && "$REF" == refs/heads/main && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] &&
+               git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            # A push to main: the commits it added. --no-renames lists a
+            # renamed file under both paths. An unknown before (a new branch,
+            # a force push from elsewhere) builds everything.
+            base=$BEFORE
+            files=$(git diff --name-only --no-renames "$BEFORE" HEAD)
+          fi
+          if [ -n "$base" ]; then
+            c_tests=false linux=false windows=false macos=false
+            # No macOS here: see the comment above this job.
+            build_all() { c_tests=true linux=true windows=true; }
+            build_wheels() { linux=true windows=true; }
             while IFS= read -r f; do
               case "$f" in
                 "") ;;
-                .github/workflows/build.yml) build_all ;;
+                .github/workflows/build.yml) build_all; macos=true ;;
                 # linted, nothing to build
                 .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
@@ -184,7 +213,7 @@ jobs:
                   # Only the [tool.cibuildwheel.<platform>] tables that changed,
                   # unless anything else that builds did.
                   gh api -H "Accept: application/vnd.github.raw" \
-                    "repos/$REPO/contents/pyproject.toml?ref=$BASE_SHA" < /dev/null > "$RUNNER_TEMP/base.toml" || : > "$RUNNER_TEMP/base.toml"
+                    "repos/$REPO/contents/pyproject.toml?ref=$base" < /dev/null > "$RUNNER_TEMP/base.toml" || : > "$RUNNER_TEMP/base.toml"
                   changed=$(python3 - "$RUNNER_TEMP/base.toml" <<'PY'
           import copy, sys, tomllib
           def split(path):
@@ -200,10 +229,11 @@ jobs:
               return {p: cibw.pop(p, None) for p in ("linux", "windows", "macos")}, d
           old, old_rest = split(sys.argv[1])
           new, new_rest = split("pyproject.toml")
-          if old is None or old_rest != new_rest:
-              print("all")
+          if old is None:
+              print("all macos")  # base unreadable: assume the macOS table changed too
           else:
-              print(" ".join(p for p in old if old[p] != new[p]))
+              changed = [p for p in old if old[p] != new[p]]
+              print(" ".join((["all"] if old_rest != new_rest else []) + changed))
           PY
                   )
                   for c in $changed; do
@@ -215,10 +245,13 @@ jobs:
                     esac
                   done
                   ;;
-                python/*|vcpkg.json|vcpkg-ports/*|vcpkg-triplets/*|MANIFEST.in) build_wheels ;;
+                vcpkg.json|vcpkg-ports/*) build_wheels; macos=true ;;
+                python/*|vcpkg-triplets/*|MANIFEST.in) build_wheels ;;
                 *) build_all ;; # the C library, its tests, meson.build, anything new
               esac
             done <<< "$files"
+          fi
+          if [ -n "$PR" ]; then
             # Mid-stack (another open PR here builds on this branch): Linux
             # x86_64 only. A plain assignment, so a failed query fails this
             # step (bash -e) and with it CI passed.
@@ -228,8 +261,6 @@ jobs:
             fi
             if [ "$above" != 0 ]; then
               windows=false macos=false
-            elif [ "$BASE_REF" != main ]; then
-              build_all # top of a stack: its tree is the whole stack's
             fi
           fi
 
