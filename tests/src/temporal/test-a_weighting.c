@@ -23,15 +23,25 @@ int main (void)
 {
   aubio_filter_t * f;
 
-  // any samplerate works: the shipped ones, LedFx's 30000, odd ones
+  // any samplerate gives a filter: the documented ones silently, the others
+  // (LedFx's 30000, odd ones) with a warning
   uint_t rates[] = { 4200, 8000, 16000, 22050, 30000, 44100, 96000, 192000 };
+  uint_t documented[] = { 0, 1, 1, 1, 0, 1, 1, 1 };
   uint_t nrates = sizeof(rates) / sizeof(rates[0]);
-  uint_t samplerate = 0, i;
+  uint_t samplerate = 0, i, logged;
 
   for (i = 0; i < nrates; i++) {
     samplerate = rates[i];
+    logged = aubio_tests_logged;
+    aubio_tests_capture_log ();
     f = new_aubio_filter_a_weighting (samplerate);
+    aubio_log_reset ();
     if (!f) return 1;
+    if (documented[i] != (aubio_tests_logged == logged)) {
+      PRINT_ERR ("A-weighting at %dHz: expected %s\n", samplerate,
+          documented[i] ? "no warning" : "a warning");
+      return 1;
+    }
     // the curve is normalised to 0 dB at 1 kHz; near Nyquist the bilinear
     // transform's frequency warping moves it (+0.16 dB for A at 8000 Hz,
     // as with the coefficients aubio used to ship)
@@ -43,7 +53,11 @@ int main (void)
     del_aubio_filter (f);
 
     f = new_aubio_filter (7);
+    logged = aubio_tests_logged;
+    aubio_tests_capture_log ();
     if (aubio_filter_set_a_weighting (f, samplerate) != 0) return 1;
+    aubio_log_reset ();
+    if (documented[i] != (aubio_tests_logged == logged)) return 1;
     del_aubio_filter (f);
   }
 

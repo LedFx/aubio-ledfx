@@ -35,6 +35,7 @@ struct _aubio_filterbank_t
   fmat_t *filters;
   smpl_t norm;
   smpl_t power;
+  fvec_t *powered;   /** the input spectrum raised to power, when power != 1 */
 };
 
 aubio_filterbank_t *
@@ -61,12 +62,23 @@ new_aubio_filterbank (uint_t n_filters, uint_t win_s)
   /* allocate filter tables, a matrix of length win_s and of height n_filters */
   fb->filters = new_fmat (n_filters, win_s / 2 + 1);
 
+  /* scratch space for the powered spectrum, so that the input stays as is */
+  fb->powered = new_fvec (win_s / 2 + 1);
+
+  if (!fb->filters || !fb->powered) {
+    goto fail;
+  }
+
   fb->norm = 1;
 
   fb->power = 1;
 
   return fb;
 fail:
+  if (fb) {
+    if (fb->filters) del_fmat (fb->filters);
+    if (fb->powered) del_fvec (fb->powered);
+  }
   AUBIO_FREE (fb);
   return NULL;
 }
@@ -75,6 +87,7 @@ void
 del_aubio_filterbank (aubio_filterbank_t * fb)
 {
   del_fmat (fb->filters);
+  del_fvec (fb->powered);
   AUBIO_FREE (fb);
 }
 
@@ -90,7 +103,17 @@ aubio_filterbank_do (aubio_filterbank_t * f, const cvec_t * in, fvec_t * out)
   tmp.length = in->length;
   tmp.data = in->norm;
 
-  if (f->power != 1.) fvec_pow(&tmp, f->power);
+  if (f->power != 1.) {
+    // raise a copy: the input spectrum is const, and the same cvec is often
+    // passed on to other filterbanks, onset or pitch objects
+    fvec_t powered;
+    powered.length = MIN (in->length, f->powered->length);
+    powered.data = f->powered->data;
+    tmp.length = powered.length;
+    fvec_copy (&tmp, &powered);
+    fvec_pow (&powered, f->power);
+    tmp = powered;
+  }
 
   fmat_vecmul(f->filters, &tmp, out);
 

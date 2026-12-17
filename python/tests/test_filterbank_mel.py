@@ -6,6 +6,33 @@ from _tools import assert_warns
 
 from aubio import fvec, cvec, filterbank, float_type
 
+
+def triangles(freqs, samplerate, win_s, norm=True):
+    """triangles computed per bin in double precision, as librosa.filters.mel
+    builds them, and the height of each"""
+    freqs = np.asarray(freqs, dtype=np.float64)
+    fft_freqs = np.arange(win_s // 2 + 1) * samplerate / win_s
+    lower, center, upper = freqs[:-2, None], freqs[1:-1, None], freqs[2:, None]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        rise = (fft_freqs - lower) / (center - lower)
+        fall = (upper - fft_freqs) / (upper - center)
+    weights = np.nan_to_num(np.maximum(0, np.minimum(rise, fall)))
+    heights = 2. / (upper - lower) if norm else np.ones_like(upper)
+    return weights * heights, heights[:, 0]
+
+
+def triangle_error(coeffs, freqs, samplerate, win_s, norm=True):
+    """largest difference with triangles(), relative to each band's height"""
+    expected, heights = triangles(freqs, samplerate, win_s, norm)
+    return np.max(np.abs(coeffs - expected).max(axis=1) / heights)
+
+
+def htk_edges(n_filters, fmin, fmax):
+    mels = np.linspace(1127. * np.log1p(fmin / 700.),
+            1127. * np.log1p(fmax / 700.), n_filters + 2)
+    return 700. * np.expm1(mels / 1127.)
+
+
 class aubio_filterbank_mel_test_case(TestCase):
 
     def test_slaney(self):
@@ -164,6 +191,43 @@ class aubio_filterbank_mel_test_case(TestCase):
     def test_mel_coeffs_htk(self):
         f = filterbank(40, 1024)
         f.set_mel_coeffs_htk(44100, 0, 44100 / 2)
+
+    def test_triangle_narrow_bands(self):
+        """a band with no bin on its rising edge kept a rising-edge value at
+        the first bin above its lower edge, past its centre or upper edge"""
+        freqs = fvec([100, 105, 110, 300, 600])  # bins are 43 Hz apart
+        f = filterbank(3, 1024)
+        f.set_norm(0)
+        f.set_triangle_bands(freqs, 44100)
+        coeffs = f.get_coeffs()
+        assert_equal(coeffs[0], 0)  # no bin between 100 and 110 Hz
+        assert_almost_equal(coeffs[1, 3], (300 - 3 * 44100 / 1024) / 190)
+        assert triangle_error(coeffs, freqs, 44100, 1024, norm=False) < 1e-5
+
+    def test_triangle_ledfx_low_bank(self):
+        """LedFx's matt_mel bank from 20 to 350 Hz at 30 kHz, 4096 bins"""
+        def hz_to_matt(hz):
+            return 3700. * np.log(1 + hz / 230.) / np.log(12)
+        for samples in (24, 48, 64, 100):
+            matt = np.linspace(hz_to_matt(20), hz_to_matt(350), samples + 2)
+            freqs = (230. * 12 ** (matt / 3700.) - 230.).astype(float_type)
+            f = filterbank(samples, 4096)
+            f.set_triangle_bands(freqs, 30000)
+            err = triangle_error(f.get_coeffs(), freqs, 30000, 4096)
+            assert err < 1e-5, (samples, err)
+
+    def test_mel_coeffs_htk_edges(self):
+        """the htk bank against edges and triangles computed in double
+        precision, as librosa.filters.mel(htk=True) has them"""
+        for n_filters, win_s, samplerate, fmin, fmax, tol in [
+                (128, 2048, 44100, 0, 22050, 1e-5),  # band 0 is narrow
+                (40, 512, 16000, 0, 8000, 3e-6),
+                (24, 4096, 30000, 20, 350, 3e-6)]:
+            f = filterbank(n_filters, win_s)
+            f.set_mel_coeffs_htk(samplerate, fmin, fmax)
+            err = triangle_error(f.get_coeffs(),
+                    htk_edges(n_filters, fmin, fmax), samplerate, win_s)
+            assert err < tol, (n_filters, samplerate, err)
 
     def test_triangle_freqs_shorter_than_filters(self):
         """3 frequencies fill only the first of 40 filters"""
