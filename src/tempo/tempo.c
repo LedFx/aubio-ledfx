@@ -57,6 +57,7 @@ struct _aubio_tempo_t {
   uint64_t last_tatum;           /** time of latest detected tatum, in samples */
   uint_t tatum_signature;        /** number of tatum between each beats */
   uint_t reads_phase;            /** the descriptor reads fftgrain->phas */
+  uint_t silent_hops;            /** hops in a row below the silence threshold */
 };
 
 /* Latency of the detection function, in samples, as
@@ -122,6 +123,26 @@ static void aubio_tempo_extend_beats (aubio_tempo_t *o)
   o->out->data[0] = (smpl_t)n;
 }
 
+/* The silence gate. A beat is predicted from the past, and comes out a few
+ * milliseconds before its hit on average: when the hit starts early in a
+ * hop, the beat falls in the hop before it, which on a click track, or any
+ * input with digital silence between its hits, is silent. Testing only the
+ * hop of the beat dropped every beat of such a track (0 of 23 clicks at 120
+ * bpm, whatever the threshold). A beat is now dropped once the input has
+ * been silent for longer than a beat period: a beat that comes early is
+ * less than a period after the previous hit, whereas of the beats predicted
+ * on into silence after the input stops (for up to a step and the latency)
+ * only the first one is. */
+static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
+{
+  smpl_t silent;
+  if (o->silent_hops == 0) return 0;
+  /* from the start of the first silent hop to the beat, in samples */
+  silent = ((smpl_t)(o->silent_hops - 1) + beat - FLOOR(beat))
+    * (smpl_t)o->hop_size;
+  return silent > aubio_beattracking_get_period (o->bt);
+}
+
 /* execute tempo detection function on iput buffer */
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
 {
@@ -157,6 +178,11 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   //tempo->data[1] = o->onset->data[0];
   thresholded = aubio_peakpicker_get_thresholded_input(o->pp);
   o->dfframe->data[winlen - step + o->blockpos] = thresholded->data[0];
+  if (aubio_silence_detection (input, o->silence) == 1) {
+    if (o->silent_hops < UINT_MAX) o->silent_hops++;
+  } else {
+    o->silent_hops = 0;
+  }
   /* end of second level loop */
   tempo->data[0] = 0; /* reset tactus */
   //i=0;
@@ -165,11 +191,13 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
     smpl_t beat = o->out->data[i] - o->latency;
     /* if current frame is a predicted tactus */
     if (beat >= 0 && (smpl_t)o->blockpos == FLOOR(beat)) {
-      tempo->data[0] = beat - FLOOR(beat); /* set tactus */
-      /* test for silence */
-      if (aubio_silence_detection(input, o->silence)==1) {
-        tempo->data[0] = 0; // unset beat if silent
-      }
+      /* a beat dropped by the silence gate is not reported, and is not the
+       * last beat either */
+      if (aubio_tempo_beat_is_silent (o, beat)) continue;
+      /* set tactus: where the beat is in this hop, in hops. A beat on the
+       * first sample of the hop would read 0, which means no beat: report
+       * it a millionth of a hop in instead */
+      tempo->data[0] = MAX (beat - FLOOR(beat), (smpl_t)1e-6);
       o->last_beat = o->total_frames
         + (uint64_t)ROUND(tempo->data[0] * (smpl_t)o->hop_size);
       o->last_tatum = o->last_beat;
@@ -325,6 +353,7 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     goto beach;
   }
   o->reads_phase = aubio_specdesc_reads_phase(o->od);
+  o->silent_hops = 0;
   o->last_tatum = 0;
   o->tatum_signature = 4;
   return o;

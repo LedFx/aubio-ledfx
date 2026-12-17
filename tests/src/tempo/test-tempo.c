@@ -7,6 +7,7 @@ int test_wrong_params(void);
 int test_hop_larger_than_win_message(void);
 int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate);
 int test_past_2_32_samples(void);
+int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate);
 
 int main (int argc, char **argv)
 {
@@ -113,6 +114,9 @@ int test_wrong_params(void)
   if (test_small_step(1024, 512, 1000)) return 1;
 
   if (test_past_2_32_samples()) return 1;
+  if (test_gapped_clicks(4096, 500, 30000)) return 1;
+  if (test_gapped_clicks(1024, 512, 44100)) return 1;
+  if (test_gapped_clicks(2048, 1024, 48000)) return 1;
 
   t = new_aubio_tempo("default", win_size, hop_size, samplerate);
   if (!t) return 1;
@@ -240,6 +244,71 @@ int test_past_2_32_samples(void)
   del_aubio_tempo(t);
   del_fvec(quiet);
   del_fvec(click);
+  del_fvec(out);
+  return err;
+}
+
+// 30 ms clicks at 120 bpm with digital silence between them, the first at
+// 0.5 s, then 4 s of silence. The silence gate tested only the hop of each
+// beat, and beats come a few milliseconds early: every beat fell in the
+// silent hop before its click and was dropped (0 of 23 at 30000/500), while
+// aubio_tempo_get_last moved on regardless.
+int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate)
+{
+  uint_t i, j, n = 0, clicks = 0, beats = 0, ghosts = 0, after = 0;
+  uint_t period = samplerate / 2, first = samplerate / 2;
+  uint_t len = 12 * samplerate, end = 16 * samplerate;
+  uint_t click_len = 3 * samplerate / 100;
+  uint_t last;
+  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size,
+      samplerate);
+  fvec_t *in = new_fvec(hop_size);
+  fvec_t *out = new_fvec(1);
+  int err = 0;
+  if (!t || !in || !out) return 1;
+  last = aubio_tempo_get_last(t);
+  for (i = 0; n + hop_size <= end; i++) {
+    for (j = 0; j < hop_size; j++, n++) {
+      in->data[j] = 0.;
+      if (n >= first && n < len) {
+        uint_t k = (n - first) % period;
+        if (k == 0) clicks++;
+        if (k < click_len) {
+          smpl_t s = (smpl_t)k / samplerate;
+          in->data[j] = (smpl_t)(0.5 * sin(2. * M_PI * 1000. * s)
+              * exp(-s / 0.005));
+        }
+      }
+    }
+    aubio_tempo_do(t, in, out);
+    if (out->data[0] != 0) {
+      beats++;
+      if (n > len) after++;
+    } else if (aubio_tempo_get_last(t) != last) {
+      ghosts++;
+    }
+    last = aubio_tempo_get_last(t);
+  }
+  PRINT_MSG("tempo(%d, %d, %d) on gapped clicks: %d beats for %d clicks, "
+      "%d once they stop, %d last beats moved without a beat, %.2f bpm\n",
+      win_size, hop_size, samplerate, beats, clicks, after, ghosts,
+      aubio_tempo_get_bpm(t));
+  // the first two seconds or so go to finding the tempo
+  if (beats + 5 < clicks) {
+    PRINT_ERR("only %d beats for %d clicks\n", beats, clicks);
+    err = 1;
+  }
+  if (ghosts) {
+    PRINT_ERR("aubio_tempo_get_last moved %d times without a beat\n", ghosts);
+    err = 1;
+  }
+  // the beat due one period after the last click can still be reported
+  if (after > 1) {
+    PRINT_ERR("%d beats once the clicks stopped\n", after);
+    err = 1;
+  }
+  del_aubio_tempo(t);
+  del_fvec(in);
   del_fvec(out);
   return err;
 }
