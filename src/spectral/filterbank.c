@@ -106,6 +106,9 @@ aubio_filterbank_get_coeffs (const aubio_filterbank_t * f)
 uint_t
 aubio_filterbank_set_coeffs (aubio_filterbank_t * f, const fmat_t * filter_coeffs)
 {
+  if (!f || !filter_coeffs) {
+    return AUBIO_FAIL;
+  }
   if (filter_coeffs->height != f->filters->height
       || filter_coeffs->length != f->filters->length) {
     AUBIO_ERR("filterbank: set_coeffs expected %d x %d coefficients,"

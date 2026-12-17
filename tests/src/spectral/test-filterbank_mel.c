@@ -28,10 +28,13 @@ int test_short_freqs (void)
   smpl_t samplerate = 44100.;
   uint_t err = 0;
   aubio_filterbank_t *fb = new_aubio_filterbank (n_filters, win_s);
-  fmat_t *coeffs = aubio_filterbank_get_coeffs (fb);
+  fmat_t *coeffs;
   fvec_t *freqs3 = new_fvec (3);
   fvec_t *freqs2 = new_fvec (2);
   fvec_t *freqs1 = new_fvec (1);
+
+  if (!fb || !freqs3 || !freqs2 || !freqs1) return 1;
+  coeffs = aubio_filterbank_get_coeffs (fb);
 
   freqs3->data[0] = 100.; freqs3->data[1] = 200.; freqs3->data[2] = 300.;
   freqs2->data[0] = 100.; freqs2->data[1] = 200.;
@@ -60,6 +63,7 @@ int test_short_freqs (void)
 
   // slaney defines 40 filters; a bank of 128 gets 40 and 88 zero rows
   fb = new_aubio_filterbank (128, win_s);
+  if (!fb) return 1;
   coeffs = aubio_filterbank_get_coeffs (fb);
   EXPECT_LOGGED(err = aubio_filterbank_set_mel_coeffs_slaney (fb,
         samplerate));
@@ -80,8 +84,11 @@ int test_wrong_mel_params (void)
 {
   uint_t i, j;
   aubio_filterbank_t *fb = new_aubio_filterbank (24, 4096);
-  fmat_t *coeffs = aubio_filterbank_get_coeffs (fb);
+  fmat_t *coeffs;
   smpl_t nan_ = (smpl_t)NAN, inf_ = (smpl_t)INFINITY;
+
+  if (!fb) return 1;
+  coeffs = aubio_filterbank_get_coeffs (fb);
 
   EXPECT_LOGGED(if (!aubio_filterbank_set_mel_coeffs (fb, 30000., 1000., 1000.)) return 1);
   EXPECT_LOGGED(if (!aubio_filterbank_set_mel_coeffs (fb, 30000., 2000., 1000.)) return 1);

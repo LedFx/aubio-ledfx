@@ -32,8 +32,8 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
     const fvec_t * freqs, smpl_t samplerate)
 {
 
-  fmat_t *filters = aubio_filterbank_get_coeffs (fb);
-  uint_t n_filters = filters->height, win_s = filters->length;
+  fmat_t *filters;
+  uint_t n_filters, win_s;
   fvec_t *lower_freqs, *upper_freqs, *center_freqs;
   fvec_t *triangle_heights, *fft_freqs;
 
@@ -42,6 +42,13 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   uint_t n_bands;               /* number of triangles freqs defines */
 
   smpl_t riseInc, downInc;
+
+  if (!fb || !freqs) {
+    return AUBIO_FAIL;
+  }
+  filters = aubio_filterbank_get_coeffs (fb);
+  n_filters = filters->height;
+  win_s = filters->length;
 
   /* freqs define the bands of triangular overlapping windows: n frequencies
      give n - 2 triangles. throw a warning if filterbank object fb is too

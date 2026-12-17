@@ -43,6 +43,11 @@ int main (void)
   // coefficients of the wrong shape are rejected
   fmat_t *too_tall = new_fmat (n_filters + 1, win_s / 2 + 1);
   fmat_t *too_short = new_fmat (n_filters, win_s / 2);
+  if (!too_tall || !too_short) {
+    if (too_tall) del_fmat (too_tall);
+    if (too_short) del_fmat (too_short);
+    return 1;
+  }
   EXPECT_LOGGED(if (!aubio_filterbank_set_coeffs (o, too_tall)) return 1);
   EXPECT_LOGGED(if (!aubio_filterbank_set_coeffs (o, too_short)) return 1);
   del_fmat (too_tall);
