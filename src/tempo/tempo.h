@@ -157,6 +157,34 @@ smpl_t aubio_tempo_get_period_s (aubio_tempo_t * bt);
 */
 smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
 
+/** get the beat phase
+
+  Where the beat is at the end of the last hop given to aubio_tempo_do(), in
+  beat periods: 0 on the beat, 0.5 half way to the next one. It is updated
+  every hop, from the phase of the beat period in the last 6 s of the onset
+  detection function, and corrects itself when the music drifts or the
+  period changes, so it can drive an animation directly. The beats of
+  aubio_tempo_do() are predicted once a second and extrapolated in between.
+
+  \param o tempo detection object as returned by new_aubio_tempo()
+
+  \return the beat phase, from 0 to 1 (excluded); 0 while no tempo has been
+  found, or in silence
+
+*/
+smpl_t aubio_tempo_get_phase (aubio_tempo_t * o);
+
+/** get the beat pulse
+
+  \param o tempo detection object as returned by new_aubio_tempo()
+
+  \return max (cos (2 pi phase), 0) for the phase of aubio_tempo_get_phase():
+  1 on the beat, falling to 0 a quarter of a beat either side of it; 0 while
+  no tempo has been found, or in silence
+
+*/
+smpl_t aubio_tempo_get_pulse (aubio_tempo_t * o);
+
 /** get current tempo confidence
 
   \param o beat tracking object

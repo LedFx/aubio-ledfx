@@ -400,6 +400,59 @@ class aubio_tempo_fast_response(TestCase):
         o.set_fast_response(1)
 
 
+class aubio_tempo_phase(TestCase):
+    """ the beat phase, every hop: one DFT bin at the beat period over the
+    last 6 s of the detection function """
+
+    rates = [(30000, 500, 4096), (44100, 512, 1024), (48000, 1024, 2048)]
+
+    def test_before_tempo(self):
+        o = tempo("default", 4096, 500, 30000)
+        o(np.zeros(500, dtype=float_type))
+        assert_equal(o.get_phase(), 0)
+        assert_equal(o.get_pulse(), 0)
+
+    def test_clicks(self):
+        """ near 0 at the end of the hop each click starts in, and the
+        pulse is max(cos(2 pi phase), 0) """
+        for samplerate, hop_size, win_s in self.rates:
+            signal, _ = gapped_clicks(120., samplerate, 12., first=0.)
+            o = tempo("default", win_s, hop_size, samplerate)
+            period = samplerate // 2
+            errors = []
+            for i in range(0, len(signal) - hop_size + 1, hop_size):
+                o(signal[i:i + hop_size])
+                phase, pulse = o.get_phase(), o.get_pulse()
+                assert 0 <= phase < 1, phase
+                # both 0: no phase, before the tempo is found
+                if phase or pulse:
+                    assert_almost_equal(pulse,
+                            max(np.cos(2 * np.pi * phase), 0), decimal=5)
+                starts = (i + period - 1) // period * period
+                if i > 6 * samplerate and starts < i + hop_size:
+                    errors.append(min(phase, 1 - phase))
+            errors = np.array(errors)
+            assert len(errors) >= 10, len(errors)
+            assert np.all(errors < .1), (samplerate, errors.max())
+
+    def test_follows_change(self):
+        """ beats taken where the phase wraps follow a change from 100 to
+        140 bpm """
+        samplerate, hop_size, win_s = self.rates[0]
+        signal = click_sections([(100., 20.), (140., 20.)], samplerate)
+        o = tempo("default", win_s, hop_size, samplerate)
+        prev, beats = None, []
+        for i in range(0, len(signal) - hop_size + 1, hop_size):
+            o(signal[i:i + hop_size])
+            phase = o.get_phase()
+            if prev is not None and o.get_bpm() > 0 and phase < prev - .5:
+                beats.append(i + hop_size)
+            prev = phase
+        beats = np.array(beats) / samplerate
+        last = np.diff(beats[beats > 30.])
+        assert abs(np.median(last) - 60. / 140.) < .01, np.median(last)
+
+
 class aubio_tempo_change(TestCase):
     """ at low detection frame rates the step change threshold, 2 * 3.9
     frames, spans most of a beat: at 48000/1024, after 174 bpm, 120 bpm was
