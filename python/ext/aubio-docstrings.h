@@ -122,7 +122,14 @@
     "Pitch detection.\n"\
     "\n"\
     "Supported methods: `yinfft`, `yin`, `yinfast`, `fcomb`, `mcomb`,\n"\
-    "`schmitt`, `specacf`, `default` (`yinfft`).\n"
+    "`schmitt`, `specacf`, `pyinfft`, `default` (`yinfft`).\n"\
+    "\n"\
+    "`pyinfft` runs probabilistic YIN (pYIN) on the yin function of\n"\
+    "`yinfft`, and smooths the track with a hidden Markov model. It returns\n"\
+    "the pitch of the most likely state, rounded to a tenth of a semitone\n"\
+    "between C1 and C8, or 0 when that state is unvoiced, and\n"\
+    ":meth:`get_confidence` returns the probability that it is voiced. It\n"\
+    "ignores the tolerance.\n"
 
 #define PYAUBIO_sampler_doc \
     "sampler(hop_size=512, samplerate=44100)\n"\
