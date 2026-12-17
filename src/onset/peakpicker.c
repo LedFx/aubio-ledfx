@@ -183,10 +183,18 @@ new_aubio_peakpicker (void)
 
   /* cutoff: low-pass filter with cutoff reduced frequency at 0.34
      generated with octave butter function: [b,a] = butter(2, 0.34);
+     gives a1 = -0.59488894, a2 = 0.23484048.
+
+     The filter below uses (a1, a2) = (0.23484048, 0) on purpose. Before
+     upstream c9e20ca, set_biquad wrote a2 into a[1] and left a[2] at 0, so
+     these are the coefficients the onset thresholds were tuned on; c9e20ca
+     fixed set_biquad, and 67b66184 kept the old values here. The true
+     Butterworth (-0.59488894, 0.23484048) loses many onsets with those
+     thresholds: on synthetic onsets, hfc finds 59 -> 41 of 180, specflux
+     149 -> 92, complex 133 -> 67, phase 40 -> 0. Keep these unless the
+     thresholds are retuned with it.
    */
   t->biquad = new_aubio_filter_biquad (0.15998789, 0.31997577, 0.15998789,
-      // FIXME: broken since c9e20ca, revert for now
-      //-0.59488894, 0.23484048);
       0.23484048, 0);
 
   return t;
