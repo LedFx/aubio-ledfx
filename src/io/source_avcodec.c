@@ -447,6 +447,14 @@ void aubio_source_avcodec_readframe(aubio_source_avcodec_t *s,
 
 #if FF_API_LAVF_AVCTX
   ret = avcodec_send_packet(avCodecCtx, avPacket);
+  if (ret == AVERROR_INVALIDDATA) {
+    // one corrupt packet must not end the read (aubio#388): skip it. The
+    // caller's read loop asks for the next packet, and av_read_frame still
+    // sets eof at the end of the file, so a file of only invalid packets
+    // reads nothing and ends.
+    AUBIO_WRN("source_avcodec: skipping an invalid packet in %s\n", s->path);
+    goto beach;
+  }
   if (ret < 0 && ret != AVERROR_EOF) {
     AUBIO_ERR("source_avcodec: error when sending packet for %s\n", s->path);
     goto beach;
