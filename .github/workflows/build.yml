@@ -80,7 +80,7 @@ jobs:
             VERSION
             vcpkg.json
           sparse-checkout-cone-mode: false
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: false
       - id: wheels
@@ -297,7 +297,7 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends \
             libsndfile1-dev libsamplerate0-dev libfftw3-dev \
             libavcodec-dev libavformat-dev libswresample-dev libavutil-dev
-      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: false
       - name: Build and test
@@ -321,7 +321,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: false
       - run: uv build --sdist --python 3.12
@@ -421,7 +421,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       # Everything else is in pyproject.toml [tool.cibuildwheel].
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: false
       - name: Build and test wheels
