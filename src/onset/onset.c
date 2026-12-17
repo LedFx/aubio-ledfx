@@ -58,6 +58,7 @@ struct _aubio_onset_t {
   aubio_spectral_whitening_t *spectral_whitening;
   uint_t reads_phase;           /**< the descriptor reads fftgrain->phas */
   uint_t low_latency;           /**< peak picker in low-latency mode */
+  uint_t silent_hops;           /**< hops in a row below the silence threshold */
   char_t method[32];            /**< onset method, for the defaults */
 };
 
@@ -113,10 +114,33 @@ static void aubio_onset_set_low_latency_picker_parameters (aubio_onset_t *o)
   aubio_onset_set_delay (o, AUBIO_ONSET_LOW_LATENCY_DELAY (o));
 }
 
+/* The silence gate. The peak picker confirms a peak some hops after the
+ * attack: two hops after the frame of the peak with the default picker, on
+ * that frame with the low-latency one, and the window of that frame holds
+ * buf_size samples before it. The gate tested only the hop of the
+ * confirmation, which after a hit followed by digital silence is silent:
+ * hfc found 1 to 4 of 64 clicks at 128 bpm over exact zeros, at 30000Hz with
+ * a window of 4096 and a hop of 500. An onset is now dropped only when every
+ * sample the detection saw, from the start of the window of the peak to the
+ * end of this hop, was silent, as the silence gate of aubio_tempo_t
+ * counts its silent hops. */
+static uint_t aubio_onset_peak_is_silent (const aubio_onset_t *o)
+{
+  uint64_t lag = o->low_latency ? 0 : 2;
+  return (uint64_t)o->silent_hops * o->hop_size
+    >= (uint64_t)o->buf_size + lag * o->hop_size;
+}
+
 /* execute onset detection function on iput buffer */
 void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
 {
   smpl_t isonset = 0;
+  uint_t silent = aubio_silence_detection (input, o->silence);
+  if (silent) {
+    if (o->silent_hops < UINT_MAX) o->silent_hops++;
+  } else {
+    o->silent_hops = 0;
+  }
   if (o->reads_phase) {
     aubio_pvoc_do (o->pv, input, o->fftgrain);
   } else {
@@ -136,7 +160,7 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
   aubio_peakpicker_do(o->pp, o->desc, onset);
   isonset = onset->data[0];
   if (isonset > 0.) {
-    if (aubio_silence_detection(input, o->silence)==1) {
+    if (aubio_onset_peak_is_silent (o)) {
       //AUBIO_DBG ("silent onset, not marking as onset\n");
       isonset  = 0;
     } else {
@@ -161,7 +185,7 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
     // we are at the beginning of the file
     if (o->total_frames <= o->delay) {
       // and we don't find silence
-      if (aubio_silence_detection(input, o->silence) == 0) {
+      if (!silent) {
         uint64_t new_onset = o->total_frames;
         if (o->total_frames == 0 || o->last_onset + o->minioi < new_onset) {
           isonset = (smpl_t)o->delay / (smpl_t)o->hop_size;
@@ -418,6 +442,10 @@ beach:
 void aubio_onset_reset (aubio_onset_t *o) {
   o->last_onset = 0;
   o->total_frames = 0;
+  /* the window starts full of zeros: count the input before the start as
+   * silent, so that noise below the threshold at the start, which the
+   * window fills with, is not reported */
+  o->silent_hops = UINT_MAX;
 }
 
 /* threshold and delay of the default picker for the method */

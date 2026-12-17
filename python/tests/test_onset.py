@@ -160,6 +160,64 @@ class aubio_onset_low_latency(TestCase):
         assert min(lates['hfc']) >= 2
 
 
+class aubio_onset_digital_silence(TestCase):
+    """ the silence gate tested only the hop where the peak picker confirms
+    the peak, some hops after the hit: hits followed by digital silence were
+    dropped (#120) """
+
+    samplerate, win_s, hop_s = 30000, 4096, 500
+
+    def clicks(self, n=64, bpm=128.):
+        sr = self.samplerate
+        period = 60. / bpm
+        x = np.zeros(int(sr * (n * period + 1)), dtype=float_type)
+        t = np.arange(int(.015 * sr)) / sr
+        click = .7 * np.sin(2 * np.pi * 1000 * t) * np.exp(-t / .01)
+        starts = [int(round((1 + k * period) * sr)) for k in range(n)]
+        for s in starts:
+            x[s:s + len(click)] = click
+        return x, starts
+
+    def found(self, x, starts, method='hfc', low_latency=None):
+        o = onset(method, self.win_s, self.hop_s, self.samplerate)
+        if low_latency is not None:
+            o.set_low_latency(low_latency)
+        last = []
+        hop = self.hop_s
+        for i in range(len(x) // hop):
+            if o(x[i * hop:(i + 1) * hop])[0]:
+                last.append(o.get_last())
+        tol = .05 * self.samplerate
+        return sum(any(abs(f - s) < tol for f in last) for s in starts), last
+
+    def test_clicks_over_zeros(self):
+        x, starts = self.clicks()
+        for low_latency in (0, 1):
+            hits, last = self.found(x, starts, low_latency=low_latency)
+            assert_equal(hits, len(starts))
+            assert_equal(len(last), len(starts))
+
+    def test_quiet_noise_floor_unchanged(self):
+        # with a noise floor above the silence threshold, no hop is silent
+        x, starts = self.clicks()
+        x = x + np.random.default_rng(0).normal(0, 1e-3, len(x)) \
+            .astype(float_type)
+        hits, _ = self.found(x, starts)
+        assert_equal(hits, len(starts))
+
+    def test_silence_still_gated(self):
+        # a peak in a silence longer than the window is still dropped
+        o = onset('hfc', self.win_s, self.hop_s, self.samplerate)
+        hop = self.hop_s
+        for i in range(20):
+            o(np.zeros(hop, dtype=float_type))
+        for i in range(40):
+            x = np.zeros(hop, dtype=float_type)
+            if i % 8 == 0:
+                x[:50] = 1e-5
+            assert_equal(o(x)[0], 0)
+
+
 if __name__ == '__main__':
     from unittest import main
     main()

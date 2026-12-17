@@ -151,17 +151,18 @@ smpl_t aubio_beattracking_get_prior_width (const aubio_beattracking_t * bt);
 
 /** set whether the tracker responds fast to tempo changes
 
-  With `fast` set, the default, the tracker runs every sixth of `winlen`
-  and weights the detection function by its age (half-Hann, from 0 for the
-  oldest frame to 1 for the newest) before its autocorrelation. Without it,
-  as in earlier releases, it runs every quarter of `winlen` on the unweighted
-  detection function, and follows a tempo change about 2 s later.
+  With `fast` set, the tracker runs every sixth of `winlen` and weights the
+  detection function by its age (half-Hann, from 0 for the oldest frame to 1
+  for the newest) before its autocorrelation, and follows a tempo change
+  about 2 s sooner. Without it, the default, it runs every quarter of
+  `winlen` on the unweighted detection function. `fast` was the default in
+  0.5.0 only: it places the beats on the off-beat more often (#121).
 
   The tracker expects aubio_beattracking_do() once per step: `winlen` / 6
   new detection function frames, or `winlen` / 4 without `fast`.
 
   \param bt beat tracking object
-  \param fast 1 to respond fast, 0 for the previous behaviour
+  \param fast 1 to respond fast, 0 for the default
 
   \return `0` if successful, non-zero otherwise
 
@@ -173,7 +174,7 @@ uint_t aubio_beattracking_set_fast_response (aubio_beattracking_t * bt,
 
   \param bt beat tracking object
 
-  \return 1 if it does (the default), 0 otherwise
+  \return 1 if it does, 0 otherwise (the default)
 
 */
 uint_t aubio_beattracking_get_fast_response (const aubio_beattracking_t * bt);
