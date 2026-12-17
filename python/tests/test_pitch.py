@@ -200,6 +200,44 @@ class aubio_pitch_wrong_params(TestCase):
         p = pitch('mcomb', 32, 16, 44100)
         p(sin(arange(16, dtype=float_type)).astype(float_type))
 
+class aubio_pitch_units(TestCase):
+
+    def sine_pitch(self, method, unit, buf_size, hop_size, samplerate, freq):
+        p = pitch(method, buf_size, hop_size, samplerate)
+        p.set_unit(unit)
+        t = arange(hop_size * 40, dtype=float_type) / samplerate
+        signal = (.5 * sin(2. * pi * freq * t)).astype(float_type)
+        found = [p(signal[i:i + hop_size])[0]
+                 for i in range(0, len(signal), hop_size)]
+        return median(found[10:])
+
+    def test_cent(self):
+        """ "cent" returned MIDI note numbers: it is 100 times the MIDI note,
+        cents above MIDI note 0 (8.1758 Hz) """
+        for freq in [110., 440., 1000.]:
+            cent = self.sine_pitch('yinfft', 'cent', 4096, 735, 44100, freq)
+            midi = self.sine_pitch('yinfft', 'midi', 4096, 735, 44100, freq)
+            assert abs(cent - 100 * freqtomidi(freq)) < 5., (freq, cent)
+            assert abs(cent - 100 * midi) < .01, (freq, cent, midi)
+        assert_equal(self.sine_pitch('yinfft', 'cent', 4096, 735, 44100, 0.), 0.)
+
+class aubio_pitch_yinfft_bass(TestCase):
+
+    def test_sines(self):
+        """ yinfft read low sines sharp: +82 cents at 42 Hz, +12 at 100 Hz at
+        LedFx's 4096/500/30000, +159 cents at 42 Hz at 4096/735/44100 """
+        for buf_size, hop_size, samplerate in [(4096, 500, 30000),
+                                               (4096, 735, 44100)]:
+            for freq in [42., 50., 60., 71., 84., 100., 150., 440.]:
+                p = pitch('yinfft', buf_size, hop_size, samplerate)
+                p.set_tolerance(.8)
+                t = arange(hop_size * 40, dtype=float_type) / samplerate
+                signal = (.5 * sin(2. * pi * freq * t)).astype(float_type)
+                found = [p(signal[i:i + hop_size])[0]
+                         for i in range(0, len(signal), hop_size)]
+                cents = 1200 * log2(median(found[10:]) / freq)
+                assert abs(cents) < 5., (samplerate, freq, cents)
+
 if __name__ == '__main__':
     from unittest import main
     main()

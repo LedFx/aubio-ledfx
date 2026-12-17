@@ -57,7 +57,7 @@ typedef enum
 {
   aubio_pitchm_freq,   /**< Frequency (Hz) */
   aubio_pitchm_midi,   /**< MIDI note (0.,127) */
-  aubio_pitchm_cent,   /**< Cent */
+  aubio_pitchm_cent,   /**< Cent: cents above MIDI note 0 (8.1758 Hz), 100 x MIDI */
   aubio_pitchm_bin,    /**< Frequency bin (0,bufsize) */
   aubio_pitchm_default = aubio_pitchm_freq, /**< the one used when "default" is asked */
 } aubio_pitch_mode;
@@ -102,6 +102,7 @@ static void aubio_pitch_do_specacf (aubio_pitch_t * p, const fvec_t * ibuf, fvec
 /* internal functions for frequency conversion */
 static smpl_t freqconvbin (smpl_t f, uint_t samplerate, uint_t bufsize);
 static smpl_t freqconvmidi (smpl_t f, uint_t samplerate, uint_t bufsize);
+static smpl_t freqconvcent (smpl_t f, uint_t samplerate, uint_t bufsize);
 static smpl_t freqconvpass (smpl_t f, uint_t samplerate, uint_t bufsize);
 
 /* adapter to stack ibuf new samples at the end of buf, and trim `buf` to `bufsize` */
@@ -328,8 +329,7 @@ aubio_pitch_set_unit (aubio_pitch_t * p, const char_t * pitch_unit)
       p->conv_cb = freqconvmidi;
       break;
     case aubio_pitchm_cent:
-      /* bug: not implemented */
-      p->conv_cb = freqconvmidi;
+      p->conv_cb = freqconvcent;
       break;
     case aubio_pitchm_bin:
       p->conv_cb = freqconvbin;
@@ -516,6 +516,14 @@ smpl_t
 freqconvmidi (smpl_t f, uint_t samplerate UNUSED, uint_t bufsize UNUSED)
 {
   return aubio_freqtomidi (f);
+}
+
+/* cents above MIDI note 0 (8.1758 Hz): 6900 for A4 (440 Hz), 0 when no
+ * pitch was found, as for "midi" */
+smpl_t
+freqconvcent (smpl_t f, uint_t samplerate UNUSED, uint_t bufsize UNUSED)
+{
+  return 100 * aubio_freqtomidi (f);
 }
 
 smpl_t

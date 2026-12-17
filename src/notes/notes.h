@@ -36,7 +36,8 @@ typedef struct _aubio_notes_t aubio_notes_t;
 
 /** create notes detection object
 
-  \param method notes detection type as specified in specdesc.h
+  \param method onset detection function used to find the notes, as in
+  new_aubio_onset() (see specdesc.h); `default` is `hfc`
   \param buf_size buffer size for phase vocoder
   \param hop_size hop size for phase vocoder
   \param samplerate sampling rate of the input signal

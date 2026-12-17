@@ -71,8 +71,15 @@ aubio_notes_t * new_aubio_notes (const char_t * method,
   }
 
 
-  const char_t * onset_method = "default";
+  // method selects the onset detection function (see specdesc.h), and
+  // "default" keeps the onset default (hfc)
+  const char_t * onset_method = method;
   const char_t * pitch_method = "default";
+
+  if (method == NULL) {
+    AUBIO_ERR("notes: can not use NULL for notes detection method\n");
+    goto fail;
+  }
 
   o->onset_buf_size = buf_size;
   o->pitch_buf_size = buf_size * 4;
@@ -88,7 +95,10 @@ aubio_notes_t * new_aubio_notes (const char_t * method,
   o->isready = 0;
 
   o->onset = new_aubio_onset (onset_method, o->onset_buf_size, o->hop_size, o->samplerate);
-  if (o->onset == NULL) goto fail;
+  if (o->onset == NULL) {
+    AUBIO_ERR("notes: unknown notes detection method \"%s\"\n", method);
+    goto fail;
+  }
   if (o->onset_threshold != 0.) aubio_onset_set_threshold (o->onset, o->onset_threshold);
   o->onset_output = new_fvec (1);
 
@@ -98,10 +108,6 @@ aubio_notes_t * new_aubio_notes (const char_t * method,
   aubio_pitch_set_unit (o->pitch, "midi");
   o->pitch_output = new_fvec (1);
 
-  if (strcmp(method, "default") != 0) {
-    AUBIO_ERR("notes: unknown notes detection method \"%s\"\n", method);
-    goto fail;
-  }
   o->note_buffer = new_fvec(o->median);
   o->note_buffer2 = new_fvec(o->median);
 
@@ -198,13 +204,15 @@ aubio_notes_get_latest_note (aubio_notes_t *o)
 /* MIDI note numbers and velocities are 0..127, but the detected pitch can
  * pass 127 (above 12.5kHz) and 127 + level goes below 1 once the silence
  * threshold is under -126dB (aubio#357). A note-on needs a velocity of at
- * least 1: velocity 0 means note-off. */
-static void
+ * least 1: velocity 0 means note-off. Returns the note sent, which its
+ * note-off must name. */
+static smpl_t
 aubio_notes_set_note_on (fvec_t * notes, smpl_t pitch, smpl_t level)
 {
   smpl_t velocity = (smpl_t)(127 + (int) FLOOR (level));
   notes->data[0] = MAX (0, MIN (127, pitch));
   notes->data[1] = MAX (1, MIN (127, velocity));
+  return notes->data[0];
 }
 
 void aubio_notes_do (aubio_notes_t *o, const fvec_t * input, fvec_t * notes)
@@ -231,6 +239,8 @@ void aubio_notes_do (aubio_notes_t *o, const fvec_t * input, fvec_t * notes)
       //notes->data[1] = 0.;
       //AUBIO_WRN("notes: sending note-off at onset, not enough level\n");
       notes->data[2] = o->curnote;
+      // that note is off now: do not send its note-off again
+      o->curnote = 0;
     } else {
       if (o->median) {
         o->isready = 1;
@@ -241,8 +251,7 @@ void aubio_notes_do (aubio_notes_t *o, const fvec_t * input, fvec_t * notes)
         notes->data[2] = o->curnote;
         /* get and send new one */
         //send_noteon(new_pitch,127+(int)floor(curlevel), o->samplerate);
-        aubio_notes_set_note_on (notes, new_pitch, curlevel);
-        o->curnote = new_pitch;
+        o->curnote = aubio_notes_set_note_on (notes, new_pitch, curlevel);
       }
       o->last_onset_level = curlevel;
     }
@@ -272,11 +281,12 @@ void aubio_notes_do (aubio_notes_t *o, const fvec_t * input, fvec_t * notes)
           notes->data[2] = o->curnote;
         }
         o->newnote = aubio_notes_get_latest_note(o);
-        o->curnote = o->newnote;
-        /* get and send new one */
-        if (o->curnote>45){
-          //send_noteon(curnote,127+(int)floor(curlevel));
-          aubio_notes_set_note_on (notes, o->curnote, curlevel);
+        /* get and send new one, unless no pitch was found (0). This used to
+         * skip every note at or below MIDI 45 (110 Hz) but keep it as the
+         * current note, so its note-off was sent without a note-on. */
+        o->curnote = 0;
+        if (o->newnote > 0) {
+          o->curnote = aubio_notes_set_note_on (notes, o->newnote, curlevel);
         }
       }
     } // if median

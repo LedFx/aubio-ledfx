@@ -1,6 +1,75 @@
 #include <aubio.h>
 #include "utils_tests.h"
 
+// A harmonic tone (6 harmonics, 5 ms attack, slow decay) for each MIDI note
+// from 30 to 60, 0.6 s each with 0.1 s of silence after it. Every note must
+// get one note-on with its own pitch, and every note-off must name the note
+// that is sounding: notes at or below MIDI 45 were dropped, but their
+// note-off was still sent.
+static int
+test_low_notes (void)
+{
+  const uint_t samplerate = 44100, buf_size = 1024, hop_size = 512;
+  const uint_t first = 30, last = 60;
+  const uint_t lead = samplerate / 5, note_len = 6 * samplerate / 10,
+        gap = samplerate / 10, step = note_len + gap;
+  const uint_t total = lead + (last - first + 1) * step;
+  uint_t n, i, k, t, found[61] = { 0 };
+  smpl_t sounding = 0;
+  int err = 0;
+  fvec_t *in = new_fvec (hop_size);
+  fvec_t *out = new_fvec (3);
+  aubio_notes_t *o = new_aubio_notes ("default", buf_size, hop_size, samplerate);
+  if (!in || !out || !o) return 1;
+  for (n = 0; n + hop_size <= total; n += hop_size) {
+    for (i = 0; i < hop_size; i++) {
+      smpl_t s = 0.;
+      t = n + i;
+      if (t >= lead && (t - lead) % step < note_len) {
+        uint_t note = first + (t - lead) / step;
+        double f = 440. * pow (2., ((double)note - 69.) / 12.);
+        double u = (double)((t - lead) % step) / samplerate;
+        double env = (u < .005 ? u / .005 : 1.) * exp (-2. * u);
+        for (k = 1; k <= 6; k++) {
+          s += (smpl_t)(.3 * env * sin (2. * M_PI * k * f * u) / k);
+        }
+      }
+      in->data[i] = s;
+    }
+    aubio_notes_do (o, in, out);
+    if (out->data[2] > 0) {
+      if (out->data[2] != sounding) {
+        PRINT_ERR ("note-off %.0f at %.2fs, but the note sounding is %.0f\n",
+            out->data[2], (double)n / samplerate, sounding);
+        err = 1;
+      }
+      sounding = 0;
+    }
+    if (out->data[0] > 0) {
+      // the note playing in this block
+      uint_t note = n >= lead ? first + (n - lead) / step : 0;
+      sounding = out->data[0];
+      if (note >= first && note <= last && out->data[0] == (smpl_t)note) {
+        found[note]++;
+      } else {
+        PRINT_ERR ("note-on %.0f at %.2fs, while playing %u\n",
+            out->data[0], (double)n / samplerate, note);
+        err = 1;
+      }
+    }
+  }
+  for (k = first; k <= last; k++) {
+    if (found[k] != 1) {
+      PRINT_ERR ("MIDI note %u: %u note-on(s), expected 1\n", k, found[k]);
+      err = 1;
+    }
+  }
+  del_aubio_notes (o);
+  del_fvec (out);
+  del_fvec (in);
+  return err;
+}
+
 int main (void)
 {
   uint_t buf_size = 2048;
@@ -16,10 +85,27 @@ int main (void)
   if (aubio_notes_set_minioi_ms(o, minioi_ms)) return 1;
   if (aubio_notes_set_release_drop(o, release_drop)) return 1;
   del_aubio_notes(o);
+  // the method is the onset detection function
+  {
+    const char_t *methods[] = { "hfc", "energy", "specflux", "complex",
+      "phase", "wphase", "specdiff", "kl", "mkl" };
+    uint_t m;
+    for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+      o = new_aubio_notes(methods[m], buf_size, hop_size, samplerate);
+      if (!o) {
+        PRINT_ERR ("new_aubio_notes(\"%s\") failed\n", methods[m]);
+        return 1;
+      }
+      del_aubio_notes(o);
+    }
+  }
   // test wrong arguments
   EXPECT_LOGGED(if (new_aubio_notes("unknown", buf_size, hop_size, samplerate)) return 1);
+  EXPECT_LOGGED(if (new_aubio_notes(NULL, buf_size, hop_size, samplerate)) return 1);
   EXPECT_LOGGED(if (new_aubio_notes("default",        0, hop_size, samplerate)) return 1);
   EXPECT_LOGGED(if (new_aubio_notes("default", buf_size,        0, samplerate)) return 1);
   EXPECT_LOGGED(if (new_aubio_notes("default", buf_size, hop_size,          0)) return 1);
+  if (test_low_notes()) return 1;
+  aubio_cleanup();
   return 0;
 }

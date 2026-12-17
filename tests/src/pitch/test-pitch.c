@@ -66,6 +66,88 @@ test_confidence (void)
   return 0;
 }
 
+// the last output of a pitch object in the given unit, after a sine has
+// filled its buffer several times
+static smpl_t
+pitch_of_sine (const char_t * method, const char_t * unit, uint_t win_s,
+    uint_t hop_s, uint_t samplerate, smpl_t freq)
+{
+  uint_t n, i, t = 0;
+  smpl_t found = -1.;
+  fvec_t *input = new_fvec (hop_s);
+  fvec_t *out = new_fvec (1);
+  aubio_pitch_t *o = new_aubio_pitch (method, win_s, hop_s, samplerate);
+  if (!input || !out || !o || aubio_pitch_set_unit (o, unit)) return -1.;
+  for (n = 0; n < 4 * win_s / hop_s + 4; n++) {
+    for (i = 0; i < hop_s; i++, t++) {
+      input->data[i] = (smpl_t)(.5 * sin (2. * M_PI * freq * t / samplerate));
+    }
+    aubio_pitch_do (o, input, out);
+  }
+  found = out->data[0];
+  del_aubio_pitch (o);
+  del_fvec (out);
+  del_fvec (input);
+  return found;
+}
+
+static int
+test_units (void)
+{
+  // "cent" returned MIDI note numbers; it is cents above MIDI note 0
+  // (8.1758 Hz), 100 times the MIDI note number
+  smpl_t cent = pitch_of_sine ("yinfft", "cent", 4096, 735, 44100, 440.);
+  smpl_t midi = pitch_of_sine ("yinfft", "midi", 4096, 735, 44100, 440.);
+  if (fabs (cent - 6900.) > 5. || fabs (cent - 100. * midi) > .01) {
+    PRINT_ERR ("440 Hz: %f cent, %f midi\n", cent, midi);
+    return 1;
+  }
+  // 0 when no pitch is found, as with the other units
+  cent = pitch_of_sine ("yinfft", "cent", 4096, 735, 44100, 0.);
+  if (cent != 0.) {
+    PRINT_ERR ("silence: %f cent\n", cent);
+    return 1;
+  }
+  return 0;
+}
+
+// yinfft's spectral weighting falls steeply below 200 Hz and its Hann window
+// shortens the autocorrelation, and both moved the minimum of the yin
+// function to a shorter lag: a 42 Hz sine read 82 cents sharp at
+// 4096/500/30000, and 159 cents sharp at 4096/735/44100
+static int
+test_yinfft_bass (void)
+{
+  const smpl_t freqs[] = { 42., 50., 60., 71., 84., 100., 150. };
+  const uint_t configs[][3] = { { 4096, 500, 30000 }, { 4096, 735, 44100 } };
+  uint_t c, i;
+  for (c = 0; c < 2; c++) {
+    for (i = 0; i < sizeof(freqs) / sizeof(freqs[0]); i++) {
+      smpl_t found = pitch_of_sine ("yinfft", "Hz", configs[c][0],
+          configs[c][1], configs[c][2], freqs[i]);
+      double cents = 1200. * log2 (found / freqs[i]);
+      if (!(fabs (cents) < 5.)) {
+        PRINT_ERR ("yinfft %u/%u/%u on %.0f Hz: found %f Hz (%+.1f cents)\n",
+            configs[c][0], configs[c][1], configs[c][2], freqs[i], found,
+            cents);
+        return 1;
+      }
+    }
+  }
+  // a tolerance above 1 lets silence through, at lag 0: nothing to refine
+  {
+    fvec_t *in = new_fvec (256);
+    fvec_t *out = new_fvec (1);
+    aubio_pitch_t *o = new_aubio_pitch ("yinfft", 1024, 256, 44100);
+    if (!in || !out || !o || aubio_pitch_set_tolerance (o, (smpl_t)1.5)) return 1;
+    for (i = 0; i < 8; i++) aubio_pitch_do (o, in, out);
+    del_aubio_pitch (o);
+    del_fvec (out);
+    del_fvec (in);
+  }
+  return 0;
+}
+
 int main (void)
 {
   // 1. allocate some memory
@@ -161,6 +243,8 @@ int main (void)
   if (o) del_aubio_pitch(o);
 
   if (test_confidence()) return 1;
+  if (test_units()) return 1;
+  if (test_yinfft_bass()) return 1;
 
   return 0;
 }
