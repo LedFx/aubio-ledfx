@@ -51,13 +51,14 @@ class aubio_specdesc(TestCase):
         spec = cvec(buf_size)
         # silence, then a frame of noise two frames later: the flux is in dB
         # above the 1e-10 floor, the same at any level
+        noise = random.random_sample((len(spec.norm),)).astype(float_type) + 1
         values = []
         for gain in (1., 1e-3):
             o = specdesc("superflux", buf_size)
             spec.norm[:] = 0
             assert_equal(o(spec), 0.)
             assert_equal(o(spec), 0.)
-            spec.norm = gain * random.random_sample((len(spec.norm),)).astype(float_type) + gain
+            spec.norm = (gain * noise).astype(float_type)
             values.append(o(spec)[0])
         assert values[0] > 10
         # 60 dB less, in each band above the floor
