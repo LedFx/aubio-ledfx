@@ -332,8 +332,8 @@ void aubio_source_wavread_readframe(aubio_source_wavread_t *s, uint_t *wavread_r
         short_ptr++;
       }
       signed_val = unsigned_val;
-      // FIXME why does 8 bit conversion maps [0;255] to [-128;127]
-      // instead of [0;127] to [0;127] and [128;255] to [-128;-1]
+      // 8-bit WAV samples are unsigned, with 128 as zero: [0;255] maps to
+      // [-128;127]. Wider samples are two's complement signed.
       if (bitspersample == 8) signed_val -= wrap_at;
       else if (unsigned_val >= wrap_at) signed_val = unsigned_val - wrap_with;
       s->output->data[i][j] = (smpl_t)signed_val * scaler;
