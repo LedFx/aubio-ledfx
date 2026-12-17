@@ -26,6 +26,21 @@ int main (void)
   del_cvec(in_cvec);
   del_fvec(out_cands);
 
+  // below 30 samples, the spectrum is shorter than the 16 bins the adaptive
+  // threshold reads around each bin: rejected instead of read past its end
+  if (new_aubio_pitchmcomb(16, 16)) return 1;
+  if (new_aubio_pitchmcomb(28, 7)) return 1;
+  mcomb = new_aubio_pitchmcomb(30, 15);
+  in_cvec = new_cvec(30);
+  out_cands = new_fvec(1);
+  if (!mcomb || !in_cvec || !out_cands) return 1;
+  cvec_norm_set_all(in_cvec, 1.);
+  in_cvec->norm[3] = 10.;
+  aubio_pitchmcomb_do (mcomb, in_cvec, out_cands);
+  del_aubio_pitchmcomb(mcomb);
+  del_cvec(in_cvec);
+  del_fvec(out_cands);
+
   aubio_cleanup();
 
   return 0;

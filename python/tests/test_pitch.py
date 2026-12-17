@@ -1,7 +1,7 @@
 #! /usr/bin/env python
 
 from numpy.testing import TestCase, assert_equal
-from numpy import sin, arange, mean, median, isnan, pi
+from numpy import sin, arange, mean, median, isnan, pi, log2
 from aubio import fvec, pitch, freqtomidi, float_type
 
 class aubio_pitch_Good_Values(TestCase):
@@ -135,6 +135,70 @@ class aubio_pitch_high_samplerate(TestCase):
         found = [p(signal[i:i + hop_size])[0]
                  for i in range(0, len(signal), hop_size)]
         assert abs(median(found[10:]) - freq) < 5.
+
+class aubio_pitch_confidence(TestCase):
+
+    def sine_confidence(self, method, buf_size, hop_size, samplerate, freq):
+        p = pitch(method, buf_size, hop_size, samplerate)
+        t = arange(hop_size * 40, dtype=float_type) / samplerate
+        signal = (.5 * sin(2. * pi * freq * t)).astype(float_type)
+        found, confidence = [], []
+        for i in range(0, len(signal), hop_size):
+            found.append(p(signal[i:i + hop_size])[0])
+            confidence.append(p.get_confidence())
+        return median(found[10:]), median(confidence[10:])
+
+    def test_yinfft_confidence_below_1300Hz(self):
+        """ yinfft's confidence was 0 for every note below 1300 Hz (aubio#167) """
+        for freq in [110., 440., 880.]:
+            found, confidence = self.sine_confidence('yinfft', 4096, 735, 44100, freq)
+            assert abs(found - freq) < 2., (freq, found)
+            assert .9 < confidence <= 1., (freq, confidence)
+
+    def test_yinfft_high_notes(self):
+        """ yinfft returned a sub-multiple of high notes (aubio#255, aubio#414) """
+        for buf_size, hop_size, samplerate, freqs in [
+                (4096, 735, 44100, [2500., 3000., 5000.]),
+                # LedFx's settings
+                (4096, 500, 30000, [800., 1600., 3200.])]:
+            for freq in freqs:
+                found, _ = self.sine_confidence('yinfft', buf_size, hop_size,
+                        samplerate, freq)
+                assert abs(12 * log2(found / freq)) < .5, (samplerate, freq, found)
+
+    def test_specacf_confidence(self):
+        """ specacf's confidence was its tolerance, 0.85 whatever the input """
+        found, confidence = self.sine_confidence('specacf', 2048, 512, 44100, 440.)
+        assert abs(found - 440.) < 2., found
+        assert .9 < confidence <= 1., confidence
+        _, confidence = self.sine_confidence('specacf', 2048, 512, 44100, 0.)
+        assert_equal(confidence, 0.)
+
+class aubio_pitch_wrong_params(TestCase):
+
+    def test_nan_tolerance(self):
+        for method in ['yinfft', 'yin', 'yinfast', 'mcomb']:
+            p = pitch(method, 2048, 512, 44100)
+            p.set_tolerance(.3)
+            for bad in [float('nan'), float('inf'), -float('inf')]:
+                with self.assertRaises(ValueError):
+                    p.set_tolerance(bad)
+            if method != 'mcomb':
+                assert abs(p.get_tolerance() - .3) < 1e-6
+
+    def test_yin_one_sample(self):
+        """ pitch('yin', 1, ...) built a yin object with no difference function """
+        with self.assertRaises(RuntimeError):
+            pitch('yin', 1, 1, 44100)
+        p = pitch('yin', 2, 1, 44100)
+        p(fvec(1))
+
+    def test_mcomb_small_buffer(self):
+        """ mcomb read past a spectrum shorter than its 16-bin threshold window """
+        with self.assertRaises(RuntimeError):
+            pitch('mcomb', 16, 16, 44100)
+        p = pitch('mcomb', 32, 16, 44100)
+        p(sin(arange(16, dtype=float_type)).astype(float_type))
 
 if __name__ == '__main__':
     from unittest import main

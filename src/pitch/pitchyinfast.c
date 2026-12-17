@@ -194,8 +194,12 @@ aubio_pitchyinfast_get_confidence (aubio_pitchyinfast_t * o) {
 uint_t
 aubio_pitchyinfast_set_tolerance (aubio_pitchyinfast_t * o, smpl_t tol)
 {
+  if (!isfinite(tol)) {
+    AUBIO_ERR ("pitchyinfast: tolerance must be a finite number\n");
+    return AUBIO_FAIL;
+  }
   o->tol = tol;
-  return 0;
+  return AUBIO_OK;
 }
 
 smpl_t

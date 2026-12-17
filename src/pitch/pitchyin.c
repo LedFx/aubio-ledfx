@@ -66,12 +66,22 @@ uint_t aubio_pitchyin_getpitch (const fvec_t * yinbuf);
 aubio_pitchyin_t *
 new_aubio_pitchyin (uint_t bufsize)
 {
-  aubio_pitchyin_t *o = AUBIO_NEW (aubio_pitchyin_t);
+  aubio_pitchyin_t *o;
 
+  // the difference function has bufsize / 2 lags, at least one
+  if ((sint_t)bufsize < 2) {
+    AUBIO_ERR ("pitchyin: got buffer_size %d, but can not be < 2\n", bufsize);
+    return NULL;
+  }
+  o = AUBIO_NEW (aubio_pitchyin_t);
   if (!o) {
     return NULL;
   }
   o->yin = new_fvec (bufsize / 2);
+  if (!o->yin) {
+    AUBIO_FREE (o);
+    return NULL;
+  }
   o->tol = (smpl_t)0.15;
   o->peak_pos = 0;
   return o;
@@ -182,8 +192,12 @@ aubio_pitchyin_get_confidence (aubio_pitchyin_t * o) {
 uint_t
 aubio_pitchyin_set_tolerance (aubio_pitchyin_t * o, smpl_t tol)
 {
+  if (!isfinite(tol)) {
+    AUBIO_ERR ("pitchyin: tolerance must be a finite number\n");
+    return AUBIO_FAIL;
+  }
   o->tol = tol;
-  return 0;
+  return AUBIO_OK;
 }
 
 smpl_t
