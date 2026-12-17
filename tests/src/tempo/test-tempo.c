@@ -392,22 +392,22 @@ int test_prior(void)
   return 0;
 }
 
-// the step can only change before the first hop, and the default follows a
-// change from 100 to 140 bpm sooner than the analysis of earlier releases
+// fast_response is off by default (#121), and can only change before the
+// first hop
 int test_fast_response(void)
 {
   aubio_tempo_t *t = new_aubio_tempo("default", 4096, 500, 30000);
   fvec_t *in = new_fvec(500);
   fvec_t *out = new_fvec(1);
   if (!t || !in || !out) return 1;
-  if (aubio_tempo_get_fast_response(t) != 1) return 1;
-  if (aubio_tempo_set_prior(t, 90., 1.)) return 1;
-  if (aubio_tempo_set_fast_response(t, 0)) return 1;
   if (aubio_tempo_get_fast_response(t) != 0) return 1;
+  if (aubio_tempo_set_prior(t, 90., 1.)) return 1;
+  if (aubio_tempo_set_fast_response(t, 1)) return 1;
+  if (aubio_tempo_get_fast_response(t) != 1) return 1;
   if (aubio_tempo_get_prior(t) != 90.) return 1;
   aubio_tempo_do(t, in, out);
-  if (!aubio_tempo_set_fast_response(t, 1)) return 1;
-  if (aubio_tempo_get_fast_response(t) != 0) return 1;
+  if (!aubio_tempo_set_fast_response(t, 0)) return 1;
+  if (aubio_tempo_get_fast_response(t) != 1) return 1;
   del_aubio_tempo(t);
   del_fvec(in);
   del_fvec(out);

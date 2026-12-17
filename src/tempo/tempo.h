@@ -240,17 +240,20 @@ smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
 
 /** set whether the tempo follows changes fast
 
-  By default (`fast` = 1) the tempo is estimated every second, from the
-  last 6 seconds of input weighted towards the most recent. A tempo change is
-  followed about 2 s sooner than with `fast` = 0, and the first beat comes
-  about half a second earlier. `fast` = 0 gives the analysis of earlier
-  releases: an estimate every 1.5 s, all 6 s weighted alike.
+  By default (`fast` = 0) the tempo is estimated every 1.5 s, from the last
+  6 seconds of input weighted alike. With `fast` = 1 it is estimated every
+  second, from the last 6 seconds weighted towards the most recent: a tempo
+  change is followed about 2 s sooner, and the first beat comes about half a
+  second earlier.
 
-  At 44100Hz with a buffer of 1024 and a hop of 512, or at 48000Hz with 2048
-  and 1024 (a buffer of two hops), `fast` = 1 lowers the steady-state beat
-  accuracy slightly; at the other settings measured it does not. It reads
-  80 to 100 bpm at double speed more often, and 160 to 180 bpm at half speed
-  less often: aubio_tempo_set_prior() corrects both.
+  `fast` = 1 was the default in 0.5.0 only. It places the reported beats on
+  the off-beat more often, while the tempo and aubio_tempo_get_phase() stay
+  right (#121): at 30000Hz with a buffer of 4096 and a hop of 500, the beat
+  F-measure of a 54-clip corpus fell from 0.774 to 0.731. At 44100Hz with a
+  buffer of 1024 and a hop of 512, or at 48000Hz with 2048 and 1024 (a
+  buffer of two hops), it also lowers the steady-state beat accuracy
+  slightly. It reads 80 to 100 bpm at double speed more often, and 160 to
+  180 bpm at half speed less often: aubio_tempo_set_prior() corrects both.
 
   With `fast` = 1, the beats aubio_tempo_do() reports are where the beat
   phase, aubio_tempo_get_phase(), wraps from 1 to 0, instead of extrapolated
@@ -260,8 +263,7 @@ smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
   earlier releases.
 
   \param o tempo detection object as returned by new_aubio_tempo()
-  \param fast 1 to follow changes fast, 0 for the analysis of earlier
-  releases
+  \param fast 1 to follow changes fast, 0 for the default analysis
 
   \return `0` if successful, non-zero otherwise: it can only be changed
   before the first call to aubio_tempo_do()
@@ -273,7 +275,7 @@ uint_t aubio_tempo_set_fast_response (aubio_tempo_t *o, uint_t fast);
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
-  \return 1 if it does (the default), 0 otherwise
+  \return 1 if it does, 0 otherwise (the default)
 
 */
 uint_t aubio_tempo_get_fast_response (aubio_tempo_t *o);
