@@ -101,9 +101,10 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
   const double dfwvnorm = exp ((log (2.0) / rayparam) * (winlen + 2));
   /* length over which beat period is found [128] */
   uint_t laglen = winlen / 4;
-  /* step increment, in detection function samples: a sixth of the window,
-   * 1 s, see aubio_beattracking_set_fast_response */
-  uint_t step = winlen / 6;
+  /* step increment, in detection function samples: a quarter of the
+   * window, 1.5 s, or a sixth with fast_response, see
+   * aubio_beattracking_set_fast_response */
+  uint_t step = winlen / 4;
 
   p->hop_size = hop_size;
   p->samplerate = samplerate;
@@ -126,7 +127,7 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
   p->phout = new_fvec (winlen);
   p->acfwin = new_fvec (winlen);
   p->dfweighted = new_fvec (winlen);
-  p->fast_response = 1;
+  p->fast_response = 0;
 
   p->timesig = 0;
 
