@@ -228,7 +228,11 @@ branch. Submitted requests should pass all continuous integration tests.
 - **Releases** are made by [release-please](https://github.com/googleapis/release-please):
   it keeps a release PR open with the next version and changelog, built from
   the `fix:`/`feat:` titles on `main`. Merging it tags the release, and CI
-  publishes the wheels to PyPI and the GitHub release.
+  publishes the wheels to PyPI and the GitHub release. Pull requests and pushes
+  to `main` build macOS wheels only for macOS-relevant changes (GitHub's macOS
+  runners are scarce), so before merging the release PR run CI on `main` by
+  hand (`gh workflow run CI --ref main`), which builds every platform, and
+  merge only once it passes.
 - **Dependencies** (GitHub Actions, prek hooks) are kept current by Renovate
   with the shared [LedFx policy](https://github.com/LedFx/renovate-config).
 
