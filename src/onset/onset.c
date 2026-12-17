@@ -28,6 +28,7 @@
 #include "onset/peakpicker.h"
 #include "mathutils.h"
 #include "onset/onset.h"
+#include "onset/onset_priv.h"
 
 void aubio_onset_default_parameters (aubio_onset_t *o, const char_t * method);
 
@@ -44,8 +45,11 @@ struct _aubio_onset_t {
   uint_t samplerate;            /**< sampling rate of the input signal */
   uint_t hop_size;              /**< number of samples between two runs */
 
-  uint_t total_frames;          /**< total number of frames processed since the beginning */
-  uint_t last_onset;            /**< last detected onset location, in frames */
+  /* 64 bit: a 32-bit count wraps after 2^32 samples (39.8 hours at
+   * 30000 Hz), and every onset after that looked like a double of the last
+   * one until the count caught up again */
+  uint64_t total_frames;        /**< total number of samples processed since the beginning */
+  uint64_t last_onset;          /**< last detected onset location, in samples */
 
   uint_t apply_compression;
   smpl_t lambda_compression;
@@ -82,7 +86,8 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
       isonset  = 0;
     } else {
       // we have an onset
-      uint_t new_onset = o->total_frames + (uint_t)ROUND(isonset * (smpl_t)o->hop_size);
+      uint64_t new_onset = o->total_frames
+        + (uint64_t)ROUND(isonset * (smpl_t)o->hop_size);
       // check if last onset time was more than minioi ago
       if (o->last_onset + o->minioi < new_onset) {
         // start of file: make sure (new_onset - delay) >= 0
@@ -102,7 +107,7 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
     if (o->total_frames <= o->delay) {
       // and we don't find silence
       if (aubio_silence_detection(input, o->silence) == 0) {
-        uint_t new_onset = o->total_frames;
+        uint64_t new_onset = o->total_frames;
         if (o->total_frames == 0 || o->last_onset + o->minioi < new_onset) {
           isonset = (smpl_t)o->delay / (smpl_t)o->hop_size;
           o->last_onset = o->total_frames + o->delay;
@@ -117,12 +122,24 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
 
 uint_t aubio_onset_get_last (const aubio_onset_t *o)
 {
-  return o->last_onset - o->delay;
+  /* modulo 2^32, as the return type is 32 bit */
+  return (uint_t)(o->last_onset - o->delay);
 }
 
 smpl_t aubio_onset_get_last_s (const aubio_onset_t *o)
 {
-  return (smpl_t)aubio_onset_get_last (o) / (smpl_t)o->samplerate;
+  /* before the first onset, keep the value aubio_onset_get_last gives */
+  if (o->last_onset < o->delay) {
+    return (smpl_t)aubio_onset_get_last (o) / (smpl_t)o->samplerate;
+  }
+  /* from the 64-bit count, so it stays right past 2^32 samples */
+  return (smpl_t)((double)(o->last_onset - o->delay)
+      / (double)o->samplerate);
+}
+
+void aubio_onset_skip (aubio_onset_t *o, uint64_t samples)
+{
+  o->total_frames += samples;
 }
 
 smpl_t aubio_onset_get_last_ms (const aubio_onset_t *o)
