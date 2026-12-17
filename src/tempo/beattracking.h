@@ -107,6 +107,77 @@ smpl_t aubio_beattracking_get_bpm(const aubio_beattracking_t * bt);
 */
 smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t * bt);
 
+/** set the tempo prior
+
+  The period is picked from a comb filterbank weighted by a Rayleigh
+  distribution of the period, centred on 120 bpm by default. Centring it on
+  the tempo range expected, such as 90 bpm for hip-hop or 170 bpm for drum
+  and bass, keeps the tracker from reading those tempos at half or double
+  speed.
+
+  \param bt beat tracking object
+  \param centre_bpm tempo the prior peaks at, in bpm. The period it gives
+  must lie inside the filterbank: from 2 frames to a quarter of `winlen`
+  less one
+  \param width 1 for the Rayleigh distribution, smaller for a narrower
+  prior, larger for a wider one
+
+  \return `0` if successful, non-zero otherwise (the prior is unchanged)
+
+  A new prior returns the tracker to its general model, which picks the
+  period at the next step.
+
+*/
+uint_t aubio_beattracking_set_prior (aubio_beattracking_t * bt,
+    smpl_t centre_bpm, smpl_t width);
+
+/** get the centre of the tempo prior
+
+  \param bt beat tracking object
+
+  \return the tempo the prior peaks at, in bpm, 120 by default
+
+*/
+smpl_t aubio_beattracking_get_prior (const aubio_beattracking_t * bt);
+
+/** get the width of the tempo prior
+
+  \param bt beat tracking object
+
+  \return the width of the prior, 1 by default
+
+*/
+smpl_t aubio_beattracking_get_prior_width (const aubio_beattracking_t * bt);
+
+/** set whether the tracker responds fast to tempo changes
+
+  With `fast` set, the default, the tracker runs every sixth of `winlen`
+  and weights the detection function by its age (half-Hann, from 0 for the
+  oldest frame to 1 for the newest) before its autocorrelation. Without it,
+  as in earlier releases, it runs every quarter of `winlen` on the unweighted
+  detection function, and follows a tempo change about 2 s later.
+
+  The tracker expects aubio_beattracking_do() once per step: `winlen` / 6
+  new detection function frames, or `winlen` / 4 without `fast`.
+
+  \param bt beat tracking object
+  \param fast 1 to respond fast, 0 for the previous behaviour
+
+  \return `0` if successful, non-zero otherwise
+
+*/
+uint_t aubio_beattracking_set_fast_response (aubio_beattracking_t * bt,
+    uint_t fast);
+
+/** get whether the tracker responds fast to tempo changes
+
+  \param bt beat tracking object
+
+  \return 1 if it does (the default), 0 otherwise
+
+*/
+uint_t aubio_beattracking_get_fast_response (const aubio_beattracking_t * bt);
+
 /** delete beat tracking object
 
   \param p beat tracking object

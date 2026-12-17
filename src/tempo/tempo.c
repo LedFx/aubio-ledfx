@@ -58,6 +58,7 @@ struct _aubio_tempo_t {
   uint_t tatum_signature;        /** number of tatum between each beats */
   uint_t reads_phase;            /** the descriptor reads fftgrain->phas */
   uint_t silent_hops;            /** hops in a row below the silence threshold */
+  uint_t fast_response;          /** see aubio_tempo_set_fast_response */
 };
 
 /* Latency of the detection function, in samples, as
@@ -280,6 +281,63 @@ smpl_t aubio_tempo_get_threshold(aubio_tempo_t * o) {
   return o->threshold;
 }
 
+/* (Re)allocate the beat tracker and its buffers, which depend on the step:
+ * 1 s with fast, 1.5 s without, see aubio_beattracking_set_fast_response.
+ * On failure, the tracker in place is kept. */
+static uint_t aubio_tempo_new_tracker (aubio_tempo_t *o, uint_t fast)
+{
+  /* length of observations, worth about 6 seconds: 512 frames at 44100Hz
+   * with a hop of 512, the setting the beat tracker was tuned at, and the
+   * same time at any other. It was the next power of two of 5.8 s, which
+   * is anything from 5.8 to 11.6 s: 8.5 s at 30000/500, and a tempo change
+   * was followed more slowly. A multiple of the number of steps in it, 6,
+   * or 4 without fast. */
+  uint_t div = fast ? 6 : 4;
+  uint_t winlen = div * (uint_t)floor(512. / div * 512. / 44100.
+      * o->samplerate / o->hop_size + .5);
+  fvec_t *dfframe, *out;
+  aubio_beattracking_t *bt;
+  if (winlen < div) winlen = div;
+  dfframe = new_fvec (winlen);
+  out = new_fvec (winlen / div);
+  bt = new_aubio_beattracking (winlen, o->hop_size, o->samplerate);
+  if (!dfframe || !out || !bt) {
+    if (dfframe) del_fvec (dfframe);
+    if (out) del_fvec (out);
+    if (bt) del_aubio_beattracking (bt);
+    return AUBIO_FAIL;
+  }
+  aubio_beattracking_set_fast_response (bt, fast);
+  if (o->bt) {
+    aubio_beattracking_set_prior (bt, aubio_beattracking_get_prior (o->bt),
+        aubio_beattracking_get_prior_width (o->bt));
+    del_aubio_beattracking (o->bt);
+  }
+  if (o->dfframe) del_fvec (o->dfframe);
+  if (o->out) del_fvec (o->out);
+  o->bt = bt;
+  o->dfframe = dfframe;
+  o->out = out;
+  o->winlen = winlen;
+  o->step = winlen / div;
+  o->fast_response = fast;
+  return AUBIO_OK;
+}
+
+uint_t aubio_tempo_set_fast_response (aubio_tempo_t *o, uint_t fast)
+{
+  fast = fast ? 1 : 0;
+  if (fast == o->fast_response) return AUBIO_OK;
+  /* the buffers depend on the step: only before the first hop */
+  if (o->total_frames != 0) return AUBIO_FAIL;
+  return aubio_tempo_new_tracker (o, fast);
+}
+
+uint_t aubio_tempo_get_fast_response (aubio_tempo_t *o)
+{
+  return o->fast_response;
+}
+
 /* Allocate memory for an tempo detection */
 aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     uint_t buf_size, uint_t hop_size, uint_t samplerate)
@@ -307,16 +365,6 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     goto beach;
   }
 
-  /* length of observations, worth about 6 seconds: 512 frames at 44100Hz
-   * with a hop of 512, the setting the beat tracker was tuned at, and the
-   * same time at any other. It was the next power of two of 5.8 s, which
-   * is anything from 5.8 to 11.6 s: 8.5 s at 30000/500, and as the beat
-   * tracker runs every quarter of it, a tempo change was followed every
-   * 2.1 s instead of 1.5 s. A multiple of 4, for step and laglen. */
-  o->winlen = 4 * (uint_t)floor(512. / 4. * 512. / 44100.
-      * samplerate / hop_size + .5);
-  if (o->winlen < 4) o->winlen = 4;
-  o->step = o->winlen/4;
   o->blockpos = 0;
   o->threshold = (smpl_t)0.3;
   o->silence = -90.;
@@ -324,9 +372,7 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
   o->last_beat = 0;
   o->delay = 0;
   o->hop_size = hop_size;
-  o->dfframe  = new_fvec(o->winlen);
   o->fftgrain = new_cvec(buf_size);
-  o->out      = new_fvec(o->step);
   o->pv       = new_aubio_pvoc(buf_size, hop_size);
   o->pp       = new_aubio_peakpicker();
   aubio_peakpicker_set_threshold (o->pp, o->threshold);
@@ -341,8 +387,11 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
   o->latency  = aubio_tempo_latency(specdesc_func, buf_size, hop_size)
     / (smpl_t)hop_size;
   o->of       = new_fvec(1);
-  o->bt       = new_aubio_beattracking(o->winlen, o->hop_size, o->samplerate);
   o->onset    = new_fvec(1);
+  if (aubio_tempo_new_tracker (o, 1) != AUBIO_OK) {
+    AUBIO_ERR("tempo: failed creating tempo object\n");
+    goto beach;
+  }
   /*if (usedoubled)    {
     o2 = new_aubio_specdesc(type_onset2,buffer_size);
     onset2 = new_fvec(1);
@@ -375,6 +424,22 @@ smpl_t aubio_tempo_get_period (aubio_tempo_t *o)
 smpl_t aubio_tempo_get_period_s (aubio_tempo_t *o)
 {
   return aubio_beattracking_get_period_s (o->bt);
+}
+
+uint_t aubio_tempo_set_prior (aubio_tempo_t *o, smpl_t centre_bpm,
+    smpl_t width)
+{
+  return aubio_beattracking_set_prior (o->bt, centre_bpm, width);
+}
+
+smpl_t aubio_tempo_get_prior (aubio_tempo_t *o)
+{
+  return aubio_beattracking_get_prior (o->bt);
+}
+
+smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o)
+{
+  return aubio_beattracking_get_prior_width (o->bt);
 }
 
 smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o) {

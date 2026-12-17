@@ -167,6 +167,82 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
 */
 smpl_t aubio_tempo_get_confidence(aubio_tempo_t * o);
 
+/** set the tempo prior
+
+  The tempo is picked with a preference for tempos near 120 bpm, which reads
+  tempos far from it, such as 87 or 174 bpm, at double or half speed some
+  of the time. Centre the preference on the tempo range expected instead:
+  for instance 90 for hip-hop, 128 for house, 170 for drum and bass.
+
+  \param o tempo detection object as returned by new_aubio_tempo()
+  \param centre_bpm tempo the preference peaks at, in bpm. It must lie
+  within the range of tempos the tracker can find, about 41 to 1800 bpm at
+  30000Hz with a hop of 500
+  \param width 1 for the default shape, smaller for a narrower preference,
+  larger for a wider one
+
+  \return `0` if successful, non-zero otherwise (the prior is unchanged)
+
+  A new prior applies from the next tempo estimate, about a second later,
+  even when a tempo had already been found. A wrong centre moves octave
+  errors to the other side: a centre of 170 bpm reads 90 bpm music at
+  double speed more often.
+
+*/
+uint_t aubio_tempo_set_prior (aubio_tempo_t *o, smpl_t centre_bpm,
+    smpl_t width);
+
+/** get the centre of the tempo prior
+
+  \param o tempo detection object as returned by new_aubio_tempo()
+
+  \return the tempo the prior peaks at, in bpm, 120 by default
+
+*/
+smpl_t aubio_tempo_get_prior (aubio_tempo_t *o);
+
+/** get the width of the tempo prior
+
+  \param o tempo detection object as returned by new_aubio_tempo()
+
+  \return the width of the prior, 1 by default
+
+*/
+smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
+
+/** set whether the tempo follows changes fast
+
+  By default (`fast` = 1) the tempo is estimated every second, from the
+  last 6 seconds of input weighted towards the most recent. A tempo change is
+  followed about 2 s sooner than with `fast` = 0, and the first beat comes
+  about half a second earlier. `fast` = 0 gives the analysis of earlier
+  releases: an estimate every 1.5 s, all 6 s weighted alike.
+
+  At 44100Hz with a buffer of 1024 and a hop of 512, or at 48000Hz with 2048
+  and 1024 (a buffer of two hops), `fast` = 1 lowers the steady-state beat
+  accuracy slightly; at the other settings measured it does not. It reads
+  80 to 100 bpm at double speed more often, and 160 to 180 bpm at half speed
+  less often: aubio_tempo_set_prior() corrects both.
+
+  \param o tempo detection object as returned by new_aubio_tempo()
+  \param fast 1 to follow changes fast, 0 for the analysis of earlier
+  releases
+
+  \return `0` if successful, non-zero otherwise: it can only be changed
+  before the first call to aubio_tempo_do()
+
+*/
+uint_t aubio_tempo_set_fast_response (aubio_tempo_t *o, uint_t fast);
+
+/** get whether the tempo follows changes fast
+
+  \param o tempo detection object as returned by new_aubio_tempo()
+
+  \return 1 if it does (the default), 0 otherwise
+
+*/
+uint_t aubio_tempo_get_fast_response (aubio_tempo_t *o);
+
 /** set number of tatum per beat
 
    \param o beat tracking object

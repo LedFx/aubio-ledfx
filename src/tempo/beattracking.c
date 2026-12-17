@@ -53,7 +53,37 @@ struct _aubio_beattracking_t
   smpl_t rp;
   smpl_t rp1;
   smpl_t rp2;
+  smpl_t prior_bpm;      /** centre of the tempo prior, in bpm */
+  smpl_t prior_width;    /** width of the tempo prior, 1 for the Rayleigh */
+  fvec_t *acfwin;        /** half-Hann recency weighting of the detection function */
+  fvec_t *dfweighted;    /** detection function frame, recency weighted */
+  uint_t fast_response;  /** step of a sixth of winlen, recency weighted acf */
 };
+
+/* Weight the periods with a Rayleigh distribution whose mode is the prior's
+ * centre, as a number of frames. Element i of the filterbank is lag i, but
+ * is weighted as lag i + 1, so the prior peaks one frame short of its
+ * centre: by default at 124.1 bpm at 30000Hz with a hop of 500, 122.8 bpm at
+ * 44100/512. Weighting lag i as i lowered the share of tempos found within
+ * 4% (0.626 to 0.612 on 160 synthetic tracks at 30000/500), so it is kept
+ * until the prior is tuned again. A width other than 1 raises the Rayleigh,
+ * scaled to peak at 1, to the power 1 / width^2: its mode stays at the
+ * centre, and it is narrower below 1 and wider above. */
+static void
+aubio_beattracking_set_rwv (aubio_beattracking_t * p)
+{
+  uint_t i;
+  const double rayparam = p->rayparam;
+  const double width = p->prior_width;
+  for (i = 0; i < p->rwv->length; i++) {
+    double w = ((i + 1.) / SQR (rayparam)) *
+        exp ((-SQR (i + 1.) / (2. * SQR (rayparam))));
+    if (width != 1.) {
+      w = pow (w * rayparam * exp (.5), 1. / SQR (width));
+    }
+    p->rwv->data[i] = (smpl_t)w;
+  }
+}
 
 aubio_beattracking_t *
 new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
@@ -71,9 +101,9 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
   const double dfwvnorm = exp ((log (2.0) / rayparam) * (winlen + 2));
   /* length over which beat period is found [128] */
   uint_t laglen = winlen / 4;
-  /* step increment - both in detection function samples -i.e. 11.6ms or
-   * 1 onset frame [128] */
-  uint_t step = winlen / 4;     /* 1.5 seconds */
+  /* step increment, in detection function samples: a sixth of the window,
+   * 1 s, see aubio_beattracking_set_fast_response */
+  uint_t step = winlen / 6;
 
   p->hop_size = hop_size;
   p->samplerate = samplerate;
@@ -94,8 +124,21 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
   p->acfout = new_fvec (laglen);
   p->phwv = new_fvec (2 * laglen);
   p->phout = new_fvec (winlen);
+  p->acfwin = new_fvec (winlen);
+  p->dfweighted = new_fvec (winlen);
+  p->fast_response = 1;
 
   p->timesig = 0;
+
+  /* half-Hann recency weighting, from 0 for the oldest frame to 1 for the
+   * newest, applied before the autocorrelation: the period then follows a
+   * tempo change without waiting for it to fill half the window. This is
+   * the window librosa's tempogram applies to each autocorrelation frame,
+   * made causal. */
+  for (i = 0; i < winlen; i++) {
+    double s = winlen > 1 ? sin (.5 * PI * i / (winlen - 1.)) : 1.;
+    p->acfwin->data[i] = (smpl_t)(s * s);
+  }
 
   /* exponential weighting, dfwv = 0.5 when i =  43. It weighs the teeth
    * of the phase comb by how many beat periods back they are, see
@@ -105,16 +148,9 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
         / dfwvnorm);
   }
 
-  /* Rayleigh weighting of the periods, peaking at rayparam. Element i of
-   * the filterbank is lag i, but is weighted as lag i + 1, so the prior
-   * peaks one frame short of rayparam: at 124.1 bpm at 30000Hz with a hop
-   * of 500, 122.8 bpm at 44100/512. Weighting lag i as i lowered the share
-   * of tempos found within 4% (0.626 to 0.612 on 160 synthetic tracks at
-   * 30000/500), so it is kept until the prior is tuned again. */
-  for (i = 0; i < (laglen); i++) {
-    p->rwv->data[i] = (smpl_t)(((i + 1.) / SQR (rayparam)) *
-        exp ((-SQR (i + 1.) / (2. * SQR (rayparam)))));
-  }
+  p->prior_bpm = 120.;
+  p->prior_width = 1.;
+  aubio_beattracking_set_rwv (p);
 
   return p;
 
@@ -131,6 +167,8 @@ del_aubio_beattracking (aubio_beattracking_t * p)
   del_fvec (p->acfout);
   del_fvec (p->phwv);
   del_fvec (p->phout);
+  del_fvec (p->acfwin);
+  del_fvec (p->dfweighted);
   AUBIO_FREE (p);
 }
 
@@ -158,8 +196,25 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
   fvec_copy (dfframe, bt->dfrev);
   fvec_rev (bt->dfrev);
 
-  /* compute autocorrelation function */
-  aubio_autocorr (dfframe, bt->acf);
+  /* compute autocorrelation function, of the recency weighted frame */
+  if (bt->fast_response) {
+    /* nothing new since the last step (digital silence): keep the period,
+     * and predict no beats. Weighted towards the newest frames, the
+     * autocorrelation would otherwise come from whatever little of the
+     * music is left at the faded oldest end of the window: 140 bpm read
+     * 127 bpm a few seconds into silence. */
+    for (i = winlen - step; i < winlen; i++) {
+      if (dfframe->data[i] != 0) break;
+    }
+    if (i == winlen) {
+      fvec_zeros (output);
+      return;
+    }
+    fvec_weighted_copy (dfframe, bt->acfwin, bt->dfweighted);
+    aubio_autocorr (bt->dfweighted, bt->acf);
+  } else {
+    aubio_autocorr (dfframe, bt->acf);
+  }
 
   /* if timesig is unknown, use metrically unbiased version of filterbank */
   if (!bt->timesig) {
@@ -504,4 +559,61 @@ aubio_beattracking_get_confidence (const aubio_beattracking_t * bt)
     }
   }
   return 0.;
+}
+
+uint_t
+aubio_beattracking_set_prior (aubio_beattracking_t * bt, smpl_t centre_bpm,
+    smpl_t width)
+{
+  smpl_t rayparam;
+  if (!(centre_bpm > 0) || !(width > 0)) return AUBIO_FAIL;
+  rayparam = (smpl_t)(60. * bt->samplerate / centre_bpm / bt->hop_size);
+  /* the prior has to peak inside the filterbank, which spans lags 1 to
+   * laglen - 2 */
+  if (rayparam < 2 || rayparam > (smpl_t)bt->rwv->length - 1) return AUBIO_FAIL;
+  if (centre_bpm == bt->prior_bpm && width == bt->prior_width) return AUBIO_OK;
+  bt->prior_bpm = centre_bpm;
+  bt->prior_width = width;
+  bt->rayparam = rayparam;
+  aubio_beattracking_set_rwv (bt);
+  /* back to the general model, so that the next step picks its period
+   * with the new prior instead of holding the one it had locked on */
+  bt->timesig = 0;
+  bt->gp = 0;
+  bt->counter = 0;
+  bt->flagstep = 0;
+  return AUBIO_OK;
+}
+
+smpl_t
+aubio_beattracking_get_prior (const aubio_beattracking_t * bt)
+{
+  return bt->prior_bpm;
+}
+
+smpl_t
+aubio_beattracking_get_prior_width (const aubio_beattracking_t * bt)
+{
+  return bt->prior_width;
+}
+
+/* The step was a quarter of the window, 1.5 s, and the autocorrelation
+ * unweighted: a tempo change took a median 6.7 s to follow at 30000Hz with a
+ * hop of 500, and the first beat came 1.13 s in. With a sixth, and the
+ * half-Hann weighting, 4.6 s and 0.67 s. The step has to stay longer than a
+ * beat period: an eighth of the window lowered the beat F-measure from 0.81
+ * to 0.77, a sixteenth broke tracking. */
+uint_t
+aubio_beattracking_set_fast_response (aubio_beattracking_t * bt, uint_t fast)
+{
+  uint_t winlen = bt->dfwv->length;
+  bt->fast_response = fast ? 1 : 0;
+  bt->step = winlen / (bt->fast_response ? 6 : 4);
+  return AUBIO_OK;
+}
+
+uint_t
+aubio_beattracking_get_fast_response (const aubio_beattracking_t * bt)
+{
+  return bt->fast_response;
 }
