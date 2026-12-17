@@ -57,6 +57,19 @@ class aubio_mfcc_wrong_params(TestCase):
         with self.assertRaises(ValueError):
             m(cvec(512))
 
+class aubio_mfcc_power(TestCase):
+
+    def test_power_keeps_input(self):
+        """set_power raised the caller's spectrum in place"""
+        m = mfcc(1024, 40, 13, 44100)
+        m.set_power(2)
+        c = cvec(1024)
+        c.norm[:] = 2.
+        first = m(c).copy()
+        assert all(c.norm == 2.)
+        assert all(m(c) == first)
+        assert all(c.norm == 2.)
+
 class aubio_mfcc_compute(TestCase):
 
     def test_members(self):

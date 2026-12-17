@@ -86,6 +86,19 @@ class aubio_filterbank_wrong_values(TestCase):
         with self.assertRaises(ValueError):
             f(cvec(256))
 
+    def test_power_keeps_input(self):
+        """set_power raises a copy: the cvec, often shared with other
+        objects, is left as it was, and a second call gives the same"""
+        f = filterbank(40, 1024)
+        f.set_mel_coeffs(44100, 0, 22050)
+        f.set_power(2)
+        c = cvec(1024)
+        c.norm[:] = 2.
+        first = np.copy(f(c))
+        assert_equal(c.norm, 2.)
+        assert_equal(f(c), first)
+        assert_equal(c.norm, 2.)
+
     def test_set_coeffs_wrong_shape(self):
         f = filterbank(40, 512)
         for shape in [(41, 257), (40, 256)]:

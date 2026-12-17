@@ -55,6 +55,38 @@ int main (void)
 
   //fvec_print (out_filters);
 
+  // set_power raises a copy of the spectrum: the input, shared with other
+  // objects in a pipeline, stays as it was, and calling twice gives the same
+  {
+    aubio_filterbank_t *p = new_aubio_filterbank (n_filters, win_s);
+    cvec_t *spec = new_cvec (win_s);
+    fvec_t *first = new_fvec (n_filters);
+    uint_t i;
+    if (!p || !spec || !first) return 1;
+    if (aubio_filterbank_set_mel_coeffs (p, 44100., 0., 0.)) return 1;
+    if (aubio_filterbank_set_power (p, 2.)) return 1;
+    cvec_norm_set_all (spec, 2.);
+    aubio_filterbank_do (p, spec, first);
+    aubio_filterbank_do (p, spec, out_filters);
+    for (i = 0; i < spec->length; i++) {
+      if (spec->norm[i] != 2.) {
+        PRINT_ERR ("set_power changed the input spectrum: norm[%d] = %f\n",
+            i, spec->norm[i]);
+        return 1;
+      }
+    }
+    for (i = 0; i < n_filters; i++) {
+      if (first->data[i] <= 0. || out_filters->data[i] != first->data[i]) {
+        PRINT_ERR ("set_power: band %d gave %f, then %f\n", i,
+            first->data[i], out_filters->data[i]);
+        return 1;
+      }
+    }
+    del_aubio_filterbank (p);
+    del_cvec (spec);
+    del_fvec (first);
+  }
+
   // clean up
   del_aubio_filterbank (o);
   del_cvec (in_spec);

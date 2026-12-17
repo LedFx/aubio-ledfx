@@ -48,6 +48,12 @@ extern "C"
   This function computes the coefficients of the filterbank based on the
   boundaries found in freqs, in Hz, and using triangular overlapping bands.
 
+  Filter `i` rises linearly from 0 at `freqs[i]` to its peak at
+  `freqs[i+1]`, falls back to 0 at `freqs[i+2]`, and is 0 at every other
+  bin, as in librosa.filters.mel. A band so narrow that no FFT bin falls
+  inside it stays empty. The peak is 1, or `2 / (freqs[i+2] - freqs[i])` when
+  the filterbank norm is set (see aubio_filterbank_set_norm()).
+
 */
 uint_t aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
     const fvec_t * freqs, smpl_t samplerate);
@@ -59,6 +65,13 @@ uint_t aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
 
   The filter coefficients are built to match exactly Malcolm Slaney's Auditory
   Toolbox implementation (see file mfcc.m). The number of filters should be 40.
+
+  The band edges use the toolbox's rounded constants (133.3333 Hz,
+  66.66666666 Hz and a log step of 1.0711703, starting from the last linear
+  edge at 933.33 Hz), so the log-spaced edges sit up to 0.024% below those of
+  librosa.filters.mel(htk=False, fmin=133.33, fmax=6855.49), which reaches
+  1000 Hz exactly, and coefficients differ from it by up to 0.55% of a
+  filter's peak. They are kept as they are to stay identical to the toolbox.
 
   References
   ----------

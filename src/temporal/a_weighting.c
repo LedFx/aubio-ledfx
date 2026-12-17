@@ -29,13 +29,23 @@
    rounded pole frequencies and 1 kHz gains of the long-standing adsgn and
    cdsgn designs, mapped to the samplerate with the bilinear transform. At
    8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000 and
-   192000 Hz this gives the coefficients aubio used to ship as tables; any
-   other samplerate works too. */
+   192000 Hz this gives the coefficients aubio used to ship as tables. Other
+   samplerates get a filter designed the same way, with a warning, as they
+   are not among the documented ones.
+
+   The bilinear transform is not pre-warped: the digital filter's gain at f
+   is the analog curve's gain at fs / pi * tan(pi * f / fs), so the response
+   falls below the IEC 61672 curve as f nears Nyquist, at every samplerate
+   (see a_weighting.h for figures). */
 static const lsmp_t aubio_weighting_pi = 3.14159265358979323846;
 static const lsmp_t aubio_weighting_f1 = 20.598997;
 static const lsmp_t aubio_weighting_f2 = 107.65265;
 static const lsmp_t aubio_weighting_f3 = 737.86223;
 static const lsmp_t aubio_weighting_f4 = 12194.217;
+
+/* the samplerates aubio shipped coefficient tables for */
+static const uint_t aubio_a_weighting_rates[] = { 8000, 11025, 16000, 22050,
+  24000, 32000, 44100, 48000, 88200, 96000, 192000 };
 
 uint_t
 aubio_filter_set_a_weighting (aubio_filter_t * f, uint_t samplerate)
@@ -55,6 +65,20 @@ aubio_filter_set_a_weighting (aubio_filter_t * f, uint_t samplerate)
   if (order != 7) {
     AUBIO_ERROR ("aubio_filter: order of A-weighting filter must be 7, not %d\n", order);
     return AUBIO_FAIL;
+  }
+
+  {
+    uint_t i, n_rates = sizeof (aubio_a_weighting_rates)
+      / sizeof (aubio_a_weighting_rates[0]);
+    for (i = 0; i < n_rates; i++) {
+      if (aubio_a_weighting_rates[i] == samplerate) break;
+    }
+    if (i == n_rates) {
+      AUBIO_WRN ("aubio_filter: A-weighting at %dHz, which is not one of the"
+          " supported samplerates (8000, 11025, 16000, 22050, 24000, 32000,"
+          " 44100, 48000, 88200, 96000 and 192000Hz); the response falls"
+          " below the IEC 61672 curve near Nyquist\n", samplerate);
+    }
   }
 
   aubio_filter_set_samplerate (f, samplerate);

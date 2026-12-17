@@ -103,5 +103,36 @@ int test_wrong_params()
   del_cvec(spec);
   del_fvec(coeffs);
 
+  // set_power leaves the input spectrum as it was
+  {
+    uint_t i;
+    fvec_t *first = new_fvec(n_coeffs), *again = new_fvec(n_coeffs);
+    o = new_aubio_mfcc(win_s, n_filters, n_coeffs, samplerate);
+    spec = new_cvec(win_s);
+    if (!o || !spec || !first || !again) return 1;
+    if (aubio_mfcc_set_power(o, 2.)) return 1;
+    cvec_norm_set_all(spec, 2.);
+    aubio_mfcc_do(o, spec, first);
+    aubio_mfcc_do(o, spec, again);
+    for (i = 0; i < spec->length; i++) {
+      if (spec->norm[i] != 2.) {
+        PRINT_ERR("mfcc set_power changed the input spectrum: norm[%d] = %f\n",
+            i, spec->norm[i]);
+        return 1;
+      }
+    }
+    for (i = 0; i < n_coeffs; i++) {
+      if (again->data[i] != first->data[i]) {
+        PRINT_ERR("mfcc set_power: coefficient %d gave %f, then %f\n", i,
+            first->data[i], again->data[i]);
+        return 1;
+      }
+    }
+    del_aubio_mfcc(o);
+    del_cvec(spec);
+    del_fvec(first);
+    del_fvec(again);
+  }
+
   return run_on_default_source(main);
 }

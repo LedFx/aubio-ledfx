@@ -41,6 +41,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   uint_t bin;                   /* bin counter */
   uint_t n_bands;               /* number of triangles freqs defines */
 
+  smpl_t lower, center, upper, freq;
   smpl_t riseInc, downInc;
 
   if (!fb || !freqs) {
@@ -107,8 +108,11 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   /* compute triangle heights so that each triangle has unit area */
   if (aubio_filterbank_get_norm(fb) != 0) {
     for (fn = 0; fn < n_bands; fn++) {
-      triangle_heights->data[fn] =
-          2 / (upper_freqs->data[fn] - lower_freqs->data[fn]);
+      /* an empty band (lower == upper) has no bin, and no height */
+      if (upper_freqs->data[fn] > lower_freqs->data[fn]) {
+        triangle_heights->data[fn] =
+            2 / (upper_freqs->data[fn] - lower_freqs->data[fn]);
+      }
     }
   } else {
     fvec_ones (triangle_heights);
@@ -123,51 +127,36 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   /* zeroing of all filters */
   fmat_zeros (filters);
 
-  /* building each filter table */
+  /* building each filter table: each bin takes the value of the edge of the
+     triangle it lies on, and stays zero outside of the band. Deciding per
+     bin, as librosa.filters.mel does (librosa, ISC License, Copyright (c)
+     2013--2023, librosa development team), keeps a narrow band right: the
+     former loop walked the bins from the lower edge, and gave the first bin
+     above it a rising-edge value even when that bin was past the centre or
+     past the upper edge, up to several times the height of the triangle.
+     The rising and falling values are computed as they were, so wider bands
+     keep their exact coefficients. */
   for (fn = 0; fn < n_bands; fn++) {
+    lower = lower_freqs->data[fn];
+    center = center_freqs->data[fn];
+    upper = upper_freqs->data[fn];
 
-    /* skip first elements */
-    for (bin = 0; bin < win_s - 1; bin++) {
-      if (fft_freqs->data[bin] <= lower_freqs->data[fn] &&
-          fft_freqs->data[bin + 1] > lower_freqs->data[fn]) {
-        bin++;
-        break;
+    /* slope step sizes; an edge of zero width has no bin on it */
+    riseInc = (center > lower) ?
+      triangle_heights->data[fn] / (center - lower) : 0.;
+    downInc = (upper > center) ?
+      triangle_heights->data[fn] / (upper - center) : 0.;
+
+    for (bin = 0; bin < win_s; bin++) {
+      freq = fft_freqs->data[bin];
+      if (freq <= lower || freq >= upper) {
+        continue;
+      } else if (freq < center) {
+        filters->data[fn][bin] = (freq - lower) * riseInc;
+      } else {
+        filters->data[fn][bin] = (upper - freq) * downInc;
       }
     }
-
-    /* compute positive slope step size */
-    riseInc = triangle_heights->data[fn]
-      / (center_freqs->data[fn] - lower_freqs->data[fn]);
-
-    /* compute coefficients in positive slope */
-    for (; bin < win_s - 1; bin++) {
-      filters->data[fn][bin] =
-          (fft_freqs->data[bin] - lower_freqs->data[fn]) * riseInc;
-
-      if (fft_freqs->data[bin + 1] >= center_freqs->data[fn]) {
-        bin++;
-        break;
-      }
-    }
-
-    /* compute negative slope step size */
-    downInc = triangle_heights->data[fn]
-      / (upper_freqs->data[fn] - center_freqs->data[fn]);
-
-    /* compute coefficents in negative slope */
-    for (; bin < win_s - 1; bin++) {
-      filters->data[fn][bin] +=
-          (upper_freqs->data[fn] - fft_freqs->data[bin]) * downInc;
-
-      if (filters->data[fn][bin] < 0.) {
-        filters->data[fn][bin] = 0.;
-      }
-
-      if (fft_freqs->data[bin + 1] >= upper_freqs->data[fn])
-        break;
-    }
-    /* nothing else to do */
-
   }
 
   /* destroy temporarly allocated vectors */
@@ -297,29 +286,47 @@ aubio_filterbank_set_mel_coeffs (aubio_filterbank_t * fb, smpl_t samplerate,
   return retval;
 }
 
+/* the HTK mel scale, mel = 1127 ln(1 + f / 700), in double precision with
+   log1p and expm1: aubio_hztomel_htk() and aubio_meltohz_htk() compute it in
+   smpl_t, which put the band edges about 1e-5 (relative) away from the exact
+   scale (librosa.filters.mel with htk=True) */
+static double
+aubio_filterbank_hztomel_htk (double freq)
+{
+  return 1127. * log1p (freq / 700.);
+}
+
+static double
+aubio_filterbank_meltohz_htk (double mel)
+{
+  return 700. * expm1 (mel / 1127.);
+}
+
 uint_t
 aubio_filterbank_set_mel_coeffs_htk (aubio_filterbank_t * fb, smpl_t samplerate,
     smpl_t freq_min, smpl_t freq_max)
 {
   uint_t m, retval;
-  smpl_t start = freq_min, end = freq_max, step;
+  smpl_t fmin = freq_min, fmax = freq_max;
+  double start, end, step;
   fvec_t *freqs;
   fmat_t *coeffs = aubio_filterbank_get_coeffs(fb);
   uint_t n_bands = coeffs->height;
 
-  if (aubio_filterbank_check_freqs(fb, samplerate, &start, &end)) {
+  if (aubio_filterbank_check_freqs(fb, samplerate, &fmin, &fmax)) {
     return AUBIO_FAIL;
   }
 
-  start = aubio_hztomel_htk(start);
-  end = aubio_hztomel_htk(end);
+  start = aubio_filterbank_hztomel_htk(fmin);
+  end = aubio_filterbank_hztomel_htk(fmax);
 
   freqs = new_fvec (n_bands + 2);
-  step = (end - start) / (smpl_t)(n_bands + 1);
+  step = (end - start) / (double)(n_bands + 1);
 
   for (m = 0; m < n_bands + 2; m++)
   {
-    freqs->data[m] = MIN(aubio_meltohz_htk(start + step * (smpl_t)m), samplerate / 2);
+    freqs->data[m] = (smpl_t)MIN(aubio_filterbank_meltohz_htk(start
+          + step * (double)m), (double)samplerate / 2.);
   }
 
   retval = aubio_filterbank_set_triangle_bands (fb, freqs, samplerate);

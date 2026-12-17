@@ -4,6 +4,8 @@
 
 int test_short_freqs (void);
 int test_wrong_mel_params (void);
+int test_narrow_triangles (void);
+int test_htk_edges (void);
 
 // count the rows of coeffs, from row first on, that are not all zeros
 static uint_t count_nonzero_rows (fmat_t *coeffs, uint_t first)
@@ -18,6 +20,30 @@ static uint_t count_nonzero_rows (fmat_t *coeffs, uint_t first)
     }
   }
   return count;
+}
+
+// largest difference between the coefficients and triangles computed per bin
+// in double precision from freqs, as librosa.filters.mel does, relative to
+// each triangle's height
+static double triangle_error (fmat_t *coeffs, const double *freqs,
+    double samplerate, uint_t norm)
+{
+  uint_t fn, bin, win_s = (coeffs->length - 1) * 2;
+  double worst = 0.;
+  for (fn = 0; fn < coeffs->height; fn++) {
+    double lower = freqs[fn], center = freqs[fn + 1], upper = freqs[fn + 2];
+    double height = norm ? 2. / (upper - lower) : 1.;
+    for (bin = 0; bin < coeffs->length; bin++) {
+      double freq = bin * samplerate / win_s, expected = 0., err;
+      if (freq > lower && freq < upper) {
+        expected = height * ((freq < center) ? (freq - lower) / (center - lower)
+            : (upper - freq) / (upper - center));
+      }
+      err = fabs (coeffs->data[fn][bin] - expected) / height;
+      if (err > worst) worst = err;
+    }
+  }
+  return worst;
 }
 
 // set_triangle_bands with fewer than n_filters + 2 frequencies fills only the
@@ -123,6 +149,106 @@ int test_wrong_mel_params (void)
   return 0;
 }
 
+// a band with no bin on its rising edge got a rising-edge value at the first
+// bin above its lower edge, even past its centre or its upper edge: wrong
+// heights, and energy outside the band
+int test_narrow_triangles (void)
+{
+  uint_t i, n;
+  double err;
+  // 3 bands with bins 43 Hz apart: the first has no bin at all
+  double narrow[5] = { 100., 105., 110., 300., 600. };
+  // LedFx's low melbank, matt_mel spacing from 20 to 350 Hz at 30 kHz
+  uint_t samples[3] = { 24, 64, 100 };
+  aubio_filterbank_t *fb = new_aubio_filterbank (3, 1024);
+  fvec_t *freqs = new_fvec (5);
+  fmat_t *coeffs;
+  if (!fb || !freqs) return 1;
+  coeffs = aubio_filterbank_get_coeffs (fb);
+  for (i = 0; i < 5; i++) freqs->data[i] = (smpl_t)narrow[i];
+  aubio_filterbank_set_norm (fb, 0);
+  if (aubio_filterbank_set_triangle_bands (fb, freqs, 44100.)) return 1;
+  // bin 3, at 129.2 Hz, is outside of band 0, and on the falling edge of band 1
+  if (coeffs->data[0][3] != 0.) {
+    PRINT_ERR ("band 0 has %f at 129.2 Hz, outside of 100-110 Hz\n",
+        coeffs->data[0][3]);
+    return 1;
+  }
+  if (fabs (coeffs->data[1][3] - (300. - 44100. * 3 / 1024) / 190.) > 1e-6) {
+    PRINT_ERR ("band 1 has %f at 129.2 Hz, not 0.899\n", coeffs->data[1][3]);
+    return 1;
+  }
+  err = triangle_error (coeffs, narrow, 44100., 0);
+  if (err > 1e-5) {
+    PRINT_ERR ("narrow triangles are off by %g of their height\n", err);
+    return 1;
+  }
+  del_aubio_filterbank (fb);
+  del_fvec (freqs);
+
+  for (n = 0; n < 3; n++) {
+    double matt[102];
+    double lo = 3700. * log (1. + 20. / 230.) / log (12.);
+    double hi = 3700. * log (1. + 350. / 230.) / log (12.);
+    fb = new_aubio_filterbank (samples[n], 4096);
+    freqs = new_fvec (samples[n] + 2);
+    if (!fb || !freqs) return 1;
+    for (i = 0; i < samples[n] + 2; i++) {
+      double m = lo + (hi - lo) * i / (samples[n] + 1);
+      freqs->data[i] = (smpl_t)(230. * pow (12., m / 3700.) - 230.);
+      matt[i] = freqs->data[i];
+    }
+    if (aubio_filterbank_set_triangle_bands (fb, freqs, 30000.)) return 1;
+    err = triangle_error (aubio_filterbank_get_coeffs (fb), matt, 30000., 1);
+    if (err > 1e-5) {
+      PRINT_ERR ("%d bands from 20 to 350 Hz are off by %g of their height\n",
+          samples[n], err);
+      return 1;
+    }
+    del_aubio_filterbank (fb);
+    del_fvec (freqs);
+  }
+  return 0;
+}
+
+// set_mel_coeffs_htk against band edges computed in double precision: 128
+// bands at 44.1 kHz have a first band with no bin on its rising edge, and
+// the edges of the others were about 1e-5 (relative) off the htk mel scale
+int test_htk_edges (void)
+{
+  struct { uint_t n_filters, win_s; double samplerate, fmin, fmax, tol; }
+  cases[3] = {
+    { 128, 2048, 44100., 0., 22050., 1e-5 },
+    { 40, 512, 16000., 0., 8000., 3e-6 },
+    { 24, 4096, 30000., 20., 350., 3e-6 },
+  };
+  uint_t c, i;
+  for (c = 0; c < 3; c++) {
+    double edges[130], err;
+    double lo = 1127. * log (1. + cases[c].fmin / 700.);
+    double hi = 1127. * log (1. + cases[c].fmax / 700.);
+    aubio_filterbank_t *fb = new_aubio_filterbank (cases[c].n_filters,
+        cases[c].win_s);
+    if (!fb) return 1;
+    for (i = 0; i < cases[c].n_filters + 2; i++) {
+      double m = lo + (hi - lo) * i / (cases[c].n_filters + 1);
+      edges[i] = 700. * (exp (m / 1127.) - 1.);
+    }
+    if (aubio_filterbank_set_mel_coeffs_htk (fb, (smpl_t)cases[c].samplerate,
+          (smpl_t)cases[c].fmin, (smpl_t)cases[c].fmax)) return 1;
+    err = triangle_error (aubio_filterbank_get_coeffs (fb), edges,
+        cases[c].samplerate, 1);
+    if (err > cases[c].tol) {
+      PRINT_ERR ("htk bank of %d filters at %.0f Hz is off by %g of a"
+          " triangle's height\n", cases[c].n_filters, cases[c].samplerate,
+          err);
+      return 1;
+    }
+    del_aubio_filterbank (fb);
+  }
+  return 0;
+}
+
 int main (void)
 {
   uint_t samplerate = 16000; // samplerate of signal to filter
@@ -131,6 +257,8 @@ int main (void)
 
   if (test_short_freqs ()) return 1;
   if (test_wrong_mel_params ()) return 1;
+  if (test_narrow_triangles ()) return 1;
+  if (test_htk_edges ()) return 1;
 
   cvec_t *in_spec = new_cvec (win_s); // input vector of samples
   fvec_t *out_filters = new_fvec (n_filters); // per-band outputs

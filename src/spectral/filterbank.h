@@ -115,6 +115,9 @@ smpl_t aubio_filterbank_get_norm (aubio_filterbank_t *f);
   \param power Raise norm of the input spectrum norm to this power before
   computing filterbank.  Defaults to `1`.
 
+  The powered spectrum is computed in a buffer of the filterbank: the input
+  spectrum passed to aubio_filterbank_do() is left unchanged.
+
  */
 uint_t aubio_filterbank_set_power (aubio_filterbank_t *f, smpl_t power);
 
