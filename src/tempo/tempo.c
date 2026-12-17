@@ -157,7 +157,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   /* end of second level loop */
   tempo->data[0] = 0; /* reset tactus */
   //i=0;
-  for (i = 1; (smpl_t)i < o->out->data[0]; i++ ) {
+  for (i = 1; (smpl_t)i < o->out->data[0] && i < o->out->length; i++ ) {
     /* the beat happened latency frames before it was predicted */
     smpl_t beat = o->out->data[i] - o->latency;
     /* if current frame is a predicted tactus */
@@ -255,7 +255,7 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     AUBIO_ERR("tempo: got window size %d, but can not be < 2\n", buf_size);
     goto beach;
   } else if (buf_size < hop_size) {
-    AUBIO_ERR("tempo: hop size (%d) is larger than window size (%d)\n", buf_size, hop_size);
+    AUBIO_ERR("tempo: hop size (%d) is larger than window size (%d)\n", hop_size, buf_size);
     goto beach;
   } else if ((sint_t)samplerate < 1) {
     AUBIO_ERR("tempo: samplerate (%d) can not be < 1\n", samplerate);

@@ -32,6 +32,7 @@ static int test_gettimesig (void)
 int main (void)
 {
   uint_t i = 0;
+  int err = 0;
   if (test_gettimesig ()) {
     fprintf(stderr, "fvec_gettimesig failed\n");
     return 1;
@@ -57,6 +58,12 @@ int main (void)
     bpm = aubio_beattracking_get_bpm(tempo);
     confidence = aubio_beattracking_get_confidence(tempo);
     fprintf(stderr, "found bpm %f with confidence %f\n", bpm, confidence);
+    // nothing periodic in silence: no tempo, rather than the 120 bpm prior
+    if (bpm != 0. || confidence != 0. || out->data[0] != 0.) {
+      fprintf(stderr, "silence gave a tempo or beats\n");
+      err = 1;
+      break;
+    }
     i++;
   };
 
@@ -65,5 +72,5 @@ int main (void)
   del_fvec(out);
   aubio_cleanup();
 
-  return 0;
+  return err;
 }
