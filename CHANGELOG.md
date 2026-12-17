@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/LedFx/aubio-ledfx/compare/v0.5.0...v0.5.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **tempo,onset:** fast_response off by default; keep onsets before digital silence ([#123](https://github.com/LedFx/aubio-ledfx/issues/123)) ([0ae55c6](https://github.com/LedFx/aubio-ledfx/commit/0ae55c6942b844f64626ec0d53ab27e40d83675b))
+
 ## [0.5.0](https://github.com/LedFx/aubio-ledfx/compare/v0.4.13...v0.5.0) (2026-12-17)
 
 
