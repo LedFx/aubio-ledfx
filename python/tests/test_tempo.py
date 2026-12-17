@@ -467,5 +467,85 @@ class aubio_tempo_change(TestCase):
         assert np.all(abs(last - 120.) < .02 * 120.), (last.min(), last.max())
 
 
+def lcg_noise(n, seed):
+    """ uniform in [-0.5, 0.5), the generator of the C tests """
+    out = np.empty(n)
+    for i in range(n):
+        seed = (seed * 1664525 + 1013904223) & 0xffffffff
+        out[i] = (seed >> 8) / 16777216. - .5
+    return out
+
+
+def house_groove(bpm, lead, samplerate, seconds=20., hat=.6):
+    """ a kick on every beat, a snare on 2 and 4, an open hi-hat on every
+    off-beat, after lead seconds of noise floor; peak 0.9, as test-tempo.c
+    makes it """
+    n = int((seconds + lead) * samplerate)
+    signal = np.zeros(n)
+    period = 60. / bpm
+    t = np.arange(int(.3 * samplerate)) / samplerate
+    kick = np.sin(2 * np.pi * np.cumsum(50 + 110 * np.exp(-t * 35))
+            / samplerate) * np.exp(-t * 9)
+    hat_len = int(.06 * samplerate)
+    hihat = np.diff(lcg_noise(hat_len + 1, 7)) \
+        * np.exp(-np.arange(hat_len) / samplerate * 70) * hat
+    snare_len = int(.2 * samplerate)
+    snare = lcg_noise(snare_len, 3) \
+        * np.exp(-np.arange(snare_len) / samplerate * 18) * .4
+    k = 0
+    while lead + k * period < seconds + lead - .3:
+        b = int(np.floor((lead + k * period) * samplerate + .5))
+        o = int(np.floor((lead + (k + .5) * period) * samplerate + .5))
+        signal[b:b + len(kick)] += kick[:n - b]
+        if k % 2 == 1:
+            signal[b:b + snare_len] += snare[:n - b]
+        if o + hat_len < n:
+            signal[o:o + hat_len] += hihat
+        k += 1
+    signal += lcg_noise(n, 11) * 2e-3
+    return (signal / np.abs(signal).max() * .9).astype(float_type)
+
+
+class aubio_tempo_fast_offbeat(TestCase):
+    """ with fast_response, the beat tracker's comb chose between the beat
+    and the off-beat of house, which scored within a percent of each other,
+    and kept the off-beat once it locked; the beats are now where the beat
+    phase wraps """
+
+    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 128.
+
+    def beats(self, signal, fast):
+        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
+        o.set_fast_response(fast)
+        beats, wraps, prev = [], [], 0.
+        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
+            beat = o(signal[i:i + self.hop_size])[0]
+            phase = o.get_phase()
+            end = (i + self.hop_size) / self.samplerate
+            if beat:
+                beats.append(end)
+            if prev > 0 and phase > 0 and phase < prev - .5:
+                wraps.append(end)
+            prev = phase
+        return np.array(beats), np.array(wraps)
+
+    def test_on_the_kick(self):
+        for lead in (0., .05, .1, .25):
+            signal = house_groove(self.bpm, lead, self.samplerate)
+            beats, _ = self.beats(signal, 1)
+            beats = beats[beats >= 8.]
+            error = (beats - lead) * self.bpm / 60.
+            error -= np.floor(error + .5)
+            on = np.mean(abs(error) < .15)
+            assert len(beats) >= 20, (lead, len(beats))
+            assert on >= .9, (lead, on)
+
+    def test_beats_at_phase_wraps(self):
+        signal = house_groove(self.bpm, .1, self.samplerate)
+        beats, wraps = self.beats(signal, 1)
+        assert len(beats) >= 30, len(beats)
+        assert_equal(beats, wraps)
+
+
 if __name__ == '__main__':
     main()

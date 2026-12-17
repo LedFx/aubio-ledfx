@@ -252,6 +252,13 @@ smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
   80 to 100 bpm at double speed more often, and 160 to 180 bpm at half speed
   less often: aubio_tempo_set_prior() corrects both.
 
+  With `fast` = 1, the beats aubio_tempo_do() reports are where the beat
+  phase, aubio_tempo_get_phase(), wraps from 1 to 0, instead of extrapolated
+  from the phase the beat tracker chooses every step: on grooves whose
+  off-beat is as strong as the beat (open hi-hats on house) the tracker
+  locked on the off-beat a third of the time. `fast` = 0 keeps the beats of
+  earlier releases.
+
   \param o tempo detection object as returned by new_aubio_tempo()
   \param fast 1 to follow changes fast, 0 for the analysis of earlier
   releases
