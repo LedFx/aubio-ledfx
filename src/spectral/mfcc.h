@@ -50,7 +50,7 @@ typedef struct _aubio_mfcc_t aubio_mfcc_t;
 
   \param buf_size size of analysis buffer (and length the FFT transform)
   \param samplerate audio sampling rate
-  \param n_coeffs number of desired coefficients
+  \param n_coeffs number of desired coefficients, at most n_filters
   \param n_filters number of desired filters
 
 */

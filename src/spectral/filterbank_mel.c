@@ -32,27 +32,42 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
     const fvec_t * freqs, smpl_t samplerate)
 {
 
-  fmat_t *filters = aubio_filterbank_get_coeffs (fb);
-  uint_t n_filters = filters->height, win_s = filters->length;
+  fmat_t *filters;
+  uint_t n_filters, win_s;
   fvec_t *lower_freqs, *upper_freqs, *center_freqs;
   fvec_t *triangle_heights, *fft_freqs;
 
   uint_t fn;                    /* filter counter */
   uint_t bin;                   /* bin counter */
+  uint_t n_bands;               /* number of triangles freqs defines */
 
   smpl_t riseInc, downInc;
 
-  /* freqs define the bands of triangular overlapping windows.
-     throw a warning if filterbank object fb is too short. */
-  if (freqs->length - 2 > n_filters) {
+  if (!fb || !freqs) {
+    return AUBIO_FAIL;
+  }
+  filters = aubio_filterbank_get_coeffs (fb);
+  n_filters = filters->height;
+  win_s = filters->length;
+
+  /* freqs define the bands of triangular overlapping windows: n frequencies
+     give n - 2 triangles. throw a warning if filterbank object fb is too
+     short, or if freqs is too short to fill all of its filters. */
+  n_bands = (freqs->length >= 2) ? freqs->length - 2 : 0;
+
+  if (n_bands > n_filters) {
     AUBIO_WRN ("not enough filters, %d allocated but %d requested\n",
-        n_filters, freqs->length - 2);
+        n_filters, n_bands);
   }
 
-  if (freqs->length - 2 < n_filters) {
+  if (n_bands < n_filters) {
     AUBIO_WRN ("too many filters, %d allocated but %d requested\n",
-        n_filters, freqs->length - 2);
+        n_filters, n_bands);
   }
+
+  /* only the filters freqs has a lower, center and upper frequency for are
+     computed; the remaining ones are left to zero */
+  n_bands = MIN (n_bands, n_filters);
 
   for (fn = 0; fn < freqs->length; fn++) {
     if (freqs->data[fn] < 0) {
@@ -83,7 +98,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   fft_freqs = new_fvec (win_s);
 
   /* fill up the lower/center/upper */
-  for (fn = 0; fn < n_filters; fn++) {
+  for (fn = 0; fn < n_bands; fn++) {
     lower_freqs->data[fn] = freqs->data[fn];
     center_freqs->data[fn] = freqs->data[fn + 1];
     upper_freqs->data[fn] = freqs->data[fn + 2];
@@ -91,7 +106,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
 
   /* compute triangle heights so that each triangle has unit area */
   if (aubio_filterbank_get_norm(fb) != 0) {
-    for (fn = 0; fn < n_filters; fn++) {
+    for (fn = 0; fn < n_bands; fn++) {
       triangle_heights->data[fn] =
           2 / (upper_freqs->data[fn] - lower_freqs->data[fn]);
     }
@@ -109,7 +124,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   fmat_zeros (filters);
 
   /* building each filter table */
-  for (fn = 0; fn < n_filters; fn++) {
+  for (fn = 0; fn < n_bands; fn++) {
 
     /* skip first elements */
     for (bin = 0; bin < win_s - 1; bin++) {
@@ -185,8 +200,9 @@ aubio_filterbank_set_mel_coeffs_slaney (aubio_filterbank_t * fb,
   /* buffers to compute filter frequencies */
   fvec_t *freqs;
 
-  if (samplerate <= 0) {
-    AUBIO_ERR("filterbank: set_mel_coeffs_slaney samplerate should be > 0\n");
+  if (isnan(samplerate) || isinf(samplerate) || samplerate <= 0) {
+    AUBIO_ERR("filterbank: set_mel_coeffs_slaney samplerate should be a"
+        " finite number > 0, got %f\n", samplerate);
     return AUBIO_FAIL;
   }
 
@@ -216,8 +232,19 @@ aubio_filterbank_set_mel_coeffs_slaney (aubio_filterbank_t * fb,
 static uint_t aubio_filterbank_check_freqs (aubio_filterbank_t *fb UNUSED,
     smpl_t samplerate, smpl_t *freq_min, smpl_t *freq_max)
 {
-  if (samplerate <= 0) {
-    AUBIO_ERR("filterbank: set_mel_coeffs samplerate should be > 0\n");
+  if (isnan(samplerate) || isinf(samplerate) || samplerate <= 0) {
+    AUBIO_ERR("filterbank: set_mel_coeffs samplerate should be a finite"
+        " number > 0, got %f\n", samplerate);
+    return AUBIO_FAIL;
+  }
+  if (isnan(*freq_min) || isinf(*freq_min)) {
+    AUBIO_ERR("filterbank: set_mel_coeffs freq_min should be a finite"
+        " number, got %f\n", *freq_min);
+    return AUBIO_FAIL;
+  }
+  if (isnan(*freq_max) || isinf(*freq_max)) {
+    AUBIO_ERR("filterbank: set_mel_coeffs freq_max should be a finite"
+        " number, got %f\n", *freq_max);
     return AUBIO_FAIL;
   }
   if (*freq_max < 0) {
@@ -228,6 +255,11 @@ static uint_t aubio_filterbank_check_freqs (aubio_filterbank_t *fb UNUSED,
   }
   if (*freq_min < 0) {
     AUBIO_ERR("filterbank: set_mel_coeffs freq_min should be > 0\n");
+    return AUBIO_FAIL;
+  }
+  if (*freq_min >= *freq_max) {
+    AUBIO_ERR("filterbank: set_mel_coeffs freq_min (%f) should be lower"
+        " than freq_max (%f)\n", *freq_min, *freq_max);
     return AUBIO_FAIL;
   }
   return AUBIO_OK;

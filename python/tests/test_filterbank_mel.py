@@ -165,6 +165,58 @@ class aubio_filterbank_mel_test_case(TestCase):
         f = filterbank(40, 1024)
         f.set_mel_coeffs_htk(44100, 0, 44100 / 2)
 
+    def test_triangle_freqs_shorter_than_filters(self):
+        """3 frequencies fill only the first of 40 filters"""
+        f = filterbank(40, 1024)
+        with assert_warns(UserWarning):
+            f.set_triangle_bands(fvec([100., 200., 300.]), 44100)
+        coeffs = f.get_coeffs()
+        assert np.count_nonzero(coeffs[0]) > 0
+        assert_equal(coeffs[1:], 0)
+
+    def test_triangle_freqs_two_freqs(self):
+        """2 frequencies (LedFx melbank with samples=0) give no filter"""
+        f = filterbank(40, 4096)
+        with assert_warns(UserWarning):
+            f.set_triangle_bands(fvec([20., 15000.]), 30000)
+        assert_equal(f.get_coeffs(), 0)
+
+    def test_triangle_freqs_one_freq(self):
+        """a single frequency gives no filter"""
+        f = filterbank(40, 1024)
+        with assert_warns(UserWarning):
+            f.set_triangle_bands(fvec([100.]), 44100)
+        assert_equal(f.get_coeffs(), 0)
+
+    def test_slaney_more_than_40_filters(self):
+        """slaney defines 40 filters, the others stay zero"""
+        f = filterbank(128, 1024)
+        with assert_warns(UserWarning):
+            f.set_mel_coeffs_slaney(44100)
+        coeffs = f.get_coeffs()
+        assert all(np.count_nonzero(row) > 0 for row in coeffs[:40])
+        assert_equal(coeffs[40:], 0)
+
+    def test_mel_coeffs_empty_or_reversed_range(self):
+        """freq_min >= freq_max gave infinite coefficients"""
+        f = filterbank(24, 4096)
+        for method in (f.set_mel_coeffs, f.set_mel_coeffs_htk):
+            for fmin, fmax in [(1000, 1000), (2000, 1000), (20000, 0)]:
+                with self.assertRaises(ValueError):
+                    method(30000, fmin, fmax)
+
+    def test_mel_coeffs_not_finite(self):
+        f = filterbank(24, 4096)
+        nan, inf = float('nan'), float('inf')
+        for method in (f.set_mel_coeffs, f.set_mel_coeffs_htk):
+            for args in [(30000, nan, 1000), (30000, 0, nan),
+                    (30000, 0, inf), (nan, 0, 1000), (inf, 0, 1000)]:
+                with self.assertRaises(ValueError):
+                    method(*args)
+        for samplerate in (nan, inf):
+            with self.assertRaises(ValueError):
+                f.set_mel_coeffs_slaney(samplerate)
+
 
 if __name__ == '__main__':
     from unittest import main

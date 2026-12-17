@@ -1,8 +1,36 @@
 #include <aubio.h>
 #include "utils_tests.h"
 
+int test_hop_above_half_window (void);
+
+// with hop_s > win_s / 2 only win_s - hop_s samples of the previous frame
+// overlap the next one: rdo must not read past them
+int test_hop_above_half_window (void)
+{
+  uint_t win_s = 1024, hop_s = 735, i, n;
+  aubio_pvoc_t *pv = new_aubio_pvoc (win_s, hop_s);
+  fvec_t *in = new_fvec (hop_s);
+  cvec_t *fftgrain = new_cvec (win_s);
+  fvec_t *out = new_fvec (hop_s);
+  if (!pv || !in || !fftgrain || !out) return 1;
+  for (n = 0; n < 4; n++) {
+    for (i = 0; i < hop_s; i++) {
+      in->data[i] = (smpl_t)(((i * 7 + n * 13) % 17) / 8.5 - 1.);
+    }
+    aubio_pvoc_do (pv, in, fftgrain);
+    aubio_pvoc_rdo (pv, fftgrain, out);
+  }
+  del_aubio_pvoc (pv);
+  del_fvec (in);
+  del_cvec (fftgrain);
+  del_fvec (out);
+  return 0;
+}
+
 int main (void)
 {
+  if (test_hop_above_half_window ()) return 1;
+
   uint_t n = 6; // compute n times
   uint_t win_s = 32; // window size
   uint_t hop_s = win_s / 4; // hop size

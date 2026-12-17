@@ -213,8 +213,9 @@ static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t *synth_new)
   /* no overlap, nothing else to do */
   if (pv->end == 0) return;
 
-  /* add new synth to old one */
-  for (i = 0; i < pv->hop_s; i++)
+  /* add new synth to old one; synthold holds the end = win_s - hop_s
+     samples still overlapping, fewer than hop_s when hop_s > win_s / 2 */
+  for (i = 0; i < MIN(pv->hop_s, pv->end); i++)
     synthnew[i] += synthold[i];
 
   /* shift synthold */
