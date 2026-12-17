@@ -62,6 +62,34 @@
 
 extern PyTypeObject Py_cvecType;
 
+// An object made with X.__new__(X) and never passed to __init__ holds no
+// aubio object: its methods must raise instead of dereferencing NULL.
+static inline int
+PyAubio_IsInitialised (PyObject *self, const void *o)
+{
+  if (o == NULL) {
+    PyErr_Format (PyExc_RuntimeError, "%s object is not initialised",
+        Py_TYPE(self)->tp_name);
+    return 0;
+  }
+  return 1;
+}
+
+// A copy of a string argument: the char* that PyArg_Parse* returns for "s"
+// belongs to the Python str and dies with it. Release with PyMem_Free.
+static inline char_t *
+PyAubio_StrDup (const char_t *s)
+{
+  size_t len = strlen (s);
+  char_t *copy = (char_t *) PyMem_Malloc (len + 1);
+  if (copy == NULL) {
+    PyErr_NoMemory ();
+    return NULL;
+  }
+  memcpy (copy, s, len + 1);
+  return copy;
+}
+
 PyObject * new_py_fvec(uint_t length);
 PyObject * new_py_cvec(uint_t length);
 PyObject * new_py_fmat(uint_t height, uint_t length);

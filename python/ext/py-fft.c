@@ -58,6 +58,7 @@ Py_fft_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
   } else if (win_s < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative window size");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -76,6 +77,9 @@ Py_fft_init (Py_fft * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwd
 
   self->doout = new_py_cvec(self->win_s);
   self->rdoout = new_py_fvec(self->win_s);
+  if (self->doout == NULL || self->rdoout == NULL) {
+    return -1;
+  }
 
   return 0;
 }
@@ -96,6 +100,10 @@ Py_fft_do(Py_fft * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input, *owner;
   cvec_t c_out;
+
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
 
   if (!PyArg_ParseTuple (args, "O", &input)) {
     return NULL;
@@ -120,6 +128,9 @@ Py_fft_do(Py_fft * self, PyObject * args, PyObject * Py_UNUSED(kwds))
   // compute the function
   aubio_fft_do (self->o, &(self->vecin), &c_out);
   Py_DECREF(owner);
+  if (PyErr_Occurred() != NULL) {
+    return NULL;
+  }
   Py_INCREF(self->doout);
   return self->doout;
 }
@@ -136,6 +147,10 @@ Py_fft_rdo(Py_fft * self, PyObject * args)
   PyObject *input;
   fvec_t out;
 
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, "O", &input)) {
     return NULL;
   }
@@ -151,12 +166,15 @@ Py_fft_rdo(Py_fft * self, PyObject * args)
     return NULL;
   }
 
-  Py_INCREF(self->rdoout);
   if (!PyAubio_ArrayToCFvec(self->rdoout, &out) ) {
     return NULL;
   }
   // compute the function
   aubio_fft_rdo (self->o, &(self->cvecin), &out);
+  if (PyErr_Occurred() != NULL) {
+    return NULL;
+  }
+  Py_INCREF(self->rdoout);
   return self->rdoout;
 }
 

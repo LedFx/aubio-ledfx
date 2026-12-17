@@ -54,11 +54,18 @@ static char Py_cvec_doc[] = ""
 
 PyObject *
 new_py_cvec(uint_t length) {
-  Py_cvec* vec = (Py_cvec*) PyObject_New (Py_cvec, &Py_cvecType);
   npy_intp dims[] = { length / 2 + 1, 1 };
+  Py_cvec* vec = (Py_cvec*) PyObject_New (Py_cvec, &Py_cvecType);
+  if (vec == NULL) {
+    return NULL;
+  }
+  vec->length = length / 2 + 1;
   vec->norm = PyArray_ZEROS(1, dims, AUBIO_NPY_SMPL, 0);
   vec->phas = PyArray_ZEROS(1, dims, AUBIO_NPY_SMPL, 0);
-  vec->length = length / 2 + 1;
+  if (vec->norm == NULL || vec->phas == NULL) {
+    Py_DECREF(vec);
+    return NULL;
+  }
   return (PyObject*)vec;
 }
 
@@ -80,6 +87,7 @@ static PyObject *
 Py_cvec_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 {
   int length= 0;
+  npy_intp dims[] = { 0, 1 };
   Py_cvec *self;
   static char *kwlist[] = { "length", NULL };
 
@@ -88,39 +96,40 @@ Py_cvec_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
     return NULL;
   }
 
+  if (length < 0) {
+    PyErr_SetString (PyExc_ValueError,
+        "can not use negative number of elements");
+    return NULL;
+  }
+
   self = (Py_cvec *) type->tp_alloc (type, 0);
-
-  self->length = Py_default_vector_length / 2 + 1;
-
   if (self == NULL) {
     return NULL;
   }
 
+  self->length = Py_default_vector_length / 2 + 1;
   if (length > 0) {
     self->length = length / 2 + 1;
-  } else if (length < 0) {
-    PyErr_SetString (PyExc_ValueError,
-        "can not use negative number of elements");
+  }
+
+  // the arrays are made here, not in __init__, so that an object made with
+  // cvec.__new__(cvec) alone is complete too
+  dims[0] = self->length;
+  self->phas = PyArray_ZEROS(1, dims, AUBIO_NPY_SMPL, 0);
+  self->norm = PyArray_ZEROS(1, dims, AUBIO_NPY_SMPL, 0);
+  if (self->phas == NULL || self->norm == NULL) {
+    Py_DECREF(self);
     return NULL;
   }
 
   return (PyObject *) self;
 }
 
-static int
-Py_cvec_init (Py_cvec * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
-{
-  npy_intp dims[] = { self->length, 1 };
-  self->phas = PyArray_ZEROS(1, dims, AUBIO_NPY_SMPL, 0);
-  self->norm = PyArray_ZEROS(1, dims, AUBIO_NPY_SMPL, 0);
-  return 0;
-}
-
 static void
 Py_cvec_del (Py_cvec * self)
 {
-  Py_DECREF(self->norm);
-  Py_DECREF(self->phas);
+  Py_XDECREF(self->norm);
+  Py_XDECREF(self->phas);
   Py_TYPE(self)->tp_free ((PyObject *) self);
 }
 
@@ -255,6 +264,5 @@ PyTypeObject Py_cvecType = {
   .tp_methods = Py_cvec_methods,
   .tp_members = Py_cvec_members,
   .tp_getset = Py_cvec_getseters,
-  .tp_init = (initproc) Py_cvec_init,
   .tp_new = Py_cvec_new,
 };

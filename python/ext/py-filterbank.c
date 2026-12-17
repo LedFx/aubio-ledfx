@@ -221,6 +221,7 @@ Py_filterbank_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
   } else if (win_s < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative window size");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -230,6 +231,7 @@ Py_filterbank_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
   } else if (n_filters < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative number of filters");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -246,6 +248,9 @@ Py_filterbank_init (Py_filterbank * self, PyObject * Py_UNUSED(args), PyObject *
     return -1;
   }
   self->out = new_py_fvec(self->n_filters);
+  if (self->out == NULL) {
+    return -1;
+  }
 
   return 0;
 }
@@ -253,8 +258,8 @@ Py_filterbank_init (Py_filterbank * self, PyObject * Py_UNUSED(args), PyObject *
 static void
 Py_filterbank_del (Py_filterbank *self)
 {
+  free(self->coeffs.data);
   if (self->o) {
-    free(self->coeffs.data);
     del_aubio_filterbank(self->o);
   }
   Py_XDECREF(self->out);
@@ -265,6 +270,10 @@ static PyObject *
 Py_filterbank_do(Py_filterbank * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input;
+
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
 
   if (!PyArg_ParseTuple (args, "O", &input)) {
     return NULL;
@@ -281,12 +290,15 @@ Py_filterbank_do(Py_filterbank * self, PyObject * args, PyObject * Py_UNUSED(kwd
     return NULL;
   }
 
-  Py_INCREF(self->out);
   if (!PyAubio_ArrayToCFvec(self->out, &(self->c_out))) {
     return NULL;
   }
   // compute the function
   aubio_filterbank_do (self->o, &(self->vec), &(self->c_out));
+  if (PyErr_Occurred() != NULL) {
+    return NULL;
+  }
+  Py_INCREF(self->out);
   return self->out;
 }
 
@@ -305,6 +317,10 @@ Py_filterbank_set_triangle_bands (Py_filterbank * self, PyObject *args)
 
   PyObject *input, *owner;
   smpl_t samplerate;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, "O" AUBIO_NPY_SMPL_CHR, &input, &samplerate)) {
     return NULL;
   }
@@ -320,7 +336,7 @@ Py_filterbank_set_triangle_bands (Py_filterbank * self, PyObject *args)
   err = aubio_filterbank_set_triangle_bands (self->o,
       &(self->freqs), samplerate);
   Py_DECREF(owner);
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError, "error running set_triangle_bands");
     } else {
@@ -343,12 +359,16 @@ Py_filterbank_set_mel_coeffs_slaney (Py_filterbank * self, PyObject *args)
   uint_t err = 0;
 
   smpl_t samplerate;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, AUBIO_NPY_SMPL_CHR, &samplerate)) {
     return NULL;
   }
 
   err = aubio_filterbank_set_mel_coeffs_slaney (self->o, samplerate);
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError, "error running set_mel_coeffs_slaney");
     } else {
@@ -373,6 +393,10 @@ Py_filterbank_set_mel_coeffs (Py_filterbank * self, PyObject *args)
   smpl_t samplerate;
   smpl_t freq_min;
   smpl_t freq_max;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, AUBIO_NPY_SMPL_CHR AUBIO_NPY_SMPL_CHR
         AUBIO_NPY_SMPL_CHR, &samplerate, &freq_min, &freq_max)) {
     return NULL;
@@ -380,7 +404,7 @@ Py_filterbank_set_mel_coeffs (Py_filterbank * self, PyObject *args)
 
   err = aubio_filterbank_set_mel_coeffs (self->o, samplerate,
       freq_min, freq_max);
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError, "error running set_mel_coeffs");
     } else {
@@ -405,6 +429,10 @@ Py_filterbank_set_mel_coeffs_htk (Py_filterbank * self, PyObject *args)
   smpl_t samplerate;
   smpl_t freq_min;
   smpl_t freq_max;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, AUBIO_NPY_SMPL_CHR AUBIO_NPY_SMPL_CHR
         AUBIO_NPY_SMPL_CHR, &samplerate, &freq_min, &freq_max)) {
     return NULL;
@@ -412,7 +440,7 @@ Py_filterbank_set_mel_coeffs_htk (Py_filterbank * self, PyObject *args)
 
   err = aubio_filterbank_set_mel_coeffs_htk (self->o, samplerate,
       freq_min, freq_max);
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError, "error running set_mel_coeffs_htk");
     } else {
@@ -435,6 +463,10 @@ Py_filterbank_set_coeffs (Py_filterbank * self, PyObject *args)
   uint_t err = 0;
 
   PyObject *input, *owner;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, "O", &input)) {
     return NULL;
   }
@@ -443,12 +475,31 @@ Py_filterbank_set_coeffs (Py_filterbank * self, PyObject *args)
     return NULL;
   }
 
+  if (self->coeffs.height != self->n_filters
+      || self->coeffs.length != self->win_s / 2 + 1) {
+    PyErr_Format (PyExc_ValueError, "filterbank.set_coeffs expects coefficients"
+        " of shape (%d, %d), got (%d, %d)", self->n_filters,
+        self->win_s / 2 + 1, self->coeffs.height, self->coeffs.length);
+    Py_DECREF(owner);
+    return NULL;
+  }
+
   err = aubio_filterbank_set_coeffs (self->o, &(self->coeffs));
   Py_DECREF(owner);
 
-  if (err > 0) {
-    PyErr_SetString (PyExc_ValueError,
-        "error when setting filter coefficients");
+  if (err > 0 || PyErr_Occurred() != NULL) {
+    if (PyErr_Occurred() == NULL) {
+      PyErr_SetString (PyExc_ValueError,
+          "error when setting filter coefficients");
+    } else {
+      // change the RuntimeError into ValueError
+      PyObject *type, *value, *traceback;
+      PyErr_Fetch(&type, &value, &traceback);
+      Py_XDECREF(type);
+      type = PyExc_ValueError;
+      Py_XINCREF(type);
+      PyErr_Restore(type, value, traceback);
+    }
     return NULL;
   }
   Py_RETURN_NONE;
@@ -457,6 +508,9 @@ Py_filterbank_set_coeffs (Py_filterbank * self, PyObject *args)
 static PyObject *
 Py_filterbank_get_coeffs (Py_filterbank * self, PyObject *Py_UNUSED(unused))
 {
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
   return (PyObject *)PyAubio_CFmatToArray(
       aubio_filterbank_get_coeffs (self->o) );
 }
@@ -466,10 +520,14 @@ Py_filterbank_set_power(Py_filterbank *self, PyObject *args)
 {
   smpl_t power;
 
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, AUBIO_NPY_SMPL_CHR, &power)) {
     return NULL;
   }
-  if(aubio_filterbank_set_power (self->o, power)) {
+  if (aubio_filterbank_set_power (self->o, power) || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError,
           "error running filterbank.set_power");
@@ -490,8 +548,10 @@ Py_filterbank_set_power(Py_filterbank *self, PyObject *args)
 static PyObject *
 Py_filterbank_get_power (Py_filterbank * self, PyObject *Py_UNUSED(unused))
 {
-  smpl_t power = aubio_filterbank_get_power(self->o);
-  return (PyObject *)PyFloat_FromDouble (power);
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return (PyObject *)PyFloat_FromDouble (aubio_filterbank_get_power(self->o));
 }
 
 static PyObject *
@@ -499,13 +559,17 @@ Py_filterbank_set_norm(Py_filterbank *self, PyObject *args)
 {
   smpl_t norm;
 
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, AUBIO_NPY_SMPL_CHR, &norm)) {
     return NULL;
   }
-  if(aubio_filterbank_set_norm (self->o, norm)) {
+  if (aubio_filterbank_set_norm (self->o, norm) || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString (PyExc_ValueError,
-          "error running filterbank.set_power");
+          "error running filterbank.set_norm");
     } else {
       // change the RuntimeError into ValueError
       PyObject *type, *value, *traceback;
@@ -523,8 +587,10 @@ Py_filterbank_set_norm(Py_filterbank *self, PyObject *args)
 static PyObject *
 Py_filterbank_get_norm (Py_filterbank * self, PyObject *Py_UNUSED(unused))
 {
-  smpl_t norm = aubio_filterbank_get_norm(self->o);
-  return (PyObject *)PyFloat_FromDouble (norm);
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return (PyObject *)PyFloat_FromDouble (aubio_filterbank_get_norm(self->o));
 }
 
 static PyMethodDef Py_filterbank_methods[] = {

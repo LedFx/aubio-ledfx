@@ -25,8 +25,6 @@
 static aubio_log_function_t aubio_log_function[AUBIO_LOG_LAST_LEVEL];
 /** array of pointers to closure passed to logging functions, one per level */
 static void* aubio_log_user_data[AUBIO_LOG_LAST_LEVEL];
-/** buffer for logging messages */
-static char aubio_log_buffer[512];
 
 /** private function used by default by logging functions */
 void
@@ -45,18 +43,22 @@ uint_t
 aubio_log(sint_t level, const char_t *fmt, ...)
 {
   aubio_log_function_t fun = NULL;
+  /* one buffer per call, not one shared static buffer: two threads logging
+     at once, or a log function that logs again, would overwrite the message
+     another call is still reading */
+  char buffer[512];
 
   va_list args;
   va_start(args, fmt);
-  vsnprintf(aubio_log_buffer, sizeof(aubio_log_buffer), fmt, args);
+  vsnprintf(buffer, sizeof(buffer), fmt, args);
   va_end(args);
 
   if ((level >= 0) && (level < AUBIO_LOG_LAST_LEVEL)) {
     fun = aubio_log_function[level];
     if (fun != NULL) {
-      (*fun)(level, aubio_log_buffer, aubio_log_user_data[level]);
+      (*fun)(level, buffer, aubio_log_user_data[level]);
     } else {
-      aubio_default_log(level, aubio_log_buffer, NULL);
+      aubio_default_log(level, buffer, NULL);
     }
   }
   return AUBIO_FAIL;

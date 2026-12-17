@@ -95,6 +95,7 @@ Py_pvoc_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
   } else if (win_s < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative window size");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -103,6 +104,7 @@ Py_pvoc_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
   } else if (hop_s < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative hop size");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -121,6 +123,9 @@ Py_pvoc_init (Py_pvoc * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(k
 
   self->output = new_py_cvec(self->win_s);
   self->routput = new_py_fvec(self->hop_s);
+  if (self->output == NULL || self->routput == NULL) {
+    return -1;
+  }
 
   return 0;
 }
@@ -142,6 +147,10 @@ static PyObject *
 Py_pvoc_do(Py_pvoc * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input, *owner;
+
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
 
   if (!PyArg_ParseTuple (args, "O", &input)) {
     return NULL;
@@ -166,6 +175,9 @@ Py_pvoc_do(Py_pvoc * self, PyObject * args, PyObject * Py_UNUSED(kwds))
   // compute the function
   aubio_pvoc_do (self->o, &(self->vecin), &(self->c_output));
   Py_DECREF(owner);
+  if (PyErr_Occurred() != NULL) {
+    return NULL;
+  }
   Py_INCREF(self->output);
   return self->output;
 }
@@ -184,6 +196,10 @@ static PyObject *
 Py_pvoc_rdo(Py_pvoc * self, PyObject * args)
 {
   PyObject *input;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, "O", &input)) {
     return NULL;
   }
@@ -199,12 +215,15 @@ Py_pvoc_rdo(Py_pvoc * self, PyObject * args)
     return NULL;
   }
 
-  Py_INCREF(self->routput);
   if (!PyAubio_ArrayToCFvec(self->routput, &(self->c_routput)) ) {
     return NULL;
   }
   // compute the function
   aubio_pvoc_rdo (self->o, &(self->cvecin), &(self->c_routput));
+  if (PyErr_Occurred() != NULL) {
+    return NULL;
+  }
+  Py_INCREF(self->routput);
   return self->routput;
 }
 
@@ -214,12 +233,17 @@ Pyaubio_pvoc_set_window (Py_pvoc *self, PyObject *args)
   uint_t err = 0;
   char_t *window = NULL;
 
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyArg_ParseTuple (args, "s", &window)) {
     return NULL;
   }
   err = aubio_pvoc_set_window (self->o, window);
 
-  if (err > 0) {
+  if (err > 0 || PyErr_Occurred() != NULL) {
+    PyErr_Clear ();
     PyErr_SetString (PyExc_ValueError, "error running aubio_pvoc_set_window");
     return NULL;
   }

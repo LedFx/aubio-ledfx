@@ -366,6 +366,7 @@ Py_source_new (PyTypeObject * pytype, PyObject * args, PyObject * kwds)
   } else if ((sint_t)samplerate < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative value for samplerate");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -375,6 +376,7 @@ Py_source_new (PyTypeObject * pytype, PyObject * args, PyObject * kwds)
   } else if ((sint_t)hop_size < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative value for hop_size");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -384,6 +386,7 @@ Py_source_new (PyTypeObject * pytype, PyObject * args, PyObject * kwds)
   } else if ((sint_t)channels < 0) {
     PyErr_SetString (PyExc_ValueError,
         "can not use negative value for channels");
+    Py_DECREF(self);
     return NULL;
   }
 
@@ -435,7 +438,10 @@ Py_source_do(Py_source * self, PyObject * Py_UNUSED(args))
   uint_t read;
   read = 0;
 
-  Py_INCREF(self->read_to);
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyAubio_ArrayToCFvec(self->read_to, &(self->c_read_to))) {
     return NULL;
   }
@@ -447,6 +453,10 @@ Py_source_do(Py_source * self, PyObject * Py_UNUSED(args))
   }
 
   outputs = PyTuple_New(2);
+  if (outputs == NULL) {
+    return NULL;
+  }
+  Py_INCREF(self->read_to);
   PyTuple_SetItem( outputs, 0, self->read_to );
   PyTuple_SetItem( outputs, 1, (PyObject *)PyLong_FromLong(read));
   return outputs;
@@ -460,7 +470,10 @@ Py_source_do_multi(Py_source * self, PyObject * Py_UNUSED(args))
   uint_t read;
   read = 0;
 
-  Py_INCREF(self->mread_to);
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+
   if (!PyAubio_ArrayToCFmat(self->mread_to,  &(self->c_mread_to))) {
     return NULL;
   }
@@ -472,6 +485,10 @@ Py_source_do_multi(Py_source * self, PyObject * Py_UNUSED(args))
   }
 
   outputs = PyTuple_New(2);
+  if (outputs == NULL) {
+    return NULL;
+  }
+  Py_INCREF(self->mread_to);
   PyTuple_SetItem( outputs, 0, self->mread_to);
   PyTuple_SetItem( outputs, 1, (PyObject *)PyLong_FromLong(read));
   return outputs;
@@ -508,20 +525,31 @@ static PyMemberDef Py_source_members[] = {
 static PyObject *
 Pyaubio_source_get_samplerate (Py_source *self, PyObject *Py_UNUSED(unused))
 {
-  uint_t tmp = aubio_source_get_samplerate (self->o);
+  uint_t tmp;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  tmp = aubio_source_get_samplerate (self->o);
   return (PyObject *)PyLong_FromLong (tmp);
 }
 
 static PyObject *
 Pyaubio_source_get_channels (Py_source *self, PyObject *Py_UNUSED(unused))
 {
-  uint_t tmp = aubio_source_get_channels (self->o);
+  uint_t tmp;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  tmp = aubio_source_get_channels (self->o);
   return (PyObject *)PyLong_FromLong (tmp);
 }
 
 static PyObject *
 Pyaubio_source_close (Py_source *self, PyObject *Py_UNUSED(unused))
 {
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
   if (aubio_source_close(self->o) != 0) return NULL;
   Py_RETURN_NONE;
 }
@@ -532,6 +560,9 @@ Pyaubio_source_seek (Py_source *self, PyObject *args)
   uint_t err = 0;
 
   int position;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
   if (!PyArg_ParseTuple (args, "I", &position)) {
     return NULL;
   }
@@ -574,6 +605,9 @@ static PyObject* Pyaubio_source_iter_next(Py_source *self) {
     done = Py_source_do(self, NULL);
   } else {
     done = Py_source_do_multi(self, NULL);
+  }
+  if (done == NULL) {
+    return NULL;
   }
   if (!PyTuple_Check(done)) {
     PyErr_Format(PyExc_ValueError,

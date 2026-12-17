@@ -157,6 +157,10 @@ smpl_t aubio_onset_get_compression (aubio_onset_t *o)
 }
 
 uint_t aubio_onset_set_silence(aubio_onset_t * o, smpl_t silence) {
+  if (!isfinite(silence)) {
+    AUBIO_ERR("onset: silence threshold should be finite, got %f\n", silence);
+    return AUBIO_FAIL;
+  }
   o->silence = silence;
   return AUBIO_OK;
 }
@@ -166,6 +170,11 @@ smpl_t aubio_onset_get_silence(const aubio_onset_t * o) {
 }
 
 uint_t aubio_onset_set_threshold(aubio_onset_t * o, smpl_t threshold) {
+  if (!isfinite(threshold)) {
+    AUBIO_ERR("onset: peak-picking threshold should be finite, got %f\n",
+        threshold);
+    return AUBIO_FAIL;
+  }
   aubio_peakpicker_set_threshold(o->pp, threshold);
   return AUBIO_OK;
 }
@@ -184,6 +193,11 @@ uint_t aubio_onset_get_minioi(const aubio_onset_t * o) {
 }
 
 uint_t aubio_onset_set_minioi_s(aubio_onset_t * o, smpl_t minioi) {
+  /* a negative or non-finite value has no uint_t conversion */
+  if (!isfinite(minioi) || minioi < 0) {
+    AUBIO_ERR("onset: minioi should be a positive time, got %f\n", minioi);
+    return AUBIO_FAIL;
+  }
   return aubio_onset_set_minioi (o, (uint_t)ROUND(minioi * (smpl_t)o->samplerate));
 }
 
@@ -209,6 +223,11 @@ uint_t aubio_onset_get_delay(const aubio_onset_t * o) {
 }
 
 uint_t aubio_onset_set_delay_s(aubio_onset_t * o, smpl_t delay) {
+  /* a negative or non-finite value has no uint_t conversion */
+  if (!isfinite(delay) || delay < 0) {
+    AUBIO_ERR("onset: delay should be a positive time, got %f\n", delay);
+    return AUBIO_FAIL;
+  }
   return aubio_onset_set_delay (o, (uint_t)ROUND(delay * (smpl_t)o->samplerate));
 }
 

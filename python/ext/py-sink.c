@@ -176,6 +176,9 @@ Py_sink_do(Py_sink * self, PyObject * args)
   /* input vectors prototypes */
   uint_t write;
 
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
 
   if (!PyArg_ParseTuple (args, "OI", &write_data_obj, &write)) {
     return NULL;
@@ -204,6 +207,9 @@ Py_sink_do_multi(Py_sink * self, PyObject * args)
   /* input vectors prototypes */
   uint_t write;
 
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
 
   if (!PyArg_ParseTuple (args, "OI", &write_data_obj, &write)) {
     return NULL;
@@ -234,6 +240,9 @@ static PyMemberDef Py_sink_members[] = {
 static PyObject *
 Pyaubio_sink_close (Py_sink *self, PyObject *Py_UNUSED(unused))
 {
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
   aubio_sink_close (self->o);
   Py_RETURN_NONE;
 }
