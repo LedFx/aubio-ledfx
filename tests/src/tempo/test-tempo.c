@@ -8,6 +8,8 @@ int test_hop_larger_than_win_message(void);
 int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate);
 int test_past_2_32_samples(void);
 int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate);
+int test_prior(void);
+int test_fast_response(void);
 
 int main (int argc, char **argv)
 {
@@ -117,6 +119,9 @@ int test_wrong_params(void)
   if (test_gapped_clicks(4096, 500, 30000)) return 1;
   if (test_gapped_clicks(1024, 512, 44100)) return 1;
   if (test_gapped_clicks(2048, 1024, 48000)) return 1;
+
+  if (test_prior()) return 1;
+  if (test_fast_response()) return 1;
 
   t = new_aubio_tempo("default", win_size, hop_size, samplerate);
   if (!t) return 1;
@@ -311,4 +316,92 @@ int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate)
   del_fvec(in);
   del_fvec(out);
   return err;
+}
+
+// noise bursts at bpm, every other one at weak times the level, as a tempo
+// object at 30000/500/4096 reads them after 20 s; prior > 0 sets the prior
+static smpl_t accented_bpm(double bpm, double weak, double prior)
+{
+  uint_t samplerate = 30000, hop_size = 500, i, j, n = 0, k, seed = 1;
+  double burst = samplerate / 50., period = 60. * samplerate / bpm;
+  smpl_t found;
+  aubio_tempo_t *t = new_aubio_tempo("default", 4096, hop_size, samplerate);
+  fvec_t *in = new_fvec(hop_size);
+  fvec_t *out = new_fvec(1);
+  if (!t || !in || !out) return -1;
+  if (prior > 0 && aubio_tempo_set_prior(t, (smpl_t)prior, 1)) return -1;
+  for (i = 0; i < 20 * samplerate / hop_size; i++) {
+    for (j = 0; j < hop_size; j++, n++) {
+      double since, noise;
+      k = (uint_t)floor(n / period);
+      since = n - floor(k * period + .5);
+      in->data[j] = 0.;
+      if (since >= 0 && since < burst) {
+        seed = seed * 1103515245u + 12345u;
+        noise = ((seed >> 8) & 0xffff) / 32768. - 1.;
+        in->data[j] = (smpl_t)(noise * exp(-since / (0.004 * samplerate))
+          * (k % 2 ? weak : 1.));
+      }
+    }
+    aubio_tempo_do(t, in, out);
+  }
+  found = aubio_tempo_get_bpm(t);
+  del_aubio_tempo(t);
+  del_fvec(in);
+  del_fvec(out);
+  return found;
+}
+
+// the tempo prior was fixed at 120 bpm: 174 bpm with a weaker backbeat read
+// 87, and 85 bpm with a strong half-beat read 170
+int test_prior(void)
+{
+  smpl_t found;
+  aubio_tempo_t *t = new_aubio_tempo("default", 4096, 500, 30000);
+  if (!t) return 1;
+  if (aubio_tempo_get_prior(t) != 120. || aubio_tempo_get_prior_width(t) != 1.)
+    return 1;
+  // out of the range of periods, or not positive
+  if (!aubio_tempo_set_prior(t, 0., 1.)) return 1;
+  if (!aubio_tempo_set_prior(t, 20., 1.)) return 1;
+  if (!aubio_tempo_set_prior(t, 5000., 1.)) return 1;
+  if (!aubio_tempo_set_prior(t, 90, 0)) return 1;
+  if (aubio_tempo_get_prior(t) != 120.) return 1;
+  if (aubio_tempo_set_prior(t, 90, (smpl_t).5)) return 1;
+  if (aubio_tempo_get_prior(t) != 90 || aubio_tempo_get_prior_width(t) != .5)
+    return 1;
+  del_aubio_tempo(t);
+
+  found = accented_bpm(174., .3, 0.);
+  PRINT_MSG("174 bpm, weak backbeat: %.2f bpm\n", found);
+  if (fabs(found - 87.) > 2.) return 1;
+  found = accented_bpm(174., .3, 170.);
+  PRINT_MSG("174 bpm, weak backbeat, prior at 170: %.2f bpm\n", found);
+  if (fabs(found - 174.) > 3.) return 1;
+  found = accented_bpm(170., .7, 90.);
+  PRINT_MSG("85 bpm, strong half-beat, prior at 90: %.2f bpm\n", found);
+  if (fabs(found - 85.) > 2.) return 1;
+  return 0;
+}
+
+// the step can only change before the first hop, and the default follows a
+// change from 100 to 140 bpm sooner than the analysis of earlier releases
+int test_fast_response(void)
+{
+  aubio_tempo_t *t = new_aubio_tempo("default", 4096, 500, 30000);
+  fvec_t *in = new_fvec(500);
+  fvec_t *out = new_fvec(1);
+  if (!t || !in || !out) return 1;
+  if (aubio_tempo_get_fast_response(t) != 1) return 1;
+  if (aubio_tempo_set_prior(t, 90., 1.)) return 1;
+  if (aubio_tempo_set_fast_response(t, 0)) return 1;
+  if (aubio_tempo_get_fast_response(t) != 0) return 1;
+  if (aubio_tempo_get_prior(t) != 90.) return 1;
+  aubio_tempo_do(t, in, out);
+  if (!aubio_tempo_set_fast_response(t, 1)) return 1;
+  if (aubio_tempo_get_fast_response(t) != 0) return 1;
+  del_aubio_tempo(t);
+  del_fvec(in);
+  del_fvec(out);
+  return 0;
 }

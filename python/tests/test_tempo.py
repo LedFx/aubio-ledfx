@@ -276,6 +276,130 @@ class aubio_tempo_silence_gate(TestCase):
         self.check(48000, 1024, 2048, .5)
 
 
+def accented_train(bpm, samplerate, weak, seconds=20):
+    """ click_train with every other burst at `weak` times the level """
+    n = int(seconds * samplerate)
+    signal = np.zeros(n, dtype=float_type)
+    rng = np.random.default_rng(0)
+    burst_len = int(0.02 * samplerate)
+    envelope = np.exp(-np.arange(burst_len) / (0.004 * samplerate))
+    for k, start in enumerate(np.arange(0, n - burst_len,
+            60. * samplerate / bpm)):
+        start = int(round(start))
+        signal[start:start + burst_len] += rng.standard_normal(burst_len) \
+            * envelope * (1. if k % 2 == 0 else weak)
+    return signal
+
+
+def final_bpm(signal, samplerate, hop_size, win_s, prior=None, at=0):
+    """ the tempo after the whole signal, with set_prior(*prior) called
+    once `at` samples are in """
+    o = tempo("default", win_s, hop_size, samplerate)
+    for i in range(0, len(signal) - hop_size + 1, hop_size):
+        if prior is not None and i == at:
+            o.set_prior(*prior)
+        o(signal[i:i + hop_size])
+    return o.get_bpm()
+
+
+class aubio_tempo_prior(TestCase):
+    """ the tempo prior was fixed at 120 bpm: drum and bass at 174 bpm with
+    a weaker backbeat read 87, and 85 bpm with a strong half-beat read 170 """
+
+    rates = [(30000, 500, 4096), (44100, 512, 1024), (48000, 1024, 2048)]
+
+    def test_defaults(self):
+        o = tempo("default", 4096, 500, 30000)
+        assert_equal(o.get_prior(), 120.)
+        assert_equal(o.get_prior_width(), 1.)
+        o.set_prior(90., .5)
+        assert_equal(o.get_prior(), 90.)
+        assert_equal(o.get_prior_width(), .5)
+
+    def test_wrong_prior(self):
+        o = tempo("default", 4096, 500, 30000)
+        for centre, width in ((0., 1.), (-90., 1.), (90., 0.), (90., -1.),
+                (20., 1.), (5000., 1.)):
+            with self.assertRaises(ValueError):
+                o.set_prior(centre, width)
+        assert_equal(o.get_prior(), 120.)
+
+    def test_fast_tempo(self):
+        for samplerate, hop_size, win_s in self.rates:
+            signal = accented_train(174., samplerate, .3)
+            found = final_bpm(signal, samplerate, hop_size, win_s)
+            assert abs(found - 87.) < .02 * 87., found
+            found = final_bpm(signal, samplerate, hop_size, win_s,
+                    prior=(170., 1.))
+            assert abs(found - 174.) < .02 * 174., found
+
+    def test_set_while_tracking(self):
+        """ a new prior applies to a tempo already found """
+        samplerate, hop_size, win_s = self.rates[0]
+        signal = accented_train(174., samplerate, .3)
+        found = final_bpm(signal, samplerate, hop_size, win_s,
+                prior=(170., 1.), at=600 * hop_size)
+        assert abs(found - 174.) < .02 * 174., found
+
+    def test_slow_tempo(self):
+        samplerate, hop_size, win_s = self.rates[0]
+        signal = accented_train(170., samplerate, .7)
+        found = final_bpm(signal, samplerate, hop_size, win_s)
+        assert abs(found - 170.) < .02 * 170., found
+        found = final_bpm(signal, samplerate, hop_size, win_s,
+                prior=(90., 1.))
+        assert abs(found - 85.) < .02 * 85., found
+
+
+def follow_time(signal, samplerate, hop_size, win_s, bpm, change, fast=None):
+    """ seconds from `change` until the tempo is within 4% of bpm for good """
+    o = tempo("default", win_s, hop_size, samplerate)
+    if fast is not None:
+        o.set_fast_response(fast)
+    found = []
+    for i in range(0, len(signal) - hop_size + 1, hop_size):
+        o(signal[i:i + hop_size])
+        found.append(o.get_bpm())
+    found = np.array(found)
+    t = (np.arange(len(found)) + 1) * hop_size / samplerate
+    wrong = np.nonzero(abs(found / bpm - 1) >= .04)[0]
+    return t[wrong[-1] + 1] - change if len(wrong) else 0.
+
+
+class aubio_tempo_fast_response(TestCase):
+    """ the tempo was estimated every 1.5 s from 6 s weighted alike: a change
+    from 100 to 140 bpm took 6.7 s to follow at 30000/500 """
+
+    rates = [(30000, 500, 4096), (44100, 512, 1024), (48000, 1024, 2048)]
+
+    def test_follow(self):
+        for samplerate, hop_size, win_s in self.rates:
+            signal = click_sections([(100., 20.), (140., 20.)], samplerate)
+            fast = follow_time(signal, samplerate, hop_size, win_s, 140., 20.)
+            slow = follow_time(signal, samplerate, hop_size, win_s, 140., 20.,
+                    fast=0)
+            assert fast < 5., (samplerate, fast)
+            assert slow > fast + 1.5, (samplerate, slow, fast)
+
+    def test_set_fast_response(self):
+        o = tempo("default", 4096, 500, 30000)
+        assert_equal(o.get_fast_response(), 1)
+        o.set_fast_response(0)
+        assert_equal(o.get_fast_response(), 0)
+        o.set_prior(90., 1.)
+        o.set_fast_response(1)
+        assert_equal(o.get_fast_response(), 1)
+        # the prior is kept
+        assert_equal(o.get_prior(), 90.)
+        o(np.zeros(500, dtype=float_type))
+        # only before the first hop
+        with self.assertRaises(ValueError):
+            o.set_fast_response(0)
+        assert_equal(o.get_fast_response(), 1)
+        # setting the value it has is fine
+        o.set_fast_response(1)
+
+
 class aubio_tempo_change(TestCase):
     """ at low detection frame rates the step change threshold, 2 * 3.9
     frames, spans most of a beat: at 48000/1024, after 174 bpm, 120 bpm was
