@@ -70,6 +70,7 @@ test_sources = files(
   'src/synth/test-wavetable.c',
   # Tempo tests
   'src/tempo/test-beattracking.c',
+  'src/tempo/test-tempo-fills.c',
   'src/tempo/test-tempo.c',
   # Temporal tests
   'src/temporal/test-a_weighting.c',
