@@ -43,11 +43,18 @@ jobs:
   # - prose, docs, other workflows, bot config: lint only;
   # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table, its
   #   vcpkg triplets or its platform-only sources: that platform's wheels;
-  # - Python bindings and tests: every wheel (the tests run inside each wheel
-  #   build, against that platform's backends);
-  # - the C library, its tests, meson.build: the C tests and every wheel
-  #   (meson.build is one file for every platform, so any change builds all);
-  # - this workflow, or anything not classified here: everything.
+  # - Python bindings and tests: every Linux and Windows wheel (the tests run
+  #   inside each wheel build, against that platform's backends);
+  # - the C library, its tests, meson.build: the C tests and every Linux and
+  #   Windows wheel (meson.build is one file for every platform);
+  # - vcpkg.json and vcpkg-ports (the dependencies): every wheel, macOS too;
+  # - this workflow, or anything not classified here: everything, macOS only
+  #   for this workflow.
+  # macOS wheels build on a pull request only for those macOS-specific changes,
+  # the dependencies and this workflow. GitHub's macOS runners are scarce: in
+  # December 2026 nearly every red PR run was a macOS job cancelled before any
+  # runner took it, never a macOS test failure. Main builds every platform
+  # after the merge, and a tag publishes nothing unless all of them pass.
   # Stacked pull requests: one with another open PR on top of it builds only
   # Linux x86_64 (its tree is tested in full by the top of the stack); the top
   # of a stack (based on another PR's branch) builds everything.
@@ -165,14 +172,15 @@ jobs:
           c_tests=true linux=true windows=true macos=true
           if [ -n "$PR" ]; then
             c_tests=false linux=false windows=false macos=false
-            build_all() { c_tests=true linux=true windows=true macos=true; }
-            build_wheels() { linux=true windows=true macos=true; }
+            # No macOS here: see the comment above this job.
+            build_all() { c_tests=true linux=true windows=true; }
+            build_wheels() { linux=true windows=true; }
             # previous_filename: a rename out of a path still changes that path
             files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
             while IFS= read -r f; do
               case "$f" in
                 "") ;;
-                .github/workflows/build.yml) build_all ;;
+                .github/workflows/build.yml) build_all; macos=true ;;
                 # linted, nothing to build
                 .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
@@ -215,7 +223,8 @@ jobs:
                     esac
                   done
                   ;;
-                python/*|vcpkg.json|vcpkg-ports/*|vcpkg-triplets/*|MANIFEST.in) build_wheels ;;
+                vcpkg.json|vcpkg-ports/*) build_wheels; macos=true ;;
+                python/*|vcpkg-triplets/*|MANIFEST.in) build_wheels ;;
                 *) build_all ;; # the C library, its tests, meson.build, anything new
               esac
             done <<< "$files"
