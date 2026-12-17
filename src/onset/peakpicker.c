@@ -68,6 +68,17 @@ struct _aubio_peakpicker_t
         /** scratch pad for biquad and median */
   fvec_t *scratch;
 
+        /** low-latency mode: decide on each frame as it comes [0] */
+  uint_t low_latency;
+        /** frames before the current one that it must not be below [2] */
+  uint_t pre_max;
+        /** the last pre_avg + 1 input values, the newest last [6 + 1] */
+  fvec_t *history;
+        /** running maximum of the input, to normalise the threshold */
+  smpl_t running_max;
+        /** factor applied to the running maximum at each frame */
+  smpl_t decay;
+
         /** \bug should be used to calculate filter coefficients */
   /* cutoff: low-pass filter cutoff [0.34, 1] */
   /* smpl_t cutoff; */
@@ -79,6 +90,40 @@ struct _aubio_peakpicker_t
   /* smpl_t alpha; */
 };
 
+
+/* Low-latency mode, after librosa.util.peak_pick (Böck, Krebs and Schedl,
+ * Evaluating the online capabilities of onset detection methods, ISMIR
+ * 2012) with post_max = post_avg = 1, so that no frame after the current
+ * one is needed. The current frame is an onset when it is
+ *
+ *  - at least each of the pre_max frames before it, and
+ *  - above the mean of itself and the pre_avg frames before it by
+ *    threshold times a running maximum of the input,
+ *
+ * and above 0. The running maximum follows any rise at once and decays by
+ * p->decay per frame; it plays the part of onset_detect(normalize=True),
+ * which divides by the maximum of the whole signal. The output is 1 on an
+ * onset: the onset is placed at the end of the current frame. The minimum
+ * interval between onsets (librosa's wait) is left to aubio_onset_t. */
+static void
+aubio_peakpicker_do_low_latency (aubio_peakpicker_t * p, fvec_t * onset,
+    fvec_t * out)
+{
+  fvec_t *history = p->history;
+  smpl_t x = onset->data[0];
+  smpl_t mean, level;
+  uint_t j, is_max = 1;
+
+  fvec_push (history, x);
+  p->running_max = MAX (x, p->running_max * p->decay);
+  mean = fvec_mean (history);
+  for (j = history->length - 1 - p->pre_max; j < history->length - 1; j++) {
+    if (history->data[j] > x) is_max = 0;
+  }
+  level = mean + p->threshold * p->running_max;
+  p->thresholded->data[0] = x - level;
+  out->data[0] = (is_max && x >= level && x > 0) ? 1. : 0.;
+}
 
 /** modified version for real time, moving mean adaptive threshold this method
  * is slightly more permissive than the offline one, and yelds to an increase
@@ -93,6 +138,11 @@ aubio_peakpicker_do (aubio_peakpicker_t * p, fvec_t * onset, fvec_t * out)
   fvec_t *scratch = p->scratch;
   smpl_t mean = 0., median = 0.;
   uint_t j = 0;
+
+  if (p->low_latency) {
+    aubio_peakpicker_do_low_latency (p, onset, out);
+    return;
+  }
 
   /* push new novelty to the end */
   fvec_push(onset_keep, onset->data[0]);
@@ -159,6 +209,38 @@ aubio_peakpicker_get_thresholdfn (aubio_peakpicker_t * p)
   return (aubio_thresholdfn_t) (p->thresholdfn);
 }
 
+uint_t
+aubio_peakpicker_set_low_latency (aubio_peakpicker_t * p, uint_t enable,
+    uint_t pre_max, uint_t pre_avg, smpl_t decay)
+{
+  fvec_t *history;
+  if (!enable) {
+    p->low_latency = 0;
+    return AUBIO_OK;
+  }
+  if (pre_avg < 1 || pre_max > pre_avg || !(decay > 0.) || decay > 1.) {
+    AUBIO_ERR ("peakpicker: low latency needs 0 <= pre_max <= pre_avg, "
+        "pre_avg >= 1 and 0 < decay <= 1, got %d, %d and %f\n",
+        pre_max, pre_avg, decay);
+    return AUBIO_FAIL;
+  }
+  history = new_fvec (pre_avg + 1);
+  if (!history) return AUBIO_FAIL;
+  if (p->history) del_fvec (p->history);
+  p->history = history;
+  p->pre_max = pre_max;
+  p->decay = decay;
+  p->running_max = 0.;
+  p->low_latency = 1;
+  return AUBIO_OK;
+}
+
+uint_t
+aubio_peakpicker_get_low_latency (const aubio_peakpicker_t * p)
+{
+  return p->low_latency;
+}
+
 aubio_peakpicker_t *
 new_aubio_peakpicker (void)
 {
@@ -180,6 +262,9 @@ new_aubio_peakpicker (void)
   t->onset_proc = new_fvec (t->win_post + t->win_pre + 1);
   t->onset_peek = new_fvec (3);
   t->thresholded = new_fvec (1);
+
+  t->low_latency = 0;
+  t->history = NULL;
 
   /* cutoff: low-pass filter with cutoff reduced frequency at 0.34
      generated with octave butter function: [b,a] = butter(2, 0.34);
@@ -209,5 +294,7 @@ del_aubio_peakpicker (aubio_peakpicker_t * p)
   del_fvec (p->onset_peek);
   del_fvec (p->thresholded);
   del_fvec (p->scratch);
+  if (p->history)
+    del_fvec (p->history);
   AUBIO_FREE (p);
 }

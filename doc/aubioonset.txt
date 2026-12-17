@@ -145,6 +145,20 @@ ONSET METHODS
   International Conference on Digital Audio Effects'' (DAFx-06), Montreal,
   Canada, 2006.
 
+  superflux  Log-mel spectral flux with a maximum filter (SuperFlux)
+
+  The spectrum is mapped to 80 mel bands in dB, and each band is compared
+  to the highest of itself and its neighbours two frames back, so that the
+  vibrato of sustained notes is not taken for onsets. The result does not
+  depend on the input level. It picks peaks in low-latency mode: each onset
+  is reported on the hop of its peak, with a threshold of 0.04 times a
+  running maximum. A window of 2048 at 30000 to 48000 Hz suits it best.
+  Ported from librosa (ISC licence).
+
+  Sebastian Böck and Gerhard Widmer, Maximum filter vibrato suppression for
+  onset detection, in ``Proceedings of the 16th International Conference
+  on Digital Audio Effects'' (DAFx-13), Maynooth, Ireland, 2013.
+
 SEE ALSO
 
   aubiopitch(1),

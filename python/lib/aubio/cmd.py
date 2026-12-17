@@ -52,7 +52,8 @@ def parser_add_subcommand_onset(subparsers):
     subparser.add_input()
     subparser.add_buf_hop_size()
     helpstr = "onset novelty function"
-    helpstr += " <default|energy|hfc|complex|phase|specdiff|kl|mkl|specflux>"
+    helpstr += " <default|energy|hfc|complex|phase|specdiff|kl|mkl|specflux"
+    helpstr += "|superflux>"
     subparser.add_method(helpstr=helpstr)
     subparser.add_threshold()
     subparser.add_silence()
@@ -145,7 +146,8 @@ def parser_add_subcommand_cut(subparsers):
             help='slice at timestamps')
     subparser.add_input()
     helpstr = "onset novelty function"
-    helpstr += " <default|energy|hfc|complex|phase|specdiff|kl|mkl|specflux>"
+    helpstr += " <default|energy|hfc|complex|phase|specdiff|kl|mkl|specflux"
+    helpstr += "|superflux>"
     subparser.add_method(helpstr=helpstr)
     subparser.add_buf_hop_size()
     subparser.add_silence()

@@ -2,6 +2,7 @@
 #include "utils_tests.h"
 
 static int test_level_independent (const char_t *method, smpl_t power);
+static int test_superflux (void);
 
 int main (void)
 {
@@ -66,6 +67,9 @@ int main (void)
   err |= test_level_independent ("phase", 0.);
   err |= test_level_independent ("wphase", 1.);
   err |= test_level_independent ("specdiff", 1.);
+  // superflux is in dB
+  err |= test_level_independent ("superflux", 0.);
+  err |= test_superflux ();
 
   aubio_cleanup ();
 
@@ -121,4 +125,55 @@ static int test_level_independent (const char_t *method, smpl_t power)
     return 1;
   }
   return 0;
+}
+
+// superflux: 0 on a steady tone, and on a tone with vibrato of up to a mel
+// band, which the maximum filter takes out; above 0 when a note starts
+static int test_superflux (void)
+{
+  const uint_t win_s = 2048, hop_s = 512, samplerate = 44100;
+  const uint_t onset_frame = 40, n_frames = 60;
+  uint_t f, i, err = 0;
+  smpl_t steady = 0., at_onset = 0.;
+  aubio_pvoc_t *pv = new_aubio_pvoc (win_s, hop_s);
+  aubio_specdesc_t *sd = new_aubio_specdesc ("superflux", win_s);
+  fvec_t *in = new_fvec (hop_s), *out = new_fvec (1);
+  cvec_t *grain = new_cvec (win_s);
+  if (!pv || !sd || !in || !out || !grain) return 1;
+  if (aubio_specdesc_get_samplerate (sd) != 44100) return 1;
+  EXPECT_LOGGED (if (!aubio_specdesc_set_samplerate (sd, 0)) return 1);
+  if (aubio_specdesc_set_samplerate (sd, samplerate)) return 1;
+  for (f = 0; f < n_frames; f++) {
+    for (i = 0; i < hop_s; i++) {
+      double t = (double)(f * hop_s + i) / samplerate;
+      // 440 Hz with a 6 Hz vibrato of 30 cents, then a note at 1500 Hz
+      double phase = 2. * M_PI * 440. * t
+        - 440. * 0.0175 / 6. * cos (2. * M_PI * 6. * t);
+      in->data[i] = (smpl_t)(0.3 * sin (phase));
+      if (f >= onset_frame) {
+        in->data[i] += (smpl_t)(0.3 * sin (2. * M_PI * 1500. * t));
+      }
+    }
+    aubio_pvoc_do (pv, in, grain);
+    aubio_specdesc_do (sd, grain, out);
+    if (f >= 8 && f < onset_frame && out->data[0] > steady) {
+      steady = out->data[0];
+    }
+    if (f >= onset_frame && f < onset_frame + 4 && out->data[0] > at_onset) {
+      at_onset = out->data[0];
+    }
+  }
+  PRINT_MSG ("superflux: at most %.3f dB before the note, %.3f dB at it\n",
+      steady, at_onset);
+  if (steady > 0.1 * at_onset || at_onset < 0.1) {
+    PRINT_ERR ("superflux: %.3f before the note, %.3f at it\n", steady,
+        at_onset);
+    err = 1;
+  }
+  del_aubio_pvoc (pv);
+  del_aubio_specdesc (sd);
+  del_fvec (in);
+  del_fvec (out);
+  del_cvec (grain);
+  return err;
 }

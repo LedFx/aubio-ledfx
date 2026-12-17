@@ -58,7 +58,13 @@
     "onset(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n"\
     "\n"\
     "Onset detection object. `method` should be one of method supported by\n"\
-    ":class:`specdesc`.\n"
+    ":class:`specdesc`.\n"\
+    "\n"\
+    "`set_low_latency(1)` makes the peak picker report each onset on the\n"\
+    "hop of its peak instead of two hops later, after librosa's peak_pick\n"\
+    "with no frame after the current one. It also sets the threshold and\n"\
+    "the delay to the method's defaults for that mode, so call it before\n"\
+    "`set_threshold`. It is on by default for `superflux`.\n"
 
 #define PYAUBIO_pcen_doc \
     "pcen(n_channels=40, hop_size=512, samplerate=44100)\n"\
@@ -143,7 +149,10 @@
     "- `specdiff`: spectral difference,\n"\
     "- `kl`: Kullback-Liebler,\n"\
     "- `mkl`: modified Kullback-Liebler,\n"\
-    "- `specflux`: spectral flux.\n"\
+    "- `specflux`: spectral flux,\n"\
+    "- `superflux`: log-mel flux with a maximum filter (SuperFlux); its\n"\
+    "  mel bands need the sampling rate, set with `set_samplerate`\n"\
+    "  (44100 by default).\n"\
     "\n"\
     "Spectral shape functions:\n"\
     "\n"\

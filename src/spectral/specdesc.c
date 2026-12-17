@@ -26,6 +26,9 @@
 #include "spectral/spectral_priv.h"
 #include "mathutils.h"
 #include "utils/hist.h"
+#include "fmat.h"
+#include "spectral/filterbank.h"
+#include "spectral/filterbank_mel.h"
 
 void aubio_specdesc_energy(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset);
 void aubio_specdesc_hfc(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset);
@@ -36,6 +39,7 @@ void aubio_specdesc_specdiff(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_
 void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset);
 void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset);
 void aubio_specdesc_specflux(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset);
+void aubio_specdesc_superflux(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset);
 
 extern void aubio_specdesc_centroid (aubio_specdesc_t * o, const cvec_t * spec,
     fvec_t * desc);
@@ -63,6 +67,7 @@ typedef enum {
         aubio_onset_kl,             /**< Kullback Liebler */
         aubio_onset_mkl,            /**< modified Kullback Liebler */
         aubio_onset_specflux,       /**< spectral flux */
+        aubio_onset_superflux,      /**< log-mel flux with a maximum filter */
         aubio_specmethod_centroid,  /**< spectral centroid */
         aubio_specmethod_spread,    /**< spectral spread */
         aubio_specmethod_skewness,  /**< spectral skewness */
@@ -86,6 +91,13 @@ struct _aubio_specdesc_t {
   fvec_t *theta2;        /**< previous phase vector, two frames behind */
   aubio_hist_t * histog; /**< histogram */
   smpl_t peak;           /**< running peak of the frame maxima */
+  uint_t samplerate;     /**< sampling rate, for the mel bands of superflux */
+  aubio_filterbank_t *mel; /**< mel filterbank (superflux) */
+  cvec_t *power;         /**< power spectrum (superflux) */
+  fvec_t *melspec;       /**< mel bands of this frame, in dB (superflux) */
+  fvec_t *past;          /**< max-filtered mel bands of the last frames */
+  uint_t past_pos;       /**< slot of past holding the oldest frame */
+  uint_t n_past;         /**< number of frames stored in past so far */
 };
 
 /* phase, wphase and specdiff leave out the bins quieter than a threshold.
@@ -269,6 +281,97 @@ void aubio_specdesc_specflux(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_
   }
 }
 
+/* SuperFlux: log-mel spectral flux with a maximum filter across bands
+
+   Ported from librosa.onset.onset_strength_multi (flux mode, lag=2,
+   max_size=3), made causal:
+
+     S[t] = 10 log10(max(mel(|X[t]|^2), 1e-10))
+     R[t] = S[t] maximum-filtered over 3 neighbouring bands
+     D[t] = mean over bands of max(0, S[t] - R[t - lag])
+
+   The maximum filter takes the frame from lag frames back at its highest
+   in a band and its neighbours, so a partial that only moves by a band, as
+   in vibrato, is not taken for an onset. The dB scale makes the result
+   independent of the input level, and lag 2 compares frames that overlap
+   less (see Böck and Widmer, Maximum filter vibrato suppression for onset
+   detection, DAFx-13, 2013).
+
+   librosa is distributed under the ISC licence:
+
+     Copyright (c) 2013--2023, librosa development team.
+
+     Permission to use, copy, modify, and/or distribute this software for any
+     purpose with or without fee is hereby granted, provided that the above
+     copyright notice and this permission notice appear in all copies.
+
+     THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+     WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+     MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+     ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+     WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+     ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+     OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/
+#define AUBIO_SUPERFLUX_N_MELS 80
+#define AUBIO_SUPERFLUX_LAG 2
+#define AUBIO_SUPERFLUX_FMIN 30.
+#define AUBIO_SUPERFLUX_FLOOR 1e-10
+
+void aubio_specdesc_superflux (aubio_specdesc_t *o, const cvec_t * fftgrain,
+    fvec_t * onset)
+{
+  uint_t j, n_bands = o->melspec->length;
+  smpl_t *S = o->melspec->data;
+  smpl_t *R = o->past->data + o->past_pos * n_bands;
+  smpl_t flux = 0.;
+  for (j = 0; j < fftgrain->length; j++) {
+    o->power->norm[j] = SQR(fftgrain->norm[j]);
+  }
+  aubio_filterbank_do (o->mel, o->power, o->melspec);
+  for (j = 0; j < n_bands; j++) {
+    S[j] = (smpl_t)10. * LOG10 (MAX (S[j], (smpl_t)AUBIO_SUPERFLUX_FLOOR));
+  }
+  /* R holds the maximum-filtered bands of the frame lag frames back */
+  if (o->n_past == AUBIO_SUPERFLUX_LAG) {
+    for (j = 0; j < n_bands; j++) {
+      if (S[j] > R[j]) flux += S[j] - R[j];
+    }
+    flux /= (smpl_t)n_bands;
+  } else {
+    o->n_past++;
+  }
+  /* replace it with this frame's, the edges reflected as in
+   * scipy.ndimage.maximum_filter1d */
+  for (j = 0; j < n_bands; j++) {
+    smpl_t m = S[j];
+    if (j > 0 && S[j - 1] > m) m = S[j - 1];
+    if (j + 1 < n_bands && S[j + 1] > m) m = S[j + 1];
+    R[j] = m;
+  }
+  o->past_pos = (o->past_pos + 1) % AUBIO_SUPERFLUX_LAG;
+  onset->data[0] = flux;
+}
+
+uint_t aubio_specdesc_set_samplerate (aubio_specdesc_t *o, uint_t samplerate)
+{
+  if ((sint_t)samplerate < 1) {
+    AUBIO_ERR("specdesc: samplerate (%d) can not be < 1\n", samplerate);
+    return AUBIO_FAIL;
+  }
+  if (o->mel && aubio_filterbank_set_mel_coeffs (o->mel, (smpl_t)samplerate,
+        (smpl_t)AUBIO_SUPERFLUX_FMIN, (smpl_t)samplerate / 2)) {
+    return AUBIO_FAIL;
+  }
+  o->samplerate = samplerate;
+  return AUBIO_OK;
+}
+
+uint_t aubio_specdesc_get_samplerate (const aubio_specdesc_t *o)
+{
+  return o->samplerate;
+}
+
 /* Generic function pointing to the choosen one */
 void
 aubio_specdesc_do (aubio_specdesc_t *o, const cvec_t * fftgrain,
@@ -309,6 +412,8 @@ new_aubio_specdesc (const char_t * onset_mode, uint_t size){
       onset_type = aubio_onset_kl;
   else if (strcmp (onset_mode, "specflux") == 0)
       onset_type = aubio_onset_specflux;
+  else if (strcmp (onset_mode, "superflux") == 0)
+      onset_type = aubio_onset_superflux;
   else if (strcmp (onset_mode, "centroid") == 0)
       onset_type = aubio_specmethod_centroid;
   else if (strcmp (onset_mode, "spread") == 0)
@@ -341,6 +446,13 @@ new_aubio_specdesc (const char_t * onset_mode, uint_t size){
   o->theta2 = NULL;
   o->histog = NULL;
   o->peak = 0.;
+  o->samplerate = 44100;
+  o->mel = NULL;
+  o->power = NULL;
+  o->melspec = NULL;
+  o->past = NULL;
+  o->past_pos = 0;
+  o->n_past = 0;
 
   switch(onset_type) {
     /* for both energy and hfc, only fftgrain->norm is required */
@@ -386,6 +498,19 @@ new_aubio_specdesc (const char_t * onset_mode, uint_t size){
       o->oldmag = new_fvec(rsize);
       if (!o->oldmag) goto beach;
       break;
+    case aubio_onset_superflux:
+      o->mel = new_aubio_filterbank (AUBIO_SUPERFLUX_N_MELS, size);
+      if (!o->mel) goto beach;
+      if (aubio_filterbank_set_mel_coeffs (o->mel, (smpl_t)o->samplerate,
+            (smpl_t)AUBIO_SUPERFLUX_FMIN, (smpl_t)o->samplerate / 2))
+        goto beach;
+      o->power = new_cvec(size);
+      if (!o->power) goto beach;
+      o->melspec = new_fvec(AUBIO_SUPERFLUX_N_MELS);
+      if (!o->melspec) goto beach;
+      o->past = new_fvec(AUBIO_SUPERFLUX_N_MELS * AUBIO_SUPERFLUX_LAG);
+      if (!o->past) goto beach;
+      break;
     default:
       break;
   }
@@ -417,6 +542,9 @@ new_aubio_specdesc (const char_t * onset_mode, uint_t size){
       break;
     case aubio_onset_specflux:
       o->funcpointer = aubio_specdesc_specflux;
+      break;
+    case aubio_onset_superflux:
+      o->funcpointer = aubio_specdesc_superflux;
       break;
     case aubio_specmethod_centroid:
       o->funcpointer = aubio_specdesc_centroid;
@@ -452,6 +580,10 @@ beach:
   if (o->theta1) del_fvec(o->theta1);
   if (o->theta2) del_fvec(o->theta2);
   if (o->histog) del_aubio_hist(o->histog);
+  if (o->mel) del_aubio_filterbank(o->mel);
+  if (o->power) del_cvec(o->power);
+  if (o->melspec) del_fvec(o->melspec);
+  if (o->past) del_fvec(o->past);
   AUBIO_FREE(o);
   return NULL;
 }
@@ -496,6 +628,12 @@ void del_aubio_specdesc (aubio_specdesc_t *o){
     case aubio_onset_mkl:
     case aubio_onset_specflux:
       del_fvec(o->oldmag);
+      break;
+    case aubio_onset_superflux:
+      del_aubio_filterbank(o->mel);
+      del_cvec(o->power);
+      del_fvec(o->melspec);
+      del_fvec(o->past);
       break;
     default:
       break;

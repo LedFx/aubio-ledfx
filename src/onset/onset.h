@@ -316,6 +316,38 @@ smpl_t aubio_onset_get_delay_ms(const aubio_onset_t * o);
 */
 smpl_t aubio_onset_get_threshold(const aubio_onset_t * o);
 
+/** set the peak picker's low-latency mode
+
+  \param o onset detection object as returned by new_aubio_onset()
+  \param enable 1 to switch the low-latency mode on, 0 to switch it off
+
+  \return 0 if successful, non-zero otherwise
+
+  The default peak picker smooths the onset detection function over the
+  frames after the current one, and reports an onset two frames after the
+  peak. In low-latency mode, after librosa.util.peak_pick with post_max =
+  post_avg = 1, a frame is an onset when it tops the frames of the last
+  30 ms and the mean of the last 100 ms by the threshold times a running
+  maximum of the function, which halves in 5 s. The onset is reported on
+  the frame of the peak itself.
+
+  Switching the mode sets the threshold and the delay to the defaults of
+  the method for that mode: call it before aubio_onset_set_threshold() and
+  aubio_onset_set_delay(). It is on by default for `superflux`, and off for
+  the other methods.
+
+*/
+uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable);
+
+/** get the peak picker's low-latency mode
+
+  \param o onset detection object as returned by new_aubio_onset()
+
+  \return 1 if the low-latency mode is on, 0 otherwise
+
+*/
+uint_t aubio_onset_get_low_latency (const aubio_onset_t * o);
+
 /** set default parameters
 
   \param o onset detection object as returned by new_aubio_onset()

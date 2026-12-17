@@ -90,6 +90,20 @@
   International Conference on Digital Audio Effects'' (DAFx-06), Montreal,
   Canada, 2006.
 
+  \b \p superflux : Log-mel spectral flux with a maximum filter (SuperFlux)
+
+  The power spectrum is mapped to 80 mel bands from 30 Hz to half the
+  sampling rate (see aubio_specdesc_set_samplerate()), in dB. Each band is
+  compared to the highest of itself and its two neighbours two frames back,
+  and the positive differences are averaged. The maximum filter keeps the
+  vibrato of sustained notes from being taken for onsets, and the dB scale
+  makes the result independent of the input level. Ported from
+  librosa.onset.onset_strength_multi (ISC licence), made causal.
+
+  Sebastian Böck and Gerhard Widmer, Maximum filter vibrato suppression for
+  onset detection, in ``Proceedings of the 16th International Conference on
+  Digital Audio Effects'' (DAFx-13), Maynooth, Ireland, 2013.
+
   \subsection shapedesc Spectral shape descriptors
 
   The following descriptors are described in:
@@ -182,7 +196,7 @@ void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
   The parameter \p method is a string that can be any of:
 
     - onset novelty functions: `complex`, `energy`, `hfc`, `kl`, `mkl`,
-    `phase`, `specdiff`, `specflux`, `wphase`,
+    `phase`, `specdiff`, `specflux`, `superflux`, `wphase`,
 
     - spectral descriptors: `centroid`, `decrease`, `kurtosis`, `rolloff`,
     `skewness`, `slope`, `spread`.
@@ -196,6 +210,29 @@ aubio_specdesc_t *new_aubio_specdesc (const char_t * method, uint_t buf_size);
 
 */
 void del_aubio_specdesc (aubio_specdesc_t * o);
+
+/** set the sampling rate of the analysed signal
+
+  \param o spectral descriptor object as returned by new_aubio_specdesc()
+  \param samplerate sampling rate, in Hz
+
+  \return 0 if successful, non-zero otherwise
+
+  Only `superflux` uses it, to place its mel bands; it is 44100 until set.
+  aubio_onset_t sets it to its own sampling rate.
+
+*/
+uint_t aubio_specdesc_set_samplerate (aubio_specdesc_t * o,
+    uint_t samplerate);
+
+/** get the sampling rate set with aubio_specdesc_set_samplerate()
+
+  \param o spectral descriptor object as returned by new_aubio_specdesc()
+
+  \return sampling rate, in Hz
+
+*/
+uint_t aubio_specdesc_get_samplerate (const aubio_specdesc_t * o);
 
 #ifdef __cplusplus
 }
