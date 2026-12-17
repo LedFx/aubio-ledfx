@@ -12,7 +12,7 @@
 
 static const char_t *norm_only[] = { "energy", "hfc", "specdiff", "kl", "mkl",
   "specflux", "centroid", "spread", "skewness", "kurtosis", "slope",
-  "decrease", "rolloff", "default", "old_default" };
+  "decrease", "rolloff", "default", "old_default", "superflux" };
 static const char_t *with_phase[] = { "complex", "complexdomain", "phase",
   "wphase" };
 

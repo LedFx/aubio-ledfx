@@ -90,7 +90,8 @@ void usage (FILE * stream, int exit_code)
       "                 number of frames to read from source before each analysis\n"
 #ifdef PROG_HAS_ONSET
       "       -O      --onset            select onset detection algorithm\n"
-      "                 <default|energy|hfc|complex|phase|specdiff|kl|mkl|specflux>;\n"
+      "                 <default|energy|hfc|complex|phase|specdiff|kl|mkl|specflux|\n"
+      "                 superflux>;\n"
       "                 default=hfc\n"
       "       -t      --onset-threshold  set onset detection threshold\n"
       "                 a value between 0.1 (more detections) and 1 (less); default=0.3\n"

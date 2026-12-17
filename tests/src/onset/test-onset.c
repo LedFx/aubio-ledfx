@@ -5,6 +5,9 @@
 
 int test_wrong_params(void);
 int test_past_2_32_samples(void);
+int test_low_latency(void);
+int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
+    smpl_t *hops_late);
 
 int main (int argc, char **argv)
 {
@@ -97,6 +100,7 @@ int test_wrong_params(void)
   del_aubio_onset(o);
 
   if (test_past_2_32_samples()) return 1;
+  if (test_low_latency()) return 1;
 
   return run_on_default_source(main);
 }
@@ -153,4 +157,93 @@ int test_past_2_32_samples(void)
   del_fvec(click);
   del_fvec(out);
   return err;
+}
+
+// noise bursts every 16 hops over quiet noise: how many are found, and how
+// many hops after the hop of the burst, on average
+int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
+    smpl_t *hops_late)
+{
+  const uint_t win_size = 2048, hop_size = 512, samplerate = 44100;
+  const uint_t period = 16, n_clicks = 40;
+  uint_t i, j, late = 0;
+  uint32_t seed = 1;
+  aubio_onset_t *o = new_aubio_onset(method, win_size, hop_size, samplerate);
+  fvec_t *in = new_fvec(hop_size);
+  fvec_t *out = new_fvec(1);
+  if (!o || !in || !out) return 1;
+  if (low_latency >= 0 && aubio_onset_set_low_latency(o, (uint_t)low_latency))
+    return 1;
+  *found = 0;
+  for (i = 0; i < period * n_clicks; i++) {
+    for (j = 0; j < hop_size; j++) {
+      double r;
+      seed = seed * 1664525u + 1013904223u;
+      r = (seed >> 8) / 16777216. - .5;
+      in->data[j] = (smpl_t)(4e-3 * r);
+      if (i % period == 0 && j >= 100) {
+        in->data[j] += (smpl_t)(r * exp(-(j - 100.) / 60.));
+      }
+    }
+    aubio_onset_do(o, in, out);
+    if (out->data[0] > 0 && i >= period) {
+      (*found)++;
+      late += i % period;
+    }
+  }
+  *hops_late = *found ? (smpl_t)late / (smpl_t)*found : 0;
+  PRINT_MSG("%s, low latency %d: %d of %d bursts, %.2f hops late\n", method,
+      aubio_onset_get_low_latency(o), *found, n_clicks - 1, *hops_late);
+  del_aubio_onset(o);
+  del_fvec(in);
+  del_fvec(out);
+  return 0;
+}
+
+int test_low_latency(void)
+{
+  uint_t found[3];
+  smpl_t late[3];
+  aubio_onset_t *o = new_aubio_onset("superflux", 2048, 512, 44100);
+  if (!o) return 1;
+  // superflux picks with the low-latency mode by default
+  if (aubio_onset_get_low_latency(o) != 1
+      || fabs(aubio_onset_get_threshold(o) - 0.04) > 1e-6
+      || aubio_onset_get_delay(o) != 2048 / 4) {
+    PRINT_ERR("superflux: unexpected defaults\n");
+    return 1;
+  }
+  // switching sets the threshold and delay of the mode
+  if (aubio_onset_set_low_latency(o, 0)
+      || aubio_onset_get_low_latency(o) != 0
+      || fabs(aubio_onset_get_threshold(o) - 1.) > 1e-6
+      || aubio_onset_get_delay(o) != (uint_t)(4.3 * 512)) {
+    PRINT_ERR("superflux: unexpected defaults with the default picker\n");
+    return 1;
+  }
+  del_aubio_onset(o);
+  o = new_aubio_onset("hfc", 2048, 512, 44100);
+  if (!o || aubio_onset_get_low_latency(o) != 0
+      || aubio_onset_set_low_latency(o, 1)
+      || fabs(aubio_onset_get_threshold(o) - 0.06) > 1e-6
+      || aubio_onset_get_delay(o) != 2048 / 4) {
+    PRINT_ERR("hfc: unexpected low-latency defaults\n");
+    return 1;
+  }
+  // set_default_parameters goes back to the method's mode
+  aubio_onset_set_default_parameters(o, "hfc");
+  if (aubio_onset_get_low_latency(o) != 0) return 1;
+  del_aubio_onset(o);
+
+  // the low-latency mode reports each burst on its own hop, the default
+  // picker three hops later
+  if (count_clicks("hfc", 0, &found[0], &late[0])) return 1;
+  if (count_clicks("hfc", 1, &found[1], &late[1])) return 1;
+  if (count_clicks("superflux", -1, &found[2], &late[2])) return 1;
+  if (found[0] != 39 || found[1] != 39 || found[2] != 39
+      || late[1] + 2 > late[0] || late[2] + 2 > late[0]) {
+    PRINT_ERR("the low-latency mode missed bursts or was not earlier\n");
+    return 1;
+  }
+  return 0;
 }

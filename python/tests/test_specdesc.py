@@ -41,6 +41,28 @@ class aubio_specdesc(TestCase):
             #print "%20s" % method, str(o(spec))
             assert (o(spec) != 0.)
 
+    def test_superflux(self):
+        o = specdesc("superflux", buf_size)
+        assert_equal(o.get_samplerate(), 44100)
+        o.set_samplerate(30000)
+        assert_equal(o.get_samplerate(), 30000)
+        with self.assertRaises(ValueError):
+            o.set_samplerate(0)
+        spec = cvec(buf_size)
+        # silence, then a frame of noise two frames later: the flux is in dB
+        # above the 1e-10 floor, the same at any level
+        values = []
+        for gain in (1., 1e-3):
+            o = specdesc("superflux", buf_size)
+            spec.norm[:] = 0
+            assert_equal(o(spec), 0.)
+            assert_equal(o(spec), 0.)
+            spec.norm = gain * random.random_sample((len(spec.norm),)).astype(float_type) + gain
+            values.append(o(spec)[0])
+        assert values[0] > 10
+        # 60 dB less, in each band above the floor
+        assert 50. < values[0] - values[1] <= 60.01
+
     def test_phase(self):
         o = specdesc("phase", buf_size)
         spec = cvec(buf_size)

@@ -50,6 +50,29 @@ uint_t aubio_peakpicker_set_threshold(aubio_peakpicker_t * p, smpl_t threshold);
 /** get peak picking threshold */
 smpl_t aubio_peakpicker_get_threshold(aubio_peakpicker_t * p);
 
+/** switch the low-latency mode on or off
+
+  \param p peak picker
+  \param enable 1 to decide on each frame as it comes, 0 for the default
+  picker, which smooths over frames after the current one
+  \param pre_max frames before the current one that it must be at least
+  \param pre_avg frames before the current one in the moving mean
+  \param decay factor applied at each frame to the running maximum that
+  scales the threshold
+
+  \return 0 if successful, non-zero otherwise
+
+  In low-latency mode the threshold is a fraction of the running maximum of
+  the input, and an onset is reported on the frame of the peak itself.
+  pre_max, pre_avg and decay are ignored when enable is 0.
+
+*/
+uint_t aubio_peakpicker_set_low_latency (aubio_peakpicker_t * p,
+    uint_t enable, uint_t pre_max, uint_t pre_avg, smpl_t decay);
+
+/** get the mode set with aubio_peakpicker_set_low_latency() */
+uint_t aubio_peakpicker_get_low_latency (const aubio_peakpicker_t * p);
+
 #ifdef __cplusplus
 }
 #endif
