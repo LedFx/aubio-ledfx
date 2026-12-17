@@ -58,8 +58,9 @@ jobs:
   # platform) must pass; the tag run builds every platform again and publishes
   # nothing unless all of them pass.
   # Stacked pull requests: one with another open PR on top of it builds only
-  # Linux x86_64 (its tree is tested in full by the top of the stack); the top
-  # of a stack (based on another PR's branch) builds everything.
+  # Linux x86_64 (its tree is tested by the top of the stack); the top of a
+  # stack (based on another PR's branch) plans from everything the stack
+  # changes against main.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -174,7 +175,13 @@ jobs:
 
           c_tests=true linux=true windows=true macos=true
           base=""
-          if [ -n "$PR" ]; then
+          if [ -n "$PR" ] && [ "$BASE_REF" != main ]; then
+            # The top of a stack (based on another PR's branch): its tree is
+            # the whole stack's, so plan from everything the stack changes
+            # against main, macOS sources in lower PRs included.
+            base=$(git merge-base origin/main HEAD)
+            files=$(git diff --name-only --no-renames "$base" HEAD)
+          elif [ -n "$PR" ]; then
             base=$BASE_SHA
             # previous_filename: a rename out of a path still changes that path
             files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
@@ -222,10 +229,11 @@ jobs:
               return {p: cibw.pop(p, None) for p in ("linux", "windows", "macos")}, d
           old, old_rest = split(sys.argv[1])
           new, new_rest = split("pyproject.toml")
-          if old is None or old_rest != new_rest:
-              print("all")
+          if old is None:
+              print("all macos")  # base unreadable: assume the macOS table changed too
           else:
-              print(" ".join(p for p in old if old[p] != new[p]))
+              changed = [p for p in old if old[p] != new[p]]
+              print(" ".join((["all"] if old_rest != new_rest else []) + changed))
           PY
                   )
                   for c in $changed; do
@@ -253,8 +261,6 @@ jobs:
             fi
             if [ "$above" != 0 ]; then
               windows=false macos=false
-            elif [ "$BASE_REF" != main ]; then
-              build_all # top of a stack: its tree is the whole stack's
             fi
           fi
 
