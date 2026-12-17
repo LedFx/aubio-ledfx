@@ -164,7 +164,7 @@ extend-exclude = ["python/tests/sounds"]
 select = ["E9", "F63", "F7", "F82"]
 
 [dependency-groups]
-wheel-build = ["cibuildwheel==4.2.1"]
+wheel-build = ["cibuildwheel==4.3.5"]
 
 [[tool.release-ci.targets]]
 platform = "linux"
