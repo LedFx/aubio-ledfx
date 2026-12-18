@@ -172,7 +172,9 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
   160Hz pulses steadily, as a
   kick on every beat makes it, and its phase is within 0.35 beat of that
   one, the phase is the low band's: hi-hats and claps between the beats no
-  longer pull it off the kick. It corrects itself when the music drifts or
+  longer pull it off the kick. Where the low band lags the strongest pulse,
+  as a long sub-bass after the click of a trance kick makes it, that lag,
+  averaged over the last seconds, is taken back. It corrects itself when the music drifts or
   the period changes, so it can drive an animation directly. The beats of
   aubio_tempo_do() are where it wraps from 1 to 0. It is advanced by the
   time set with aubio_tempo_set_phase_advance_s(), 0 by default.
