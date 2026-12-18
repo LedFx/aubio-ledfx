@@ -334,10 +334,12 @@ Py_drums_get_kick_delay (Py_drums * self, PyObject * Py_UNUSED(unused))
 static PyObject * \
 Py_drums_get_##name (Py_drums * self, PyObject * Py_UNUSED(unused)) \
 { \
-  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) { \
+  double value; \
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o) \
+      || !PyAubio_OutputValue (self->array, index, &value)) { \
     return NULL; \
   } \
-  return PyFloat_FromDouble (PyAubio_OutputValue (self->array, index)); \
+  return PyFloat_FromDouble (value); \
 }
 
 PY_DRUMS_GETTER (kick, last, PY_DRUMS_KICK)

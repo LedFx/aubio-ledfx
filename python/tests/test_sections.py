@@ -183,3 +183,14 @@ def test_getters_follow_do_features():
 def test_bad_probability_index(bad):
     with pytest.raises(ValueError):
         aubio.sections(WIN, HOP, SR).get_probability(bad)
+
+
+def test_getters_refuse_a_resized_output():
+    s = aubio.sections(WIN, HOP, SR)
+    out = s(np.zeros(HOP, aubio.float_type), aubio.tempo("default", 4096, HOP, SR))
+    out.resize(2, refcheck=False)
+    assert s.get_probability(aubio.sections.BUILDUP) == out[1]
+    with pytest.raises(ValueError):
+        s.get_probability(aubio.sections.DROP)
+    with pytest.raises(ValueError):
+        s.get_drop_start()

@@ -91,3 +91,12 @@ def test_notes_getters():
 def test_getters_need_an_initialised_object(cls, getter):
     with pytest.raises(RuntimeError):
         getattr(cls.__new__(cls), getter)()
+
+
+def test_getters_refuse_a_resized_output():
+    n = aubio.notes("default", 2048, HOP, SR)
+    out = n(np.zeros(HOP, aubio.float_type))
+    out.resize(1, refcheck=False)
+    assert n.get_note_on() == out[0]
+    with pytest.raises(ValueError):
+        n.get_note_off()

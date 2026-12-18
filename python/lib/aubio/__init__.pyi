@@ -9,7 +9,6 @@ from numpy.typing import ArrayLike, NDArray
 
 from . import midiconv as midiconv, slicing as slicing
 from ._aubio import *
-from ._aubio import __version__ as __version__
 from .midiconv import *
 from .slicing import *
 

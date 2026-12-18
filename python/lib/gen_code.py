@@ -696,21 +696,22 @@ Pyaubio_{shortname}_get_{param} (Py_{shortname} *self, PyObject *Py_UNUSED(unuse
         out = ""
         for name, index, kind, _ in objoutputgetters.get(self.shortname, []):
             if kind == 'bool':
-                ret = "PyBool_FromLong ({value} != 0.)"
+                ret = "PyBool_FromLong (value != 0.)"
             else:
-                ret = "PyFloat_FromDouble ({value})"
-            value = "PyAubio_OutputValue (self->{0}, {1})".format(
-                    self.call_output, index)
+                ret = "PyFloat_FromDouble (value)"
             out += """
 static PyObject *
 Pyaubio_{shortname}_{name} (Py_{shortname} *self, PyObject *Py_UNUSED(unused))
 {{
-  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {{
+  double value;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)
+      || !PyAubio_OutputValue (self->{output}, {index}, &value)) {{
     return NULL;
   }}
   return {ret};
 }}
-""".format(name = name, ret = ret.format(value = value), **self.__dict__)
+""".format(name = name, ret = ret, output = self.call_output, index = index,
+        **self.__dict__)
         return out
 
     def gen_methodef(self):

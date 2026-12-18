@@ -43,8 +43,9 @@ index constants, for code that keeps the arrays.
     p_drop = sections.get_probability(aubio.sections.DROP)   # was: out[2]
 
 The arrays are unchanged: indexing them gives the same values as before.
-A getter is no slower than indexing (11 to 15 ns against 27 to 50 ns for
+A getter is no slower than indexing (8 to 22 ns against 24 to 51 ns for
 ``out[k]`` or ``float(out[k])``, CPython 3.12) and allocates no array.
+A getter whose array the caller has resized raises ValueError.
 
 .. list-table:: Instead of an index, use
    :header-rows: 1

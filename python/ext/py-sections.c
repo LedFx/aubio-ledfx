@@ -255,6 +255,7 @@ static PyObject *
 Py_sections_get_probability (Py_sections * self, PyObject * args)
 {
   int section;
+  double value;
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
   }
@@ -267,17 +268,22 @@ Py_sections_get_probability (Py_sections * self, PyObject * args)
         section);
     return NULL;
   }
-  return PyFloat_FromDouble (PyAubio_OutputValue (self->output, section));
+  if (!PyAubio_OutputValue (self->output, section, &value)) {
+    return NULL;
+  }
+  return PyFloat_FromDouble (value);
 }
 
 static PyObject *
 Py_sections_get_drop_start (Py_sections * self, PyObject * Py_UNUSED(unused))
 {
-  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+  double value;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)
+      || !PyAubio_OutputValue (self->output, PY_SECTIONS_DROP_START,
+          &value)) {
     return NULL;
   }
-  return PyBool_FromLong (
-      PyAubio_OutputValue (self->output, PY_SECTIONS_DROP_START) > 0.);
+  return PyBool_FromLong (value > 0.);
 }
 
 static PyObject *

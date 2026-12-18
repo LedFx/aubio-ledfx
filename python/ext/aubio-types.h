@@ -112,11 +112,21 @@ extern int PyAubio_ArrayToCFmatIn (PyObject *input, fmat_t *out,
     PyObject **owner);
 
 // The value at index k of an output array the object made (new_py_fvec),
-// for the getters that name its values: no copy, no new array.
-static inline double
-PyAubio_OutputValue (PyObject *array, npy_intp k)
+// for the getters that name its values: no copy, no new array. A caller
+// holds that array and could have resized it (ndarray.resize) or changed its
+// dtype or strides: then raise ValueError, return 0, and read nothing.
+static inline int
+PyAubio_OutputValue (PyObject *array, npy_intp k, double *value)
 {
-  return (double) ((const smpl_t *) PyArray_DATA ((PyArrayObject *) array))[k];
+  PyArrayObject *a = (PyArrayObject *) array;
+  if (PyArray_NDIM (a) != 1 || PyArray_TYPE (a) != AUBIO_NPY_SMPL
+      || k < 0 || PyArray_DIM (a, 0) <= k) {
+    PyErr_SetString (PyExc_ValueError,
+        "the output array was resized or retyped: its values are gone");
+    return 0;
+  }
+  *value = (double) *(const smpl_t *) PyArray_GETPTR1 (a, k);
+  return 1;
 }
 
 // An int constant of a type, as aubio.drums.KICK: a table ends with a NULL
