@@ -334,10 +334,10 @@ dependencies = [math_dep]
 
 # FFT implementation. FFTW must match the precision (fft.c refuses a
 # mismatch): fftw3f for single precision, fftw3 for double. Both default to
-# disabled, so ooura is used unless FFTW is asked for: ooura is power-of-two
-# only, but at the sizes aubio is normally run with it was as fast or faster
-# than FFTW (e.g. a 4096-point pvoc, 82us vs 85us), and FFTW_ESTIMATE plans
-# are not tuned. -Dfftw3f=enabled adds non-power-of-two sizes.
+# disabled, so the bundled pffft (single precision, below) or ooura is used
+# unless FFTW is asked for. pffft was as fast as FFTW on x86_64 and faster on
+# ARM64 at 512 to 4096 points; FFTW_ESTIMATE plans are not tuned.
+# -Dfftw3f=enabled adds non-power-of-two sizes.
 fftw3_dep = dependency('', required: false)
 fftw3f_dep = dependency('', required: false)
 
@@ -422,6 +422,20 @@ if not accelerate_opt.disabled()
     dependencies += accelerate_dep
     message('Accelerate framework: enabled')
   endif
+endif
+
+# pffft (src/spectral/pffft), the FFT of single-precision builds that use no
+# FFT library: SIMD (SSE on x86, NEON on ARM) and 3 to 4 times as fast as
+# ooura at 1024 to 4096 points. ooura stays for the sizes under 32.
+pffft_opt = get_option('pffft')
+if (not enable_double and not conf_data.has('HAVE_FFTW3')
+    and not conf_data.has('HAVE_ACCELERATE')
+    and not conf_data.has('HAVE_INTEL_IPP'))
+  if not pffft_opt.disabled()
+    conf_data.set('HAVE_PFFFT', 1)
+  endif
+elif pffft_opt.enabled()
+  error('pffft is used by single-precision builds without fftw3f, Accelerate or Intel IPP')
 endif
 
 # Apple Audio (macOS/iOS)
@@ -747,6 +761,8 @@ elif conf_data.has('HAVE_ACCELERATE')
   fft_backend = 'Accelerate (vDSP)'
 elif conf_data.has('HAVE_INTEL_IPP')
   fft_backend = 'Intel IPP'
+elif conf_data.has('HAVE_PFFFT')
+  fft_backend = 'pffft, ooura under 32 points (power-of-two sizes only)'
 else
   fft_backend = 'ooura (power-of-two sizes only)'
 endif
