@@ -120,6 +120,7 @@ extern PyTypeObject Py_fftType;
 
 extern PyTypeObject Py_pvocType;
 
+extern PyTypeObject Py_drumsType;
 extern PyTypeObject Py_sectionsType;
 
 extern PyTypeObject Py_sourceType;
