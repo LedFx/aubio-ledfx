@@ -884,6 +884,66 @@ class aubio_tempo_bar(TestCase):
         assert beats >= 10, beats
 
 
+def swing_groove(bpm, samplerate, seconds=16., swung=.7):
+    """ a noise burst on every beat, and one at swung times its level on the
+    swung eighth, two thirds of a beat on; peak 0.9, as test-tempo-swing.c
+    makes it """
+    n = int(seconds * samplerate)
+    signal = np.zeros(n)
+    period = 60. / bpm
+    length = int(.15 * samplerate)
+    decay = np.exp(-np.arange(length) / samplerate * 18)
+    on = lcg_noise(length, 3) * decay
+    off = lcg_noise(length, 4) * decay * swung
+    k = 0
+    while (k + 1) * period < seconds - .3:
+        b = int(np.floor(k * period * samplerate + .5))
+        s = int(np.floor((k + 2. / 3.) * period * samplerate + .5))
+        signal[b:b + length] += on[:n - b]
+        signal[s:s + length] += off[:n - s]
+        k += 1
+    signal += lcg_noise(n, 11) * 2e-3
+    return (signal / np.max(np.abs(signal)) * .9).astype(float_type)
+
+
+class aubio_tempo_swing_phase(TestCase):
+    """ no kick, a hit on every beat and a weaker one on the swung eighth
+    before it: the beat phase was the centre of the two, 0.09 beat early,
+    and the beats came about 90 ms before the hits on the beat. The phase is
+    now the strongest pulse at the beat period near it """
+
+    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 80.
+
+    def run_groove(self, fast):
+        signal = swing_groove(self.bpm, self.samplerate)
+        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
+        o.set_fast_response(fast)
+        errors, beats = [], []
+        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
+            beat = o(signal[i:i + self.hop_size])[0]
+            end = (i + self.hop_size) / self.samplerate
+            if end < 8.:
+                continue
+            on = end * self.bpm / 60.
+            error = o.get_phase() - (on - np.floor(on))
+            errors.append(error - np.floor(error + .5))
+            if beat:
+                at = o.get_last_s() * self.bpm / 60.
+                beats.append((at - np.floor(at + .5)) * 60. / self.bpm)
+        return np.abs(errors), np.abs(beats)
+
+    def test_phase_on_the_beat(self):
+        for fast in (0, 1):
+            errors, _ = self.run_groove(fast)
+            assert len(errors) >= 400, (fast, len(errors))
+            assert np.mean(errors < .05) >= .9, (fast, np.median(errors))
+
+    def test_beats_on_the_beat(self):
+        for fast in (0, 1):
+            _, beats = self.run_groove(fast)
+            assert len(beats) >= 9, (fast, len(beats))
+            assert np.mean(beats < .05) >= .9, (fast, beats)
+
 def advanced_runs(signal, advance, samplerate=30000, hop_size=500,
         win_s=4096):
     """ the same signal through a tempo with no phase advance and one with
