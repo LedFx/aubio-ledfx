@@ -127,6 +127,32 @@ int main (void)
     err = 1;
   }
 
+  // a large finite magnitude does not overflow, and NaN and infinite bins
+  // are left out
+  if (aubio_chroma_set_tuning (o, 440.) != 0) err = 1;
+  tone (in, 440.);
+  in->norm[(uint_t)(261.63 * WIN / SR + .5)] = (smpl_t)1e-3;
+  for (c = 0; c < in->length; c++) in->norm[c] *= (smpl_t)2e19;
+  in->norm[(uint_t)(330. * WIN / SR + .5)] = (smpl_t)INFINITY;
+  in->norm[(uint_t)(392. * WIN / SR + .5)] = (smpl_t)NAN;
+  aubio_chroma_do (o, in, out);
+  for (c = 0; c < 12; c++) {
+    if (!(out->data[c] >= 0 && out->data[c] <= 1)) {
+      PRINT_ERR ("class %d read %f with large magnitudes\n", c, out->data[c]);
+      err = 1;
+    }
+  }
+  if (argmax (out) != 9 || out->data[0] <= 0) {
+    PRINT_ERR ("large magnitudes: A read as class %d, C %f\n", argmax (out),
+        out->data[0]);
+    err = 1;
+  }
+  // only non-finite energy reads 0
+  cvec_zeros (in);
+  in->norm[(uint_t)(440. * WIN / SR + .5)] = (smpl_t)INFINITY;
+  aubio_chroma_do (o, in, out);
+  for (c = 0; c < 12; c++) if (out->data[c] != 0) err = 1;
+
   // a tone outside the range reads 0
   tone (in, 5000.);
   aubio_chroma_do (o, in, out);

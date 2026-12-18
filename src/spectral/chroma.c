@@ -108,7 +108,7 @@ void
 aubio_chroma_do (aubio_chroma_t *o, const cvec_t *fftgrain, fvec_t *out)
 {
   uint_t j, c;
-  smpl_t sum[13], peak = 0.;
+  smpl_t sum[13], peak = 0., mmax = 0.;
   if (fftgrain->length != o->buf_size / 2 + 1 || out->length != 12) {
     AUBIO_ERR ("chroma: expected a spectrum of %d bins and an output of 12,"
         " got %d and %d\n", o->buf_size / 2 + 1, fftgrain->length,
@@ -116,10 +116,23 @@ aubio_chroma_do (aubio_chroma_t *o, const cvec_t *fftgrain, fvec_t *out)
     return;
   }
   for (c = 0; c < 13; c++) sum[c] = 0.;
+  /* the magnitudes are divided by the largest before squaring, so a large
+     finite magnitude can not overflow; the output is divided by its own
+     peak, so the scale does not change it. NaN, infinite and negative
+     magnitudes are left out. */
+  for (j = o->first; j < o->last; j++) {
+    smpl_t m = fftgrain->norm[j];
+    if (m > mmax && isfinite (m)) mmax = m;
+  }
+  if (!(mmax > 0)) {
+    fvec_zeros (out);
+    return;
+  }
   for (j = o->first; j < o->last; j++) {
     smpl_t m = fftgrain->norm[j];
     smpl_t p, w;
-    if (!(m > 0)) continue;   /* also skips NaN */
+    if (!(m > 0) || !isfinite (m)) continue;
+    m /= mmax;
     p = m * m;
     c = o->cls[j - o->first];
     w = o->w[j - o->first];
