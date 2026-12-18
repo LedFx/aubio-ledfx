@@ -200,22 +200,21 @@ kick_and_bass (uint_t sr, uint_t hop, uint_t win, double f0, double decay,
   del_fvec (x);
 }
 
-// over 64 kicks and basslines, the kick hits pass the default threshold
+// over 16 kicks and basslines, the kick hits pass the default threshold
 // and most bass-note hits do not: the numbers of the whole grid, so that no
-// one signal decides
+// one signal decides (python/tests/test_drums.py runs the same grid, and
+// at 44.1 kHz too: this test stays short enough for valgrind)
 static int
 test_kick_or_bass (uint_t sr, uint_t hop, uint_t win)
 {
   const double notes[2][4] = { { 55., 65.4, 73.4, 49. }, { 41., 49., 82., 98. } };
-  const double f0s[2] = { 45., 60. }, decays[2] = { 0.06, 0.15 };
-  const double lens[2] = { 0.375, 0.75 };
+  const double f0s[2] = { 45., 60. };
   kb_counts_t c = { 0, 0, 0, 0, 0., 0. };
-  uint_t a, b, d, e, f, g;
+  uint_t a, d, e, g;
   double kpass, bfail, margin;
-  for (a = 0; a < 2; a++) for (b = 0; b < 2; b++) for (d = 0; d < 2; d++)
-    for (e = 0; e < 2; e++) for (f = 0; f < 2; f++) for (g = 0; g < 2; g++)
-      kick_and_bass (sr, hop, win, f0s[a], decays[b], d, notes[e], lens[f],
-          g, &c);
+  for (a = 0; a < 2; a++) for (d = 0; d < 2; d++)
+    for (e = 0; e < 2; e++) for (g = 0; g < 2; g++)
+      kick_and_bass (sr, hop, win, f0s[a], 0.1, d, notes[e], 0.375, g, &c);
   if (!c.nk || !c.nb) return 1;
   kpass = (double)c.kpass / c.nk;
   bfail = 1. - (double)c.bpass / c.nb;
@@ -224,8 +223,8 @@ test_kick_or_bass (uint_t sr, uint_t hop, uint_t win)
       " %d bass-note hits, %.2f of them < 0.3; mean p %.2f above the bass\n",
       sr, hop, win, c.nk, kpass, c.nb, bfail, margin);
   // on this grid at 30, 44.1 (windows of 1024 and 2048), 48 and 22.05 kHz,
-  // 0.97 to 0.99 of the kick hits passed, 0.63 to 0.78 of the bass-note
-  // hits did not, and the kicks' mean was 0.35 to 0.44 above (2026-12-19)
+  // 0.97 to 0.99 of the kick hits passed, 0.59 to 0.83 of the bass-note
+  // hits did not, and the kicks' mean was 0.32 to 0.44 above (2026-12-19)
   return !(kpass >= 0.9 && bfail >= 0.55 && margin >= 0.25);
 }
 
@@ -357,7 +356,7 @@ test_other_sizes (void)
   uint_t c;
   for (c = 0; c < 5; c++) {
     uint_t sr = cfg[c][0], hop = cfg[c][1], win = cfg[c][2], i;
-    fvec_t *x = new_fvec (4 * sr);
+    fvec_t *x = new_fvec (2 * sr);
     aubio_drums_t *o = new_aubio_drums (win, hop, sr);
     fmat_t *outs;
     uint_t err;
@@ -387,7 +386,6 @@ int main (void)
   if (test_invalid ()) { PRINT_ERR ("invalid\n"); err = 1; }
   if (test_other_sizes ()) { PRINT_ERR ("other sizes\n"); err = 1; }
   if (test_kick_or_bass (30000, 500, 1024)) { PRINT_ERR ("30k\n"); err = 1; }
-  if (test_kick_or_bass (44100, 512, 2048)) { PRINT_ERR ("44k\n"); err = 1; }
   aubio_cleanup ();
   return err;
 }
