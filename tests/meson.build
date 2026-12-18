@@ -53,6 +53,7 @@ test_sources = files(
   'src/pitch/test-pitchyin.c',
   'src/pitch/test-pitchyinfft.c',
   'src/pitch/test-pitchpyinfft.c',
+  'src/pitch/test-pitchpyinfft-triangle.c',
   # Spectral tests
   'src/spectral/test-awhitening.c',
   'src/spectral/test-dct.c',
