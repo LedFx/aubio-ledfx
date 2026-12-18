@@ -333,8 +333,11 @@ smpl_t aubio_onset_get_threshold(const aubio_onset_t * o);
 
   Switching the mode sets the threshold and the delay to the defaults of
   the method for that mode: call it before aubio_onset_set_threshold() and
-  aubio_onset_set_delay(). It is on by default for `superflux`, and off for
-  the other methods.
+  aubio_onset_set_delay(). The low-latency threshold depends on the window
+  too: each method has one for windows of 1024, 2048 and 4096, and the
+  nearest is used. It is on by default for every method but `energy`,
+  `wphase` and `old_default`; aubio_onset_set_low_latency (o, 0) goes back
+  to the default picker, with its threshold and delay.
 
 */
 uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable);

@@ -6,6 +6,7 @@
 int test_wrong_params(void);
 int test_past_2_32_samples(void);
 int test_low_latency(void);
+int test_low_latency_defaults(void);
 int test_digital_silence(void);
 int test_quiet_start(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
@@ -226,28 +227,86 @@ int test_low_latency(void)
     return 1;
   }
   del_aubio_onset(o);
+  // hfc picks with the low-latency mode by default too
   o = new_aubio_onset("hfc", 2048, 512, 44100);
-  if (!o || aubio_onset_get_low_latency(o) != 0
-      || aubio_onset_set_low_latency(o, 1)
-      || fabs(aubio_onset_get_threshold(o) - 0.06) > 1e-6
+  if (!o || aubio_onset_get_low_latency(o) != 1
+      || fabs(aubio_onset_get_threshold(o) - 0.1) > 1e-6
       || aubio_onset_get_delay(o) != 2048 / 4) {
     PRINT_ERR("hfc: unexpected low-latency defaults\n");
     return 1;
   }
+  // set_low_latency(0) goes back to the default picker, and (1) back again
+  if (aubio_onset_set_low_latency(o, 0)
+      || aubio_onset_get_low_latency(o) != 0
+      || fabs(aubio_onset_get_threshold(o) - 0.058) > 1e-6
+      || aubio_onset_get_delay(o) != (uint_t)(4.3 * 512)
+      || aubio_onset_set_low_latency(o, 1)
+      || fabs(aubio_onset_get_threshold(o) - 0.1) > 1e-6
+      || aubio_onset_get_delay(o) != 2048 / 4) {
+    PRINT_ERR("hfc: switching the picker did not set its defaults\n");
+    return 1;
+  }
   // set_default_parameters goes back to the method's mode
+  aubio_onset_set_low_latency(o, 0);
   aubio_onset_set_default_parameters(o, "hfc");
-  if (aubio_onset_get_low_latency(o) != 0) return 1;
+  if (aubio_onset_get_low_latency(o) != 1) return 1;
   del_aubio_onset(o);
+  if (test_low_latency_defaults()) return 1;
 
   // the low-latency mode reports each burst on its own hop, the default
   // picker three hops later
   if (count_clicks("hfc", 0, &found[0], &late[0])) return 1;
-  if (count_clicks("hfc", 1, &found[1], &late[1])) return 1;
+  if (count_clicks("hfc", -1, &found[1], &late[1])) return 1;
   if (count_clicks("superflux", -1, &found[2], &late[2])) return 1;
   if (found[0] != 39 || found[1] != 39 || found[2] != 39
       || late[1] + 2 > late[0] || late[2] + 2 > late[0]) {
     PRINT_ERR("the low-latency mode missed bursts or was not earlier\n");
     return 1;
+  }
+  return 0;
+}
+
+// The picker each method starts with, and the low-latency threshold of the
+// window nearest to the one asked for
+int test_low_latency_defaults(void)
+{
+  const struct { const char_t *method; uint_t low_latency; } modes[] = {
+    { "default", 1 }, { "hfc", 1 }, { "complex", 1 }, { "complexdomain", 1 },
+    { "phase", 1 }, { "specdiff", 1 }, { "kl", 1 }, { "mkl", 1 },
+    { "specflux", 1 }, { "superflux", 1 },
+    { "energy", 0 }, { "wphase", 0 }, { "old_default", 0 },
+  };
+  const struct { const char_t *method; uint_t win; double threshold; } thr[] = {
+    { "hfc", 1024, 0.15 }, { "hfc", 2048, 0.1 }, { "hfc", 4096, 0.12 },
+    // windows outside the table use the nearest one
+    { "hfc", 256, 0.15 }, { "hfc", 512, 0.15 }, { "hfc", 8192, 0.12 },
+    { "default", 1024, 0.15 }, { "specflux", 1024, 0.3 },
+    { "complex", 4096, 0.05 }, { "mkl", 4096, 0.04 },
+    { "superflux", 2048, 0.04 }, { "superflux", 4096, 0.2 },
+    // with set_low_latency(1)
+    { "energy", 1024, 0.6 }, { "wphase", 2048, 0.6 },
+  };
+  uint_t i;
+  for (i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+    aubio_onset_t *o = new_aubio_onset(modes[i].method, 1024, 256, 44100);
+    if (!o || aubio_onset_get_low_latency(o) != modes[i].low_latency) {
+      PRINT_ERR("%s: expected low latency %d by default\n", modes[i].method,
+          modes[i].low_latency);
+      return 1;
+    }
+    del_aubio_onset(o);
+  }
+  for (i = 0; i < sizeof(thr) / sizeof(thr[0]); i++) {
+    aubio_onset_t *o = new_aubio_onset(thr[i].method, thr[i].win, 256, 44100);
+    if (!o || aubio_onset_set_low_latency(o, 1)
+        || fabs(aubio_onset_get_threshold(o) - thr[i].threshold) > 1e-6
+        || aubio_onset_get_delay(o) != thr[i].win / 4) {
+      PRINT_ERR("%s at %d: expected threshold %.2f, got %f\n",
+          thr[i].method, thr[i].win, thr[i].threshold,
+          o ? aubio_onset_get_threshold(o) : 0.);
+      return 1;
+    }
+    del_aubio_onset(o);
   }
   return 0;
 }

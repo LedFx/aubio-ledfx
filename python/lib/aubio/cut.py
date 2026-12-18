@@ -32,8 +32,8 @@ def aubio_cut_parser():
     parser.add_buf_hop_size()
     parser.add_argument("-t", "--threshold", "--onset-threshold",
             metavar = "<threshold>", type=float,
-            action="store", dest="threshold", default=0.3,
-            help="onset peak picking threshold [default=0.3]")
+            action="store", dest="threshold", default=None,
+            help="onset peak picking threshold [default: the method's own]")
     parser.add_argument("-c", "--cut",
             action="store_true", dest="cut", default=False,
             help="cut input sound file at detected labels")
@@ -117,7 +117,8 @@ def _cut_analyze(options):
                 o.set_minioi_s(int(options.minioi[:-1]))
             else:
                 o.set_minioi(int(options.minioi))
-    o.set_threshold(options.threshold)
+    if options.threshold is not None:
+        o.set_threshold(options.threshold)
 
     timestamps = []
     total_frames = 0
