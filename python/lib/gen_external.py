@@ -15,6 +15,7 @@ default_skip_objects = [
     # already in ext/
     'fft',
     'pvoc',
+    'sections',
     'filter',
     'filterbank',
     # AUBIO_UNSTABLE
