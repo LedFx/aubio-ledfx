@@ -943,7 +943,6 @@ class aubio_tempo_swing_phase(TestCase):
             _, beats = self.run_groove(fast)
             assert len(beats) >= 9, (fast, len(beats))
             assert np.mean(beats < .05) >= .9, (fast, beats)
-||||||| f2d13ff0
 
 def advanced_runs(signal, advance, samplerate=30000, hop_size=500,
         win_s=4096):
