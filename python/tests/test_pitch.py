@@ -215,6 +215,30 @@ class aubio_pitch_pyinfft(TestCase):
         found, _ = self.run_frames(p, [440.] * 20)
         assert abs(1200 * log2(median(found[10:]) / 440.)) < 10., found
 
+    def test_confidence_through_a_gap(self):
+        """ the forward filter's voicing probability, at LedFx's settings,
+        on two noisy tones around a gap: values the forward filter gave when
+        it multiplied out each transition band (aubio-ledfx 0.5.1), every
+        tenth frame. It now sums the band with running sums, which rounds
+        differently by up to about 2e-7. """
+        import numpy as np
+        sr, hop = 30000, 500
+        rng = np.random.default_rng(7)
+        n = 120 * hop
+        t = np.arange(n) / sr
+        phase = 2 * np.pi * np.cumsum(np.where(t < 1.0, 220., 330.)) / sr
+        x = (.5 * np.sin(phase) * (t % 1.0 < .8)
+            + .05 * rng.standard_normal(n)).astype(float_type)
+        p = pitch('pyinfft', 4096, hop, sr)
+        confidence = []
+        for i in range(0, n, hop):
+            p(x[i:i + hop])
+            confidence.append(p.get_confidence())
+        expected = [0.010102, 0.999841, 0.999897, 0.999898, 0.999898,
+            0.999506, 0.000481, 0.999972, 0.999938, 0.999939, 0.999937,
+            0.999849]
+        np.testing.assert_allclose(confidence[::10], expected, atol=2e-5)
+
     def test_small_buffer(self):
         """ too short for two periods of C8: refused, not overrun """
         with self.assertRaises(RuntimeError):

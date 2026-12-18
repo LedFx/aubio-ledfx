@@ -728,5 +728,41 @@ class aubio_tempo_loud_hats(TestCase):
         assert np.mean(beats < .15) >= .9, beats
 
 
+
+class aubio_tempo_bar(TestCase):
+    """ the binding; tests/src/tempo/test-tempo-bar.c checks the downbeats """
+
+    def test_defaults(self):
+        o = tempo("default", 4096, 500, 30000)
+        assert_equal(o.get_bar_length(), 4)
+        assert_equal(o.get_bar_beat(), 0)
+        assert_equal(o.get_bar_position(), 0)
+        assert_equal(o.get_bar_confidence(), 0)
+
+    def test_set_bar_length(self):
+        o = tempo("default", 4096, 500, 30000)
+        o.set_bar_length(3)
+        assert_equal(o.get_bar_length(), 3)
+        for bad in (1, 17):
+            with self.assertRaises(ValueError):
+                o.set_bar_length(bad)
+        assert_equal(o.get_bar_length(), 3)
+
+    def test_position_on_clicks(self):
+        """ on each reported beat the position lies in [0, bar length) and
+        its whole part is the bar beat """
+        samplerate, hop = 30000, 500
+        signal, _ = gapped_clicks(120., samplerate, 12., first=0.)
+        o = tempo("default", 4096, hop, samplerate)
+        beats = 0
+        for i in range(0, len(signal) - hop + 1, hop):
+            if o(signal[i:i + hop])[0]:
+                beats += 1
+                pos = o.get_bar_position()
+                assert 0 <= pos < 4, pos
+                assert_equal(int(pos), o.get_bar_beat())
+        assert beats >= 10, beats
+
+
 if __name__ == '__main__':
     main()
