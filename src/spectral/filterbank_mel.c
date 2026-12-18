@@ -25,6 +25,7 @@
 #include "cvec.h"
 #include "spectral/filterbank.h"
 #include "spectral/filterbank_mel.h"
+#include "spectral/filterbank_priv.h"
 #include "mathutils.h"
 
 uint_t
@@ -47,7 +48,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   if (!fb || !freqs) {
     return AUBIO_FAIL;
   }
-  filters = aubio_filterbank_get_coeffs (fb);
+  filters = aubio_filterbank_coeffs_to_update (fb);
   n_filters = filters->height;
   win_s = filters->length;
 
@@ -261,7 +262,7 @@ aubio_filterbank_set_mel_coeffs (aubio_filterbank_t * fb, smpl_t samplerate,
   uint_t m, retval;
   smpl_t start = freq_min, end = freq_max, step;
   fvec_t *freqs;
-  fmat_t *coeffs = aubio_filterbank_get_coeffs(fb);
+  const fmat_t *coeffs = aubio_filterbank_peek_coeffs(fb);
   uint_t n_bands = coeffs->height;
 
   if (aubio_filterbank_check_freqs(fb, samplerate, &start, &end)) {
@@ -310,7 +311,7 @@ aubio_filterbank_set_mel_coeffs_htk (aubio_filterbank_t * fb, smpl_t samplerate,
   smpl_t fmin = freq_min, fmax = freq_max;
   double start, end, step;
   fvec_t *freqs;
-  fmat_t *coeffs = aubio_filterbank_get_coeffs(fb);
+  const fmat_t *coeffs = aubio_filterbank_peek_coeffs(fb);
   uint_t n_bands = coeffs->height;
 
   if (aubio_filterbank_check_freqs(fb, samplerate, &fmin, &fmax)) {

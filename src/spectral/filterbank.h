@@ -72,6 +72,14 @@ void aubio_filterbank_do (aubio_filterbank_t * f, const cvec_t * in, fvec_t * ou
 
   \param f filterbank object, as returned by new_aubio_filterbank()
 
+  aubio_filterbank_do() multiplies the spectrum by the span of nonzero
+  coefficients of each filter only. The matrix returned here may be written
+  at any time, so once this function has been called, aubio_filterbank_do()
+  reads every coefficient of every filter instead, as it did before, for the
+  life of the filterbank. To change the coefficients and keep the faster path,
+  use aubio_filterbank_set_coeffs() or the aubio_filterbank_set_*() band
+  setters. The Python method get_coeffs() returns a copy and keeps it.
+
  */
 fmat_t *aubio_filterbank_get_coeffs (const aubio_filterbank_t * f);
 
