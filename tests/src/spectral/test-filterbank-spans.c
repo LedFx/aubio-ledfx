@@ -9,7 +9,7 @@
 
 #if defined(HAVE_ACCELERATE) || defined(HAVE_BLAS)
 /* vDSP and BLAS sum the products in their own order */
-#define SAME(a, b) (ABS((a) - (b)) <= 1e-5 * (ABS(b) + 1e-6))
+#define SAME(a, b) (fabs((double)(a) - (double)(b)) <= 1e-5 * (fabs((double)(b)) + 1e-6))
 #else
 /* the products of the span, added in the same order: exactly the same */
 #define SAME(a, b) ((a) == (b))
