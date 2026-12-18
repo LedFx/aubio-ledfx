@@ -11,7 +11,7 @@ rfs = {}
 rfm = corpus._rangefile(URL, rfs)
 rf, members = rfm
 START, LEN = 20.0, 60.0
-for i in range(1, 13):
+for i in [int(a) for a in sys.argv[1:]] or range(1, 13):
     key = f"RWC_P{i:03d}"
     if (OUT / f"{key}.wav").exists(): continue
     name = f"RWC-P/{key}.wav"
