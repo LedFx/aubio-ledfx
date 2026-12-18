@@ -436,6 +436,10 @@ initaubio (void)
       || (PyType_Ready (&Py_sinkType) < 0)
       // generated objects
       || (generated_types_ready() < 0 )
+      // the index constants of the multi-value outputs
+      || (PyAubio_AddTypeConstants (&Py_drumsType, Py_drums_constants) < 0)
+      || (PyAubio_AddTypeConstants (&Py_sectionsType,
+              Py_sections_constants) < 0)
   ) {
     return m;
   }

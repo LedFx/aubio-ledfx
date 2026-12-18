@@ -351,6 +351,44 @@ jobs:
           uv run --no-project meson compile -C builddir
           uv run --no-project meson test -C builddir --print-errorlogs
 
+  # The type stubs (python/lib/aubio/*.pyi) against the extension built from
+  # this tree: mypy's stubtest fails on any class, method or constant that
+  # one of them has and the other lacks, so the stubs cannot drift from the C
+  # code (python/stubtest-allowlist.txt lists the known exceptions). Then the
+  # typed example with mypy --strict, against the installed package, and with
+  # pyrefly, LedFx's checker (which reads [tool.mypy], so the stubs in
+  # python/lib). pre-commit runs mypy on the stubs and the example without a
+  # build.
+  typing:
+    name: Typing (stubtest, mypy, pyrefly)
+    needs: [plan, lint]
+    if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: false
+      - name: Build and install the extension
+        run: |
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          venv="$RUNNER_TEMP/venv"
+          UV_PROJECT_ENVIRONMENT="$venv" uv sync -q --frozen --python 3.12 --no-install-project --only-group typing
+          uv pip install -q --python "$venv/bin/python" --no-build-isolation .
+          echo "VENV=$venv" >> "$GITHUB_ENV"
+      - name: Check the stubs and the typed example
+        working-directory: ${{ runner.temp }}
+        run: |
+          # From outside the checkout, so that both read the installed package
+          # and not python/lib.
+          "$VENV/bin/python" -m mypy.stubtest aubio --allowlist "$GITHUB_WORKSPACE/python/stubtest-allowlist.txt"
+          "$VENV/bin/python" -m mypy --strict "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
+          "$VENV/bin/pyrefly" check --python-interpreter-path "$VENV/bin/python" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
+
   build-sdist:
     name: Build source distribution
     needs: [plan, lint]
@@ -485,7 +523,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [plan, lint, c-tests, build-sdist, build-wheels]
+    needs: [plan, lint, c-tests, typing, build-sdist, build-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -499,12 +537,13 @@ jobs:
           WHEELS: ${{ needs.plan.outputs.wheels }}
           C_RESULT: ${{ needs.c-tests.result }}
           SDIST_RESULT: ${{ needs.build-sdist.result }}
+          TYPING_RESULT: ${{ needs.typing.result }}
           WHEELS_RESULT: ${{ needs.build-wheels.result }}
         run: |
           echo "Results: $RESULTS"
           if [[ "$VERSION_ONLY" != "true" ]]; then
             if [[ "$C_TESTS" == true && "$C_RESULT" == skipped ]] ||
-               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped ) ]]; then
+               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped ) ]]; then
               echo "::error::a planned build job was skipped outside a version-only change"
               exit 1
             fi

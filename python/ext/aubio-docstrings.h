@@ -26,6 +26,13 @@
     "forgets it, for a new song. Trained at 30 kHz with a 1024-point\n"\
     "window; at 44.1 kHz with a hop of 512, use a 2048-point window.\n"\
     "\n"\
+    "Each value has a getter that reads it from the last call or\n"\
+    ":meth:`do_kick` (:meth:`get_kick`, :meth:`get_snare`,\n"\
+    ":meth:`get_hat`, :meth:`get_kick_flux`, :meth:`get_snare_flux`,\n"\
+    ":meth:`get_hat_flux`, :meth:`get_kick_probability`,\n"\
+    ":meth:`get_filtered_kick`), and the constants `drums.KICK` to\n"\
+    "`drums.FILTERED_KICK` index the arrays.\n"\
+    "\n"\
     "Examples\n"\
     "--------\n"\
     ">>> d = aubio.drums(1024, 500, 30000)\n"\
@@ -47,7 +54,10 @@
     "0.4, 0.6, 1 and 0), the breakdown flag (0 or 1) and the drop start (1\n"\
     "on the hop where a drop starts). They change on the tempo's beats and\n"\
     "hold between them. The tempo object is only read, so its beats are\n"\
-    "the same with or without `sections`.\n"\
+    "the same with or without `sections`. :meth:`get_probability`,\n"\
+    ":meth:`get_intensity`, :meth:`get_breakdown` and\n"\
+    ":meth:`get_drop_start` read them by name, and the constants\n"\
+    "`sections.OTHER` to `sections.DROP_START` index the array.\n"\
     "\n"\
     "Nothing looks ahead: a section change is reported a beat or more\n"\
     "after it happens, a drop start a median of 1.4 to 1.5 s after it on\n"\

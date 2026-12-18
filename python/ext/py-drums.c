@@ -20,7 +20,43 @@ typedef struct
   fvec_t c_out;
   PyObject *kick_out;
   fvec_t c_kick_out;
+  // the array the last call or do_kick() wrote: out or kick_out (borrowed)
+  PyObject *last;
 } Py_drums;
+
+// Where each value is in the output of a call (the first 6) and of
+// do_kick() (all 8): the type's KICK, SNARE, ... constants and the getters.
+enum {
+  PY_DRUMS_KICK = 0,
+  PY_DRUMS_SNARE,
+  PY_DRUMS_HAT,
+  PY_DRUMS_KICK_FLUX,
+  PY_DRUMS_SNARE_FLUX,
+  PY_DRUMS_HAT_FLUX,
+  PY_DRUMS_NOUT,
+  PY_DRUMS_KICK_PROBABILITY = PY_DRUMS_NOUT,
+  PY_DRUMS_FILTERED_KICK,
+  PY_DRUMS_KICK_NOUT
+};
+
+const PyAubio_TypeConstant Py_drums_constants[] = {
+  {"KICK", PY_DRUMS_KICK},
+  {"SNARE", PY_DRUMS_SNARE},
+  {"HAT", PY_DRUMS_HAT},
+  {"KICK_FLUX", PY_DRUMS_KICK_FLUX},
+  {"SNARE_FLUX", PY_DRUMS_SNARE_FLUX},
+  {"HAT_FLUX", PY_DRUMS_HAT_FLUX},
+  {"KICK_PROBABILITY", PY_DRUMS_KICK_PROBABILITY},
+  {"FILTERED_KICK", PY_DRUMS_FILTERED_KICK},
+  {"NOUT", PY_DRUMS_NOUT},
+  {"KICK_NOUT", AUBIO_DRUMS_KICK_NOUT},
+  {"KICK_NFEAT", AUBIO_DRUMS_KICK_NFEAT},
+  {NULL, 0} // sentinel
+};
+
+#if AUBIO_DRUMS_KICK_NOUT != 8
+#error "py-drums.c names 8 do_kick() values: update its table"
+#endif
 
 static PyObject *
 Py_drums_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
@@ -61,11 +97,12 @@ Py_drums_init (Py_drums * self, PyObject * Py_UNUSED(args),
       PyErr_Format (PyExc_RuntimeError, "failed creating drums");
     return -1;
   }
-  self->out = new_py_fvec (6);
+  self->out = new_py_fvec (PY_DRUMS_NOUT);
   self->kick_out = new_py_fvec (AUBIO_DRUMS_KICK_NOUT);
   if (self->out == NULL || self->kick_out == NULL) {
     return -1;
   }
+  self->last = self->out;
   return 0;
 }
 
@@ -117,6 +154,7 @@ Py_drums_do (Py_drums * self, PyObject * args, PyObject * Py_UNUSED(kwds))
   if (PyErr_Occurred () != NULL) {
     return NULL;
   }
+  self->last = self->out;
   Py_INCREF (self->out);
   return self->out;
 }
@@ -155,6 +193,7 @@ Py_drums_do_kick (Py_drums * self, PyObject * args)
   if (PyErr_Occurred () != NULL) {
     return NULL;
   }
+  self->last = self->kick_out;
   Py_INCREF (self->kick_out);
   return self->kick_out;
 }
@@ -289,6 +328,29 @@ Py_drums_get_kick_delay (Py_drums * self, PyObject * Py_UNUSED(unused))
   return PyLong_FromLong ((long) aubio_drums_get_kick_delay (self->o));
 }
 
+// The getters of the last hop's values: each reads one value of the array
+// the last call (or do_kick) returned, so they cost no array and no copy.
+#define PY_DRUMS_GETTER(name, array, index) \
+static PyObject * \
+Py_drums_get_##name (Py_drums * self, PyObject * Py_UNUSED(unused)) \
+{ \
+  double value; \
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o) \
+      || !PyAubio_OutputValue (self->array, index, &value)) { \
+    return NULL; \
+  } \
+  return PyFloat_FromDouble (value); \
+}
+
+PY_DRUMS_GETTER (kick, last, PY_DRUMS_KICK)
+PY_DRUMS_GETTER (snare, last, PY_DRUMS_SNARE)
+PY_DRUMS_GETTER (hat, last, PY_DRUMS_HAT)
+PY_DRUMS_GETTER (kick_flux, last, PY_DRUMS_KICK_FLUX)
+PY_DRUMS_GETTER (snare_flux, last, PY_DRUMS_SNARE_FLUX)
+PY_DRUMS_GETTER (hat_flux, last, PY_DRUMS_HAT_FLUX)
+PY_DRUMS_GETTER (kick_probability, kick_out, PY_DRUMS_KICK_PROBABILITY)
+PY_DRUMS_GETTER (filtered_kick, kick_out, PY_DRUMS_FILTERED_KICK)
+
 static PyObject *
 Py_drums_reset (Py_drums * self, PyObject * Py_UNUSED(unused))
 {
@@ -352,6 +414,43 @@ static PyMethodDef Py_drums_methods[] = {
     "get_threshold()\n\nThe threshold factor."},
   {"reset", (PyCFunction) Py_drums_reset, METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
+  {"get_kick", (PyCFunction) Py_drums_get_kick, METH_NOARGS,
+    "get_kick()\n\n"
+    "The kick hit of the last hop (a call or do_kick()): its strength, at\n"
+    "least 1, or 0 for none. The same as its output[drums.KICK]."},
+  {"get_snare", (PyCFunction) Py_drums_get_snare, METH_NOARGS,
+    "get_snare()\n\n"
+    "The snare hit of the last hop: its strength, at least 1, or 0 for\n"
+    "none (output[drums.SNARE])."},
+  {"get_hat", (PyCFunction) Py_drums_get_hat, METH_NOARGS,
+    "get_hat()\n\n"
+    "The hi-hat hit of the last hop: its strength, at least 1, or 0 for\n"
+    "none (output[drums.HAT])."},
+  {"get_kick_flux", (PyCFunction) Py_drums_get_kick_flux, METH_NOARGS,
+    "get_kick_flux()\n\n"
+    "The kick band's onset function on the last hop over its recent mean,\n"
+    "about 1 when nothing changes (output[drums.KICK_FLUX])."},
+  {"get_snare_flux", (PyCFunction) Py_drums_get_snare_flux, METH_NOARGS,
+    "get_snare_flux()\n\n"
+    "The snare bands' onset function on the last hop over its recent\n"
+    "mean (output[drums.SNARE_FLUX])."},
+  {"get_hat_flux", (PyCFunction) Py_drums_get_hat_flux, METH_NOARGS,
+    "get_hat_flux()\n\n"
+    "The hi-hat band's onset function on the last hop over its recent\n"
+    "mean (output[drums.HAT_FLUX])."},
+  {"get_kick_probability", (PyCFunction) Py_drums_get_kick_probability,
+    METH_NOARGS,
+    "get_kick_probability()\n\n"
+    "From the last do_kick(): the probability that the kick hit of\n"
+    "get_kick_delay() hops ago was a kick drum and not a bass note (0 if\n"
+    "that hop had none; 0 before the first do_kick())\n"
+    "(output[drums.KICK_PROBABILITY])."},
+  {"get_filtered_kick", (PyCFunction) Py_drums_get_filtered_kick,
+    METH_NOARGS,
+    "get_filtered_kick()\n\n"
+    "From the last do_kick(): the strength of the kick hit of\n"
+    "get_kick_delay() hops ago if its probability reached\n"
+    "get_kick_threshold(), else 0 (output[drums.FILTERED_KICK])."},
   {0} // sentinel
 };
 
