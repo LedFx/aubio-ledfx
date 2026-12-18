@@ -189,11 +189,14 @@ jobs:
         run: |
           # Run full test suite with Valgrind
           # Checks for memory errors but allows small leaks in test infrastructure
-          meson test -C builddir --wrap='valgrind --error-exitcode=1 --track-origins=yes' --print-errorlogs
+          # Valgrind runs the tests 30 to 50 times slower: test-tempo takes
+          # 19-29 s under it, near meson's 30 s default, so the timeouts are
+          # scaled here rather than raised for the native runs
+          meson test -C builddir --wrap='valgrind --error-exitcode=1 --track-origins=yes' --timeout-multiplier=4 --print-errorlogs
 
           # Also run with leak checking to report leaks (but don't fail on them)
           echo "Running leak check (informational only)..."
-          meson test -C builddir --wrap='valgrind --leak-check=full --show-leak-kinds=definite,possible' --print-errorlogs || true
+          meson test -C builddir --wrap='valgrind --leak-check=full --show-leak-kinds=definite,possible' --timeout-multiplier=4 --print-errorlogs || true
 
       - name: Upload Valgrind logs on failure
         if: failure()
