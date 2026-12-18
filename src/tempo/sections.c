@@ -86,6 +86,8 @@ struct _aubio_sections_t {
   uint_t cap, pos, since_beat;
   /* the tempo object's last beat */
   uint_t last_ref, has_ref;
+  /* hops until the beat reported is analysed, 0 when none waits */
+  uint_t pending;
   /* beat series */
   sec_series_t ser[SEC_NSER];
   double since_kon, since_pump, since_nopump, since_quiet;
@@ -185,6 +187,7 @@ aubio_sections_reset (aubio_sections_t *o)
   o->since_beat = 0;
   o->has_ref = 0;
   o->last_ref = 0;
+  o->pending = 0;
   for (i = 0; i < SEC_NSER; i++) {
     sec_series_t *s = &o->ser[i];
     s->e2 = s->e4 = s->e8 = s->e16 = s->e128 = 0.;
@@ -400,6 +403,19 @@ aubio_sections_do (aubio_sections_t *o, const fvec_t *input,
   o->has_ref = 1;
   o->drop_start = 0;
   if (beat) {
+    /* a tempo object with a phase advance reports each beat that much
+       early: analyse the beat on its own hop, as it was trained */
+    double adv = aubio_tempo_get_phase_advance_s (tempo);
+    uint_t d = adv > 0. ? (uint_t)floor (adv * o->samplerate / o->hop_size
+        + .5) : 0;
+    if (o->pending) {
+      /* the last one still waits: take it now */
+      sections_beat (o, aubio_tempo_get_bpm (tempo));
+      o->since_beat = 0;
+    }
+    o->pending = d + 1;
+  }
+  if (o->pending && --o->pending == 0) {
     sections_beat (o, aubio_tempo_get_bpm (tempo));
     o->since_beat = 0;
   }

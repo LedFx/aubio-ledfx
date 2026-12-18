@@ -65,7 +65,10 @@
   It runs on the beats of aubio's own live beat tracker, not on annotated
   beats: give aubio_sections_do() the ::aubio_tempo_t that has just
   processed the same hop. It reads that object only through its getters, so
-  the tempo object's own output is the same with or without this one.
+  the tempo object's own output is the same with or without this one. When
+  the tempo object reports its beats early, with
+  aubio_tempo_set_phase_advance_s(), each beat is analysed that much later,
+  on the hop of the beat itself, as in training.
 
   \example tempo/test-sections.c
 
