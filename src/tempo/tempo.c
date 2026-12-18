@@ -32,6 +32,13 @@
 
 /* bands of the flux that choose between the beat and the off-beat */
 #define AUBIO_TEMPO_PHASE_BANDS 3
+/* the bar tracker: band edges in Hz, the slots' memory per beat, the
+   longest bar (tuned on Raveform, 2026-12-18) */
+#define AUBIO_TEMPO_BAR_BANDS 9
+#define AUBIO_TEMPO_BAR_DECAY 0.99
+#define AUBIO_TEMPO_BAR_MAX 16
+static const double aubio_tempo_bar_edges[AUBIO_TEMPO_BAR_BANDS + 1] = {
+  20., 60., 120., 250., 500., 1000., 2000., 4000., 8000., 15000. };
 
 /* structure to store object state */
 struct _aubio_tempo_t {
@@ -79,6 +86,16 @@ struct _aubio_tempo_t {
   double anchor;                 /** the phase held through fills, [0, 1) */
   double anchor_period;          /** the period it follows, in hops, 0: none */
   double held;                   /** beats the phase has been far from it */
+  /* the bar: see aubio_tempo_get_bar_beat */
+  uint_t baredge[AUBIO_TEMPO_BAR_BANDS + 1]; /** each band's first bin */
+  double barsum[AUBIO_TEMPO_BAR_BANDS]; /** band power summed this beat */
+  uint_t barhops;                /** hops summed in barsum */
+  double barprev[AUBIO_TEMPO_BAR_BANDS]; /** band levels of the last beat, dB */
+  uint_t barprev_ok;             /** barprev holds a beat */
+  double baracc[AUBIO_TEMPO_BAR_MAX]; /** downbeat evidence of each slot */
+  uint_t barlen;                 /** beats in a bar */
+  uint64_t nbeats;               /** beats so far */
+  uint_t bar_beat;               /** position of the last beat in the bar */
 };
 
 /* Latency of the detection function, in samples, as
@@ -372,6 +389,50 @@ static void aubio_tempo_phase_beat (aubio_tempo_t *o, smpl_t prev,
   o->last_tatum = o->last_beat;
 }
 
+/* the band power of this hop, summed over the beat */
+static void aubio_tempo_bar_hop (aubio_tempo_t *o)
+{
+  uint_t b, j;
+  for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++) {
+    double s = 0.;
+    for (j = o->baredge[b]; j < o->baredge[b + 1]; j++) {
+      double m = o->fftgrain->norm[j];
+      if (m > 0) s += m * m;   /* also skips NaN */
+    }
+    o->barsum[b] += s;
+  }
+  o->barhops++;
+}
+
+/* a beat: the change of the band levels from the beat before is evidence
+   that the beat before started a bar (the new part shows in the beat that
+   follows it) */
+static void aubio_tempo_bar_beat (aubio_tempo_t *o)
+{
+  uint_t b, k, best = 0;
+  double cur[AUBIO_TEMPO_BAR_BANDS];
+  for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++) {
+    cur[b] = 10. * log10 (o->barsum[b] / MAX (o->barhops, 1) + 1e-10);
+    o->barsum[b] = 0.;
+  }
+  o->barhops = 0;
+  if (o->barprev_ok && o->nbeats > 0) {
+    double ev = 0.;
+    for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++)
+      ev += fabs (cur[b] - o->barprev[b]);
+    ev /= AUBIO_TEMPO_BAR_BANDS;
+    for (k = 0; k < o->barlen; k++) o->baracc[k] *= AUBIO_TEMPO_BAR_DECAY;
+    o->baracc[(o->nbeats - 1) % o->barlen] += ev;
+  }
+  for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++) o->barprev[b] = cur[b];
+  o->barprev_ok = 1;
+  for (k = 1; k < o->barlen; k++)
+    if (o->baracc[k] > o->baracc[best]) best = k;
+  /* this beat's index is nbeats; the downbeats sit in slot best */
+  o->bar_beat = (uint_t)((o->nbeats + o->barlen - best) % o->barlen);
+  o->nbeats++;
+}
+
 /* execute tempo detection function on iput buffer */
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
 {
@@ -386,6 +447,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
     aubio_pvoc_do_norm (o->pv, input, o->fftgrain);
   }
   aubio_tempo_band_flux (o);
+  aubio_tempo_bar_hop (o);
   aubio_specdesc_do (o->od, o->fftgrain, o->of);
   /*if (usedoubled) {
     aubio_specdesc_do(o2,fftgrain, onset2);
@@ -418,8 +480,51 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   /* end of second level loop */
   tempo->data[0] = 0; /* reset tactus */
   aubio_tempo_phase_beat (o, prev_phase, tempo);
+  if (tempo->data[0] != 0) aubio_tempo_bar_beat (o);
   o->total_frames += o->hop_size;
   return;
+}
+
+uint_t aubio_tempo_get_bar_beat (aubio_tempo_t *o)
+{
+  return o->bar_beat;
+}
+
+smpl_t aubio_tempo_get_bar_position (aubio_tempo_t *o)
+{
+  return (smpl_t)o->bar_beat + o->phase;
+}
+
+smpl_t aubio_tempo_get_bar_confidence (aubio_tempo_t *o)
+{
+  uint_t k;
+  double first = 0., second = 0.;
+  for (k = 0; k < o->barlen; k++) {
+    double a = o->baracc[k];
+    if (a > first) { second = first; first = a; }
+    else if (a > second) second = a;
+  }
+  return first > 0 ? (smpl_t)((first - second) / first) : (smpl_t)0.;
+}
+
+uint_t aubio_tempo_set_bar_length (aubio_tempo_t *o, uint_t beats)
+{
+  uint_t k;
+  if (beats < 2 || beats > AUBIO_TEMPO_BAR_MAX) {
+    AUBIO_ERR("tempo: bar length %d is not between 2 and %d\n", beats,
+        AUBIO_TEMPO_BAR_MAX);
+    return AUBIO_FAIL;
+  }
+  o->barlen = beats;
+  for (k = 0; k < AUBIO_TEMPO_BAR_MAX; k++) o->baracc[k] = 0.;
+  o->bar_beat = 0;
+  o->nbeats = 0;
+  return AUBIO_OK;
+}
+
+uint_t aubio_tempo_get_bar_length (aubio_tempo_t *o)
+{
+  return o->barlen;
 }
 
 uint_t aubio_tempo_get_last (aubio_tempo_t *o)
@@ -670,6 +775,24 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
   o->silent_hops = 0;
   o->last_tatum = 0;
   o->tatum_signature = 4;
+  {
+    uint_t b, nbins = buf_size / 2 + 1;
+    for (b = 0; b <= AUBIO_TEMPO_BAR_BANDS; b++) {
+      uint_t e = (uint_t)floor (aubio_tempo_bar_edges[b] * buf_size
+          / samplerate + .5);
+      o->baredge[b] = MIN (e, nbins);
+    }
+    for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++) {
+      o->barsum[b] = 0.;
+      o->barprev[b] = 0.;
+    }
+    o->barhops = 0;
+    o->barprev_ok = 0;
+    for (b = 0; b < AUBIO_TEMPO_BAR_MAX; b++) o->baracc[b] = 0.;
+    o->barlen = 4;
+    o->nbeats = 0;
+    o->bar_beat = 0;
+  }
   return o;
 
 beach:
