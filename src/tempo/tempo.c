@@ -125,25 +125,6 @@ static smpl_t aubio_tempo_latency (const char_t *method, uint_t buf_size,
     + l->hop * hop_size);
 }
 
-/* The beats predicted for a step are where the detection function will
- * show them, which is later than they are heard, by the latency above. Each
- * beat is fired that much earlier, so the beats predicted up to that much
- * past the end of the step are added here: the next step's own prediction
- * only starts at its beginning. */
-static void aubio_tempo_extend_beats (aubio_tempo_t *o)
-{
-  uint_t n = (uint_t)o->out->data[0];
-  smpl_t bp = aubio_beattracking_get_period (o->bt) / (smpl_t)o->hop_size;
-  smpl_t beat;
-  if (n < 2 || bp <= 0) return;
-  beat = o->out->data[n - 1];
-  while (beat + bp < (smpl_t)o->step + o->latency && n < o->out->length) {
-    beat += bp;
-    o->out->data[n++] = beat;
-  }
-  o->out->data[0] = (smpl_t)n;
-}
-
 /* The silence gate. A beat is predicted from the past, and comes out a few
  * milliseconds before its hit on average: when the hit starts early in a
  * hop, the beat falls in the hop before it, which on a click track, or any
@@ -358,16 +339,21 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   o->pulse = (smpl_t)(tmp > 0. ? tmp : 0.);
 }
 
-/* With fast_response, the beats are where the beat phase wraps, from just
- * under 1 to just over 0, at the point in the hop where the phase, rising
- * steadily from its value at the end of the last hop, reached 1. The beat
- * tracker's comb chooses its phase every step, from the detection function
- * after the peak picker, and on house the beat and the off-beat (kick
- * against open hi-hat) scored within a percent of each other: whichever won
- * the step the tracker locked on was kept, and a third of house grooves at
- * 128 bpm were tracked on the off-beat. The phase weighs the raw detection
- * function over 6 s, and the kick wins there. A phase that steps back over
- * the wrap and forward again within half a period counts once. */
+/* The beats are where the beat phase wraps, from just under 1 to just over
+ * 0, at the point in the hop where the phase, rising steadily from its value
+ * at the end of the last hop, reached 1. The beat tracker's comb chooses its
+ * phase every step, from the detection function after the peak picker, and
+ * the beats used to be extrapolated from it. On house the beat and the
+ * off-beat (kick against open hi-hat) scored within a percent of each
+ * other, and the phase the comb took at the one step the context-dependent
+ * model started on was kept for the rest of the track: with fast_response,
+ * a third of house grooves at 128 bpm were tracked on the off-beat (#121).
+ * Without it, which step that was depended on where the music fell on the
+ * 1.5 s step grid, so a second of digital silence or noise before the music
+ * decided between the beat and the off-beat, and 0.5.0 decided differently
+ * from 0.4.12 (#128). The phase weighs the raw detection function over 6 s,
+ * and the kick wins there. A phase that steps back over the wrap and forward
+ * again within half a period counts once. */
 static void aubio_tempo_phase_beat (aubio_tempo_t *o, smpl_t prev,
     fvec_t *tempo)
 {
@@ -409,7 +395,6 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   if (o->blockpos == (signed)step -1 ) {
     /* check dfframe */
     aubio_beattracking_do(o->bt,o->dfframe,o->out);
-    aubio_tempo_extend_beats(o);
     /* rotate dfframe */
     for (i = 0 ; i < winlen - step; i++ )
       o->dfframe->data[i] = o->dfframe->data[i+step];
@@ -432,29 +417,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   aubio_tempo_update_phase (o);
   /* end of second level loop */
   tempo->data[0] = 0; /* reset tactus */
-  if (o->fast_response) {
-    aubio_tempo_phase_beat (o, prev_phase, tempo);
-    o->total_frames += o->hop_size;
-    return;
-  }
-  //i=0;
-  for (i = 1; (smpl_t)i < o->out->data[0] && i < o->out->length; i++ ) {
-    /* the beat happened latency frames before it was predicted */
-    smpl_t beat = o->out->data[i] - o->latency;
-    /* if current frame is a predicted tactus */
-    if (beat >= 0 && (smpl_t)o->blockpos == FLOOR(beat)) {
-      /* a beat dropped by the silence gate is not reported, and is not the
-       * last beat either */
-      if (aubio_tempo_beat_is_silent (o, beat)) continue;
-      /* set tactus: where the beat is in this hop, in hops. A beat on the
-       * first sample of the hop would read 0, which means no beat: report
-       * it a millionth of a hop in instead */
-      tempo->data[0] = MAX (beat - FLOOR(beat), (smpl_t)1e-6);
-      o->last_beat = o->total_frames
-        + (uint64_t)ROUND(tempo->data[0] * (smpl_t)o->hop_size);
-      o->last_tatum = o->last_beat;
-    }
-  }
+  aubio_tempo_phase_beat (o, prev_phase, tempo);
   o->total_frames += o->hop_size;
   return;
 }

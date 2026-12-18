@@ -646,6 +646,47 @@ class aubio_tempo_fast_offbeat(TestCase):
         assert_equal(beats, wraps)
 
 
+class aubio_tempo_silence_lock(TestCase):
+    """ without fast_response, the phase the comb took at the one step its
+    context-dependent model started on was kept, and which step that was
+    depended on where the music fell on the 1.5 s step grid: digital silence
+    before the music decided between the beat and the off-beat (#128) """
+
+    def on_beat_share(self, signal, first_beat, bpm, samplerate=30000,
+            hop_size=500, win_s=4096):
+        o = tempo("default", win_s, hop_size, samplerate)
+        on = beats = 0
+        for i in range(len(signal) // hop_size):
+            if o(signal[i * hop_size:(i + 1) * hop_size])[0]:
+                at = (i + 1) * hop_size / samplerate
+                if at < 8.:
+                    continue
+                beats += 1
+                e = (at - first_beat) * bpm / 60.
+                on += abs(e - np.floor(e + .5)) < .15
+        return on, beats
+
+    def test_house(self):
+        samplerate = 30000
+        groove = np.asarray(house_groove(128., 0., samplerate), dtype=float_type)
+        for silence in (.5, 1.4):
+            z = int(silence * samplerate)
+            signal = np.r_[np.zeros(z, dtype=float_type), groove]
+            on, beats = self.on_beat_share(signal, silence, 128.)
+            assert beats >= 20 and on >= .9 * beats, (silence, on, beats)
+
+    def test_drums(self):
+        samplerate = 30000
+        groove, beat_times = drum_groove(110., 0., samplerate)
+        groove = np.asarray(groove, dtype=float_type)
+        for silence in (0., .3):
+            z = int(silence * samplerate)
+            signal = np.r_[np.zeros(z, dtype=float_type), groove]
+            on, beats = self.on_beat_share(signal, silence + beat_times[0],
+                110.)
+            assert beats >= 20 and on >= .9 * beats, (silence, on, beats)
+
+
 class aubio_tempo_loud_hats(TestCase):
     """ four-to-the-floor whose off-beat open hi-hat is louder than the kick
     in the spectral flux, as in most Techno and House drops: the beat phase

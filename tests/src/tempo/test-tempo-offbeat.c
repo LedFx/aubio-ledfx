@@ -1,5 +1,5 @@
-/* Beats reported with fast_response on a groove whose off-beat is about as
-   strong as the beat (#121).
+/* Beats on a groove whose off-beat is about as strong as the beat: with
+   fast_response (#121), and after digital silence without it (#128).
 
    A separate test from test-tempo, so that each stays well inside meson's
    30 s timeout under valgrind. */
@@ -112,7 +112,56 @@ static int test_fast_offbeat(void)
   return err;
 }
 
+// Without fast_response, the comb's phase was kept from the one step the
+// context-dependent model started on, and which step that was depended on
+// where the music fell on the 1.5 s step grid: with these seconds of digital
+// silence first, every beat after 8 s was on the open hi-hat (#128).
+static int test_silence_lock(void)
+{
+  const uint_t samplerate = 30000, hop_size = 500, win_size = 4096;
+  const double bpm = 128., silences[] = { .5, 1.4 };
+  uint_t l, i, beats, on, z;
+  int err = 0;
+  for (l = 0; l < sizeof (silences) / sizeof (silences[0]); l++) {
+    fvec_t *g = house_groove (bpm, 0., 20., .6, samplerate);
+    fvec_t *x;
+    aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size,
+        samplerate);
+    fvec_t in, *out = new_fvec(1);
+    if (!g || !t || !out) return 1;
+    z = (uint_t)(silences[l] * samplerate);
+    x = new_fvec (z + g->length);
+    if (!x) return 1;
+    for (i = 0; i < g->length; i++) x->data[z + i] = g->data[i];
+    in.length = hop_size;
+    beats = on = 0;
+    for (i = 0; (i + 1) * hop_size <= x->length; i++) {
+      double at, e;
+      in.data = x->data + i * hop_size;
+      aubio_tempo_do(t, &in, out);
+      if (out->data[0] == 0) continue;
+      at = (i + 1.) * hop_size / samplerate;
+      if (at < 8.) continue;
+      beats++;
+      e = (at - silences[l]) * bpm / 60.;
+      e -= floor(e + .5);
+      if (fabs(e) < .15) on++;
+    }
+    PRINT_MSG("house at %.0f bpm after %.1fs of digital silence: %d of %d "
+        "beats after 8 s on the kick, %.2f bpm\n", bpm, silences[l], on,
+        beats, aubio_tempo_get_bpm(t));
+    if (beats < 20 || on * 10 < beats * 9) err = 1;
+    del_aubio_tempo(t);
+    del_fvec(out);
+    del_fvec(x);
+    del_fvec(g);
+  }
+  return err;
+}
+
 int main (void)
 {
-  return test_fast_offbeat();
+  int err = test_fast_offbeat();
+  if (test_silence_lock()) err = 1;
+  return err;
 }

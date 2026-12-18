@@ -250,20 +250,23 @@ smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
   change is followed about 2 s sooner, and the first beat comes about half a
   second earlier.
 
-  `fast` = 1 was the default in 0.5.0 only. Its beats were then
-  extrapolated from the phase the beat tracker chooses every step, which on
-  grooves whose off-beat is about as strong as the beat (open hi-hats on
-  house) locked on the off-beat a third of the time (#121). With `fast` = 1
-  the beats aubio_tempo_do() reports are now where the beat phase,
-  aubio_tempo_get_phase(), wraps from 1 to 0. At 30000Hz with a buffer of
-  4096 and a hop of 500, the beat F-measure of a 54-clip corpus is 0.487 on
-  its hard clips and 0.787 on its controls, against 0.461 and 0.774 with
-  `fast` = 0 (0.436 and 0.731 in 0.5.0). At 44100Hz with a buffer of 1024
-  and a hop of 512, or at 48000Hz with 2048 and 1024 (a buffer of two hops),
-  the hard clips score higher than with `fast` = 0 and the controls up to
-  0.013 lower. It reads 80 to 100 bpm at double speed more often, and 160 to
-  180 bpm at half speed less often: aubio_tempo_set_prior() corrects both.
-  `fast` = 0 keeps the beats of earlier releases.
+  `fast` = 1 was the default in 0.5.0 only. The beats aubio_tempo_do()
+  reports, with `fast` either way, are where the beat phase,
+  aubio_tempo_get_phase(), wraps from 1 to 0. They used to be extrapolated
+  from the phase the beat tracker's comb took at the step its
+  context-dependent model started on. On grooves whose off-beat is about as
+  strong as the beat (open hi-hats on house) that was the off-beat a third
+  of the time with `fast` = 1 (#121). With `fast` = 0, which step that was
+  depended on where the music fell on the 1.5 s step grid, so a second of
+  digital silence before the music could put every beat on the off-beat
+  (#128). At 30000Hz with a buffer of 4096 and a hop of 500, the beat
+  F-measure of a 54-clip corpus is 0.485 on its hard clips and 0.798 on its
+  controls with `fast` = 1, and 0.482 and 0.783 with `fast` = 0 (0.461
+  and 0.774 from the comb, as in 0.5.1). Drum and bass at 170 bpm, read at
+  113 bpm either way, scores lower than from the comb with `fast` = 0:
+  aubio_tempo_set_prior() at 170 bpm tracks it. With `fast` = 1 it reads
+  80 to 100 bpm at double speed more often, and 160 to 180 bpm at half speed
+  less often: aubio_tempo_set_prior() corrects both.
 
   \param o tempo detection object as returned by new_aubio_tempo()
   \param fast 1 to follow changes fast, 0 for the default analysis
