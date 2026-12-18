@@ -576,10 +576,11 @@ def lcg_noise(n, seed):
     return out
 
 
-def house_groove(bpm, lead, samplerate, seconds=20., hat=.6):
+def house_groove(bpm, lead, samplerate, seconds=20., hat=.6, sixteenth=0.):
     """ a kick on every beat, a snare on 2 and 4, an open hi-hat on every
     off-beat, after lead seconds of noise floor; peak 0.9, as test-tempo.c
-    makes it """
+    makes it. sixteenth, when not 0, adds a closed hi-hat on the sixteenth
+    before each beat at that level, as test-tempo-kick.c does """
     n = int((seconds + lead) * samplerate)
     signal = np.zeros(n)
     period = 60. / bpm
@@ -592,10 +593,16 @@ def house_groove(bpm, lead, samplerate, seconds=20., hat=.6):
     snare_len = int(.2 * samplerate)
     snare = lcg_noise(snare_len, 3) \
         * np.exp(-np.arange(snare_len) / samplerate * 18) * .4
+    closed_len = int(.03 * samplerate)
+    closed = np.diff(lcg_noise(closed_len + 1, 13)) \
+        * np.exp(-np.arange(closed_len) / samplerate * 150) * sixteenth
     k = 0
     while lead + k * period < seconds + lead - .3:
         b = int(np.floor((lead + k * period) * samplerate + .5))
         o = int(np.floor((lead + (k + .5) * period) * samplerate + .5))
+        s = int(np.floor((lead + (k + .75) * period) * samplerate + .5))
+        if sixteenth and s + closed_len < n:
+            signal[s:s + closed_len] += closed
         signal[b:b + len(kick)] += kick[:n - b]
         if k % 2 == 1:
             signal[b:b + snare_len] += snare[:n - b]
@@ -726,6 +733,48 @@ class aubio_tempo_loud_hats(TestCase):
         _, beats = self.run_groove(.05, 1)
         assert len(beats) >= 14, len(beats)
         assert np.mean(beats < .15) >= .9, beats
+
+
+class aubio_tempo_kick_phase(TestCase):
+    """ four-to-the-floor with a closed hi-hat on the sixteenth before each
+    beat, louder than the kick in the spectral flux: the beat phase is the
+    centre of everything that pulses at the beat period, and the hi-hat
+    pulled it about 0.2 beat early, so that no beat was within 70 ms of a
+    kick. While the band below 160Hz pulses steadily, the phase is now the
+    kick's """
+
+    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 128.
+
+    def run_groove(self, fast):
+        signal = house_groove(self.bpm, 0., self.samplerate, seconds=16.,
+                hat=.5, sixteenth=2.)
+        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
+        o.set_fast_response(fast)
+        errors, beats = [], []
+        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
+            beat = o(signal[i:i + self.hop_size])[0]
+            end = (i + self.hop_size) / self.samplerate
+            if end < 8.:
+                continue
+            kick = end * self.bpm / 60.
+            error = o.get_phase() - (kick - np.floor(kick))
+            errors.append(error - np.floor(error + .5))
+            if beat:
+                at = o.get_last_s() * self.bpm / 60.
+                beats.append((at - np.floor(at + .5)) * 60. / self.bpm)
+        return np.abs(errors), np.abs(beats)
+
+    def test_phase_on_the_kick(self):
+        for fast in (0, 1):
+            errors, _ = self.run_groove(fast)
+            assert len(errors) >= 400, (fast, len(errors))
+            assert np.mean(errors < .1) >= .9, (fast, np.median(errors))
+
+    def test_beats_on_the_kick(self):
+        for fast in (0, 1):
+            _, beats = self.run_groove(fast)
+            assert len(beats) >= 14, (fast, len(beats))
+            assert np.mean(beats < .07) >= .9, (fast, beats)
 
 
 if __name__ == '__main__':
