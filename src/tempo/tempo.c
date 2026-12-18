@@ -206,6 +206,34 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   o->pulse = (smpl_t)(tmp > 0. ? tmp : 0.);
 }
 
+/* With fast_response, the beats are where the beat phase wraps, from just
+ * under 1 to just over 0, at the point in the hop where the phase, rising
+ * steadily from its value at the end of the last hop, reached 1. The beat
+ * tracker's comb chooses its phase every step, from the detection function
+ * after the peak picker, and on house the beat and the off-beat (kick
+ * against open hi-hat) scored within a percent of each other: whichever won
+ * the step the tracker locked on was kept, and a third of house grooves at
+ * 128 bpm were tracked on the off-beat. The phase weighs the raw detection
+ * function over 6 s, and the kick wins there. A phase that steps back over
+ * the wrap and forward again within half a period counts once. */
+static void aubio_tempo_phase_beat (aubio_tempo_t *o, smpl_t prev,
+    fvec_t *tempo)
+{
+  smpl_t ph = o->phase, pos;
+  uint64_t at;
+  /* a phase of 0 is no phase */
+  if (prev <= 0 || ph <= 0 || ph - prev >= -.5) return;
+  pos = (1 - prev) / (ph + 1 - prev);
+  if (aubio_tempo_beat_is_silent (o, pos)) return;
+  at = o->total_frames + (uint64_t)ROUND (pos * (smpl_t)o->hop_size);
+  if (at > o->last_beat && (smpl_t)(at - o->last_beat)
+      < aubio_beattracking_get_period (o->bt) / 2) return;
+  /* where the beat is in this hop, in hops: 0 means no beat */
+  tempo->data[0] = MAX (pos, (smpl_t)1e-6);
+  o->last_beat = at;
+  o->last_tatum = o->last_beat;
+}
+
 /* execute tempo detection function on iput buffer */
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
 {
@@ -213,6 +241,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   uint_t winlen = o->winlen;
   uint_t step   = o->step;
   fvec_t * thresholded;
+  smpl_t prev_phase = o->phase;
   if (o->reads_phase) {
     aubio_pvoc_do (o->pv, input, o->fftgrain);
   } else {
@@ -250,6 +279,11 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   aubio_tempo_update_phase (o);
   /* end of second level loop */
   tempo->data[0] = 0; /* reset tactus */
+  if (o->fast_response) {
+    aubio_tempo_phase_beat (o, prev_phase, tempo);
+    o->total_frames += o->hop_size;
+    return;
+  }
   //i=0;
   for (i = 1; (smpl_t)i < o->out->data[0] && i < o->out->length; i++ ) {
     /* the beat happened latency frames before it was predicted */
