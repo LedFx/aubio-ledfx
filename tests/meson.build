@@ -42,6 +42,7 @@ test_sources = files(
   # Notes tests
   'src/notes/test-notes.c',
   # Onset tests
+  'src/onset/test-drums.c',
   'src/onset/test-onset.c',
   'src/onset/test-peakpicker.c',
   # Pitch tests
