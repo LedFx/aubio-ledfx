@@ -19,6 +19,24 @@
     ">>> d(aubio.cvec(1024)).shape\n"\
     "(6,)\n"
 
+#define PYAUBIO_chroma_doc \
+    "chroma(buf_size=1024, samplerate=44100)\n"\
+    "\n"\
+    "Fold a magnitude spectrum onto the 12 pitch classes.\n"\
+    "\n"\
+    "`chroma` creates a callable which takes a :class:`cvec` of\n"\
+    "`buf_size` // 2 + 1 bins and returns 12 values, C first, divided by\n"\
+    "the largest so the strongest pitch class reads 1 (0 in silence).\n"\
+    "Each bin between `fmin` and `fmax` (80 Hz to 1 kHz by default, see\n"\
+    ":meth:`set_range`) adds its power to its two nearest pitch classes,\n"\
+    "with A4 at 440 Hz (:meth:`set_tuning`). Use a window of 4096 or more.\n"\
+    "\n"\
+    "Examples\n"\
+    "--------\n"\
+    ">>> c = aubio.chroma(4096, 30000)\n"\
+    ">>> c(aubio.cvec(4096)).shape\n"\
+    "(12,)\n"
+
 #define PYAUBIO_dct_doc \
     "dct(size=1024)\n"\
     "\n"\
