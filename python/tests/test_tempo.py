@@ -728,5 +728,59 @@ class aubio_tempo_loud_hats(TestCase):
         assert np.mean(beats < .15) >= .9, beats
 
 
+
+def bar_signal(bpm=120., seconds=40., samplerate=30000, bar=4, seed=0):
+    """clicks on every beat over a bass note that changes on each downbeat"""
+    t = np.arange(int(seconds * samplerate)) / samplerate
+    period = 60. / bpm
+    beat = np.floor(t / period).astype(int)
+    tb = t - beat * period
+    x = 0.6 * np.exp(-tb / 0.01) * np.sin(2 * np.pi * 1500 * tb)
+    notes = [55., 82.41, 65.41, 98.]
+    f = np.array(notes)[(beat // bar) % len(notes)]
+    phase = 2 * np.pi * np.cumsum(f) / samplerate
+    x = x + 0.3 * np.sin(phase)
+    return x.astype(float_type), period
+
+
+class aubio_tempo_bar(TestCase):
+
+    def test_defaults(self):
+        o = tempo("default", 4096, 500, 30000)
+        assert_equal(o.get_bar_length(), 4)
+        assert_equal(o.get_bar_beat(), 0)
+        assert_equal(o.get_bar_position(), 0)
+        assert_equal(o.get_bar_confidence(), 0)
+
+    def test_set_bar_length(self):
+        o = tempo("default", 4096, 500, 30000)
+        o.set_bar_length(3)
+        assert_equal(o.get_bar_length(), 3)
+        for bad in (1, 17):
+            with self.assertRaises(ValueError):
+                o.set_bar_length(bad)
+
+    def test_finds_the_downbeat(self):
+        """ after 20 s, the beats nearest a bass change read 0 """
+        for bar in (4, 3):
+            samplerate, hop, win = 30000, 500, 4096
+            x, period = bar_signal(samplerate=samplerate, bar=bar)
+            o = tempo("default", win, hop, samplerate)
+            o.set_bar_length(bar)
+            right = total = 0
+            for i in range(0, len(x) - hop + 1, hop):
+                if o(x[i:i + hop])[0]:
+                    t = o.get_last_s()
+                    pos = o.get_bar_position()
+                    assert 0 <= pos < bar, pos
+                    if t > 20.:
+                        k = int(round(t / period)) % bar
+                        right += o.get_bar_beat() == k
+                        total += 1
+            assert total >= 30, total
+            assert right / total >= .9, (bar, right, total)
+            assert 0 < o.get_bar_confidence() <= 1, o.get_bar_confidence()
+
+
 if __name__ == '__main__':
     main()

@@ -8,6 +8,7 @@ Spectral features
 
 This section contains the documentation for:
 
+- :class:`chroma`
 - :class:`dct`
 - :class:`fft`
 - :class:`filterbank`
@@ -16,6 +17,8 @@ This section contains the documentation for:
 - :class:`pvoc`
 - :class:`specdesc`
 - :class:`tss`
+
+.. autoclass:: chroma
 
 .. autoclass:: dct
 

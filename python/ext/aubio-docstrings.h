@@ -1,3 +1,42 @@
+#define PYAUBIO_chroma_doc \
+    "chroma(buf_size=1024, samplerate=44100)\n"\
+    "\n"\
+    "Fold a magnitude spectrum onto the 12 pitch classes.\n"\
+    "\n"\
+    "`chroma` creates a callable which takes a :class:`cvec` of\n"\
+    "`buf_size` // 2 + 1 bins and returns 12 values, C first, divided by\n"\
+    "the largest so the strongest pitch class reads 1 (0 in silence).\n"\
+    "Each bin between `fmin` and `fmax` (80 Hz to 1 kHz by default, see\n"\
+    ":meth:`set_range`) adds its power to its two nearest pitch classes,\n"\
+    "with A4 at 440 Hz (:meth:`set_tuning`). Use a window of 4096 or more.\n"\
+    "\n"\
+    "Examples\n"\
+    "--------\n"\
+    ">>> c = aubio.chroma(4096, 30000)\n"\
+    ">>> c(aubio.cvec(4096)).shape\n"\
+    "(12,)\n"
+
+#define PYAUBIO_drums_doc \
+    "drums(buf_size=1024, hop_size=512, samplerate=44100)\n"\
+    "\n"\
+    "Kick, snare and hi-hat onsets from the flux of three bands.\n"\
+    "\n"\
+    "`drums` creates a callable which takes a :class:`cvec` of\n"\
+    "`buf_size` // 2 + 1 bins and returns 6 values: for the kick (30-120\n"\
+    "Hz), the snare (150-400 Hz with 2-6 kHz) and the hi-hat (8-15 kHz),\n"\
+    "the strength of a hit on this frame (at least 1) or 0, then the three\n"\
+    "onset functions over their recent means (about 1 when nothing\n"\
+    "changes). Nothing looks ahead. These are band onsets, not a drum\n"\
+    "transcription: a bassline moves the kick band too. Tuned with a\n"\
+    "1024-point window at 30 kHz. :meth:`set_threshold` scales the three\n"\
+    "thresholds (0.25 to 4, default 1).\n"\
+    "\n"\
+    "Examples\n"\
+    "--------\n"\
+    ">>> d = aubio.drums(1024, 500, 30000)\n"\
+    ">>> d(aubio.cvec(1024)).shape\n"\
+    "(6,)\n"
+
 #define PYAUBIO_dct_doc \
     "dct(size=1024)\n"\
     "\n"\

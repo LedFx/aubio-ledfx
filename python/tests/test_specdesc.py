@@ -3,6 +3,7 @@
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
 from numpy import random, arange, log, zeros
 from aubio import specdesc, cvec, float_type
+import numpy as np
 
 methods = ["default",
      "energy",
@@ -19,7 +20,8 @@ methods = ["default",
      "kurtosis",
      "slope",
      "decrease",
-     "rolloff"]
+     "rolloff",
+     "flatness"]
 buf_size = 2048
 
 class aubio_specdesc(TestCase):
@@ -273,6 +275,50 @@ class aubio_specdesc_wrong(TestCase):
     def test_unknown(self):
         with self.assertRaises(RuntimeError):
             specdesc("unknown", 512)
+
+def flatness_reference(norm):
+    """librosa.feature.spectral_flatness of one frame, power 2, amin 1e-10"""
+    p = np.maximum(np.asarray(norm, dtype=np.float64) ** 2, 1e-10)
+    return np.exp(np.mean(np.log(p))) / np.mean(p)
+
+
+class aubio_specdesc_flatness(TestCase):
+
+    def test_reference(self):
+        o = specdesc("flatness", buf_size)
+        c = cvec(buf_size)
+        rng = np.random.default_rng(7)
+        for _ in range(20):
+            c.norm = rng.random(c.length).astype(float_type) ** 3
+            assert_almost_equal(o(c)[0], flatness_reference(c.norm), decimal=5)
+
+    def test_extremes(self):
+        o = specdesc("flatness", buf_size)
+        c = cvec(buf_size)
+        c.norm = np.ones(c.length, dtype=float_type)
+        assert_almost_equal(o(c)[0], 1., decimal=5)
+        a = np.zeros(c.length, dtype=float_type)
+        a[100] = 1.
+        c.norm = a
+        assert o(c)[0] < 1e-6
+        # silence: every bin at the floor, flat
+        c.norm = np.zeros(c.length, dtype=float_type)
+        assert_almost_equal(o(c)[0], 1., decimal=5)
+
+    def test_noise_flatter_than_tone(self):
+        from aubio import pvoc
+        rng = np.random.default_rng(1)
+        t = np.arange(4 * buf_size) / 44100.
+        tone = (0.5 * np.sin(2 * np.pi * 440 * t)).astype(float_type)
+        noise = rng.uniform(-0.5, 0.5, len(t)).astype(float_type)
+        vals = []
+        for x in (tone, noise):
+            pv, o = pvoc(buf_size, buf_size // 2), specdesc("flatness", buf_size)
+            for i in range(0, len(x), buf_size // 2):
+                v = o(pv(x[i:i + buf_size // 2]))[0]
+            vals.append(v)
+        assert vals[0] < 0.01 < 0.3 < vals[1], vals
+
 
 if __name__ == '__main__':
     from unittest import main

@@ -42,6 +42,7 @@ test_sources = files(
   # Notes tests
   'src/notes/test-notes.c',
   # Onset tests
+  'src/onset/test-drums.c',
   'src/onset/test-onset.c',
   'src/onset/test-peakpicker.c',
   # Pitch tests
@@ -60,6 +61,7 @@ test_sources = files(
   'src/spectral/test-filterbank.c',
   'src/spectral/test-filterbank_mel.c',
   'src/spectral/test-mfcc.c',
+  'src/spectral/test-chroma.c',
   'src/spectral/test-pcen.c',
   'src/spectral/test-phasevoc.c',
   'src/spectral/test-phasevoc-norm.c',
