@@ -72,6 +72,7 @@ test_sources = files(
   'src/tempo/test-beattracking.c',
   'src/tempo/test-tempo-fills.c',
   'src/tempo/test-tempo.c',
+  'src/tempo/test-tempo-offbeat.c',
   # Temporal tests
   'src/temporal/test-a_weighting.c',
   'src/temporal/test-biquad.c',
