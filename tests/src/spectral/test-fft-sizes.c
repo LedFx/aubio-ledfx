@@ -3,7 +3,8 @@
 
 /* aubio_fft against the DFT in double precision, for every power of two
    from 2 to 8192: sizes under 32 run on ooura, larger ones on pffft where
-   it's built in. Checks the layout of the complex spectrum, [ r0, r1, ...,
+   it's built in. Under 32, a size the build's backend refuses is skipped:
+   Accelerate takes 16 and up, Intel IPP 8 and up. Checks the layout of the complex spectrum, [ r0, r1, ...,
    rN/2, iN/2-1, ..., i1 ] with the e^-j sign, its inverse, and input whose
    data isn't aligned for SIMD. */
 
@@ -12,11 +13,20 @@ static int check (uint_t n, uint_t offset)
   uint_t i, k;
   int failed = 0;
   /* the input, offset floats into a larger buffer */
-  fvec_t *store = new_fvec (n + offset);
-  fvec_t in, *spec = new_fvec (n), *back = new_fvec (n);
+  fvec_t *store, in, *spec, *back;
   aubio_fft_t *fft = new_aubio_fft (n);
   double maxmag = 0., maxerr = 0., maxback = 0.;
-  if (!fft || !spec || !back || !store) return 1;
+  if (!fft) {
+    if (n < 32) {
+      PRINT_MSG ("fft %d: not supported by this build's FFT, skipped\n", n);
+      return 0;
+    }
+    return 1;
+  }
+  store = new_fvec (n + offset);
+  spec = new_fvec (n);
+  back = new_fvec (n);
+  if (!spec || !back || !store) return 1;
   in.length = n;
   in.data = store->data + offset;
   for (i = 0; i < n; i++) {

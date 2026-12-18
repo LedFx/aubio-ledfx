@@ -96,6 +96,7 @@ objoutsize = {
         'dct': 'self->size',
         'pcen': 'self->n_channels',
         'drums': '6',
+        'chroma': '12',
         }
 
 objinputsize = {
@@ -111,6 +112,7 @@ objinputsize = {
         'pitchshift': 'self->hop_size',
         'pcen': 'self->n_channels',
         'drums': 'self->buf_size / 2 + 1',
+        'chroma': 'self->buf_size / 2 + 1',
         }
 
 def get_name(proto):

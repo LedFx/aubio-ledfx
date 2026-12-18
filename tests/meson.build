@@ -64,6 +64,7 @@ test_sources = files(
   'src/spectral/test-filterbank_mel.c',
   'src/spectral/test-filterbank-spans.c',
   'src/spectral/test-mfcc.c',
+  'src/spectral/test-chroma.c',
   'src/spectral/test-pcen.c',
   'src/spectral/test-phasevoc.c',
   'src/spectral/test-phasevoc-norm.c',
@@ -78,6 +79,7 @@ test_sources = files(
   'src/tempo/test-tempo-fills.c',
   'src/tempo/test-tempo-kick.c',
   'src/tempo/test-tempo-loudhats.c',
+  'src/tempo/test-tempo-rolling.c',
   'src/tempo/test-tempo.c',
   'src/tempo/test-tempo-offbeat.c',
   # Temporal tests
