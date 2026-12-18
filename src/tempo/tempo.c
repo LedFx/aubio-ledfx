@@ -75,6 +75,9 @@ struct _aubio_tempo_t {
   smpl_t phmean;                 /** running mean of the detection function */
   smpl_t phalpha;                /** its smoothing, a time constant of 1 s */
   smpl_t kick_latency;           /** extra latency of the low band, in frames */
+  double kick_lag;               /** the low band's phase less the phase, in
+                                     periods, averaged: below 0, it lags */
+  double kick_lag_alpha;         /** its smoothing per hop */
   fvec_t * phbdf[AUBIO_TEMPO_PHASE_BANDS]; /** each band's flux, by age */
   smpl_t phbmean[AUBIO_TEMPO_PHASE_BANDS]; /** running mean of each */
   smpl_t phflux[AUBIO_TEMPO_PHASE_BANDS]; /** each band's flux this hop */
@@ -262,6 +265,34 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
 #define AUBIO_TEMPO_PHASE_KICK_STEADY 0.75
 #define AUBIO_TEMPO_PHASE_KICK_NEAR 0.35
 #define AUBIO_TEMPO_PHASE_KICK_LATENCY 0.012
+
+/* The kick's own lag. The low band's flux is how much its magnitudes rise
+ * from one hop to the next, over a window of 4096 samples at 30000Hz, 137
+ * ms: a short kick rises in it for about a quarter of the window, a long
+ * one for as long as it lasts, up to the whole window. A trance kick has a
+ * click, a pitch that falls from a few hundred Hz to 50Hz, and a sub-bass
+ * body that rings for a third of a beat or more, so its energy reaches the
+ * band below 160Hz late and stays there, and the centre of the low band's
+ * flux comes late with it: 0.19 beat after the beat on a held-out trance
+ * track of Raveform, 0.1 beat after the strongest pulse of #144, which is
+ * on the click, and the beats came 80 ms late (beat F-measure 0.74 with
+ * 0.5.1, 0.15 with #138; 0.87 and 0.11 on another). The low band is still
+ * steadier from hop to hop than the strongest pulse, which is what #138
+ * gained, so it is kept, but how far it lags the strongest pulse is
+ * averaged, with a time constant of 8 s, over the hops where the two are
+ * within AUBIO_TEMPO_PHASE_PEAK_RANGE of each other and the phase is sure,
+ * and a lag is taken back. A kick comes before its own sub-bass, never
+ * after it, so a low band ahead of the strongest pulse is left where it
+ * is. Within that range, the strongest pulse pulled a quarter of a beat
+ * early by a hi-hat, as #138 found it on some Raveform tracks, does not
+ * count: averaged over the whole of AUBIO_TEMPO_PHASE_KICK_NEAR it moved
+ * the kick early with it, and one of them fell from 0.81 to 0.70. Chosen on
+ * the 40 % val split of the held-out sets of #144 and the 99 Raveform
+ * tracks of #138 (16 s or 8 s, the same), and checked once on the other 60
+ * % (1264 clips): the beat F-measure rose from 0.736 to 0.737 (+0.0003 to
+ * +0.0025, 95 % CI, 13 clips up and 1 down), and on the 99 tracks it is
+ * unchanged (0.839). */
+#define AUBIO_TEMPO_PHASE_KICK_LAG_TIME 8.
 
 /* The largest phase advance, in seconds: an output path, a sender and a
  * display add tens of milliseconds, and 200 ms is already more than a third
@@ -507,7 +538,14 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
       + f * (o->latency + o->kick_latency), e;
     e = kick - ph;
     e -= floor (e + .5);
+    /* how far the kick lags the strongest pulse, while they are close */
+    if (fabs (e) <= AUBIO_TEMPO_PHASE_PEAK_RANGE
+        && strength >= AUBIO_TEMPO_PHASE_UNSURE * o->phpeak) {
+      o->kick_lag = o->kick_lag_alpha * o->kick_lag
+        + (1. - o->kick_lag_alpha) * e;
+    }
     if (fabs (e) <= AUBIO_TEMPO_PHASE_KICK_NEAR) {
+      if (o->kick_lag < 0.) kick -= o->kick_lag;
       ph = kick - floor (kick);
       if (ph >= 1.) ph = 0.;
     }
@@ -977,6 +1015,9 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     o->phalpha = (smpl_t)exp (-(double)hop_size / samplerate);
     o->kick_latency = (smpl_t)(AUBIO_TEMPO_PHASE_KICK_LATENCY * samplerate
         / hop_size);
+    o->kick_lag = 0.;
+    o->kick_lag_alpha = exp (-(double)hop_size
+        / (AUBIO_TEMPO_PHASE_KICK_LAG_TIME * samplerate));
     o->phdecay = exp (-(double)hop_size
         / (AUBIO_TEMPO_PHASE_PEAK_DECAY * samplerate));
     for (i = 0; i < AUBIO_TEMPO_PHASE_BANDS; i++) {

@@ -777,6 +777,75 @@ class aubio_tempo_kick_phase(TestCase):
             assert np.mean(beats < .07) >= .9, (fast, beats)
 
 
+def trance_groove(bpm, samplerate, seconds=16., hat=.5):
+    """ a trance kick on every beat: a short click, then a body whose pitch
+    falls from 350Hz to 50Hz at 20/s and rings with a decay of 2.5/s, so
+    that its energy reaches the band below 160Hz tens of milliseconds after
+    the click and stays there for most of the beat; an open hi-hat on every
+    off-beat. Peak 0.9, as test-tempo-trance.c makes it """
+    n = int(seconds * samplerate)
+    signal = np.zeros(n)
+    period = 60. / bpm
+    t = np.arange(int(.4 * samplerate)) / samplerate
+    body = np.sin(2 * np.pi * np.cumsum(50 + 300 * np.exp(-t * 20))
+            / samplerate) * np.exp(-t * 2.5) * np.minimum(1., t / .004)
+    click_len = int(.006 * samplerate)
+    click = lcg_noise(click_len, 5) \
+        * np.exp(-np.arange(click_len) / samplerate * 600) * .15
+    hat_len = int(.06 * samplerate)
+    hihat = np.diff(lcg_noise(hat_len + 1, 7)) \
+        * np.exp(-np.arange(hat_len) / samplerate * 70) * hat
+    k = 0
+    while k * period < seconds - .45:
+        b = int(np.floor(k * period * samplerate + .5))
+        o = int(np.floor((k + .5) * period * samplerate + .5))
+        signal[b:b + len(body)] += body
+        signal[b:b + click_len] += click
+        signal[o:o + hat_len] += hihat
+        k += 1
+    signal += lcg_noise(n, 11) * 2e-3
+    return (signal / np.max(np.abs(signal)) * .9).astype(float_type)
+
+
+class aubio_tempo_kick_lag(TestCase):
+    """ a trance kick: a click, then a falling pitch and a long sub-bass
+    body. The band below 160Hz pulses steadily, but its phase, the centre of
+    its flux, sat 0.17 beat after the click, and every beat came about 75 ms
+    late. How far the low band lags the strongest pulse is now taken back """
+
+    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 138.
+
+    def run_groove(self, fast):
+        signal = trance_groove(self.bpm, self.samplerate)
+        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
+        o.set_fast_response(fast)
+        errors, beats = [], []
+        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
+            beat = o(signal[i:i + self.hop_size])[0]
+            end = (i + self.hop_size) / self.samplerate
+            if end < 8.:
+                continue
+            kick = end * self.bpm / 60.
+            error = o.get_phase() - (kick - np.floor(kick))
+            errors.append(error - np.floor(error + .5))
+            if beat:
+                at = o.get_last_s() * self.bpm / 60.
+                beats.append((at - np.floor(at + .5)) * 60. / self.bpm)
+        return np.abs(errors), np.abs(beats)
+
+    def test_phase_on_the_kick(self):
+        for fast in (0, 1):
+            errors, _ = self.run_groove(fast)
+            assert len(errors) >= 400, (fast, len(errors))
+            assert np.mean(errors < .1) >= .8, (fast, np.median(errors))
+
+    def test_beats_on_the_kick(self):
+        for fast in (0, 1):
+            _, beats = self.run_groove(fast)
+            assert len(beats) >= 16, (fast, len(beats))
+            assert np.mean(beats < .07) >= .9, (fast, beats)
+
+
 def rolling_groove(bpm, samplerate, seconds=16., hat=2.5, bass=3.):
     """ a kick on every beat, an open hi-hat on every off-beat, and a 55Hz
     bass note on the sixteenths after and before each beat; peak 0.9, as
