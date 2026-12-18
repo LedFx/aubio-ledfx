@@ -189,6 +189,13 @@ class aubio_fft_against_numpy(TestCase):
     def test_sizes(self):
         rng = np.random.default_rng(3)
         for win_s in [4, 16, 32, 64, 1024, 4096, 8192]:
+            if win_s < 32:
+                # backends differ under 32: Accelerate refuses 4 and 8,
+                # Intel IPP 4 and less; ooura and FFTW take them
+                try:
+                    fft(win_s)
+                except RuntimeError:
+                    continue
             self.check(win_s, rng.uniform(-1, 1, win_s).astype(fvec(1).dtype))
 
     def test_unaligned_input(self):
