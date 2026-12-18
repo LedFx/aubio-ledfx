@@ -80,6 +80,7 @@ test_sources = files(
   'src/tempo/test-tempo-kick.c',
   'src/tempo/test-tempo-loudhats.c',
   'src/tempo/test-tempo-rolling.c',
+  'src/tempo/test-tempo-swing.c',
   'src/tempo/test-tempo.c',
   'src/tempo/test-tempo-offbeat.c',
   # Temporal tests
