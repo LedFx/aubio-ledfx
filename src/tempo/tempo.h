@@ -166,9 +166,12 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
   bands (below 160Hz, 160Hz to 2kHz, above 2kHz), each counted by how
   regularly it pulses rather than by how loud it is, puts the beat on the
   other half: an off-beat hi-hat louder than the kick no longer puts the
-  phase on the off-beat. It corrects itself when the music drifts or the
-  period changes, so it can drive an animation directly. The beats of
-  aubio_tempo_do() are predicted once a second and extrapolated in between.
+  phase on the off-beat. While the band below 160Hz pulses steadily, as a
+  kick on every beat makes it, and its phase is within 0.35 beat of that
+  one, the phase is the low band's: hi-hats and claps between the beats no
+  longer pull it off the kick. It corrects itself when the music drifts or
+  the period changes, so it can drive an animation directly. The beats of
+  aubio_tempo_do() are where it wraps from 1 to 0.
 
   \param o tempo detection object as returned by new_aubio_tempo()
 

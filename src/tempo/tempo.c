@@ -74,6 +74,7 @@ struct _aubio_tempo_t {
   uint_t phpos;                  /** where the newest frame of phdf is */
   smpl_t phmean;                 /** running mean of the detection function */
   smpl_t phalpha;                /** its smoothing, a time constant of 1 s */
+  smpl_t kick_latency;           /** extra latency of the low band, in frames */
   fvec_t * phbdf[AUBIO_TEMPO_PHASE_BANDS]; /** each band's flux, by age */
   smpl_t phbmean[AUBIO_TEMPO_PHASE_BANDS]; /** running mean of each */
   smpl_t phflux[AUBIO_TEMPO_PHASE_BANDS]; /** each band's flux this hop */
@@ -188,6 +189,46 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
  * hi-hat: 3 of the 40 tracks then stay on the off-beat. */
 #define AUBIO_TEMPO_PHASE_EDGE_LOW 160.
 #define AUBIO_TEMPO_PHASE_EDGE_HIGH 2000.
+
+/* The top band counts half in the vote. Each band counts by how regularly it
+ * pulses, and an open hi-hat on every off-beat pulses as regularly as
+ * anything can, while a bass line between the kicks or a synth riff makes
+ * the two lower bands less regular without moving their phase: in the
+ * drops of a Techno track of Raveform the low band's DFT bin was a median
+ * 0.50 of its weighted sum and on the beat, the middle band's 0.08, the top
+ * band's 0.77 and on the off-beat, and the phase sat on the off-beat 64% of
+ * the time. At half, the top band still turns the phase when the two lower
+ * bands do not pulse at the beat period at all. */
+#define AUBIO_TEMPO_PHASE_TOP_WEIGHT 0.5
+
+/* The kick. The phase of the detection function's DFT bin is the centre of
+ * everything that pulses at the beat period, and the hi-hats and claps of a
+ * groove pull it off the kick: a closed hi-hat on the sixteenth before each
+ * beat, as loud in the flux as the kick, puts it 0.2 to 0.3 beat early. In
+ * the drops of the Raveform dataset (99 EDM tracks, human beats) the phase
+ * was a median 0.05 beat from the beat, but more than 0.1 beat on 17
+ * tracks, up to 0.3, which is more than the 70 ms a beat F-measure allows.
+ * Where the kick is on every beat, the band below 160Hz pulses as steadily
+ * as anything does: the length of its DFT bin over its weighted sum, which
+ * the bands' vote already computes, has a median of 0.78 to 0.89 in the
+ * four-to-the-floor genres of Raveform, against 0.13 for drum and bass, and
+ * stays under 0.75 on most acoustic music, where a bass line or a kick that
+ * is not on every beat moves the band's phase as much as the beat does.
+ * While it is at least 0.75, and within 0.35 beat of the phase, the phase is
+ * the low band's: farther, the bands' vote has put the beat on the other
+ * half, and the phase stays where the vote put it. The flux of a kick
+ * peaks later below 160Hz than over all bins, as its low partials take
+ * longer to build up in the window: in the Raveform drops, a median 20, 25
+ * and 30 ms later with windows of 2048, 4096 and 8192 at 30000Hz with a hop
+ * of 500. A click's do not, so the low band's phase is advanced by only
+ * 12 ms: with 20 ms the phase of clicks at 120 bpm came 0.108 beat late at
+ * 48000Hz with a hop of 1024, and from 10 to 20 ms the beat F-measure on
+ * Raveform changed by less than 0.002. On Raveform, run from 8 start points,
+ * the beat F-measure rose from 0.780 to 0.816 and in drops from 0.797 to
+ * 0.877. */
+#define AUBIO_TEMPO_PHASE_KICK_STEADY 0.75
+#define AUBIO_TEMPO_PHASE_KICK_NEAR 0.35
+#define AUBIO_TEMPO_PHASE_KICK_LATENCY 0.012
 
 static void aubio_tempo_band_flux (aubio_tempo_t *o)
 {
@@ -330,8 +371,10 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   /* the bands' vote: half a beat on when it is closer to the other half */
   for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
     if (bsum[b] > 0.) {
-      vre += bre[b] / bsum[b];
-      vim += bim[b] / bsum[b];
+      double w = b == AUBIO_TEMPO_PHASE_BANDS - 1
+        ? AUBIO_TEMPO_PHASE_TOP_WEIGHT : 1.;
+      vre += w * bre[b] / bsum[b];
+      vim += w * bim[b] / bsum[b];
     }
   }
   if (re * vre + im * vim < 0.) {
@@ -348,6 +391,18 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   ph = atan2 (im, re) / (2. * PI) + f * o->latency;
   ph -= floor (ph);
   if (ph >= 1.) ph = 0.;
+  /* on the kick, when the low band pulses steadily near the phase */
+  if (bsum[0] > 0. && sqrt (bre[0] * bre[0] + bim[0] * bim[0])
+      >= AUBIO_TEMPO_PHASE_KICK_STEADY * bsum[0]) {
+    double kick = atan2 (bim[0], bre[0]) / (2. * PI)
+      + f * (o->latency + o->kick_latency), e;
+    e = kick - ph;
+    e -= floor (e + .5);
+    if (fabs (e) <= AUBIO_TEMPO_PHASE_KICK_NEAR) {
+      ph = kick - floor (kick);
+      if (ph >= 1.) ph = 0.;
+    }
+  }
   ph = aubio_tempo_hold_phase (o, ph, period,
       strength < AUBIO_TEMPO_PHASE_UNSURE * o->phpeak);
   o->phase = (smpl_t)ph;
@@ -732,6 +787,8 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
       o->phwin->data[i] = (smpl_t)(s * s);
     }
     o->phalpha = (smpl_t)exp (-(double)hop_size / samplerate);
+    o->kick_latency = (smpl_t)(AUBIO_TEMPO_PHASE_KICK_LATENCY * samplerate
+        / hop_size);
     o->phdecay = exp (-(double)hop_size
         / (AUBIO_TEMPO_PHASE_PEAK_DECAY * samplerate));
     for (i = 0; i < AUBIO_TEMPO_PHASE_BANDS; i++) {
