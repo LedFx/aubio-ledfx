@@ -1,4 +1,5 @@
 #include "aubio-types.h"
+#include "spectral/filterbank_priv.h"
 
 static char Py_filterbank_doc[] = ""
 "filterbank(n_filters=40, win_s=1024)\n"
@@ -511,8 +512,10 @@ Py_filterbank_get_coeffs (Py_filterbank * self, PyObject *Py_UNUSED(unused))
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
   }
+  /* a copy: Python never writes through the matrix, so the filterbank
+     keeps multiplying each filter's nonzero span only */
   return (PyObject *)PyAubio_CFmatToArray(
-      aubio_filterbank_get_coeffs (self->o) );
+      (fmat_t *)aubio_filterbank_peek_coeffs (self->o) );
 }
 
 static PyObject *

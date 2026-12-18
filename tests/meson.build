@@ -53,12 +53,14 @@ test_sources = files(
   'src/pitch/test-pitchyin.c',
   'src/pitch/test-pitchyinfft.c',
   'src/pitch/test-pitchpyinfft.c',
+  'src/pitch/test-pitchpyinfft-triangle.c',
   # Spectral tests
   'src/spectral/test-awhitening.c',
   'src/spectral/test-dct.c',
   'src/spectral/test-fft.c',
   'src/spectral/test-filterbank.c',
   'src/spectral/test-filterbank_mel.c',
+  'src/spectral/test-filterbank-spans.c',
   'src/spectral/test-mfcc.c',
   'src/spectral/test-pcen.c',
   'src/spectral/test-phasevoc.c',
@@ -70,6 +72,7 @@ test_sources = files(
   'src/synth/test-wavetable.c',
   # Tempo tests
   'src/tempo/test-beattracking.c',
+  'src/tempo/test-tempo-bar.c',
   'src/tempo/test-tempo-fills.c',
   'src/tempo/test-tempo-loudhats.c',
   'src/tempo/test-tempo.c',
