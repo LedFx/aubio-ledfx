@@ -85,6 +85,25 @@ def test_tempo_untouched():
         assert alone.get_last() == read.get_last()
 
 
+def test_phase_advance():
+    """a tempo that reports its beats early: every beat is still analysed, on
+    the hop of the beat itself (26 ms is 2 hops here)"""
+    x = kicks()
+    t = aubio.tempo("default", 4096, HOP, SR)
+    t.set_phase_advance_ms(26)
+    s = aubio.sections(WIN, HOP, SR)
+    reported, analysed = [], []
+    for n, i in enumerate(range(0, len(x) - HOP + 1, HOP)):
+        if t(x[i:i + HOP])[0]:
+            reported.append(n)
+        nb = s.get_beats()
+        s(x[i:i + HOP], t)
+        if s.get_beats() != nb:
+            analysed.append(n)
+    assert len(reported) > 15
+    assert analysed == [n + 2 for n in reported if n + 2 < len(x) // HOP]
+
+
 def test_do_features():
     s = aubio.sections(WIN, HOP, SR)
     out = s.do_features(np.zeros(144, aubio.float_type))
