@@ -42,7 +42,15 @@ typedef struct _aubio_tempo_t aubio_tempo_t;
 
 /** create tempo detection object
 
-  \param method beat tracking method, unused for now (use "default")
+  \param method onset detection function the beats are tracked on:
+  "default" (spectral flux), any method of new_aubio_specdesc(), or
+  "beatnn", a small causal network (38k weights, with its own 1024-point
+  FFT and 48-band mel filterbank) that outputs at every hop the probability
+  that a beat fell 2 hops before the end of the hop (see
+  aubio_tempo_get_activation()). It reads no input past the end of the hop.
+  The beats are tracked on that probability mixed with the spectral flux.
+  "beatnn" was trained at 30000 Hz with a hop of 500 samples; at other
+  rates its window and filterbank are scaled to the same durations.
   \param buf_size length of FFT
   \param hop_size number of frames between two consecutive runs
   \param samplerate sampling rate of the signal to analyze
@@ -68,6 +76,28 @@ aubio_tempo_t * new_aubio_tempo (const char_t * method,
 
 */
 void aubio_tempo_do (aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo);
+
+/** get the detection function of the last hop
+
+  \param o tempo detection object as returned by ::new_aubio_tempo
+
+  \return with the "beatnn" method, the network's probability, from 0 to 1,
+  that a beat fell 2 hops before the end of this hop; otherwise the value of
+  the onset detection function for the hop
+
+*/
+smpl_t aubio_tempo_get_activation (aubio_tempo_t *o);
+
+/** get the downbeat activation of the last hop
+
+  \param o tempo detection object as returned by ::new_aubio_tempo
+
+  \return with the "beatnn" method, the network's probability, from 0 to 1,
+  that a downbeat (the first beat of a bar) fell 2 hops before the end of
+  this hop; 0 with any other method
+
+*/
+smpl_t aubio_tempo_get_downbeat_activation (aubio_tempo_t *o);
 
 /** get the time of the latest beat detected, in samples
 

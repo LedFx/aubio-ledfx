@@ -78,6 +78,7 @@ test_sources = files(
   'src/tempo/test-beattracking.c',
   'src/tempo/test-tempo-advance.c',
   'src/tempo/test-tempo-bar.c',
+  'src/tempo/test-tempo-beatnn.c',
   'src/tempo/test-tempo-fills.c',
   'src/tempo/test-tempo-kick.c',
   'src/tempo/test-tempo-loudhats.c',

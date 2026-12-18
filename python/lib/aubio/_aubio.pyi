@@ -268,6 +268,10 @@ class onset:
 
 @final
 class tempo:
+    """A beat tracker. ``method`` is the onset detection function it tracks:
+    "default" (spectral flux), any specdesc method, or "beatnn", a small
+    causal beat activation network mixed with the spectral flux."""
+
     def __init__(
         self,
         method: str = "default",
@@ -310,6 +314,13 @@ class tempo:
     def get_delay(self) -> int: ...
     def get_delay_s(self) -> float: ...
     def get_delay_ms(self) -> float: ...
+    def get_activation(self) -> float:
+        """With "beatnn", the network's beat probability for the last hop
+        (a beat 2 hops before its end); with other methods, the onset
+        detection function's last value."""
+    def get_downbeat_activation(self) -> float:
+        """With "beatnn", the network's downbeat probability for the last hop
+        (a downbeat 2 hops before its end); 0 with other methods."""
     def set_silence(self, silence: float, /) -> None: ...
     def set_threshold(self, threshold: float, /) -> None: ...
     def set_phase_advance_s(self, advance: float, /) -> None: ...

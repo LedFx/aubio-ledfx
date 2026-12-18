@@ -47,6 +47,7 @@ aubio_sources += files(
   'spectral/tss.c',
   'synth/sampler.c',
   'synth/wavetable.c',
+  'tempo/beatnn.c',
   'tempo/beattracking.c',
   'tempo/sections.c',
   'tempo/tempo.c',
