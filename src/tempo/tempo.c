@@ -66,6 +66,9 @@ struct _aubio_tempo_t {
   smpl_t phalpha;                /** its smoothing, a time constant of 1 s */
   smpl_t phase;                  /** beat phase at the end of the hop, [0, 1) */
   smpl_t pulse;                  /** max (cos (2 pi phase), 0) */
+  double anchor;                 /** the phase held through fills, [0, 1) */
+  double anchor_period;          /** the period it follows, in hops, 0: none */
+  double held;                   /** beats the phase has been far from it */
 };
 
 /* Latency of the detection function, in samples, as
@@ -160,6 +163,60 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
  * librosa code is used. Advanced by the latency of the detection function,
  * the phase is where the beat is now: 0 on the beat, 0.5 half way to the
  * next. */
+/* The phase through drum fills. On a fill the DFT bin follows the snare
+ * rolls and tom runs between the beats: at 110 bpm with a 16th-note fill
+ * every fourth bar, the phase at the beats read 0.2 to 0.43 beat late for
+ * the bar of the fill and about two beats after it, 30 % of the beats, and
+ * came back once the fill had left the most weighted part of the window.
+ * An anchor phase runs on at the period instead, and follows the measured
+ * phase by at most 0.02 beat per beat while they are within a quarter of a
+ * beat of each other. The phase reported is the measured one while it is
+ * within 0.15 beat of the anchor, the anchor otherwise. A phase that stays
+ * more than a quarter of a beat away for 6 beats, a real change of phase,
+ * becomes the anchor, as does any phase once the period changes by more
+ * than 4 %. */
+#define AUBIO_TEMPO_PHASE_SLEW 0.02
+#define AUBIO_TEMPO_PHASE_FOLLOW 0.15
+#define AUBIO_TEMPO_PHASE_JUMP 0.25
+#define AUBIO_TEMPO_PHASE_HOLD 6.
+#define AUBIO_TEMPO_PHASE_PERIOD_CHANGE 0.04
+
+static double aubio_tempo_hold_phase (aubio_tempo_t *o, double ph,
+    double period)
+{
+  double f = 1. / period, a, e, s;
+  if (o->anchor_period <= 0. || fabs (period - o->anchor_period)
+      > AUBIO_TEMPO_PHASE_PERIOD_CHANGE * o->anchor_period) {
+    o->anchor = ph;
+    o->anchor_period = period;
+    o->held = 0.;
+    return ph;
+  }
+  /* the anchor one hop on, and how far the phase is from it, in beats */
+  a = o->anchor + f;
+  a -= floor (a);
+  e = ph - a;
+  e -= floor (e + .5);
+  if (fabs (e) > AUBIO_TEMPO_PHASE_JUMP) {
+    o->held += f;
+    if (o->held > AUBIO_TEMPO_PHASE_HOLD) {
+      a = ph;
+      o->anchor_period = period;
+      o->held = 0.;
+    }
+  } else {
+    o->held = 0.;
+    s = AUBIO_TEMPO_PHASE_SLEW * f;
+    a += e > s ? s : (e < -s ? -s : e);
+  }
+  a -= floor (a);
+  if (a >= 1.) a = 0.;
+  o->anchor = a;
+  e = ph - a;
+  e -= floor (e + .5);
+  return fabs (e) <= AUBIO_TEMPO_PHASE_FOLLOW ? ph : a;
+}
+
 static void aubio_tempo_update_phase (aubio_tempo_t *o)
 {
   uint_t i, len = o->phdf->length, pos;
@@ -173,6 +230,7 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   if (period <= 0) {
     o->phase = 0;
     o->pulse = 0;
+    o->anchor_period = 0.;
     return;
   }
   /* sum of phdf[age] * phwin[age] * exp(2 pi j f age), the phasor turned
@@ -193,6 +251,7 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   if (re == 0. && im == 0.) {
     o->phase = 0;
     o->pulse = 0;
+    o->anchor_period = 0.;
     return;
   }
   /* the angle is how far, in periods, the newest pulse is behind the
@@ -201,7 +260,9 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   ph = atan2 (im, re) / (2. * PI) + f * o->latency;
   ph -= floor (ph);
   if (ph >= 1.) ph = 0.;
+  ph = aubio_tempo_hold_phase (o, ph, period);
   o->phase = (smpl_t)ph;
+  if (o->phase >= 1) o->phase = 0;
   tmp = cos (2. * PI * ph);
   o->pulse = (smpl_t)(tmp > 0. ? tmp : 0.);
 }
