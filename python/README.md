@@ -176,7 +176,8 @@ This appendix provides a complete breakdown of which optional features are inclu
 | rubberband | ✅ | ✅ | ✅ | Time-stretching and pitch-shifting |
 | **FFT** | | | | |
 | Accelerate (vDSP) | — | ✅ | — | Apple's FFT and vector maths |
-| ooura | ✅ | — | ✅ | aubio's built-in FFT (power-of-two sizes) |
+| pffft | ✅ | — | ✅ | Bundled SIMD FFT (SSE, NEON), power-of-two sizes from 32 |
+| ooura | ✅ | — | ✅ | aubio's built-in FFT, for sizes under 32 |
 
 Each wheel build prints meson's feature summary in its CI log, so this table
 can be checked against any release's build.
@@ -202,8 +203,9 @@ These can be enabled when [building from source][doc_building]:
 - **JACK:** only aubio's command-line tools use it, and the wheels don't ship
   them. From Python, read live audio with `sounddevice` or PyAudio and pass the
   blocks to aubio.
-- **FFTW:** `-Dfftw3f=enabled` adds non-power-of-two FFT sizes. aubio's own
-  ooura FFT measured as fast or faster at the usual power-of-two sizes.
+- **FFTW:** `-Dfftw3f=enabled` adds non-power-of-two FFT sizes. The bundled
+  pffft measured as fast as FFTW on x86_64, and faster on ARM64, at the usual
+  power-of-two sizes.
 - **Intel IPP** (Intel's proprietary libraries) and **BLAS:** speed-ups only,
   with no new features.
 - **Double precision:** the wheels use single precision (float32).

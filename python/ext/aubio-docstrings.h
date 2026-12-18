@@ -84,8 +84,10 @@
     "`set_low_latency(1)` makes the peak picker report each onset on the\n"\
     "hop of its peak instead of two hops later, after librosa's peak_pick\n"\
     "with no frame after the current one. It also sets the threshold and\n"\
-    "the delay to the method's defaults for that mode, so call it before\n"\
-    "`set_threshold`. It is on by default for `superflux`.\n"
+    "the delay to the method's defaults for that mode and window, so call\n"\
+    "it before `set_threshold`. It is on by default for every method but\n"\
+    "`energy` and `wphase`; `set_low_latency(0)` goes back to the default\n"\
+    "picker.\n"
 
 #define PYAUBIO_pcen_doc \
     "pcen(n_channels=40, hop_size=512, samplerate=44100)\n"\

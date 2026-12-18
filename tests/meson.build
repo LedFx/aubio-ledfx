@@ -59,6 +59,7 @@ test_sources = files(
   'src/spectral/test-awhitening.c',
   'src/spectral/test-dct.c',
   'src/spectral/test-fft.c',
+  'src/spectral/test-fft-sizes.c',
   'src/spectral/test-filterbank.c',
   'src/spectral/test-filterbank_mel.c',
   'src/spectral/test-filterbank-spans.c',
