@@ -454,7 +454,7 @@ drums_kick_frame (aubio_drums_t *o, const cvec_t *g, const fvec_t *in,
   /* samples: the low-passed envelope's peak in each block, the energy of
      the high-passed signal */
   for (j = 0, i = 0; j < nb; j++) {
-    uint_t end = (uint_t)(((unsigned long)(j + 1) * hop) / nb);
+    uint_t end = (uint_t)(((unsigned long long)(j + 1) * hop) / nb);
     double m = 0.;
     for (; i < end; i++) {
       double x = (double)in->data[i];

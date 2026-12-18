@@ -336,13 +336,14 @@ static PyMethodDef Py_drums_methods[] = {
   {"get_kick_features", (PyCFunction) Py_drums_get_kick_features,
     METH_NOARGS,
     "get_kick_features()\n\n"
-    "The 114 features of the last kick hit do_kick() classified, as given\n"
-    "to the classifier (all 0 before the first)."},
+    "The 183 features of the last kick hit do_kick() classified, as given\n"
+    "to the classifier: the hit's own 114, then the 69 template features\n"
+    "of the second stage (all 0 before the first hit)."},
   {"kick_probability", (PyCFunction) Py_drums_kick_probability,
     METH_VARARGS,
     "kick_probability(features)\n\n"
-    "Classify one kick hit from its 114 features instead of measuring\n"
-    "them."},
+    "Classify one kick hit from its 183 features (as get_kick_features()\n"
+    "gives them, template features included) instead of measuring them."},
   {"set_threshold", (PyCFunction) Py_drums_set_threshold, METH_VARARGS,
     "set_threshold(sensitivity)\n\n"
     "Scale the three onset thresholds, 0.25 to 4 (default 1): above 1\n"

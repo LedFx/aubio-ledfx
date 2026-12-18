@@ -207,3 +207,14 @@ def test_do_kick_wrong_sizes():
         d.kick_probability(np.zeros(10, aubio.float_type))
     with pytest.raises(TypeError):
         d.do_kick(aubio.cvec(WIN))
+
+
+def test_shrunk_spectrum():
+    """a cvec whose arrays were resized in place is refused, not read past"""
+    c = aubio.cvec(WIN)
+    c.norm.resize(1, refcheck=False)
+    d = aubio.drums(WIN, HOP, SR)
+    with pytest.raises(ValueError):
+        d(c)
+    with pytest.raises(ValueError):
+        d.do_kick(c, np.zeros(HOP, aubio.float_type))
