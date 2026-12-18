@@ -51,7 +51,9 @@ OPTIONS
   -t, --onset-threshold thres  Set the threshold value for the onset peak
   picking. Values are typically in the range [0.001, 0.900]. Lower threshold
   values imply more onsets detected. Increasing this threshold should reduce
-  the number of incorrect detections. Defaults to 0.3.
+  the number of incorrect detections. Defaults to the method's own. Every
+  method but energy and wphase picks peaks in low-latency mode, where the
+  threshold is a fraction of a running maximum of the detection function.
 
   -M, --minioi value  Set the minimum inter-onset interval, in seconds, the
   shortest interval between two consecutive onsets. Defaults to 0.020
@@ -150,9 +152,9 @@ ONSET METHODS
   The spectrum is mapped to 80 mel bands in dB, and each band is compared
   to the highest of itself and its neighbours two frames back, so that the
   vibrato of sustained notes is not taken for onsets. The result does not
-  depend on the input level. It picks peaks in low-latency mode: each onset
-  is reported on the hop of its peak, with a threshold of 0.04 times a
-  running maximum. A window of 2048 at 30000 to 48000 Hz suits it best.
+  depend on the input level. With the low-latency peak picker, its
+  threshold is 0.04 times a running maximum at windows up to 2048, and 0.2
+  at 4096. A window of 2048 at 30000 to 48000 Hz suits it best.
   Ported from librosa (ISC licence).
 
   Sebastian Böck and Gerhard Widmer, Maximum filter vibrato suppression for
