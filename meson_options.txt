@@ -24,6 +24,12 @@ option('fftw3f',
   description: 'FFT with fftw3f instead of ooura (single precision builds): adds non-power-of-two sizes'
 )
 
+option('pffft',
+  type: 'feature',
+  value: 'auto',
+  description: 'FFT with the bundled pffft instead of ooura (single precision builds without fftw3f, Accelerate or Intel IPP)'
+)
+
 option('intelipp',
   type: 'feature',
   value: 'auto',

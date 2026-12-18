@@ -133,9 +133,26 @@ endif
 # Include directories
 aubio_inc = include_directories('.')
 
+# pffft, bundled (spectral/pffft, see its README): its own target, to keep
+# aubio's warning flags off its code and its symbols out of libaubio's ABI
+aubio_extra_objects = []
+if conf_data.has('HAVE_PFFFT')
+  pffft_lib = static_library('aubio_pffft',
+    files('spectral/pffft/pffft.c', 'spectral/pffft/pffft_common.c'),
+    c_args: ['-DPFFFT_STATIC_DEFINE', '-D_USE_MATH_DEFINES'],
+    dependencies: math_dep,
+    gnu_symbol_visibility: 'hidden',
+    override_options: ['warning_level=0'],
+    pic: true,
+    install: false,
+  )
+  aubio_extra_objects += pffft_lib.extract_all_objects(recursive: false)
+endif
+
 # Build library objects
 aubio_lib_objects = static_library('aubio_objects',
   aubio_sources,
+  objects: aubio_extra_objects,
   include_directories: [aubio_inc, config_inc],
   dependencies: dependencies,
   c_args: ['-DHAVE_CONFIG_H'],
