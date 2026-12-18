@@ -161,6 +161,14 @@
   This function returns the index of the bin at which 95% of the spectrum
   energy is reached, from 0 to the last bin.
 
+  \b \p flatness : Spectral flatness
+
+  The geometric mean of the power spectrum over its arithmetic mean, from
+  0 for a single tone to 1 for white noise, as
+  librosa.feature.spectral_flatness (every bin, power floored at 1e-10).
+  Noise risers, cymbal washes and claps read high, held chords and bass
+  low.
+
   \example spectral/test-specdesc.c
 
 */
@@ -198,8 +206,8 @@ void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
     - onset novelty functions: `complex`, `energy`, `hfc`, `kl`, `mkl`,
     `phase`, `specdiff`, `specflux`, `superflux`, `wphase`,
 
-    - spectral descriptors: `centroid`, `decrease`, `kurtosis`, `rolloff`,
-    `skewness`, `slope`, `spread`.
+    - spectral descriptors: `centroid`, `decrease`, `flatness`, `kurtosis`,
+    `rolloff`, `skewness`, `slope`, `spread`.
 
 */
 aubio_specdesc_t *new_aubio_specdesc (const char_t * method, uint_t buf_size);

@@ -36,6 +36,8 @@ void aubio_specdesc_decrease (aubio_specdesc_t * o, const cvec_t * spec,
     fvec_t * desc);
 void aubio_specdesc_rolloff (aubio_specdesc_t * o, const cvec_t * spec,
     fvec_t * desc);
+void aubio_specdesc_flatness (aubio_specdesc_t * o, const cvec_t * spec,
+    fvec_t * desc);
 
 
 smpl_t cvec_sum (const cvec_t * s);
@@ -202,4 +204,24 @@ aubio_specdesc_rolloff (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
     }
     desc->data[0] = (smpl_t)(MAX (1, j) - 1);
   }
+}
+
+/* Spectral flatness (Wiener entropy): the geometric mean of the power
+   spectrum over its arithmetic mean, from 0 (one tone) to 1 (white noise).
+   As librosa.feature.spectral_flatness: every bin, the power floored at
+   1e-10. */
+void
+aubio_specdesc_flatness (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
+    fvec_t *desc)
+{
+  uint_t j;
+  double logsum = 0., sum = 0.;
+  for (j = 0; j < spec->length; j++) {
+    double p = (double)spec->norm[j] * (double)spec->norm[j];
+    if (!(p > 1e-10)) p = 1e-10;   /* also NaN */
+    logsum += log (p);
+    sum += p;
+  }
+  desc->data[0] = (smpl_t)(exp (logsum / spec->length)
+      / (sum / spec->length));
 }

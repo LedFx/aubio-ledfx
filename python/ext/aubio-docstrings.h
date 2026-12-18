@@ -1,3 +1,24 @@
+#define PYAUBIO_drums_doc \
+    "drums(buf_size=1024, hop_size=512, samplerate=44100)\n"\
+    "\n"\
+    "Kick, snare and hi-hat onsets from the flux of three bands.\n"\
+    "\n"\
+    "`drums` creates a callable which takes a :class:`cvec` of\n"\
+    "`buf_size` // 2 + 1 bins and returns 6 values: for the kick (30-120\n"\
+    "Hz), the snare (150-400 Hz with 2-6 kHz) and the hi-hat (8-15 kHz),\n"\
+    "the strength of a hit on this frame (at least 1) or 0, then the three\n"\
+    "onset functions over their recent means (about 1 when nothing\n"\
+    "changes). Nothing looks ahead. These are band onsets, not a drum\n"\
+    "transcription: a bassline moves the kick band too. Tuned with a\n"\
+    "1024-point window at 30 kHz. :meth:`set_threshold` scales the three\n"\
+    "thresholds (0.25 to 4, default 1).\n"\
+    "\n"\
+    "Examples\n"\
+    "--------\n"\
+    ">>> d = aubio.drums(1024, 500, 30000)\n"\
+    ">>> d(aubio.cvec(1024)).shape\n"\
+    "(6,)\n"
+
 #define PYAUBIO_dct_doc \
     "dct(size=1024)\n"\
     "\n"\
@@ -169,7 +190,9 @@
     "- `kurtosis`: a measure of the flatness of the spectrum,\n"\
     "- `slope`: decreasing rate of the amplitude,\n"\
     "- `decrease`: perceptual based measurement of the decreasing rate,\n"\
-    "- `rolloff`: 95th energy percentile.\n"\
+    "- `rolloff`: 95th energy percentile,\n"\
+    "- `flatness`: geometric over arithmetic mean of the power spectrum,\n"\
+    "  0 for a single tone, 1 for white noise.\n"\
     "\n"\
     "Parameters\n"\
     "----------\n"\
