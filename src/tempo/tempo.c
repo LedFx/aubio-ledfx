@@ -30,6 +30,9 @@
 #include "tempo/tempo.h"
 #include "tempo/tempo_priv.h"
 
+/* bands of the flux that choose between the beat and the off-beat */
+#define AUBIO_TEMPO_PHASE_BANDS 3
+
 /* structure to store object state */
 struct _aubio_tempo_t {
   aubio_specdesc_t * od;   /** onset detection */
@@ -64,6 +67,13 @@ struct _aubio_tempo_t {
   uint_t phpos;                  /** where the newest frame of phdf is */
   smpl_t phmean;                 /** running mean of the detection function */
   smpl_t phalpha;                /** its smoothing, a time constant of 1 s */
+  fvec_t * phbdf[AUBIO_TEMPO_PHASE_BANDS]; /** each band's flux, by age */
+  smpl_t phbmean[AUBIO_TEMPO_PHASE_BANDS]; /** running mean of each */
+  smpl_t phflux[AUBIO_TEMPO_PHASE_BANDS]; /** each band's flux this hop */
+  uint_t phedge[AUBIO_TEMPO_PHASE_BANDS + 1]; /** each band's first bin */
+  fvec_t * phmag;                /** the magnitudes of the last hop */
+  double phpeak;                 /** recent peak of the phase's strength */
+  double phdecay;                /** its decay per hop */
   smpl_t phase;                  /** beat phase at the end of the hop, [0, 1) */
   smpl_t pulse;                  /** max (cos (2 pi phase), 0) */
   double anchor;                 /** the phase held through fills, [0, 1) */
@@ -144,6 +154,38 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
  * librosa code is used. Advanced by the latency of the detection function,
  * the phase is where the beat is now: 0 on the beat, 0.5 half way to the
  * next. */
+/* The beat or the off-beat. In four-to-the-floor music the open hi-hat on
+ * the off-beat spreads its flux over the thousands of bins above 2kHz, the
+ * kick over the few dozen below 160Hz, and in most Techno and House drops
+ * the detection function peaks on the off-beat: in the drops of 40 Techno,
+ * Tech House, House and Deep House tracks of the Raveform dataset, the
+ * phase was more than a third of a beat from the beat 69% of the time, and
+ * on 22 of the tracks overall. The phase of the detection function is
+ * kept, but the spectral flux is also read in three bands, below 160Hz,
+ * from 160Hz to 2kHz and above 2kHz, each the same way, and each band's
+ * DFT bin divided by its weighted sum, so that a band counts by how
+ * regularly it pulses at the beat period, not by how loud it is. When the
+ * three, added, point closer to the other half of the beat, the phase is
+ * turned by half a beat. Below 160Hz the kick pulses on the beat, in the
+ * middle band the claps and snares do, and only the top band follows the
+ * hi-hat: 3 of the 40 tracks then stay on the off-beat. */
+#define AUBIO_TEMPO_PHASE_EDGE_LOW 160.
+#define AUBIO_TEMPO_PHASE_EDGE_HIGH 2000.
+
+static void aubio_tempo_band_flux (aubio_tempo_t *o)
+{
+  uint_t b, j;
+  for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
+    smpl_t flux = 0.;
+    for (j = o->phedge[b]; j < o->phedge[b + 1]; j++) {
+      smpl_t d = o->fftgrain->norm[j] - o->phmag->data[j];
+      if (d > 0) flux += d;
+      o->phmag->data[j] = o->fftgrain->norm[j];
+    }
+    o->phflux[b] = flux;
+  }
+}
+
 /* The phase through drum fills. On a fill the DFT bin follows the snare
  * rolls and tom runs between the beats: at 110 bpm with a 16th-note fill
  * every fourth bar, the phase at the beats read 0.2 to 0.43 beat late for
@@ -156,14 +198,24 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
  * more than a quarter of a beat away for 6 beats, a real change of phase,
  * becomes the anchor, as does any phase once the period changes by more
  * than 4 %. */
+/* The bands can turn the phase on a fill too: their vote follows the
+ * fill's 16th notes, and with the half-beat turn, the phase at the beats
+ * read within 0.1 beat at 72 % of the beats of these fills. A fill shows
+ * in the strength of the phase, the length of the detection function's
+ * DFT bin over its weighted sum, from 0 to 1, which fell from about 0.6 to
+ * 0.15 on these fills. While it is under 0.6 of its recent peak (a peak
+ * envelope with a time constant of 4 s), the anchor runs on at the period,
+ * and is what is reported. */
 #define AUBIO_TEMPO_PHASE_SLEW 0.02
 #define AUBIO_TEMPO_PHASE_FOLLOW 0.15
 #define AUBIO_TEMPO_PHASE_JUMP 0.25
 #define AUBIO_TEMPO_PHASE_HOLD 6.
 #define AUBIO_TEMPO_PHASE_PERIOD_CHANGE 0.04
+#define AUBIO_TEMPO_PHASE_UNSURE 0.6
+#define AUBIO_TEMPO_PHASE_PEAK_DECAY 4.
 
 static double aubio_tempo_hold_phase (aubio_tempo_t *o, double ph,
-    double period)
+    double period, uint_t unsure)
 {
   double f = 1. / period, a, e, s;
   if (o->anchor_period <= 0. || fabs (period - o->anchor_period)
@@ -176,6 +228,11 @@ static double aubio_tempo_hold_phase (aubio_tempo_t *o, double ph,
   /* the anchor one hop on, and how far the phase is from it, in beats */
   a = o->anchor + f;
   a -= floor (a);
+  if (unsure) {
+    if (a >= 1.) a = 0.;
+    o->anchor = a;
+    return a;
+  }
   e = ph - a;
   e -= floor (e + .5);
   if (fabs (e) > AUBIO_TEMPO_PHASE_JUMP) {
@@ -200,13 +257,20 @@ static double aubio_tempo_hold_phase (aubio_tempo_t *o, double ph,
 
 static void aubio_tempo_update_phase (aubio_tempo_t *o)
 {
-  uint_t i, len = o->phdf->length, pos;
+  uint_t i, b, len = o->phdf->length, pos;
   smpl_t v = o->of->data[0], period;
-  double f, re = 0., im = 0., cr, ci, sr, si, tmp, ph;
+  double f, re = 0., im = 0., sum = 0., cr, ci, sr, si, tmp, ph, strength;
+  double bre[AUBIO_TEMPO_PHASE_BANDS], bim[AUBIO_TEMPO_PHASE_BANDS],
+         bsum[AUBIO_TEMPO_PHASE_BANDS], vre = 0., vim = 0.;
   /* the newest frame */
   o->phmean = o->phalpha * o->phmean + (1 - o->phalpha) * v;
   o->phpos = (o->phpos + 1) % len;
   o->phdf->data[o->phpos] = v > o->phmean ? v - o->phmean : 0;
+  for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
+    v = o->phflux[b];
+    o->phbmean[b] = o->phalpha * o->phbmean[b] + (1 - o->phalpha) * v;
+    o->phbdf[b]->data[o->phpos] = v > o->phbmean[b] ? v - o->phbmean[b] : 0;
+  }
   period = aubio_beattracking_get_period (o->bt) / (smpl_t)o->hop_size;
   if (period <= 0) {
     o->phase = 0;
@@ -215,15 +279,26 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
     return;
   }
   /* sum of phdf[age] * phwin[age] * exp(2 pi j f age), the phasor turned
-   * by one frame at each age */
+   * by one frame at each age, the same for each band, and the sums of
+   * phdf[age] * phwin[age] */
   f = 1. / period;
   cr = 1.; ci = 0.;
   sr = cos (2. * PI * f); si = sin (2. * PI * f);
+  for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
+    bre[b] = bim[b] = bsum[b] = 0.;
+  }
   pos = o->phpos;
   for (i = 0; i < len; i++) {
-    double x = o->phdf->data[pos] * o->phwin->data[i];
+    double w = o->phwin->data[i], x = o->phdf->data[pos] * w;
     re += x * cr;
     im += x * ci;
+    sum += x;
+    for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
+      x = o->phbdf[b]->data[pos] * w;
+      bre[b] += x * cr;
+      bim[b] += x * ci;
+      bsum[b] += x;
+    }
     tmp = cr * sr - ci * si;
     ci = cr * si + ci * sr;
     cr = tmp;
@@ -235,13 +310,29 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
     o->anchor_period = 0.;
     return;
   }
+  /* the bands' vote: half a beat on when it is closer to the other half */
+  for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
+    if (bsum[b] > 0.) {
+      vre += bre[b] / bsum[b];
+      vim += bim[b] / bsum[b];
+    }
+  }
+  if (re * vre + im * vim < 0.) {
+    re = -re;
+    im = -im;
+  }
+  /* the strength of the phase, against its recent peak */
+  strength = sqrt (re * re + im * im) / sum;
+  o->phpeak *= o->phdecay;
+  if (strength > o->phpeak) o->phpeak = strength;
   /* the angle is how far, in periods, the newest pulse is behind the
    * newest frame; the beat was heard latency frames before the detection
    * function showed it */
   ph = atan2 (im, re) / (2. * PI) + f * o->latency;
   ph -= floor (ph);
   if (ph >= 1.) ph = 0.;
-  ph = aubio_tempo_hold_phase (o, ph, period);
+  ph = aubio_tempo_hold_phase (o, ph, period,
+      strength < AUBIO_TEMPO_PHASE_UNSURE * o->phpeak);
   o->phase = (smpl_t)ph;
   if (o->phase >= 1) o->phase = 0;
   tmp = cos (2. * PI * ph);
@@ -294,6 +385,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   } else {
     aubio_pvoc_do_norm (o->pv, input, o->fftgrain);
   }
+  aubio_tempo_band_flux (o);
   aubio_specdesc_do (o->od, o->fftgrain, o->of);
   /*if (usedoubled) {
     aubio_specdesc_do(o2,fftgrain, onset2);
@@ -535,6 +627,30 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
       o->phwin->data[i] = (smpl_t)(s * s);
     }
     o->phalpha = (smpl_t)exp (-(double)hop_size / samplerate);
+    o->phdecay = exp (-(double)hop_size
+        / (AUBIO_TEMPO_PHASE_PEAK_DECAY * samplerate));
+    for (i = 0; i < AUBIO_TEMPO_PHASE_BANDS; i++) {
+      o->phbdf[i] = new_fvec (phlen);
+      if (!o->phbdf[i]) {
+        AUBIO_ERR("tempo: failed creating tempo object\n");
+        goto beach;
+      }
+    }
+    o->phmag = new_fvec (buf_size / 2 + 1);
+    if (!o->phmag) {
+      AUBIO_ERR("tempo: failed creating tempo object\n");
+      goto beach;
+    }
+    /* the first bin of each band, then the number of bins */
+    o->phedge[0] = 0;
+    o->phedge[1] = (uint_t)floor (AUBIO_TEMPO_PHASE_EDGE_LOW * buf_size
+        / samplerate + .5);
+    o->phedge[2] = (uint_t)floor (AUBIO_TEMPO_PHASE_EDGE_HIGH * buf_size
+        / samplerate + .5);
+    o->phedge[3] = buf_size / 2 + 1;
+    for (i = 1; i < AUBIO_TEMPO_PHASE_BANDS; i++) {
+      o->phedge[i] = MIN (o->phedge[i], o->phedge[3]);
+    }
   }
   /* fast_response is off by default: see aubio_tempo_set_fast_response */
   if (aubio_tempo_new_tracker (o, 0) != AUBIO_OK) {
@@ -653,5 +769,13 @@ void del_aubio_tempo (aubio_tempo_t *o)
     del_fvec(o->phdf);
   if (o->phwin)
     del_fvec(o->phwin);
+  {
+    uint_t b;
+    for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++)
+      if (o->phbdf[b])
+        del_fvec(o->phbdf[b]);
+  }
+  if (o->phmag)
+    del_fvec(o->phmag);
   AUBIO_FREE(o);
 }

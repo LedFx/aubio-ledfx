@@ -162,7 +162,11 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
   Where the beat is at the end of the last hop given to aubio_tempo_do(), in
   beat periods: 0 on the beat, 0.5 half way to the next one. It is updated
   every hop, from the phase of the beat period in the last 6 s of the onset
-  detection function, and corrects itself when the music drifts or the
+  detection function, turned by half a beat when the spectral flux in three
+  bands (below 160Hz, 160Hz to 2kHz, above 2kHz), each counted by how
+  regularly it pulses rather than by how loud it is, puts the beat on the
+  other half: an off-beat hi-hat louder than the kick no longer puts the
+  phase on the off-beat. It corrects itself when the music drifts or the
   period changes, so it can drive an animation directly. The beats of
   aubio_tempo_do() are predicted once a second and extrapolated in between.
 

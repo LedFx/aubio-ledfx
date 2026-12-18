@@ -687,5 +687,44 @@ class aubio_tempo_silence_lock(TestCase):
             assert beats >= 20 and on >= .9 * beats, (silence, on, beats)
 
 
+class aubio_tempo_loud_hats(TestCase):
+    """ four-to-the-floor whose off-beat open hi-hat is louder than the kick
+    in the spectral flux, as in most Techno and House drops: the beat phase
+    read the flux of every bin and sat on the hi-hat; three bands of the
+    flux now choose between the beat and the off-beat, and the kick and the
+    snare outvote the hi-hat """
+
+    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 128.
+
+    def run_groove(self, lead, fast):
+        signal = house_groove(self.bpm, lead, self.samplerate, seconds=16.,
+                hat=1.5)
+        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
+        o.set_fast_response(fast)
+        errors, beats = [], []
+        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
+            beat = o(signal[i:i + self.hop_size])[0]
+            end = (i + self.hop_size) / self.samplerate
+            if end < 8.:
+                continue
+            kick = (end - lead) * self.bpm / 60.
+            error = o.get_phase() - (kick - np.floor(kick))
+            errors.append(error - np.floor(error + .5))
+            if beat:
+                beats.append(kick - np.floor(kick + .5))
+        return np.abs(errors), np.abs(beats)
+
+    def test_phase_on_the_kick(self):
+        for lead, fast in ((0., 0), (.1, 1)):
+            errors, _ = self.run_groove(lead, fast)
+            assert len(errors) >= 400, (lead, fast, len(errors))
+            assert np.mean(errors < .1) >= .9, (lead, fast, errors.mean())
+
+    def test_fast_beats_on_the_kick(self):
+        _, beats = self.run_groove(.05, 1)
+        assert len(beats) >= 14, len(beats)
+        assert np.mean(beats < .15) >= .9, beats
+
+
 if __name__ == '__main__':
     main()
