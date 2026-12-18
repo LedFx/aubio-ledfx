@@ -174,7 +174,8 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
   one, the phase is the low band's: hi-hats and claps between the beats no
   longer pull it off the kick. It corrects itself when the music drifts or
   the period changes, so it can drive an animation directly. The beats of
-  aubio_tempo_do() are where it wraps from 1 to 0.
+  aubio_tempo_do() are where it wraps from 1 to 0. It is advanced by the
+  time set with aubio_tempo_set_phase_advance_s(), 0 by default.
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
@@ -194,6 +195,62 @@ smpl_t aubio_tempo_get_phase (aubio_tempo_t * o);
 
 */
 smpl_t aubio_tempo_get_pulse (aubio_tempo_t * o);
+
+/** set the phase advance, in seconds
+
+  Moves the beat phase that aubio_tempo_get_phase(), aubio_tempo_get_pulse(),
+  aubio_tempo_get_bar_beat() and aubio_tempo_get_bar_position() report, the
+  beats aubio_tempo_do() returns and the tatums of aubio_tempo_was_tatum()
+  earlier by this time, so that what is drawn or sent from them
+  arrives on the beat after an output path that takes that long (a light
+  show's renderer, sender and display, say). The time is turned into beats
+  at the period the tracker holds at each hop, and the phase wraps into [0,
+  1): a beat comes on the hop where the advanced phase wraps, once a period
+  as before. The tracker's own phase, which it holds through fills and turns
+  by the bands' vote, is not moved, so neither is anything it decides.
+
+  aubio_tempo_get_last() and its variants give the time of the beat itself
+  in the input, the advance after the position aubio_tempo_do() reported it
+  at: the delay of aubio_tempo_set_delay() is for the latency before the
+  input, the advance for the one after the output. Where the tracker's phase
+  jumps forward by more than the advance, the reported beat cannot come
+  earlier than the hop of the jump, and the time is up to the advance late.
+
+  \param o beat tracking object
+  \param advance from 0 (the default: no advance) to 0.2 s
+
+  \return `0` if successful, non-zero otherwise (out of range)
+
+*/
+uint_t aubio_tempo_set_phase_advance_s (aubio_tempo_t * o, smpl_t advance);
+
+/** set the phase advance, in milliseconds
+
+  \param o beat tracking object
+  \param advance from 0 to 200 ms, see aubio_tempo_set_phase_advance_s()
+
+  \return `0` if successful, non-zero otherwise (out of range)
+
+*/
+uint_t aubio_tempo_set_phase_advance_ms (aubio_tempo_t * o, smpl_t advance);
+
+/** get the phase advance, in seconds
+
+  \param o beat tracking object
+
+  \return the phase advance, in seconds
+
+*/
+smpl_t aubio_tempo_get_phase_advance_s (aubio_tempo_t * o);
+
+/** get the phase advance, in milliseconds
+
+  \param o beat tracking object
+
+  \return the phase advance, in milliseconds
+
+*/
+smpl_t aubio_tempo_get_phase_advance_ms (aubio_tempo_t * o);
 
 /** get where the last beat is in the bar
 

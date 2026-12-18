@@ -97,6 +97,11 @@ struct _aubio_tempo_t {
   uint_t barlen;                 /** beats in a bar */
   uint64_t nbeats;               /** beats so far */
   uint_t bar_beat;               /** position of the last beat in the bar */
+  /* the output: see aubio_tempo_set_phase_advance_s */
+  smpl_t advance;                /** phase advance, in seconds */
+  smpl_t out_phase;              /** the phase reported, advanced, [0, 1) */
+  smpl_t out_pulse;              /** max (cos (2 pi out_phase), 0) */
+  uint64_t last_out;             /** time of the latest beat reported, in samples */
 };
 
 /* Latency of the detection function, in samples, as
@@ -257,6 +262,11 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
 #define AUBIO_TEMPO_PHASE_KICK_STEADY 0.75
 #define AUBIO_TEMPO_PHASE_KICK_NEAR 0.35
 #define AUBIO_TEMPO_PHASE_KICK_LATENCY 0.012
+
+/* The largest phase advance, in seconds: an output path, a sender and a
+ * display add tens of milliseconds, and 200 ms is already more than a third
+ * of a beat at 120 bpm. */
+#define AUBIO_TEMPO_PHASE_ADVANCE_MAX 0.2
 
 static void aubio_tempo_band_flux (aubio_tempo_t *o)
 {
@@ -525,22 +535,43 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
  * from 0.4.12 (#128). The phase weighs the raw detection function over 6 s,
  * and the kick wins there. A phase that steps back over the wrap and forward
  * again within half a period counts once. */
-static void aubio_tempo_phase_beat (aubio_tempo_t *o, smpl_t prev,
-    fvec_t *tempo)
+static smpl_t aubio_tempo_phase_beat (aubio_tempo_t *o, smpl_t prev,
+    smpl_t ph, uint64_t *last)
 {
-  smpl_t ph = o->phase, pos;
+  smpl_t pos;
   uint64_t at;
   /* a phase of 0 is no phase */
-  if (prev <= 0 || ph <= 0 || ph - prev >= -.5) return;
+  if (prev <= 0 || ph <= 0 || ph - prev >= -.5) return 0;
   pos = (1 - prev) / (ph + 1 - prev);
-  if (aubio_tempo_beat_is_silent (o, pos)) return;
+  if (aubio_tempo_beat_is_silent (o, pos)) return 0;
   at = o->total_frames + (uint64_t)ROUND (pos * (smpl_t)o->hop_size);
-  if (at > o->last_beat && (smpl_t)(at - o->last_beat)
-      < aubio_beattracking_get_period (o->bt) / 2) return;
+  if (at > *last && (smpl_t)(at - *last)
+      < aubio_beattracking_get_period (o->bt) / 2) return 0;
+  *last = at;
   /* where the beat is in this hop, in hops: 0 means no beat */
-  tempo->data[0] = MAX (pos, (smpl_t)1e-6);
-  o->last_beat = at;
-  o->last_tatum = o->last_beat;
+  return MAX (pos, (smpl_t)1e-6);
+}
+
+/* The phase reported, advanced by the time set with
+ * aubio_tempo_set_phase_advance_s, in beats at the period the tracker holds
+ * now. It moves only what aubio_tempo_get_phase, aubio_tempo_get_pulse,
+ * aubio_tempo_get_bar_position and the beats show: the phase the tracker
+ * keeps, holds through fills and votes on is untouched. A phase of 0 stays
+ * 0, no phase. With no advance, the phase is the tracker's, bit for bit. */
+static void aubio_tempo_advance_phase (aubio_tempo_t *o)
+{
+  double period, ph, tmp;
+  o->out_phase = o->phase;
+  o->out_pulse = o->pulse;
+  if (o->advance <= 0 || o->phase <= 0) return;
+  period = aubio_beattracking_get_period (o->bt);
+  if (period <= 0) return;
+  ph = o->phase + o->advance * (double)o->samplerate / period;
+  ph -= floor (ph);
+  if (ph >= 1. || ph <= 0.) ph = 1e-6;
+  o->out_phase = (smpl_t)ph;
+  tmp = cos (2. * PI * ph);
+  o->out_pulse = (smpl_t)(tmp > 0. ? tmp : 0.);
 }
 
 /* the band power of this hop, summed over the beat */
@@ -594,7 +625,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   uint_t winlen = o->winlen;
   uint_t step   = o->step;
   fvec_t * thresholded;
-  smpl_t prev_phase = o->phase;
+  smpl_t prev_phase = o->phase, prev_out = o->out_phase, pos;
   if (o->reads_phase) {
     aubio_pvoc_do (o->pv, input, o->fftgrain);
   } else {
@@ -631,22 +662,45 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   }
   /* with the period of this step, when it was just estimated */
   aubio_tempo_update_phase (o);
+  aubio_tempo_advance_phase (o);
   /* end of second level loop */
-  tempo->data[0] = 0; /* reset tactus */
-  aubio_tempo_phase_beat (o, prev_phase, tempo);
-  if (tempo->data[0] != 0) aubio_tempo_bar_beat (o);
+  /* the tracker's beats, which the bar is counted on */
+  pos = aubio_tempo_phase_beat (o, prev_phase, o->phase, &o->last_beat);
+  if (pos != 0) aubio_tempo_bar_beat (o);
+  /* the beats reported, where the advanced phase wraps */
+  if (o->advance > 0) {
+    pos = aubio_tempo_phase_beat (o, prev_out, o->out_phase, &o->last_out);
+  } else {
+    o->last_out = o->last_beat;
+  }
+  if (pos != 0) o->last_tatum = o->last_out;
+  tempo->data[0] = pos;
   o->total_frames += o->hop_size;
   return;
 }
 
 uint_t aubio_tempo_get_bar_beat (aubio_tempo_t *o)
 {
+  if (o->advance > 0 && o->phase > 0)
+    return (uint_t)FLOOR (aubio_tempo_get_bar_position (o));
   return o->bar_beat;
 }
 
 smpl_t aubio_tempo_get_bar_position (aubio_tempo_t *o)
 {
-  return (smpl_t)o->bar_beat + o->phase;
+  double pos, period;
+  /* the tracker's bar, at the advanced phase */
+  if (o->advance > 0 && o->phase > 0) {
+    period = aubio_beattracking_get_period (o->bt);
+    if (period > 0) {
+      pos = (double)o->bar_beat + o->phase
+        + o->advance * (double)o->samplerate / period;
+      pos = fmod (pos, (double)o->barlen);
+      if (pos < 0 || pos >= (double)o->barlen) pos = 0;
+      return (smpl_t)pos;
+    }
+  }
+  return (smpl_t)o->bar_beat + o->out_phase;
 }
 
 smpl_t aubio_tempo_get_bar_confidence (aubio_tempo_t *o)
@@ -681,15 +735,24 @@ uint_t aubio_tempo_get_bar_length (aubio_tempo_t *o)
   return o->barlen;
 }
 
+/* the beats are reported the phase advance early: the time of the beat
+ * itself is that much after the hop that reported it */
+static sint_t aubio_tempo_advance_samples (aubio_tempo_t *o)
+{
+  return (sint_t)ROUND (o->advance * (smpl_t)o->samplerate);
+}
+
 uint_t aubio_tempo_get_last (aubio_tempo_t *o)
 {
   /* modulo 2^32, as the return type is 32 bit */
-  return (uint_t)(o->last_beat + (uint64_t)(int64_t)o->delay);
+  return (uint_t)(o->last_out + (uint64_t)(int64_t)o->delay
+      + (uint64_t)aubio_tempo_advance_samples (o));
 }
 
 smpl_t aubio_tempo_get_last_s (aubio_tempo_t *o)
 {
-  int64_t last = (int64_t)o->last_beat + o->delay;
+  int64_t last = (int64_t)o->last_out + o->delay
+    + (int64_t)aubio_tempo_advance_samples (o);
   /* a negative delay before the first beat: keep the value
    * aubio_tempo_get_last gives */
   if (last < 0) {
@@ -799,12 +862,38 @@ static uint_t aubio_tempo_new_tracker (aubio_tempo_t *o, uint_t fast)
 
 smpl_t aubio_tempo_get_phase (aubio_tempo_t *o)
 {
-  return o->phase;
+  return o->out_phase;
 }
 
 smpl_t aubio_tempo_get_pulse (aubio_tempo_t *o)
 {
-  return o->pulse;
+  return o->out_pulse;
+}
+
+uint_t aubio_tempo_set_phase_advance_s (aubio_tempo_t *o, smpl_t advance)
+{
+  if (!(advance >= 0 && advance <= AUBIO_TEMPO_PHASE_ADVANCE_MAX + 1e-6)) {
+    AUBIO_ERR("tempo: phase advance %.3f s is not between 0 and %.3f s\n",
+        advance, AUBIO_TEMPO_PHASE_ADVANCE_MAX);
+    return AUBIO_FAIL;
+  }
+  o->advance = advance;
+  return AUBIO_OK;
+}
+
+uint_t aubio_tempo_set_phase_advance_ms (aubio_tempo_t *o, smpl_t advance)
+{
+  return aubio_tempo_set_phase_advance_s (o, advance / 1000);
+}
+
+smpl_t aubio_tempo_get_phase_advance_s (aubio_tempo_t *o)
+{
+  return o->advance;
+}
+
+smpl_t aubio_tempo_get_phase_advance_ms (aubio_tempo_t *o)
+{
+  return o->advance * 1000;
 }
 
 uint_t aubio_tempo_set_fast_response (aubio_tempo_t *o, uint_t fast)
@@ -997,7 +1086,7 @@ uint_t aubio_tempo_was_tatum (aubio_tempo_t *o)
   smpl_t beat_period = aubio_tempo_get_period(o);
   smpl_t tatum_period = beat_period / (smpl_t)o->tatum_signature;
   if (last_tatum_distance < o->hop_size) {
-    o->last_tatum = o->last_beat;
+    o->last_tatum = o->last_out;
     return 2;
   }
   else if ((smpl_t)last_tatum_distance > tatum_period) {

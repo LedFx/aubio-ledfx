@@ -943,6 +943,110 @@ class aubio_tempo_swing_phase(TestCase):
             _, beats = self.run_groove(fast)
             assert len(beats) >= 9, (fast, len(beats))
             assert np.mean(beats < .05) >= .9, (fast, beats)
+||||||| f2d13ff0
+
+def advanced_runs(signal, advance, samplerate=30000, hop_size=500,
+        win_s=4096):
+    """ the same signal through a tempo with no phase advance and one with
+    advance ms: per hop, the beat, the phase, the period, the bar position,
+    the last beat's time and the bpm of each """
+    out = []
+    for ms in (0., advance):
+        o = tempo("default", win_s, hop_size, samplerate)
+        o.set_phase_advance_ms(ms)
+        rows = []
+        for i in range(0, len(signal) - hop_size + 1, hop_size):
+            beat = o(signal[i:i + hop_size])[0]
+            at = (i + (beat - 1) * hop_size) / samplerate if beat else 0.
+            rows.append((at, o.get_phase(), o.get_period_s(),
+                o.get_bar_position(), o.get_last_s() if beat else 0.,
+                o.get_bpm()))
+        out.append(np.array(rows))
+    return out
+
+
+class aubio_tempo_phase_advance(TestCase):
+    """ the phase advance moves the phase, the pulse, the bar position and
+    the beats earlier by a time, for an output path that takes that long;
+    the tracker itself is untouched """
+
+    def test_default_and_range(self):
+        o = tempo("default", 4096, 500, 30000)
+        assert_equal(o.get_phase_advance_ms(), 0)
+        o.set_phase_advance_ms(26)
+        assert_almost_equal(o.get_phase_advance_s(), .026)
+        for bad in (-1., 201., float('nan')):
+            with self.assertRaises(ValueError):
+                o.set_phase_advance_ms(bad)
+        assert_almost_equal(o.get_phase_advance_ms(), 26, decimal=4)
+        o.set_phase_advance_ms(200)
+
+    def test_zero_is_no_advance(self):
+        signal = click_sections([(120., 12.)], 30000)
+        o, p = tempo("default", 4096, 500, 30000), \
+            tempo("default", 4096, 500, 30000)
+        p.set_phase_advance_ms(0)
+        for i in range(0, len(signal) - 500 + 1, 500):
+            assert_equal(o(signal[i:i + 500]), p(signal[i:i + 500]))
+            assert_equal(o.get_phase(), p.get_phase())
+            assert_equal(o.get_bar_position(), p.get_bar_position())
+
+    def check(self, signal, advance, end):
+        a, b = advanced_runs(signal, advance)
+        shift = advance / 1000. / np.where(a[:, 2] > 0, a[:, 2], 1.)
+        has = a[:, 1] > 0
+        # the phase, and the bar position, moved by the advance in beats
+        d = b[:, 1] - a[:, 1] - shift
+        d -= np.round(d)
+        assert np.abs(d[has]).max() < 1e-4, np.abs(d[has]).max()
+        d = b[:, 3] - a[:, 3] - shift
+        d = (d + 2.) % 4. - 2.
+        assert np.abs(d[has]).max() < 1e-4, np.abs(d[has]).max()
+        # the tracker's own tempo did not move
+        assert_equal(a[:, 5], b[:, 5])
+        # the same beats, each the advance earlier, within a hop, and the
+        # time of the beat itself unchanged; the last second is left out,
+        # where an advanced beat can come before the signal ends and its
+        # beat after
+        ta, tb = a[a[:, 0] > 0], b[b[:, 0] > 0]
+        ta = ta[ta[:, 0] < end - 1.]
+        tb = tb[tb[:, 0] < end - 1. - advance / 1000.]
+        assert_equal(len(ta), len(tb))
+        early = ta[:, 0] - tb[:, 0]
+        hop = 500 / 30000.
+        # where the tracker's phase jumps (here, where the period does)
+        # both beats come on the same hop, as early as it can be
+        assert np.all((early > -1e-6) & (early < advance / 1000. + hop)), \
+            early
+        assert np.mean(np.abs(early - advance / 1000.) < hop) > .95, early
+        late = np.abs(ta[:, 4] - tb[:, 4])
+        assert np.all(late < advance / 1000. + hop), late
+        assert np.mean(late < hop) > .95, late
+        # never two beats within half a period
+        assert np.all(np.diff(tb[:, 0]) > .5 * np.median(a[has, 2]))
+
+    def test_clicks(self):
+        for advance in (15., 26., 40.):
+            self.check(click_sections([(120., 15.)], 30000), advance, 15.)
+
+    def test_tempo_change(self):
+        self.check(click_sections([(100., 20.), (140., 20.)], 30000), 26.,
+                40.)
+
+    def test_fills(self):
+        """ #126's hold through fills runs on the tracker's phase """
+        signal, _ = drum_groove(110., 0., 30000, seconds=30.)
+        self.check(signal.astype(float_type), 26., 30.)
+
+    def test_loud_hats(self):
+        """ the bands' vote and the kick decide on the tracker's phase """
+        self.check(house_groove(128., 0., 30000, seconds=20., hat=1.5),
+                26., 20.)
+
+    def test_after_silence(self):
+        signal = click_sections([(120., 12.)], 30000)
+        gap = np.zeros(6 * 30000, dtype=float_type)
+        self.check(np.concatenate([signal, gap, signal]), 26., 30.)
 
 
 if __name__ == '__main__':
