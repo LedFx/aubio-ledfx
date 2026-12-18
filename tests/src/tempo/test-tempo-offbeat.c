@@ -129,6 +129,7 @@ static int test_silence_lock(void)
         samplerate);
     fvec_t in, *out = new_fvec(1);
     if (!g || !t || !out) return 1;
+    if (aubio_tempo_set_fast_response(t, 0)) return 1;
     z = (uint_t)(silences[l] * samplerate);
     x = new_fvec (z + g->length);
     if (!x) return 1;

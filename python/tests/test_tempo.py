@@ -367,43 +367,44 @@ def follow_time(signal, samplerate, hop_size, win_s, bpm, change, fast=None):
 
 
 class aubio_tempo_fast_response(TestCase):
-    """ by default the tempo is estimated every 1.5 s from 6 s weighted alike:
-    a change from 100 to 140 bpm takes 6.7 s to follow at 30000/500.
-    fast_response follows it sooner, but was turned off by default again
-    after 0.5.0: it put the reported beats on the off-beat more often (#121)
-    """
+    """ fast_response, the default, estimates the tempo every second from 6 s
+    weighted towards the most recent. Without it, every 1.5 s from 6 s
+    weighted alike, a change from 100 to 140 bpm takes 6.7 s to follow at
+    30000/500. It was off by default in 0.5.1 only, while the reported beats
+    were extrapolated from the comb and landed on the off-beat more often
+    with it (#121); they now come from the beat phase either way """
 
     rates = [(30000, 500, 4096), (44100, 512, 1024), (48000, 1024, 2048)]
 
     def test_follow(self):
         for samplerate, hop_size, win_s in self.rates:
             signal = click_sections([(100., 20.), (140., 20.)], samplerate)
-            fast = follow_time(signal, samplerate, hop_size, win_s, 140., 20.,
-                    fast=1)
-            slow = follow_time(signal, samplerate, hop_size, win_s, 140., 20.)
+            fast = follow_time(signal, samplerate, hop_size, win_s, 140., 20.)
+            slow = follow_time(signal, samplerate, hop_size, win_s, 140., 20.,
+                    fast=0)
             assert fast < 5., (samplerate, fast)
             assert slow > fast + 1.5, (samplerate, slow, fast)
 
     def test_set_fast_response(self):
         o = tempo("default", 4096, 500, 30000)
-        # off by default (#121)
-        assert_equal(o.get_fast_response(), 0)
-        o.set_fast_response(1)
+        # on by default (off in 0.5.1 only)
         assert_equal(o.get_fast_response(), 1)
-        o.set_prior(90., 1.)
         o.set_fast_response(0)
         assert_equal(o.get_fast_response(), 0)
+        o.set_prior(90., 1.)
         o.set_fast_response(1)
         assert_equal(o.get_fast_response(), 1)
+        o.set_fast_response(0)
+        assert_equal(o.get_fast_response(), 0)
         # the prior is kept
         assert_equal(o.get_prior(), 90.)
         o(np.zeros(500, dtype=float_type))
         # only before the first hop
         with self.assertRaises(ValueError):
-            o.set_fast_response(0)
-        assert_equal(o.get_fast_response(), 1)
+            o.set_fast_response(1)
+        assert_equal(o.get_fast_response(), 0)
         # setting the value it has is fine
-        o.set_fast_response(1)
+        o.set_fast_response(0)
 
 
 class aubio_tempo_phase(TestCase):
@@ -655,6 +656,7 @@ class aubio_tempo_silence_lock(TestCase):
     def on_beat_share(self, signal, first_beat, bpm, samplerate=30000,
             hop_size=500, win_s=4096):
         o = tempo("default", win_s, hop_size, samplerate)
+        o.set_fast_response(0)
         on = beats = 0
         for i in range(len(signal) // hop_size):
             if o(signal[i * hop_size:(i + 1) * hop_size])[0]:
