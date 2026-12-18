@@ -75,6 +75,7 @@ test_sources = files(
   'src/synth/test-wavetable.c',
   # Tempo tests
   'src/tempo/test-beattracking.c',
+  'src/tempo/test-tempo-advance.c',
   'src/tempo/test-tempo-bar.c',
   'src/tempo/test-tempo-fills.c',
   'src/tempo/test-tempo-kick.c',
