@@ -50,6 +50,9 @@ jobs:
         run: |
           lint="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
             --jq '.jobs[] | select(.name == "Lint (prek)") | {id, conclusion} | tostring')"
+          # No "Lint (prek)" job in the run (e.g. a re-run of other jobs only):
+          # emit valid JSON so the fromJSON() gates below don't throw.
+          if [ -z "$lint" ]; then lint='{"id":null,"conclusion":"missing"}'; fi
           echo "lint=$lint" >> "$GITHUB_OUTPUT"
           echo "lint job: $lint"
 
