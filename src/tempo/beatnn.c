@@ -32,17 +32,19 @@
 /* the network, as trained (python/scripts or the PR that added it):
  *   x[b]  = log (mel[b] + EPS), b < NB
  *   in    = [x - ema(x), max(x - x_prev, 0)], standardised by MU and SD
- *   h1    = relu (conv1 (in))          kernel 3, causal
- *   h2    = relu (conv2 (h1))          kernel 3, dilation 2, causal
- *   g     = gru (h2)                   PyTorch's gate order: r, z, n
+ *   h     = relu (conv1 (in))          kernel 3, causal
+ *   h     = relu (conv_l (h))          kernel 3, dilation BEATNN_DILS[l],
+ *                                      causal, for each of BEATNN_NCONV
+ *   g     = gru (h)                    PyTorch's gate order: r, z, n
  *   out   = sigmoid (fc (g))           beat, downbeat
  * The convolutions see the current hop and the ones before it, never a
  * later one. */
 #define NIN (2 * BEATNN_NB)
 #define K1 3
 #define K2 3
-#define D2 2
-#define H1HIST ((K2 - 1) * D2 + 1)
+#define HHIST ((K2 - 1) * BEATNN_DMAX + 1)
+
+static const uint_t beatnn_dils[BEATNN_NCONV] = BEATNN_DILS;
 
 struct _aubio_beatnn_t {
   aubio_pvoc_t *pv;
@@ -56,7 +58,8 @@ struct _aubio_beatnn_t {
   smpl_t xprev[BEATNN_NB];
   smpl_t ema[BEATNN_NB];
   smpl_t in[K1][NIN];            /* the last K1 inputs, in[K1 - 1] newest */
-  smpl_t h1[H1HIST][BEATNN_C];   /* the last H1HIST conv1 outputs */
+  smpl_t hist[BEATNN_NCONV][HHIST][BEATNN_C]; /* each dilated convolution's
+                                    last inputs, newest last */
   smpl_t h[BEATNN_H];            /* GRU state */
   smpl_t beat;
   smpl_t downbeat;
@@ -104,18 +107,20 @@ aubio_beatnn_t * new_aubio_beatnn (uint_t hop_size, uint_t samplerate)
 
 void aubio_beatnn_reset (aubio_beatnn_t *o)
 {
-  uint_t i, j;
+  uint_t i, j, k;
   o->started = 0;
   for (i = 0; i < BEATNN_NB; i++) o->xprev[i] = o->ema[i] = 0.;
   for (i = 0; i < K1; i++) for (j = 0; j < NIN; j++) o->in[i][j] = 0.;
-  for (i = 0; i < H1HIST; i++) for (j = 0; j < BEATNN_C; j++) o->h1[i][j] = 0.;
+  for (k = 0; k < BEATNN_NCONV; k++)
+    for (i = 0; i < HHIST; i++)
+      for (j = 0; j < BEATNN_C; j++) o->hist[k][i][j] = 0.;
   for (i = 0; i < BEATNN_H; i++) o->h[i] = 0.;
   o->beat = o->downbeat = 0.;
 }
 
 void aubio_beatnn_do (aubio_beatnn_t *o, const fvec_t *input)
 {
-  uint_t i, j, k;
+  uint_t i, j, k, l;
   smpl_t *cur, *h1;
   smpl_t h2[BEATNN_C], gi[3 * BEATNN_H], gh[3 * BEATNN_H];
   aubio_pvoc_do_norm (o->pv, input, o->grain);
@@ -140,10 +145,10 @@ void aubio_beatnn_do (aubio_beatnn_t *o, const fvec_t *input)
   }
   /* before the first hop, the history holds zeros, as in training */
   o->started = 1;
-  /* conv1, into the newest slot of h1 */
-  for (k = 0; k < H1HIST - 1; k++)
-    for (j = 0; j < BEATNN_C; j++) o->h1[k][j] = o->h1[k + 1][j];
-  h1 = o->h1[H1HIST - 1];
+  /* conv1, into the newest slot of the first dilated convolution's inputs */
+  for (k = 0; k < HHIST - 1; k++)
+    for (j = 0; j < BEATNN_C; j++) o->hist[0][k][j] = o->hist[0][k + 1][j];
+  h1 = o->hist[0][HHIST - 1];
   for (j = 0; j < BEATNN_C; j++) {
     smpl_t s = beatnn_c1_b[j];
     for (k = 0; k < K1; k++) {
@@ -153,15 +158,26 @@ void aubio_beatnn_do (aubio_beatnn_t *o, const fvec_t *input)
     }
     h1[j] = s > 0 ? s : 0;
   }
-  /* conv2, dilated: h1 now, D2 and 2 D2 hops ago */
-  for (j = 0; j < BEATNN_C; j++) {
-    smpl_t s = beatnn_c2_b[j];
-    for (k = 0; k < K2; k++) {
-      const float *w = beatnn_c2_w + (j * BEATNN_C) * K2 + k;
-      const smpl_t *x = o->h1[k * D2];
-      for (i = 0; i < BEATNN_C; i++) s += w[i * K2] * x[i];
+  /* the dilated convolutions: each reads its input now, d and 2 d hops
+   * ago, and feeds the next one, or the GRU */
+  for (l = 0; l < BEATNN_NCONV; l++) {
+    uint_t d = beatnn_dils[l];
+    const float *wl = beatnn_cs_w + l * BEATNN_C * BEATNN_C * K2;
+    for (j = 0; j < BEATNN_C; j++) {
+      smpl_t s = beatnn_cs_b[l * BEATNN_C + j];
+      for (k = 0; k < K2; k++) {
+        const float *w = wl + (j * BEATNN_C) * K2 + k;
+        const smpl_t *x = o->hist[l][HHIST - 1 - (K2 - 1 - k) * d];
+        for (i = 0; i < BEATNN_C; i++) s += w[i * K2] * x[i];
+      }
+      h2[j] = s > 0 ? s : 0;
     }
-    h2[j] = s > 0 ? s : 0;
+    if (l + 1 < BEATNN_NCONV) {
+      for (k = 0; k < HHIST - 1; k++)
+        for (j = 0; j < BEATNN_C; j++)
+          o->hist[l + 1][k][j] = o->hist[l + 1][k + 1][j];
+      for (j = 0; j < BEATNN_C; j++) o->hist[l + 1][HHIST - 1][j] = h2[j];
+    }
   }
   /* GRU */
   for (j = 0; j < 3 * BEATNN_H; j++) {

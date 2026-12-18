@@ -18,7 +18,10 @@ def read_weights(path):
     text = open(path).read()
     consts = {}
     for name, val in re.findall(r"#define BEATNN_(\w+) (.+)", text):
-        consts[name] = float(eval(val))  # numbers and (a. / b.)
+        if val.strip().startswith("{"):  # the dilations
+            consts[name] = [int(v) for v in val.strip(" {}").split(",")]
+        else:
+            consts[name] = float(eval(val))  # numbers and (a. / b.)
     arrays = {}
     for name, body in re.findall(r"static const float beatnn_(\w+)\[\d+\] = \{(.*?)\};", text, re.S):
         arrays[name] = np.array([float(v.rstrip("f")) for v in re.findall(r"[-+0-9.eE]+f", body)], np.float64)
@@ -54,9 +57,11 @@ def reference(signal, consts, w):
     w1 = w["c1_w"].reshape(c, 2 * nb, 3)
     xp = np.concatenate([np.zeros((2, 2 * nb)), inp])
     h1 = np.maximum(sum(xp[k:k + n] @ w1[:, :, k].T for k in range(3)) + w["c1_b"], 0)
-    w2 = w["c2_w"].reshape(c, c, 3)
-    hp = np.concatenate([np.zeros((4, c)), h1])
-    h2 = np.maximum(sum(hp[2 * k:2 * k + n] @ w2[:, :, k].T for k in range(3)) + w["c2_b"], 0)
+    h2 = h1
+    for li, dl in enumerate(consts["DILS"]):
+        wl = w["cs_w"][li * c * c * 3:(li + 1) * c * c * 3].reshape(c, c, 3)
+        hp = np.concatenate([np.zeros((2 * dl, c)), h2])
+        h2 = np.maximum(sum(hp[dl * k:dl * k + n] @ wl[:, :, k].T for k in range(3)) + w["cs_b"][li * c:(li + 1) * c], 0)
     wih, whh = w["gru_wih"].reshape(3 * h, c), w["gru_whh"].reshape(3 * h, h)
     gi = h2 @ wih.T + w["gru_bih"]
     st = np.zeros(h)

@@ -44,7 +44,7 @@ typedef struct _aubio_tempo_t aubio_tempo_t;
 
   \param method onset detection function the beats are tracked on:
   "default" (spectral flux), any method of new_aubio_specdesc(), or
-  "beatnn", a small causal network (24k weights, with its own 1024-point
+  "beatnn", a small causal network (38k weights, with its own 1024-point
   FFT and 48-band mel filterbank) that outputs at every hop the probability
   that a beat fell 2 hops before the end of the hop (see
   aubio_tempo_get_activation()). It reads no input past the end of the hop.

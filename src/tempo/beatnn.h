@@ -25,8 +25,9 @@
   API.
 
   Every hop, a mel filterbank of the hop's spectrum (its own phase vocoder,
-  a window of about 34 ms) goes through a small causal network, two causal
-  convolutions and a GRU, that outputs the probability of a beat and of a
+  a window of about 34 ms) goes through a small causal network, a stack of
+  causal convolutions, dilated to see the last half second, and a GRU, that
+  outputs the probability of a beat and of a
   downbeat. It reads no future input: the output of a hop is the
   probability that a beat fell aubio_beatnn_get_latency() hops before the
   end of that hop. The weights, in beatnn_weights.h, were trained by
