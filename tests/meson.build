@@ -144,6 +144,10 @@ foreach test_src : test_sources
     install: false,
   )
 
-  # Test depends on the generated sound file
-  test(test_name, test_exe, depends: test_sound_gen)
+  # Test depends on the generated sound file. fft-sizes sweeps every FFT
+  # size: 64-86 s under valgrind (sanitizers.yml, --timeout-multiplier=4) on
+  # a fast runner, 116-120 s on a slow one, against 4 x 30 s; it gets 4 x
+  # 75 s there, and 75 s anywhere else.
+  test(test_name, test_exe, depends: test_sound_gen,
+    timeout: test_name == 'fft-sizes' ? 75 : 30)
 endforeach
