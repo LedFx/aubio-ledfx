@@ -26,6 +26,7 @@
 #include "vecutils.h"
 #include "spectral/filterbank.h"
 #include "mathutils.h"
+#include "spectral/filterbank_priv.h"
 
 /** \brief A structure to store a set of n_filters filters of lenghts win_s */
 struct _aubio_filterbank_t
@@ -36,6 +37,10 @@ struct _aubio_filterbank_t
   smpl_t norm;
   smpl_t power;
   fvec_t *powered;   /** the input spectrum raised to power, when power != 1 */
+  uint_t *start;     /** first bin of each filter with a nonzero coefficient */
+  uint_t *stop;      /** one past its last nonzero bin; start == stop if none */
+  uint_t spans_valid; /** start and stop match the coefficients */
+  uint_t shared;     /** get_coeffs handed out the matrix: read all of it */
 };
 
 aubio_filterbank_t *
@@ -65,7 +70,13 @@ new_aubio_filterbank (uint_t n_filters, uint_t win_s)
   /* scratch space for the powered spectrum, so that the input stays as is */
   fb->powered = new_fvec (win_s / 2 + 1);
 
-  if (!fb->filters || !fb->powered) {
+  /* the span of nonzero coefficients of each filter, found on first use */
+  fb->start = AUBIO_ARRAY (uint_t, n_filters);
+  fb->stop = AUBIO_ARRAY (uint_t, n_filters);
+  fb->spans_valid = 0;
+  fb->shared = 0;
+
+  if (!fb->filters || !fb->powered || !fb->start || !fb->stop) {
     goto fail;
   }
 
@@ -78,6 +89,8 @@ fail:
   if (fb) {
     if (fb->filters) del_fmat (fb->filters);
     if (fb->powered) del_fvec (fb->powered);
+    if (fb->start) AUBIO_FREE (fb->start);
+    if (fb->stop) AUBIO_FREE (fb->stop);
   }
   AUBIO_FREE (fb);
   return NULL;
@@ -88,16 +101,48 @@ del_aubio_filterbank (aubio_filterbank_t * fb)
 {
   del_fmat (fb->filters);
   del_fvec (fb->powered);
+  AUBIO_FREE (fb->start);
+  AUBIO_FREE (fb->stop);
   AUBIO_FREE (fb);
+}
+
+/* Each filter of a filterbank is nonzero over one band of bins, a small part
+   of the spectrum for most of them: 24 mel bands up to 350 Hz of a 4096 point
+   FFT at 30 kHz cover 48 of its 2049 bins. The filterbank finds the span from
+   the first to the last nonzero coefficient of each filter once, after its
+   coefficients change, and multiplies the spectrum by that span only. The
+   products it skips are those of a zero coefficient, which add nothing to
+   the sum, and it adds the others in the same order as before, so a finite
+   spectrum gives the same output, bit for bit. A spectrum holding an Inf or
+   a NaN outside the band of a filter no longer turns that filter's output
+   into a NaN (0 * Inf). */
+static void
+aubio_filterbank_find_spans (aubio_filterbank_t * f)
+{
+  uint_t k;
+  const uint_t length = f->filters->length;
+  for (k = 0; k < f->filters->height; k++) {
+    const smpl_t *row = f->filters->data[k];
+    uint_t start = 0, stop = 0;
+    if (f->shared) {
+      /* the caller may write anywhere in the matrix, at any time */
+      stop = length;
+    } else {
+      while (start < length && row[start] == 0.) start++;
+      stop = length;
+      while (stop > start && row[stop - 1] == 0.) stop--;
+    }
+    f->start[k] = start;
+    f->stop[k] = stop;
+  }
+  /* while the matrix is shared the spans stay full, and are not re-read */
+  f->spans_valid = 1;
 }
 
 void
 aubio_filterbank_do (aubio_filterbank_t * f, const cvec_t * in, fvec_t * out)
 {
-  /* apply filter to all input channel, provided out has enough channels */
-  //uint_t max_filters = MIN (f->n_filters, out->length);
-  //uint_t max_length = MIN (in->length, f->filters->length);
-
+  uint_t k, j, n_bins, n_out;
   // view cvec->norm as fvec->data
   fvec_t tmp;
   tmp.length = in->length;
@@ -115,14 +160,66 @@ aubio_filterbank_do (aubio_filterbank_t * f, const cvec_t * in, fvec_t * out)
     tmp = powered;
   }
 
-  fmat_vecmul(f->filters, &tmp, out);
+  if (!f->spans_valid) {
+    aubio_filterbank_find_spans (f);
+  }
 
-  return;
+  /* bins the input holds, and filters the output has room for */
+  n_bins = MIN (tmp.length, f->filters->length);
+  n_out = MIN (out->length, f->filters->height);
+
+  for (k = 0; k < n_out; k++) {
+    const smpl_t *row = f->filters->data[k];
+    uint_t start = f->start[k], stop = MIN (f->stop[k], n_bins);
+    if (stop <= start) {
+      out->data[k] = 0.;
+      continue;
+    }
+#if defined(HAVE_ACCELERATE)
+    aubio_vDSP_dotpr (tmp.data + start, 1, row + start, 1, &(out->data[k]),
+        stop - start);
+#elif defined(HAVE_BLAS)
+    out->data[k] = aubio_cblas_dot ((int)(stop - start), tmp.data + start, 1,
+        row + start, 1);
+#else
+    {
+      /* accumulated in smpl_t, in order of bins, as fmat_vecmul did */
+      smpl_t sum = 0.;
+      for (j = start; j < stop; j++) {
+        sum += tmp.data[j] * row[j];
+      }
+      out->data[k] = sum;
+    }
+#endif
+  }
+  for (k = n_out; k < out->length; k++) {
+    out->data[k] = 0.;
+  }
+  (void)j;
 }
 
 fmat_t *
 aubio_filterbank_get_coeffs (const aubio_filterbank_t * f)
 {
+  /* the caller may now write through the returned matrix at any time, so
+     aubio_filterbank_do reads every coefficient from here on. Filterbanks
+     are never const objects, only this argument is. */
+  aubio_filterbank_t *fb = (aubio_filterbank_t *)f;
+  fb->shared = 1;
+  fb->spans_valid = 0;
+  return f->filters;
+}
+
+const fmat_t *
+aubio_filterbank_peek_coeffs (const aubio_filterbank_t * f)
+{
+  return f->filters;
+}
+
+fmat_t *
+aubio_filterbank_coeffs_to_update (aubio_filterbank_t * f)
+{
+  f->spans_valid = 0;
   return f->filters;
 }
 
@@ -140,6 +237,7 @@ aubio_filterbank_set_coeffs (aubio_filterbank_t * f, const fmat_t * filter_coeff
     return AUBIO_FAIL;
   }
   fmat_copy(filter_coeffs, f->filters);
+  f->spans_valid = 0;
   return AUBIO_OK;
 }
 
