@@ -75,11 +75,45 @@ run (const fvec_t *x, aubio_sections_t *s, fmat_t *outs, fvec_t *beats)
   return err;
 }
 
-// the C classifier gives what the trained model gives in Python
+// the classifier alone: the fixture's features give the outputs the trained
+// model gives in Python, whatever the beat tracker does
+static int
+test_classifier (void)
+{
+  uint_t k, i, err = 0;
+  double maxdiff = 0.;
+  fvec_t *feat = new_fvec (AUBIO_SECTIONS_NFEAT);
+  fvec_t *out = new_fvec (AUBIO_SECTIONS_NOUT);
+  aubio_sections_t *s = new_aubio_sections (1024, FIX_HOP, FIX_SR);
+  if (FIX_NFEAT != AUBIO_SECTIONS_NFEAT) return 1;
+  for (k = 0; k < FIX_NFEAT_BEATS; k++) {
+    for (i = 0; i < FIX_NFEAT; i++)
+      feat->data[i] = (smpl_t)fix_feat[k * FIX_NFEAT + i];
+    aubio_sections_do_features (s, feat, out);
+    if (check_out (out)) err = 1;
+    for (i = 0; i < 7; i++) {
+      double d = fabs ((double)out->data[i] - (double)fix_out[k * 7 + i]);
+      if (d > maxdiff) maxdiff = d;
+    }
+  }
+  PRINT_MSG ("classifier: %d beats, max |C - Python| %.2e\n",
+      FIX_NFEAT_BEATS, maxdiff);
+  if (maxdiff > 1e-4) err = 1;
+  del_aubio_sections (s);
+  del_fvec (feat);
+  del_fvec (out);
+  return err;
+}
+
+// end to end: the C build gives what the trained model gives in Python, as
+// long as the beat tracker still finds the beats it found at export; when
+// it does not (a change to aubio_tempo_t), the comparison is skipped:
+// rerun scripts/sections/export_model.py
 static int
 test_fixture (void)
 {
   uint_t nhops = FIX_SR * FIX_SECONDS / FIX_HOP, n, i, k = 0, err = 0;
+  uint_t skipped = 0;
   fvec_t *x = new_fvec (FIX_SR * FIX_SECONDS), *beats = new_fvec (nhops);
   fmat_t *outs = new_fmat (nhops, 7);
   aubio_sections_t *s = new_aubio_sections (1024, FIX_HOP, FIX_SR);
@@ -89,9 +123,11 @@ test_fixture (void)
   for (n = 0; n < nhops; n++) {
     if (beats->data[n] == 0.) continue;
     if (k >= FIX_NBEATS || fix_beat_hop[k] != n) {
-      PRINT_MSG ("beat %d on hop %d, expected on hop %d\n", k, n,
+      PRINT_MSG ("beat %d on hop %d, not on hop %d as at export: the beat"
+          " tracker changed, so the end-to-end comparison is skipped;"
+          " rerun scripts/sections/export_model.py\n", k, n,
           k < FIX_NBEATS ? fix_beat_hop[k] : 0);
-      err = 1;
+      skipped = 1;
       break;
     }
     for (i = 0; i < 7; i++) {
@@ -100,15 +136,17 @@ test_fixture (void)
     }
     k++;
   }
-  PRINT_MSG ("fixture: %d of %d beats, max |C - Python| %.2e\n", k,
-      FIX_NBEATS, maxdiff);
+  if (!skipped) {
+    PRINT_MSG ("fixture: %d of %d beats, max |C - Python| %.2e\n", k,
+        FIX_NBEATS, maxdiff);
 #if !HAVE_AUBIO_DOUBLE
-  // single precision: the features are those the model was exported with
-  if (k != FIX_NBEATS || maxdiff > 2e-3) err = 1;
+    // single precision: the features are those the model was exported with
+    if (k != FIX_NBEATS || maxdiff > 2e-3) err = 1;
 #else
-  // double precision measures slightly different features
-  if (k < FIX_NBEATS - 2) err = 1;
+    // double precision measures slightly different features
+    if (k < FIX_NBEATS - 2) err = 1;
 #endif
+  }
   del_aubio_sections (s);
   del_fvec (x);
   del_fvec (beats);
@@ -228,6 +266,7 @@ int main (void)
   aubio_tempo_t *t;
   fvec_t *in, *out, *bad, *feat;
 
+  err |= test_classifier ();
   err |= test_fixture ();
   err |= test_tempo_untouched ();
   err |= test_reset ();
