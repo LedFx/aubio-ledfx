@@ -1,0 +1,274 @@
+/* aubio_sections_t: song sections from aubio's live beats */
+#include <aubio.h>
+#include "utils_tests.h"
+#include "src/tempo/sections-fixture.h"
+
+// the synthetic signal of the parity fixture (scripts/sections/
+// export_model.py, fixture_signal): kick and off-beat hats for 8 s, a pad
+// alone for 8 s, then kick, bass and hats louder
+static void
+fixture_signal (fvec_t *x)
+{
+  const double two_pi = 6.283185307179586, beat = 60. / FIX_BPM;
+  uint_t i, seed = 1;
+  for (i = 0; i < x->length; i++) {
+    double t = (double)i / FIX_SR, tb = fmod (t, beat);
+    double th = fmod (t + beat / 2, beat), noise, s = 0.;
+    seed = seed * 1103515245u + 12345u;
+    noise = ((seed >> 9) & 0xffff) / 32768. - 1.;
+    if (t < 8 || t >= 16) {
+      double g = t < 8 ? 1. : 1.6;
+      s += g * 0.5 * exp (-tb / 0.05) * sin (two_pi * 55. * tb);
+      s += g * 0.08 * noise * exp (-th / 0.015);
+    }
+    if (t >= 8) {
+      double g = t < 16 ? 0.15 : 0.1;
+      s += g * (sin (two_pi * 220. * t) + sin (two_pi * 277.2 * t)
+          + sin (two_pi * 329.6 * t));
+    }
+    if (t >= 16)
+      s += 0.2 * sin (two_pi * 55. * t) * (1. - exp (-tb / 0.1));
+    x->data[i] = (smpl_t)s;
+  }
+}
+
+// the outputs are valid: probabilities in [0, 1] summing to 1, an
+// intensity in [0, 1], flags of 0 or 1
+static int
+check_out (const fvec_t *out)
+{
+  smpl_t sum = 0.;
+  uint_t i;
+  for (i = 0; i < 4; i++) {
+    if (!(out->data[i] >= 0. && out->data[i] <= 1.)) return 1;
+    sum += out->data[i];
+  }
+  if (!(fabs ((double)sum - 1.) < 1e-5)) return 1;
+  if (!(out->data[4] >= 0. && out->data[4] <= 1.)) return 1;
+  if (out->data[5] != 0. && out->data[5] != 1.) return 1;
+  if (out->data[6] != 0. && out->data[6] != 1.) return 1;
+  return 0;
+}
+
+// run x through a new tempo and sections; outputs of each hop in outs
+// (hops x 7) and the tempo's beats in beats; returns non-zero on an invalid
+// output
+static int
+run (const fvec_t *x, aubio_sections_t *s, fmat_t *outs, fvec_t *beats)
+{
+  uint_t hop = FIX_HOP, n, i, err = 0;
+  aubio_tempo_t *t = new_aubio_tempo ("default", 4096, hop, FIX_SR);
+  fvec_t *in = new_fvec (hop), *tout = new_fvec (1);
+  fvec_t *out = new_fvec (AUBIO_SECTIONS_NOUT);
+  for (n = 0; (n + 1) * hop <= x->length; n++) {
+    for (i = 0; i < hop; i++) in->data[i] = x->data[n * hop + i];
+    aubio_tempo_do (t, in, tout);
+    aubio_sections_do (s, in, t, out);
+    if (check_out (out)) err = 1;
+    if (outs) for (i = 0; i < 7; i++) outs->data[n][i] = out->data[i];
+    if (beats) beats->data[n] = tout->data[0];
+  }
+  del_aubio_tempo (t);
+  del_fvec (in);
+  del_fvec (tout);
+  del_fvec (out);
+  return err;
+}
+
+// the C classifier gives what the trained model gives in Python
+static int
+test_fixture (void)
+{
+  uint_t nhops = FIX_SR * FIX_SECONDS / FIX_HOP, n, i, k = 0, err = 0;
+  fvec_t *x = new_fvec (FIX_SR * FIX_SECONDS), *beats = new_fvec (nhops);
+  fmat_t *outs = new_fmat (nhops, 7);
+  aubio_sections_t *s = new_aubio_sections (1024, FIX_HOP, FIX_SR);
+  double maxdiff = 0.;
+  fixture_signal (x);
+  if (run (x, s, outs, beats)) err = 1;
+  for (n = 0; n < nhops; n++) {
+    if (beats->data[n] == 0.) continue;
+    if (k >= FIX_NBEATS || fix_beat_hop[k] != n) {
+      PRINT_MSG ("beat %d on hop %d, expected on hop %d\n", k, n,
+          k < FIX_NBEATS ? fix_beat_hop[k] : 0);
+      err = 1;
+      break;
+    }
+    for (i = 0; i < 7; i++) {
+      double d = fabs ((double)outs->data[n][i] - (double)fix_out[k * 7 + i]);
+      if (d > maxdiff) maxdiff = d;
+    }
+    k++;
+  }
+  PRINT_MSG ("fixture: %d of %d beats, max |C - Python| %.2e\n", k,
+      FIX_NBEATS, maxdiff);
+#if !HAVE_AUBIO_DOUBLE
+  // single precision: the features are those the model was exported with
+  if (k != FIX_NBEATS || maxdiff > 2e-3) err = 1;
+#else
+  // double precision measures slightly different features
+  if (k < FIX_NBEATS - 2) err = 1;
+#endif
+  del_aubio_sections (s);
+  del_fvec (x);
+  del_fvec (beats);
+  del_fmat (outs);
+  return err;
+}
+
+// the tempo object gives the same beats, tempo and phase with sections
+// reading it as without
+static int
+test_tempo_untouched (void)
+{
+  uint_t hop = FIX_HOP, n, i, err = 0;
+  fvec_t *x = new_fvec (FIX_SR * FIX_SECONDS), *in = new_fvec (hop);
+  fvec_t *oa = new_fvec (1), *ob = new_fvec (1);
+  fvec_t *out = new_fvec (AUBIO_SECTIONS_NOUT);
+  aubio_tempo_t *a = new_aubio_tempo ("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *b = new_aubio_tempo ("default", 4096, hop, FIX_SR);
+  aubio_sections_t *s = new_aubio_sections (1024, hop, FIX_SR);
+  fixture_signal (x);
+  for (n = 0; (n + 1) * hop <= x->length; n++) {
+    for (i = 0; i < hop; i++) in->data[i] = x->data[n * hop + i];
+    aubio_tempo_do (a, in, oa);
+    aubio_tempo_do (b, in, ob);
+    aubio_sections_do (s, in, b, out);
+    if (oa->data[0] != ob->data[0]
+        || aubio_tempo_get_bpm (a) != aubio_tempo_get_bpm (b)
+        || aubio_tempo_get_phase (a) != aubio_tempo_get_phase (b)
+        || aubio_tempo_get_last (a) != aubio_tempo_get_last (b)
+        || aubio_tempo_get_confidence (a) != aubio_tempo_get_confidence (b)
+        || aubio_tempo_get_bar_beat (a) != aubio_tempo_get_bar_beat (b)) {
+      PRINT_MSG ("tempo differs on hop %d\n", n);
+      err = 1;
+      break;
+    }
+  }
+  if (aubio_sections_get_beats (s) < 20) err = 1;
+  del_aubio_tempo (a);
+  del_aubio_tempo (b);
+  del_aubio_sections (s);
+  del_fvec (x);
+  del_fvec (in);
+  del_fvec (oa);
+  del_fvec (ob);
+  del_fvec (out);
+  return err;
+}
+
+// after reset, the object gives what a new one gives
+static int
+test_reset (void)
+{
+  uint_t nhops = FIX_SR * FIX_SECONDS / FIX_HOP, n, i, err = 0;
+  fvec_t *x = new_fvec (FIX_SR * FIX_SECONDS);
+  fmat_t *oa = new_fmat (nhops, 7), *ob = new_fmat (nhops, 7);
+  aubio_sections_t *a = new_aubio_sections (1024, FIX_HOP, FIX_SR);
+  aubio_sections_t *b = new_aubio_sections (1024, FIX_HOP, FIX_SR);
+  fixture_signal (x);
+  run (x, a, NULL, NULL);
+  aubio_sections_reset (a);
+  if (aubio_sections_get_beats (a) != 0 || aubio_sections_get_section (a)
+      || aubio_sections_get_breakdown (a)) err = 1;
+  run (x, a, oa, NULL);
+  run (x, b, ob, NULL);
+  for (n = 0; n < nhops; n++)
+    for (i = 0; i < 7; i++)
+      if (oa->data[n][i] != ob->data[n][i]) err = 1;
+  if (err) PRINT_MSG ("reset: outputs differ from a new object's\n");
+  del_aubio_sections (a);
+  del_aubio_sections (b);
+  del_fvec (x);
+  del_fmat (oa);
+  del_fmat (ob);
+  return err;
+}
+
+// silence, a full-scale square wave and white noise give valid outputs;
+// in silence nothing changes from the start
+static int
+test_signals (uint_t win, uint_t hop, uint_t sr)
+{
+  uint_t n, i, kind, seed = 3, err = 0;
+  fvec_t *in = new_fvec (hop), *tout = new_fvec (1);
+  fvec_t *out = new_fvec (AUBIO_SECTIONS_NOUT);
+  for (kind = 0; kind < 3; kind++) {
+    aubio_tempo_t *t = new_aubio_tempo ("default", 4096, hop, sr);
+    aubio_sections_t *s = new_aubio_sections (win, hop, sr);
+    for (n = 0; n < 10 * sr / hop; n++) {
+      for (i = 0; i < hop; i++) {
+        seed = seed * 1103515245u + 12345u;
+        in->data[i] = (smpl_t)(kind == 0 ? 0.
+          : kind == 1 ? (((n * hop + i) / (sr / 200)) % 2 ? 1. : -1.)
+          : ((seed >> 9) & 0xffff) / 32768. - 1.);
+      }
+      aubio_tempo_do (t, in, tout);
+      aubio_sections_do (s, in, t, out);
+      if (check_out (out)) err = 1;
+    }
+    if (kind == 0 && (aubio_sections_get_beats (s) != 0
+          || out->data[0] != 1. || out->data[4] != (smpl_t)0.4))
+      err = 1;
+    del_aubio_tempo (t);
+    del_aubio_sections (s);
+  }
+  if (err) PRINT_MSG ("invalid outputs at %d Hz\n", sr);
+  del_fvec (in);
+  del_fvec (tout);
+  del_fvec (out);
+  return err;
+}
+
+int main (void)
+{
+  int err = 0;
+  uint_t hop = FIX_HOP, sr = FIX_SR;
+  aubio_sections_t *s;
+  aubio_tempo_t *t;
+  fvec_t *in, *out, *bad, *feat;
+
+  err |= test_fixture ();
+  err |= test_tempo_untouched ();
+  err |= test_reset ();
+  err |= test_signals (1024, 500, 30000);
+  err |= test_signals (2048, 512, 44100);
+  err |= test_signals (512, 256, 16000);
+
+  // invalid parameters are refused
+  EXPECT_LOGGED (if (new_aubio_sections (1000, hop, sr)) return 1);
+  EXPECT_LOGGED (if (new_aubio_sections (16, 8, sr)) return 1);
+  EXPECT_LOGGED (if (new_aubio_sections (1024, 0, sr)) return 1);
+  EXPECT_LOGGED (if (new_aubio_sections (1024, 2048, sr)) return 1);
+  EXPECT_LOGGED (if (new_aubio_sections (1024, hop, 4000)) return 1);
+
+  // wrong sizes and a missing tempo object are refused
+  s = new_aubio_sections (1024, hop, sr);
+  t = new_aubio_tempo ("default", 4096, hop, sr);
+  in = new_fvec (hop);
+  out = new_fvec (AUBIO_SECTIONS_NOUT);
+  bad = new_fvec (3);
+  feat = new_fvec (AUBIO_SECTIONS_NFEAT);
+  if (!s || !t || !in || !out || !bad || !feat) return 1;
+  EXPECT_LOGGED (aubio_sections_do (s, bad, t, out));
+  EXPECT_LOGGED (aubio_sections_do (s, in, t, bad));
+  EXPECT_LOGGED (aubio_sections_do (s, in, NULL, out));
+  EXPECT_LOGGED (aubio_sections_do_features (s, bad, out));
+  EXPECT_LOGGED (aubio_sections_get_features (s, bad));
+  // before any beat: other, intensity 0.4, no flags
+  aubio_sections_get_features (s, feat);
+  if (feat->data[0] != 0. || aubio_sections_get_section (s) != 0
+      || aubio_sections_get_intensity (s) != (smpl_t)0.4) err = 1;
+  // classified features give valid outputs
+  aubio_sections_do_features (s, feat, out);
+  if (check_out (out) || aubio_sections_get_beats (s) != 1) err = 1;
+
+  del_aubio_sections (s);
+  del_aubio_tempo (t);
+  del_fvec (in);
+  del_fvec (out);
+  del_fvec (bad);
+  del_fvec (feat);
+  aubio_cleanup ();
+  return err;
+}

@@ -19,6 +19,36 @@
     ">>> d(aubio.cvec(1024)).shape\n"\
     "(6,)\n"
 
+#define PYAUBIO_sections_doc \
+    "sections(buf_size=1024, hop_size=512, samplerate=44100)\n"\
+    "\n"\
+    "Song sections from aubio's live beats: other, buildup, drop or\n"\
+    "breakdown.\n"\
+    "\n"\
+    "`sections` creates a callable which takes a hop of `hop_size`\n"\
+    "samples and the :class:`tempo` that has just processed it, and\n"\
+    "returns 7 values: the probabilities of other, buildup, drop and\n"\
+    "breakdown (they sum to 1), the intensity (the probabilities weighted\n"\
+    "0.4, 0.6, 1 and 0), the breakdown flag (0 or 1) and the drop start (1\n"\
+    "on the hop where a drop starts). They change on the tempo's beats and\n"\
+    "hold between them. The tempo object is only read, so its beats are\n"\
+    "the same with or without `sections`.\n"\
+    "\n"\
+    "Nothing looks ahead: a section change is reported a beat or more\n"\
+    "after it happens, a drop start a median of 1.4 to 1.5 s after it on\n"\
+    "held-out EDM. Trained on EDM at 30 kHz with a 1024-point window and\n"\
+    "a hop of 500; at 44.1 kHz use a hop of 512 and a window of 1024 or\n"\
+    "2048.\n"\
+    "\n"\
+    "Examples\n"\
+    "--------\n"\
+    ">>> t = aubio.tempo('default', 4096, 500, 30000)\n"\
+    ">>> s = aubio.sections(1024, 500, 30000)\n"\
+    ">>> x = aubio.fvec(500)\n"\
+    ">>> beat = t(x)\n"\
+    ">>> s(x, t).shape\n"\
+    "(7,)\n"
+
 #define PYAUBIO_chroma_doc \
     "chroma(buf_size=1024, samplerate=44100)\n"\
     "\n"\
