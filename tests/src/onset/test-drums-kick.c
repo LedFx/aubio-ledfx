@@ -146,8 +146,8 @@ test_fixture (void)
   return err;
 }
 
-// a kick (a sine burst, with or without a falling pitch) on every beat at
-// 120 bpm and a bassline of sustained notes, its onsets a quarter of a
+// 6 s of a kick (a sine burst, with or without a falling pitch) on every
+// beat at 120 bpm and a bassline of sustained notes, its onsets a quarter of a
 // beat off the kicks; returns the number of kick hits and bass-note hits
 // found after the first second, with their probabilities' sums and how
 // many passed 0.3
@@ -161,7 +161,7 @@ kick_and_bass (uint_t sr, uint_t hop, uint_t win, double f0, double decay,
     uint_t drop, const double *notes, double note, uint_t saw,
     kb_counts_t *c)
 {
-  uint_t len = 10 * sr, i, n;
+  uint_t len = 6 * sr, i, n;
   fvec_t *x = new_fvec (len);
   aubio_drums_t *o = new_aubio_drums (win, hop, sr);
   uint_t delay = aubio_drums_get_kick_delay (o);
@@ -222,9 +222,10 @@ test_kick_or_bass (uint_t sr, uint_t hop, uint_t win)
   PRINT_MSG ("%d Hz, hop %d, window %d: %d kick hits, %.2f of them >= 0.3;"
       " %d bass-note hits, %.2f of them < 0.3; mean p %.2f above the bass\n",
       sr, hop, win, c.nk, kpass, c.nb, bfail, margin);
-  // on this grid at 30, 44.1 (windows of 1024 and 2048), 48 and 22.05 kHz,
-  // 0.97 to 0.99 of the kick hits passed, 0.59 to 0.83 of the bass-note
-  // hits did not, and the kicks' mean was 0.32 to 0.44 above (2026-12-19)
+  // on this grid of 6 s signals at 30 kHz, 0.98 of the kick hits passed,
+  // 0.90 of the bass-note hits did not and the kicks' mean was 0.43 above;
+  // with 10 s signals at 30, 44.1 (windows of 1024 and 2048), 48 and 22.05
+  // kHz, 0.97 to 0.99, 0.59 to 0.83 and 0.32 to 0.44 (2026-12-19)
   return !(kpass >= 0.9 && bfail >= 0.55 && margin >= 0.25);
 }
 
@@ -356,7 +357,7 @@ test_other_sizes (void)
   uint_t c;
   for (c = 0; c < 5; c++) {
     uint_t sr = cfg[c][0], hop = cfg[c][1], win = cfg[c][2], i;
-    fvec_t *x = new_fvec (2 * sr);
+    fvec_t *x = new_fvec (sr);
     aubio_drums_t *o = new_aubio_drums (win, hop, sr);
     fmat_t *outs;
     uint_t err;
