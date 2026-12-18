@@ -63,13 +63,22 @@ struct _aubio_onset_t {
 };
 
 /* In low-latency mode, the peak-picking threshold is a fraction of the
- * running maximum of the descriptor. Each is the best of 0.02 to 0.3 on 12
- * synthetic files of drums, piano, legato notes with vibrato and a mix
- * (30000 Hz, hop 500, window 4096; superflux at 2048 and 4096), checked
- * on MDB Drums. */
+ * running maximum of the descriptor, by method and window: the row of the
+ * window nearest to buf_size, in octaves, is used (the shorter on a tie).
+ * These are LedFx's LOW_LATENCY_THRESHOLDS (LedFx#2180): at each window,
+ * the best F (reports within -10/+100 ms) on five MDB Drums full mixes among
+ * the thresholds that report at most 5 onsets a minute on sustained pads,
+ * at 30000 Hz and hop 500. Where LedFx has no value (superflux at 1024 and
+ * 2048, mkl at 4096), the earlier single threshold stays: the best of 0.02
+ * to 0.3 on 12 synthetic files at window 4096, checked on MDB Drums. */
+#define AUBIO_ONSET_LOW_LATENCY_WINDOWS 3
+static const uint_t
+aubio_onset_low_latency_windows[AUBIO_ONSET_LOW_LATENCY_WINDOWS] = {
+  1024, 2048, 4096 };
+
 typedef struct {
   const char_t *method;
-  double threshold;
+  double threshold[AUBIO_ONSET_LOW_LATENCY_WINDOWS];
 } aubio_onset_low_latency_threshold_t;
 
 /* in low-latency mode, the onset is reported on the frame where the
@@ -82,18 +91,35 @@ typedef struct {
 
 static const aubio_onset_low_latency_threshold_t
 aubio_onset_low_latency_thresholds[] = {
-  { "default",   0.06 },     /* hfc, also any other */
-  { "energy",    0.02 },
-  { "complex",   0.03 },
-  { "complexdomain", 0.03 },
-  { "phase",     0.06 },
-  { "wphase",    0.02 },
-  { "specdiff",  0.08 },
-  { "kl",        0.02 },
-  { "mkl",       0.04 },
-  { "specflux",  0.13 },
-  { "superflux", 0.04 },
+  /* window:            1024  2048  4096 */
+  { "default",       { 0.15, 0.10, 0.12 } }, /* hfc, also any other */
+  { "energy",        { 0.60, 0.60, 0.60 } },
+  { "complex",       { 0.12, 0.08, 0.05 } },
+  { "complexdomain", { 0.12, 0.08, 0.05 } },
+  { "phase",         { 0.25, 0.25, 0.10 } },
+  { "wphase",        { 0.60, 0.60, 0.60 } },
+  { "specdiff",      { 0.40, 0.25, 0.30 } },
+  { "kl",            { 0.20, 0.10, 0.08 } },
+  { "mkl",           { 0.12, 0.08, 0.04 } },
+  { "specflux",      { 0.30, 0.20, 0.15 } },
+  { "superflux",     { 0.04, 0.04, 0.20 } },
 };
+
+/* the row of the window nearest to buf_size, in octaves */
+static uint_t aubio_onset_low_latency_window_index (uint_t buf_size)
+{
+  uint_t k, best = 0;
+  double best_d = HUGE_VAL;
+  for (k = 0; k < AUBIO_ONSET_LOW_LATENCY_WINDOWS; k++) {
+    double d = fabs (log ((double)buf_size
+          / (double)aubio_onset_low_latency_windows[k]));
+    if (d < best_d) {
+      best_d = d;
+      best = k;
+    }
+  }
+  return best;
+}
 
 static void aubio_onset_set_default_picker_parameters (aubio_onset_t * o);
 
@@ -110,7 +136,8 @@ static void aubio_onset_set_low_latency_picker_parameters (aubio_onset_t *o)
       t = &aubio_onset_low_latency_thresholds[i];
     }
   }
-  aubio_onset_set_threshold (o, (smpl_t)t->threshold);
+  aubio_onset_set_threshold (o, (smpl_t)t->threshold[
+      aubio_onset_low_latency_window_index (o->buf_size)]);
   aubio_onset_set_delay (o, AUBIO_ONSET_LOW_LATENCY_DELAY (o));
 }
 
@@ -474,9 +501,12 @@ static void aubio_onset_set_default_picker_parameters (aubio_onset_t * o)
 uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * onset_mode)
 {
   uint_t ret = AUBIO_OK;
-  /* superflux defaults to the low-latency picker, the others to the
-   * default one */
-  uint_t low_latency = 0;
+  /* the low-latency picker by default: with it, hfc at LedFx's settings
+   * (window 1024, hop 500, 30000 Hz) went from F 0.28 to 0.68 within 50 ms
+   * on 45 annotated recordings of drums, guitar, piano and voice, with
+   * half the reports away from any onset. energy and wphase gained nothing
+   * from it and keep the default picker, as does old_default */
+  uint_t low_latency = 1;
   /* set some default parameter */
   aubio_onset_set_minioi_ms (o, 50.);
   aubio_onset_set_silence (o, -70.);
@@ -487,6 +517,7 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
 
   /* method specific optimisations */
   if (strcmp (onset_mode, "energy") == 0) {
+    low_latency = 0;
   } else if (strcmp (onset_mode, "hfc") == 0 || strcmp (onset_mode, "default") == 0) {
     aubio_onset_set_compression (o, 1.);
   } else if (strcmp (onset_mode, "complexdomain") == 0
@@ -498,6 +529,7 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
     aubio_onset_set_awhitening (o, 0);
   } else if (strcmp (onset_mode, "wphase") == 0) {
     // use defaults for now
+    low_latency = 0;
   } else if (strcmp (onset_mode, "mkl") == 0) {
     aubio_onset_set_awhitening(o, 1);
     aubio_onset_set_compression (o, (smpl_t)0.02);
@@ -512,12 +544,13 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
   } else if (strcmp (onset_mode, "specdiff") == 0) {
   } else if (strcmp (onset_mode, "superflux") == 0) {
     /* mel bands in dB: no whitening or compression */
-    low_latency = 1;
   } else if (strcmp (onset_mode, "old_default") == 0) {
     // used to reproduce results obtained with the previous version
     aubio_onset_set_minioi_ms (o, 20.);
     aubio_onset_set_compression (o, 0.);
+    low_latency = 0;
   } else {
+    low_latency = 0;
     AUBIO_WRN("onset: unknown spectral descriptor type %s, "
                "using default parameters.\n", onset_mode);
     ret = AUBIO_FAIL;

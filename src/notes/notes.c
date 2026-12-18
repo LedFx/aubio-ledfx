@@ -99,6 +99,9 @@ aubio_notes_t * new_aubio_notes (const char_t * method,
     AUBIO_ERR("notes: unknown notes detection method \"%s\"\n", method);
     goto fail;
   }
+  /* notes keeps the default peak picker: the low-latency one, the onset
+   * default, was measured on onsets alone */
+  aubio_onset_set_low_latency (o->onset, 0);
   if (o->onset_threshold != 0.) aubio_onset_set_threshold (o->onset, o->onset_threshold);
   o->onset_output = new_fvec (1);
 

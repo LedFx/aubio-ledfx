@@ -151,7 +151,7 @@ def parser_add_subcommand_cut(subparsers):
     subparser.add_method(helpstr=helpstr)
     subparser.add_buf_hop_size()
     subparser.add_silence()
-    subparser.add_threshold(default=0.3)
+    subparser.add_threshold()
     subparser.add_minioi()
     subparser.add_slicer_options()
     subparser.add_time_format()
