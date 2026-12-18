@@ -430,6 +430,7 @@ initaubio (void)
       || (PyType_Ready (&Py_filterbankType) < 0)
       || (PyType_Ready (&Py_fftType) < 0)
       || (PyType_Ready (&Py_pvocType) < 0)
+      || (PyType_Ready (&Py_drumsType) < 0)
       || (PyType_Ready (&Py_sectionsType) < 0)
       || (PyType_Ready (&Py_sourceType) < 0)
       || (PyType_Ready (&Py_sinkType) < 0)
@@ -465,6 +466,8 @@ initaubio (void)
   PyModule_AddObject (m, "fft", (PyObject *) & Py_fftType);
   Py_INCREF (&Py_pvocType);
   PyModule_AddObject (m, "pvoc", (PyObject *) & Py_pvocType);
+  Py_INCREF (&Py_drumsType);
+  PyModule_AddObject (m, "drums", (PyObject *) & Py_drumsType);
   Py_INCREF (&Py_sectionsType);
   PyModule_AddObject (m, "sections", (PyObject *) & Py_sectionsType);
   Py_INCREF (&Py_sourceType);

@@ -22,6 +22,7 @@
 #include "fvec.h"
 #include "cvec.h"
 #include "onset/drums.h"
+#include "onset/drums_kick_model.h"
 
 #if !HAVE_AUBIO_DOUBLE
 #define DRUMS_LOG1P log1pf
@@ -29,6 +30,10 @@
 #else
 #define DRUMS_LOG1P log1p
 #define DRUMS_SQRT sqrt
+#endif
+
+#if DRUMS_KICK_NFEAT2 != AUBIO_DRUMS_KICK_NFEAT
+#error "drums_kick_model.h and drums.h disagree on the number of features"
 #endif
 
 /* the band functions: kick, snare body, snare rattle, hi-hat */
@@ -46,6 +51,42 @@ static const double drums_gap[DRUMS_NCLASS] = { 0.08, 0.08, 0.05 };
 #define DRUMS_MEAN_S 0.4
 #define DRUMS_NORM_EPS ((smpl_t)1e-3)
 
+/* kick or bass: the features of a kick hit, each frame's own measures kept
+   for the frames from 2 before a hit to DRUMS_KICK_DELAY after it. The
+   frequencies, times and sizes are those the classifier was trained at: a
+   1024-point window, a hop of 500 at 30 kHz. */
+#define DRUMS_KICK_DELAY 2         /* frames after the hit it is decided on */
+#define DRUMS_KICK_NFRAMES (DRUMS_KICK_DELAY + 3)
+#define DRUMS_KICK_NBANDS 9
+#define DRUMS_KICK_NLOW 10         /* low bins, every 30000 / 1024 Hz */
+#define DRUMS_KICK_NCENT 8         /* the first 8 of them make the centroid */
+#define DRUMS_KICK_LOW_DF (30000. / 1024.)
+#define DRUMS_KICK_REF_S 2.        /* the level reference, an average of 2 s */
+#define DRUMS_KICK_ODF_S 0.4       /* the onset functions' recent mean */
+#define DRUMS_KICK_BLOCK_S (25. / 30000.)  /* the envelope's blocks */
+#define DRUMS_KICK_LP_HZ 150.
+#define DRUMS_KICK_HP_HZ 3000.
+#define DRUMS_KICK_THRESHOLD 0.3
+static const double drums_kick_edges[DRUMS_KICK_NBANDS + 1] =
+  { 20., 60., 120., 250., 500., 1000., 2000., 4000., 8000., 15000. };
+
+/* a second order Butterworth section, transposed direct form II */
+typedef struct {
+  double b0, b1, b2, a1, a2, z1, z2;
+} drums_biquad_t;
+
+/* one frame's measures, in dB where they are levels */
+typedef struct {
+  double band[DRUMS_KICK_NBANDS];
+  double ref;                     /* the level reference at this frame */
+  double low[DRUMS_KICK_NLOW];
+  double lowc;                    /* low band centroid, Hz */
+  double lpmax, pkpos, rise;      /* 150 Hz low-passed envelope */
+  double hpe;                     /* energy above 3 kHz */
+  double odfrel[DRUMS_NCLASS];    /* onset functions against their mean */
+  smpl_t hit[DRUMS_NCLASS];       /* hits of this frame (aubio_drums_do) */
+} drums_kick_frame_t;
+
 struct _aubio_drums_t {
   uint_t buf_size, hop_size, samplerate;
   uint_t lo[DRUMS_NFUNC], hi[DRUMS_NFUNC];  /* bins, hi excluded */
@@ -61,7 +102,33 @@ struct _aubio_drums_t {
   uint_t since[DRUMS_NCLASS];   /* frames since the last hit */
   uint_t gap[DRUMS_NCLASS];     /* minimum frames between hits */
   smpl_t sensitivity;
+  /* kick or bass */
+  uint_t kband_lo[DRUMS_KICK_NBANDS], kband_hi[DRUMS_KICK_NBANDS];
+  uint_t klow_bin[DRUMS_KICK_NLOW];    /* interpolate between it and +1 */
+  double klow_frac[DRUMS_KICK_NLOW], klow_hz[DRUMS_KICK_NLOW];
+  double pscale;          /* powers as with a 1024-point window */
+  double ref_alpha;       /* the level reference's step a frame */
+  double ref_level;
+  uint_t nblocks;         /* envelope blocks a hop */
+  drums_biquad_t lp, hp;
+  uint_t nodf;            /* frames in the onset functions' recent mean */
+  fvec_t *odf_hist[DRUMS_NCLASS];
+  double odf_sum[DRUMS_NCLASS];
+  uint_t odf_pos, odf_filled;
+  drums_kick_frame_t frames[DRUMS_KICK_NFRAMES];
+  uint_t kpos;            /* where the next frame goes */
+  uint_t kseen;           /* frames since the reset, up to NFRAMES */
+  smpl_t kick_threshold;
+  smpl_t kfeat[AUBIO_DRUMS_KICK_NFEAT];
+  /* the kick template: an average of the earlier hits stage 1 found likely
+     kicks, over the features of DRUMS_KICK_TMPL_COLS */
+  smpl_t tmpl[DRUMS_KICK_NTMPL];
+  uint_t tmpl_count;      /* updates since the reset */
+  double tmpl_last;       /* the frame of the last update */
+  double kframe;          /* frames since the reset */
 };
+
+static uint_t drums_kick_setup (aubio_drums_t *o);
 
 aubio_drums_t *
 new_aubio_drums (uint_t buf_size, uint_t hop_size, uint_t samplerate)
@@ -115,6 +182,7 @@ new_aubio_drums (uint_t buf_size, uint_t hop_size, uint_t samplerate)
     uint_t g = (uint_t)floor (drums_gap[i] * samplerate / hop_size + .5);
     o->gap[i] = g;
   }
+  if (drums_kick_setup (o) != AUBIO_OK) goto beach;
   aubio_drums_reset (o);
   return o;
 beach:
@@ -130,6 +198,8 @@ del_aubio_drums (aubio_drums_t *o)
   if (o->prev) del_fvec (o->prev);
   for (i = 0; i < DRUMS_NFUNC + DRUMS_NCLASS; i++)
     if (o->hist[i]) del_fvec (o->hist[i]);
+  for (i = 0; i < DRUMS_NCLASS; i++)
+    if (o->odf_hist[i]) del_fvec (o->odf_hist[i]);
   AUBIO_FREE (o);
 }
 
@@ -150,7 +220,33 @@ aubio_drums_reset (aubio_drums_t *o)
     o->last_thr[i] = 0.;
     o->since[i] = UINT_MAX / 2;
   }
+  for (i = 0; i < DRUMS_NCLASS; i++) {
+    fvec_zeros (o->odf_hist[i]);
+    o->odf_sum[i] = 0.;
+  }
+  o->odf_pos = 0;
+  o->odf_filled = 0;
+  o->lp.z1 = o->lp.z2 = o->hp.z1 = o->hp.z2 = 0.;
+  AUBIO_MEMSET (o->frames, 0, sizeof (o->frames));
+  o->kpos = 0;
+  o->kseen = 0;
+  AUBIO_MEMSET (o->kfeat, 0, sizeof (o->kfeat));
+  AUBIO_MEMSET (o->tmpl, 0, sizeof (o->tmpl));
+  o->tmpl_count = 0;
+  o->tmpl_last = 0.;
+  o->kframe = 0.;
 }
+
+/* a bin's power, scaled, at least 1e-12 */
+static double
+drums_pow (smpl_t m, double scale)
+{
+  double v = (double)m;
+  if (!(v > 0.)) v = 0.;   /* also NaN */
+  if (!(v < 1e30)) v = 1e30;
+  return v * v * scale + 1e-12;
+}
+
 
 /* the band flux of function f on this frame, from the previous frame's log
    magnitudes; the caller updates prev afterwards */
@@ -179,17 +275,12 @@ drums_mean (const aubio_drums_t *o, uint_t i)
   return o->filled ? (smpl_t)(o->sum[i] / o->filled) : (smpl_t)0.;
 }
 
-void
-aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out)
+/* the onsets of one frame: the 6 values of aubio_drums_do() in out */
+static void
+drums_detect (aubio_drums_t *o, const cvec_t *fftgrain, smpl_t *out)
 {
   smpl_t flux[DRUMS_NFUNC], odf[DRUMS_NCLASS], mean[DRUMS_NFUNC + DRUMS_NCLASS];
   uint_t i, j;
-  if (fftgrain->length != o->buf_size / 2 + 1 || out->length != 6) {
-    AUBIO_ERR ("drums: expected a spectrum of %d bins and an output of 6,"
-        " got %d and %d\n", o->buf_size / 2 + 1, fftgrain->length,
-        out->length);
-    return;
-  }
   for (i = 0; i < DRUMS_NFUNC; i++)
     flux[i] = o->has_prev ? drums_flux (o, fftgrain, i) : (smpl_t)0.;
   /* keep this frame's log magnitudes for the next; only the bands' bins
@@ -218,12 +309,12 @@ aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out)
       && !(o->last_odf[i] > o->last_thr[i]) && o->since[i] >= o->gap[i];
     if (o->since[i] < UINT_MAX / 2) o->since[i]++;
     if (hit) {
-      out->data[i] = thr > 0 ? MAX (odf[i] / thr, (smpl_t)1.) : (smpl_t)1.;
+      out[i] = thr > 0 ? MAX (odf[i] / thr, (smpl_t)1.) : (smpl_t)1.;
       o->since[i] = 0;
     } else {
-      out->data[i] = 0.;
+      out[i] = 0.;
     }
-    out->data[3 + i] = odf[i] / (m + DRUMS_NORM_EPS);
+    out[3 + i] = odf[i] / (m + DRUMS_NORM_EPS);
     o->last_odf[i] = odf[i];
     o->last_thr[i] = thr;
   }
@@ -236,6 +327,347 @@ aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out)
   }
   o->pos = (o->pos + 1) % o->nmean;
   if (o->filled < o->nmean) o->filled++;
+}
+
+void
+aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out)
+{
+  if (!fftgrain || !out) {
+    AUBIO_ERR ("drums: got a NULL spectrum or output\n");
+    return;
+  }
+  if (fftgrain->length != o->buf_size / 2 + 1 || out->length != 6) {
+    AUBIO_ERR ("drums: expected a spectrum of %d bins and an output of 6,"
+        " got %d and %d\n", o->buf_size / 2 + 1, fftgrain->length,
+        out->length);
+    return;
+  }
+  drums_detect (o, fftgrain, out->data);
+}
+
+/* ---- kick or bass */
+
+static void
+drums_butter2 (drums_biquad_t *f, double fc, double sr, uint_t high)
+{
+  /* scipy.signal.butter(2, fc, btype, fs=sr): the bilinear transform with
+     the cut-off prewarped */
+  double k = tan (PI * fc / sr), k2 = k * k, s2 = sqrt (2.);
+  double n = 1. / (1. + s2 * k + k2);
+  if (high) {
+    f->b0 = n;
+    f->b1 = -2. * n;
+  } else {
+    f->b0 = k2 * n;
+    f->b1 = 2. * k2 * n;
+  }
+  f->b2 = f->b0;
+  f->a1 = 2. * (k2 - 1.) * n;
+  f->a2 = (1. - s2 * k + k2) * n;
+  f->z1 = f->z2 = 0.;
+}
+
+static double
+drums_biquad (drums_biquad_t *f, double x)
+{
+  double y = f->b0 * x + f->z1;
+  f->z1 = f->b1 * x - f->a1 * y + f->z2;
+  f->z2 = f->b2 * x - f->a2 * y;
+  return y;
+}
+
+static uint_t
+drums_kick_setup (aubio_drums_t *o)
+{
+  uint_t i, nbins = o->buf_size / 2 + 1;
+  double sr = (double)o->samplerate, df = sr / o->buf_size, nyq = .45 * sr;
+  for (i = 0; i < DRUMS_KICK_NBANDS; i++) {
+    /* the bins of [lo, hi) Hz */
+    double lo = ceil (drums_kick_edges[i] / df);
+    double hi = ceil (drums_kick_edges[i + 1] / df);
+    o->kband_lo[i] = (uint_t)MIN (lo, (double)nbins);
+    o->kband_hi[i] = (uint_t)MIN (hi, (double)nbins);
+  }
+  for (i = 0; i < DRUMS_KICK_NLOW; i++) {
+    double f = (i + 1) * DRUMS_KICK_LOW_DF, b = f / df;
+    uint_t k = (uint_t)floor (b);
+    if (k + 1 >= nbins) {
+      k = nbins - 2;
+      b = (double)(nbins - 1);
+    }
+    o->klow_hz[i] = f;
+    o->klow_bin[i] = k;
+    o->klow_frac[i] = b - k;
+  }
+  /* a window of N points gives powers N^2 times a signal's */
+  o->pscale = (1024. / o->buf_size) * (1024. / o->buf_size);
+  o->ref_alpha = o->hop_size / (DRUMS_KICK_REF_S * sr);
+  if (o->ref_alpha > 1.) o->ref_alpha = 1.;
+  o->nblocks = (uint_t)floor (o->hop_size / (DRUMS_KICK_BLOCK_S * sr) + .5);
+  if (o->nblocks < 1) o->nblocks = 1;
+  if (o->nblocks > o->hop_size) o->nblocks = o->hop_size;
+  drums_butter2 (&o->lp, MIN (DRUMS_KICK_LP_HZ, nyq), sr, 0);
+  drums_butter2 (&o->hp, MIN (DRUMS_KICK_HP_HZ, nyq), sr, 1);
+  o->nodf = (uint_t)floor (DRUMS_KICK_ODF_S * sr / o->hop_size + .5);
+  if (o->nodf < 1) o->nodf = 1;
+  for (i = 0; i < DRUMS_NCLASS; i++) {
+    o->odf_hist[i] = new_fvec (o->nodf);
+    if (!o->odf_hist[i]) return AUBIO_FAIL;
+  }
+  o->kick_threshold = (smpl_t)DRUMS_KICK_THRESHOLD;
+  return AUBIO_OK;
+}
+
+/* measure this frame: its spectrum, its samples and its onsets */
+static void
+drums_kick_frame (aubio_drums_t *o, const cvec_t *g, const fvec_t *in,
+    const smpl_t *det)
+{
+  drums_kick_frame_t *fr = &o->frames[o->kpos];
+  uint_t i, j, k, nbins = g->length, hop = in->length, nb = o->nblocks;
+  double tot = 0., cw = 0., cs = 0., best = 0., prev = 0., peak = 0., hpe = 0.;
+  uint_t argpk = 0;
+  /* spectrum: the power of each bin, as with a 1024-point window */
+#define DRUMS_P(b) (drums_pow (g->norm[b], o->pscale))
+  for (k = 1; k < nbins; k++) tot += DRUMS_P (k);
+  tot = 10. * log10 (tot);
+  for (i = 0; i < DRUMS_KICK_NBANDS; i++) {
+    double p = 0.;
+    for (k = o->kband_lo[i]; k < o->kband_hi[i]; k++) p += DRUMS_P (k);
+    fr->band[i] = 10. * log10 (p + 1e-12);
+  }
+  for (i = 0; i < DRUMS_KICK_NLOW; i++) {
+    double t = o->klow_frac[i];
+    double p = (1. - t) * DRUMS_P (o->klow_bin[i])
+      + t * DRUMS_P (o->klow_bin[i] + 1);
+    fr->low[i] = 10. * log10 (p);
+    if (i < DRUMS_KICK_NCENT) {
+      cw += p * o->klow_hz[i];
+      cs += p;
+    }
+  }
+#undef DRUMS_P
+  fr->lowc = cw / cs;
+  if (o->kseen == 0) o->ref_level = tot;
+  else o->ref_level += (tot - o->ref_level) * o->ref_alpha;
+  fr->ref = o->ref_level;
+  /* samples: the low-passed envelope's peak in each block, the energy of
+     the high-passed signal */
+  for (j = 0, i = 0; j < nb; j++) {
+    uint_t end = (uint_t)(((unsigned long)(j + 1) * hop) / nb);
+    double m = 0.;
+    for (; i < end; i++) {
+      double x = (double)in->data[i];
+      double y, h;
+      if (!(x > -1e30 && x < 1e30)) x = 0.;   /* also NaN */
+      y = fabs (drums_biquad (&o->lp, x));
+      h = drums_biquad (&o->hp, x);
+      if (y > m) m = y;
+      hpe += h * h;
+    }
+    if (j > 0 && m - prev > best) best = m - prev;
+    if (m > peak) {
+      peak = m;
+      argpk = j;
+    }
+    prev = m;
+  }
+  fr->lpmax = 20. * log10 (peak + 1e-9);
+  fr->pkpos = (double)argpk / nb;
+  fr->rise = best / (peak + 1e-9);
+  fr->hpe = 10. * log10 (hpe / hop + 1e-12);
+  /* onsets: each function against its mean over the last 0.4 s */
+  for (i = 0; i < DRUMS_NCLASS; i++) {
+    double v = (double)det[3 + i];
+    double mu = o->odf_filled ? o->odf_sum[i] / o->odf_filled : 0.;
+    fr->odfrel[i] = log1p (v / (mu + 1e-4));
+    fr->hit[i] = det[i];
+    if (o->odf_filled == o->nodf) o->odf_sum[i] -= o->odf_hist[i]->data[o->odf_pos];
+    o->odf_hist[i]->data[o->odf_pos] = det[3 + i];
+    o->odf_sum[i] += det[3 + i];
+  }
+  o->odf_pos = (o->odf_pos + 1) % o->nodf;
+  if (o->odf_filled < o->nodf) o->odf_filled++;
+  o->kpos = (o->kpos + 1) % DRUMS_KICK_NFRAMES;
+  if (o->kseen < DRUMS_KICK_NFRAMES) o->kseen++;
+}
+
+/* the frame `age` frames before the newest, or the first frame since the
+   reset if there were not that many */
+static const drums_kick_frame_t *
+drums_kick_at (const aubio_drums_t *o, uint_t age)
+{
+  if (age >= o->kseen) age = o->kseen - 1;
+  return &o->frames[(o->kpos + DRUMS_KICK_NFRAMES - 1 - age)
+    % DRUMS_KICK_NFRAMES];
+}
+
+/* the features of the hit DRUMS_KICK_DELAY frames before the newest, in
+   the order the classifier was trained with */
+static void
+drums_kick_features (const aubio_drums_t *o, smpl_t *x)
+{
+  const drums_kick_frame_t *f[DRUMS_KICK_NFRAMES];   /* frames -2 .. L */
+  const drums_kick_frame_t *c;
+  double ref;
+  sint_t k;
+  uint_t b, n = 0;
+  for (k = -2; k <= DRUMS_KICK_DELAY; k++)
+    f[k + 2] = drums_kick_at (o, (uint_t)(DRUMS_KICK_DELAY - k));
+#define F(k) (f[(k) + 2])
+  c = F (0);
+  ref = c->ref;
+  for (k = -1; k <= DRUMS_KICK_DELAY; k++)
+    for (b = 0; b < DRUMS_KICK_NBANDS; b++)
+      x[n++] = (smpl_t)(F (k)->band[b] - ref);
+  for (b = 0; b < DRUMS_KICK_NBANDS; b++)
+    x[n++] = (smpl_t)(c->band[b] - F (-2)->band[b]);
+  for (k = 0; k <= DRUMS_KICK_DELAY; k++) {
+    double mx = F (k)->low[0];
+    for (b = 1; b < DRUMS_KICK_NLOW; b++) mx = MAX (mx, F (k)->low[b]);
+    for (b = 0; b < DRUMS_KICK_NLOW; b++)
+      x[n++] = (smpl_t)(F (k)->low[b] - mx);
+  }
+  for (b = 0; b < DRUMS_KICK_NLOW; b++)
+    x[n++] = (smpl_t)(c->low[b] - F (-1)->low[b]);
+  for (k = -1; k <= DRUMS_KICK_DELAY; k++) {
+    x[n++] = (smpl_t)F (k)->lowc;
+    x[n++] = (smpl_t)(F (k)->lpmax - ref);
+    x[n++] = (smpl_t)(F (k)->hpe - ref);
+    x[n++] = (smpl_t)F (k)->rise;
+    x[n++] = (smpl_t)F (k)->pkpos;
+  }
+  for (k = 1; k <= DRUMS_KICK_DELAY; k++) {
+    x[n++] = (smpl_t)(F (k)->lpmax - c->lpmax);
+    x[n++] = (smpl_t)(F (k)->lowc - c->lowc);
+  }
+  for (b = 0; b < DRUMS_NCLASS; b++) x[n++] = (smpl_t)c->odfrel[b];
+  x[n++] = c->hit[1] > 0 ? (smpl_t)1. : (smpl_t)0.;
+  x[n++] = c->hit[2] > 0 ? (smpl_t)1. : (smpl_t)0.;
+#undef F
+}
+
+/* a boosted tree ensemble: the probability that a hit is a kick drum */
+static smpl_t
+drums_kick_trees (const smpl_t *x, uint_t ntrees, const short *root,
+    const unsigned char *feat, const float *thr, const short *left,
+    const short *right, const float *leaf)
+{
+  double s = 0.;
+  uint_t t;
+  for (t = 0; t < ntrees; t++) {
+    sint_t n = root[t];
+    while (n >= 0)
+      n = (float)x[feat[n]] <= thr[n] ? left[n] : right[n];
+    s += leaf[~n];
+  }
+  return (smpl_t)(1. / (1. + exp (-s)));
+}
+
+/* stage 1, on the first DRUMS_KICK_NFEAT1 features */
+static smpl_t
+drums_kick_stage1 (const smpl_t *x)
+{
+  return drums_kick_trees (x, DRUMS_KICK_S1_NTREES, drums_kick_s1_root,
+      drums_kick_s1_feat, drums_kick_s1_thr, drums_kick_s1_left,
+      drums_kick_s1_right, drums_kick_s1_leaf);
+}
+
+/* stage 2, on all of them */
+static smpl_t
+drums_kick_stage2 (const smpl_t *x)
+{
+  return drums_kick_trees (x, DRUMS_KICK_S2_NTREES, drums_kick_s2_root,
+      drums_kick_s2_feat, drums_kick_s2_thr, drums_kick_s2_left,
+      drums_kick_s2_right, drums_kick_s2_leaf);
+}
+
+/* the template features, after the first DRUMS_KICK_NFEAT1: each column
+   less the template, the cosine of the two, the seconds since the
+   template's last update (at most 30) and its updates (at most 20); zeros,
+   30 s and 0 before there is a template */
+static void
+drums_kick_tmpl_features (const aubio_drums_t *o, smpl_t *x)
+{
+  smpl_t *y = x + DRUMS_KICK_NFEAT1;
+  uint_t j;
+  if (o->tmpl_count == 0) {
+    for (j = 0; j < DRUMS_KICK_NTMPL; j++) y[j] = 0.;
+    y[DRUMS_KICK_NTMPL] = 0.;
+    y[DRUMS_KICK_NTMPL + 1] = (smpl_t)DRUMS_KICK_TMPL_MAX_S;
+    y[DRUMS_KICK_NTMPL + 2] = 0.;
+  } else {
+    double vt = 0., vv = 0., tt = 0., age;
+    for (j = 0; j < DRUMS_KICK_NTMPL; j++) {
+      smpl_t v = x[drums_kick_tmpl_cols[j]], t = o->tmpl[j];
+      y[j] = v - t;
+      vt += (double)v * t;
+      vv += (double)v * v;
+      tt += (double)t * t;
+    }
+    /* from the last hit that updated it to this one */
+    age = (o->kframe - DRUMS_KICK_DELAY - o->tmpl_last) * o->hop_size
+      / o->samplerate;
+    y[DRUMS_KICK_NTMPL] = (smpl_t)(vt / (sqrt (vv) * sqrt (tt) + 1e-9));
+    y[DRUMS_KICK_NTMPL + 1] = (smpl_t)MIN (age, DRUMS_KICK_TMPL_MAX_S);
+    y[DRUMS_KICK_NTMPL + 2] = (smpl_t)MIN (o->tmpl_count,
+        DRUMS_KICK_TMPL_MAX_N);
+  }
+}
+
+/* a hit stage 1 finds a likely kick moves the template towards it */
+static void
+drums_kick_tmpl_update (aubio_drums_t *o, const smpl_t *x, smpl_t p0,
+    double frame)
+{
+  const smpl_t a = (smpl_t)DRUMS_KICK_TMPL_ALPHA;
+  const smpl_t b = (smpl_t)(1. - DRUMS_KICK_TMPL_ALPHA);
+  uint_t j;
+  if (!(p0 > (smpl_t)DRUMS_KICK_TMPL_P0)) return;
+  for (j = 0; j < DRUMS_KICK_NTMPL; j++) {
+    smpl_t v = x[drums_kick_tmpl_cols[j]];
+    o->tmpl[j] = o->tmpl_count ? b * o->tmpl[j] + a * v : v;
+  }
+  o->tmpl_last = frame;
+  o->tmpl_count++;
+}
+
+void
+aubio_drums_do_kick (aubio_drums_t *o, const cvec_t *fftgrain,
+    const fvec_t *input, fvec_t *out)
+{
+  const drums_kick_frame_t *c;
+  if (!fftgrain || !input || !out) {
+    AUBIO_ERR ("drums: got a NULL spectrum, input or output\n");
+    return;
+  }
+  if (fftgrain->length != o->buf_size / 2 + 1
+      || input->length != o->hop_size
+      || out->length != AUBIO_DRUMS_KICK_NOUT) {
+    AUBIO_ERR ("drums: expected a spectrum of %d bins, %d samples and an"
+        " output of %d, got %d, %d and %d\n", o->buf_size / 2 + 1,
+        o->hop_size, AUBIO_DRUMS_KICK_NOUT, fftgrain->length, input->length,
+        out->length);
+    return;
+  }
+  drums_detect (o, fftgrain, out->data);
+  drums_kick_frame (o, fftgrain, input, out->data);
+  o->kframe += 1.;
+  out->data[6] = 0.;
+  out->data[7] = 0.;
+  if (o->kseen <= DRUMS_KICK_DELAY) return;
+  c = drums_kick_at (o, DRUMS_KICK_DELAY);
+  if (c->hit[0] > 0) {
+    smpl_t p0, p;
+    drums_kick_features (o, o->kfeat);
+    p0 = drums_kick_stage1 (o->kfeat);
+    drums_kick_tmpl_features (o, o->kfeat);
+    p = drums_kick_stage2 (o->kfeat);
+    /* after it is used: the template holds earlier hits only */
+    drums_kick_tmpl_update (o, o->kfeat, p0, o->kframe - DRUMS_KICK_DELAY);
+    out->data[6] = p;
+    out->data[7] = p >= o->kick_threshold ? c->hit[0] : (smpl_t)0.;
+  }
 }
 
 uint_t
@@ -254,4 +686,54 @@ smpl_t
 aubio_drums_get_threshold (const aubio_drums_t *o)
 {
   return o->sensitivity;
+}
+
+uint_t
+aubio_drums_set_kick_threshold (aubio_drums_t *o, smpl_t threshold)
+{
+  if (!(threshold >= 0.) || !(threshold <= 1.)) {
+    AUBIO_ERR ("drums: kick threshold %f is not between 0 and 1\n",
+        threshold);
+    return AUBIO_FAIL;
+  }
+  o->kick_threshold = threshold;
+  return AUBIO_OK;
+}
+
+smpl_t
+aubio_drums_get_kick_threshold (const aubio_drums_t *o)
+{
+  return o->kick_threshold;
+}
+
+uint_t
+aubio_drums_get_kick_delay (const aubio_drums_t *o)
+{
+  (void)o;
+  return DRUMS_KICK_DELAY;
+}
+
+void
+aubio_drums_get_kick_features (const aubio_drums_t *o, fvec_t *features)
+{
+  uint_t i;
+  if (!features || features->length != AUBIO_DRUMS_KICK_NFEAT) {
+    AUBIO_ERR ("drums: expected an output of %d features, got %d\n",
+        AUBIO_DRUMS_KICK_NFEAT, features ? features->length : 0);
+    return;
+  }
+  for (i = 0; i < AUBIO_DRUMS_KICK_NFEAT; i++)
+    features->data[i] = o->kfeat[i];
+}
+
+smpl_t
+aubio_drums_kick_probability (const aubio_drums_t *o, const fvec_t *features)
+{
+  (void)o;
+  if (!features || features->length != AUBIO_DRUMS_KICK_NFEAT) {
+    AUBIO_ERR ("drums: expected %d features, got %d\n",
+        AUBIO_DRUMS_KICK_NFEAT, features ? features->length : 0);
+    return 0.;
+  }
+  return drums_kick_stage2 (features->data);
 }
