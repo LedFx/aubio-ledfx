@@ -652,8 +652,8 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
       o->phedge[i] = MIN (o->phedge[i], o->phedge[3]);
     }
   }
-  /* fast_response is off by default: see aubio_tempo_set_fast_response */
-  if (aubio_tempo_new_tracker (o, 0) != AUBIO_OK) {
+  /* fast_response is on by default: see aubio_tempo_set_fast_response */
+  if (aubio_tempo_new_tracker (o, 1) != AUBIO_OK) {
     AUBIO_ERR("tempo: failed creating tempo object\n");
     goto beach;
   }
