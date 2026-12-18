@@ -174,6 +174,32 @@ select = ["E9", "F63", "F7", "F82"]
 
 [dependency-groups]
 wheel-build = ["cibuildwheel==4.3.5"]
+# CI's Typing job (build.yml): build the extension, then check the type stubs
+# against it (mypy's stubtest) and the typed example with mypy --strict and
+# with pyrefly, LedFx's checker.
+typing = [
+    "meson>=1.9.0",
+    "meson-python",
+    "mypy==2.5.0",
+    "ninja",
+    "numpy>=1.26.4",
+    "pyrefly==1.5.3",
+]
+
+[tool.mypy]
+# The type stubs (python/lib/aubio/*.pyi) and the typed example that uses
+# them, read from the source tree: pre-commit runs this without building the
+# extension. CI's Typing job checks the example against the built package
+# instead, and the stubs against the extension with stubtest.
+mypy_path = "python/lib"
+strict = true
+files = [
+    "python/lib/aubio/__init__.pyi",
+    "python/lib/aubio/_aubio.pyi",
+    "python/lib/aubio/midiconv.pyi",
+    "python/lib/aubio/slicing.pyi",
+    "python/tests/typecheck",
+]
 
 [[tool.release-ci.targets]]
 platform = "linux"

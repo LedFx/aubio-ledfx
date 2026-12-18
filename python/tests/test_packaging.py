@@ -44,3 +44,10 @@ def test_no_c_development_files():
 def test_extension_module_is_installed():
     ext = re.compile(r"^aubio/_aubio\.[^/]*(\.so|\.pyd)$")
     assert [f for f in installed_files() if ext.search(f)] != []
+
+
+def test_type_stubs_are_installed():
+    """PEP 561: py.typed and the stubs, beside the modules they describe"""
+    files = installed_files()
+    for name in ("py.typed", "__init__.pyi", "_aubio.pyi", "midiconv.pyi", "slicing.pyi"):
+        assert "aubio/" + name in files, name

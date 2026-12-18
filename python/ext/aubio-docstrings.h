@@ -13,11 +13,33 @@
     "1024-point window at 30 kHz. :meth:`set_threshold` scales the three\n"\
     "thresholds (0.25 to 4, default 1).\n"\
     "\n"\
+    ":meth:`do_kick` takes the hop's samples as well as its spectrum and\n"\
+    "returns 8 values: the 6 above, then the probability that the kick\n"\
+    "hit of :meth:`get_kick_delay` hops ago was a kick drum and not a bass\n"\
+    "note (0 if that hop had none), and the filtered kick: that hit's\n"\
+    "strength if its probability reached :meth:`get_kick_threshold`\n"\
+    "(0.3 by default), else 0. Both arrive 2 hops after the hit: 33 ms at\n"\
+    "a hop of 500 at 30 kHz, 23 ms at a hop of 512 at 44.1 kHz, on top of\n"\
+    "the 11 to 15 ms the hit itself is late. The immediate kick hit is\n"\
+    "unchanged; use the filtered kick where a bassline must not fire. The\n"\
+    "classifier learns the stream's own kick as it plays: :meth:`reset`\n"\
+    "forgets it, for a new song. Trained at 30 kHz with a 1024-point\n"\
+    "window; at 44.1 kHz with a hop of 512, use a 2048-point window.\n"\
+    "\n"\
+    "Each value has a getter that reads it from the last call or\n"\
+    ":meth:`do_kick` (:meth:`get_kick`, :meth:`get_snare`,\n"\
+    ":meth:`get_hat`, :meth:`get_kick_flux`, :meth:`get_snare_flux`,\n"\
+    ":meth:`get_hat_flux`, :meth:`get_kick_probability`,\n"\
+    ":meth:`get_filtered_kick`), and the constants `drums.KICK` to\n"\
+    "`drums.FILTERED_KICK` index the arrays.\n"\
+    "\n"\
     "Examples\n"\
     "--------\n"\
     ">>> d = aubio.drums(1024, 500, 30000)\n"\
     ">>> d(aubio.cvec(1024)).shape\n"\
-    "(6,)\n"
+    "(6,)\n"\
+    ">>> d.do_kick(aubio.cvec(1024), aubio.fvec(500)).shape\n"\
+    "(8,)\n"
 
 #define PYAUBIO_sections_doc \
     "sections(buf_size=1024, hop_size=512, samplerate=44100)\n"\
@@ -32,7 +54,10 @@
     "0.4, 0.6, 1 and 0), the breakdown flag (0 or 1) and the drop start (1\n"\
     "on the hop where a drop starts). They change on the tempo's beats and\n"\
     "hold between them. The tempo object is only read, so its beats are\n"\
-    "the same with or without `sections`.\n"\
+    "the same with or without `sections`. :meth:`get_probability`,\n"\
+    ":meth:`get_intensity`, :meth:`get_breakdown` and\n"\
+    ":meth:`get_drop_start` read them by name, and the constants\n"\
+    "`sections.OTHER` to `sections.DROP_START` index the array.\n"\
     "\n"\
     "Nothing looks ahead: a section change is reported a beat or more\n"\
     "after it happens, a drop start a median of 1.4 to 1.5 s after it on\n"\

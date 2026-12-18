@@ -16,6 +16,7 @@ default_skip_objects = [
     # already in ext/
     'fft',
     'pvoc',
+    'drums',
     'sections',
     'filter',
     'filterbank',

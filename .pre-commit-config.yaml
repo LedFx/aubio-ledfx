@@ -22,6 +22,18 @@ repos:
     hooks:
       - id: ruff-check
         args: [--fix]
+  # The type stubs (python/lib/aubio/*.pyi) and the typed example that uses
+  # them, with mypy --strict ([tool.mypy] in pyproject.toml), read from the
+  # source tree. CI's Typing job (build.yml) checks the stubs against the
+  # built extension too, with stubtest.
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.5.0
+    hooks:
+      - id: mypy
+        args: []
+        pass_filenames: false
+        files: ^(python/lib/aubio/.*\.pyi|python/tests/typecheck/.*\.py|pyproject\.toml)$
+        additional_dependencies: [numpy]
   # GitHub Actions security audit. Config in .github/zizmor.yml; the gate is
   # --min-severity high (lower findings stay advisory).
   - repo: https://github.com/zizmorcore/zizmor-pre-commit

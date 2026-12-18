@@ -30,7 +30,6 @@ gen_wrapper_sources = custom_target('generate_python_wrappers',
     'aubio-generated.h',
     'gen-chroma.c',
     'gen-dct.c',
-    'gen-drums.c',
     'gen-mfcc.c',
     'gen-notes.c',
     'gen-onset.c',
@@ -60,6 +59,7 @@ pyaubio_sources = files(
   'ext/aubiomodule.c',
   'ext/aubioproxy.c',
   'ext/py-cvec.c',
+  'ext/py-drums.c',
   'ext/py-fft.c',
   'ext/py-filter.c',
   'ext/py-filterbank.c',
@@ -150,13 +150,19 @@ py.extension_module('_aubio',
   subdir: 'aubio',
 )
 
-# Install Python package files
+# Install Python package files, with the type stubs and the PEP 561 marker
+# (py.typed) that tells type checkers to read them
 py.install_sources(
   'lib/aubio/__init__.py',
+  'lib/aubio/__init__.pyi',
+  'lib/aubio/_aubio.pyi',
   'lib/aubio/cmd.py',
   'lib/aubio/cut.py',
   'lib/aubio/midiconv.py',
+  'lib/aubio/midiconv.pyi',
+  'lib/aubio/py.typed',
   'lib/aubio/slicing.py',
+  'lib/aubio/slicing.pyi',
   subdir: 'aubio',
   pure: false,
 )

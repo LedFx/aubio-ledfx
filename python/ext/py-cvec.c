@@ -73,6 +73,14 @@ int
 PyAubio_PyCvecToCCvec (PyObject *input, cvec_t *i) {
   if (PyObject_TypeCheck (input, &Py_cvecType)) {
       Py_cvec * in = (Py_cvec *)input;
+      // the arrays can be resized in place (ndarray.resize): never hand
+      // aubio fewer values than the length it will read
+      if (PyArray_SIZE ((PyArrayObject *)(in->norm)) < (npy_intp)in->length
+          || PyArray_SIZE ((PyArrayObject *)(in->phas)) < (npy_intp)in->length) {
+        PyErr_SetString (PyExc_ValueError,
+            "cvec: norm and phas hold fewer values than its length");
+        return 0;
+      }
       i->norm = (smpl_t *) PyArray_GETPTR1 ((PyArrayObject *)(in->norm), 0);
       i->phas = (smpl_t *) PyArray_GETPTR1 ((PyArrayObject *)(in->phas), 0);
       i->length = ((Py_cvec*)input)->length;

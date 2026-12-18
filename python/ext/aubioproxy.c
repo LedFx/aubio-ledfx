@@ -12,6 +12,26 @@ new_py_fmat(uint_t height, uint_t length) {
     return PyArray_ZEROS(2, dims, AUBIO_NPY_SMPL, 0);
 }
 
+int
+PyAubio_AddTypeConstants (PyTypeObject *type,
+    const PyAubio_TypeConstant *constants)
+{
+  const PyAubio_TypeConstant *c;
+  for (c = constants; c->name != NULL; c++) {
+    PyObject *value = PyLong_FromLong (c->value);
+    if (value == NULL) {
+      return -1;
+    }
+    if (PyDict_SetItemString (type->tp_dict, c->name, value) < 0) {
+      Py_DECREF (value);
+      return -1;
+    }
+    Py_DECREF (value);
+  }
+  PyType_Modified (type);
+  return 0;
+}
+
 PyObject *
 PyAubio_CFvecToArray (fvec_t * self)
 {
