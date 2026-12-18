@@ -116,6 +116,8 @@ struct _aubio_tempo_t {
   smpl_t fluxmean;               /** its slow running mean */
   smpl_t nnhist[AUBIO_TEMPO_NN_DELAY_MAX + 1]; /** the activation, delayed */
   uint_t nndelay;                /** by this many hops */
+  smpl_t fluxhist[AUBIO_TEMPO_NN_DELAY_MAX + 1]; /** the flux, delayed */
+  uint_t fluxdelay;              /** by this many hops */
 };
 
 /* Latency of the detection function, in samples, as
@@ -671,9 +673,10 @@ static void aubio_tempo_bar_beat (aubio_tempo_t *o)
 /* execute tempo detection function on iput buffer */
 /* "beatnn": the network's beat activation, mixed with the spectral flux.
  * The flux is divided by 4 times its running mean (a time constant of 100
- * hops) and capped at 1, so that both run from 0 to 1, and the activation
- * is delayed by the whole hops between the two latencies (1 hop at 30000Hz
- * with a window of 4096 and a hop of 500) to line up with it. The network
+ * hops) and capped at 1, so that both run from 0 to 1, and the earlier of
+ * the two is delayed by the whole hops between their latencies to line up
+ * with the other: the activation by 1 hop at 30000Hz with a window of 4096
+ * and a hop of 500, the flux by 1 hop at 44100Hz with 1024 and 512. The network
  * alone gives the beat on the activation's peaks, which are sharp where the
  * music has one clear pulse; the flux adds the onsets the network scores
  * low. On the validation clips of GTZAN, Ballroom and Hainsworth and on
@@ -685,8 +688,7 @@ static void aubio_tempo_bar_beat (aubio_tempo_t *o)
 static smpl_t aubio_tempo_nn_mix (aubio_tempo_t *o, smpl_t act)
 {
   uint_t k;
-  smpl_t a, s;
-  a = o->nnhist[o->nndelay];
+  smpl_t s;
   for (k = o->nndelay; k > 0; k--) o->nnhist[k] = o->nnhist[k - 1];
   o->nnhist[0] = act;
   aubio_specdesc_do (o->od, o->fftgrain, o->flux);
@@ -694,7 +696,10 @@ static smpl_t aubio_tempo_nn_mix (aubio_tempo_t *o, smpl_t act)
   o->fluxmean = (smpl_t).99 * o->fluxmean + (smpl_t).01 * s;
   s = o->fluxmean > 0 ? s / (4 * o->fluxmean) : 0;
   if (s > 1) s = 1;
-  return (1 - AUBIO_TEMPO_NN_FLUX) * a + AUBIO_TEMPO_NN_FLUX * s;
+  for (k = o->fluxdelay; k > 0; k--) o->fluxhist[k] = o->fluxhist[k - 1];
+  o->fluxhist[0] = s;
+  return (1 - AUBIO_TEMPO_NN_FLUX) * o->nnhist[o->nndelay]
+    + AUBIO_TEMPO_NN_FLUX * o->fluxhist[o->fluxdelay];
 }
 
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
@@ -1058,12 +1063,16 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
   o->latency  = aubio_tempo_latency(specdesc_func, buf_size, hop_size)
     / (smpl_t)hop_size;
   if (o->nn) {
-    /* the activation is delayed to line up with the flux, which comes
-     * later, by the whole hops between their latencies */
-    smpl_t d = FLOOR (o->latency - aubio_beatnn_get_latency (o->nn) + (smpl_t).5);
-    o->nndelay = d < 0 ? 0 : (d > AUBIO_TEMPO_NN_DELAY_MAX
-        ? AUBIO_TEMPO_NN_DELAY_MAX : (uint_t)d);
-    o->latency = aubio_beatnn_get_latency (o->nn) + o->nndelay;
+    /* whichever of the activation and the flux comes earlier is delayed
+     * by the whole hops between their latencies, to line up with the
+     * other */
+    smpl_t nnlat = aubio_beatnn_get_latency (o->nn);
+    smpl_t d = FLOOR (o->latency - nnlat + (smpl_t).5);
+    if (d > AUBIO_TEMPO_NN_DELAY_MAX) d = AUBIO_TEMPO_NN_DELAY_MAX;
+    if (d < -AUBIO_TEMPO_NN_DELAY_MAX) d = -AUBIO_TEMPO_NN_DELAY_MAX;
+    o->nndelay = d > 0 ? (uint_t)d : 0;
+    o->fluxdelay = d < 0 ? (uint_t)(-d) : 0;
+    o->latency = nnlat + o->nndelay;
     o->flux = new_fvec (1);
     if (!o->flux) goto beach;
   }

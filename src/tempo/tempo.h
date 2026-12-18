@@ -93,8 +93,8 @@ smpl_t aubio_tempo_get_activation (aubio_tempo_t *o);
   \param o tempo detection object as returned by ::new_aubio_tempo
 
   \return with the "beatnn" method, the network's probability, from 0 to 1,
-  that a downbeat (the first beat of a bar) fell in the hop; 0 with any
-  other method
+  that a downbeat (the first beat of a bar) fell 2 hops before the end of
+  this hop; 0 with any other method
 
 */
 smpl_t aubio_tempo_get_downbeat_activation (aubio_tempo_t *o);

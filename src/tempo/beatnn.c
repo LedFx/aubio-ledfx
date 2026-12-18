@@ -65,6 +65,8 @@ struct _aubio_beatnn_t {
   smpl_t downbeat;
 };
 
+static void aubio_beatnn_init_state (aubio_beatnn_t *o);
+
 static smpl_t beatnn_sigmoid (smpl_t x)
 {
   return (smpl_t)(1. / (1. + exp (-(double)x)));
@@ -101,11 +103,12 @@ aubio_beatnn_t * new_aubio_beatnn (uint_t hop_size, uint_t samplerate)
     return NULL;
   }
   o->alpha = (smpl_t)exp (-(double)hop_size / (BEATNN_TAU * samplerate));
-  aubio_beatnn_reset (o);
+  aubio_beatnn_init_state (o);
   return o;
 }
 
-void aubio_beatnn_reset (aubio_beatnn_t *o)
+/* the state of a new network: no input seen, zero history */
+static void aubio_beatnn_init_state (aubio_beatnn_t *o)
 {
   uint_t i, j, k;
   o->started = 0;

@@ -162,7 +162,7 @@ def groove():
         x[b:b + len(kick)] += kick[:n - b]
         x[h:h + len(hat)] += hat[:max(0, n - h)]
     x += rng.randn(n) * 1e-3
-    return (x / np.abs(x).max() * .8).astype(np.float32)
+    return (x / np.abs(x).max() * .8).astype(aubio.float_type)
 
 
 def test_default_method_unchanged():

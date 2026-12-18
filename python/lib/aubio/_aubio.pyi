@@ -319,8 +319,8 @@ class tempo:
         (a beat 2 hops before its end); with other methods, the onset
         detection function's last value."""
     def get_downbeat_activation(self) -> float:
-        """With "beatnn", the network's downbeat probability for the last
-        hop; 0 with other methods."""
+        """With "beatnn", the network's downbeat probability for the last hop
+        (a downbeat 2 hops before its end); 0 with other methods."""
     def set_silence(self, silence: float, /) -> None: ...
     def set_threshold(self, threshold: float, /) -> None: ...
     def set_phase_advance_s(self, advance: float, /) -> None: ...
