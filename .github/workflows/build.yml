@@ -51,7 +51,9 @@ jobs:
   # - this workflow, or anything not classified here: everything, macOS only
   #   for this workflow.
   # macOS wheels build on a pull request or main push only for those
-  # macOS-specific changes, the dependencies and this workflow. GitHub's macOS
+  # macOS-specific changes, the sources whose results depend on the FFT and
+  # vector backend (fft.c, dct, filterbank.c, mathutils.c) and their tests,
+  # the dependencies and this workflow. GitHub's macOS
   # runners are scarce: in December 2026 nearly every red run was a macOS job
   # cancelled before any runner took it, never a macOS test failure. Before a
   # release PR is merged, a manual run on main (workflow_dispatch: every
@@ -207,6 +209,13 @@ jobs:
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
                   |.release-please-manifest.json|.pre-commit-config.yaml|.gitignore|python/demos/*) ;;
                 src/io/audio_unit.[ch]|src/io/*_apple_audio.[ch]|tests/src/io/test-*_apple_audio.c) macos=true ;;
+                # Sources whose code or results differ with the FFT and vector
+                # backend (Accelerate on macOS), and their tests: macOS too.
+                # #137's FFT tests passed on Linux and Windows and failed on
+                # the macOS wheels of the release PR, the first to build them.
+                src/spectral/fft.c|src/spectral/dct*.c|src/spectral/filterbank.c|src/mathutils.c \
+                  |tests/src/spectral/test-fft*.c|tests/src/spectral/test-dct*.c) build_all; macos=true ;;
+                python/tests/test_fft.py|python/tests/test_dct.py|python/tests/test_filterbank.py) build_wheels; macos=true ;;
                 src/utils/windll.c) windows=true ;;
                 vcpkg-triplets/*-linux-*.cmake) linux=true ;;
                 pyproject.toml)
