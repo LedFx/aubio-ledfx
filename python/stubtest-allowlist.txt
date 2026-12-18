@@ -1,0 +1,6 @@
+# Entries mypy's stubtest may report for aubio (python/tests/test_typing.py,
+# CI's "Typing" job): one per line, each with the reason.
+
+# source(*args) passes its arguments to do(), which takes none: the stub
+# keeps the signature that works, source().
+aubio._aubio.source.__call__

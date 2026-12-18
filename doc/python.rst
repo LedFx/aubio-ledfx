@@ -56,4 +56,15 @@ provided with the python module. This version adds documentation for some
 classes, including :class:`fvec`, :class:`cvec`, :class:`source`, and
 :class:`sink`.
 
+Type checking
+-------------
+
+`Added in aubio-ledfx 0.6`: the package carries type stubs (``.pyi``
+files) and a ``py.typed`` marker, so mypy, pyright and pyrefly check code
+that uses aubio. Vectors are typed ``numpy.typing.NDArray[numpy.float32]``,
+the wheels' :data:`float_type`, and the getters return Python scalars:
+see :ref:`py-named-outputs` for the getters that replace indices such as
+``out[6]``. CI checks the stubs against the built extension with mypy's
+stubtest.
+
 .. _numpy: https://www.numpy.org

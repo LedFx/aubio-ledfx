@@ -218,3 +218,92 @@ def test_shrunk_spectrum():
         d(c)
     with pytest.raises(ValueError):
         d.do_kick(c, np.zeros(HOP, aubio.float_type))
+
+
+# The named getters and index constants (aubio-ledfx 0.6): each getter reads
+# one value of the array the last call or do_kick() returned.
+GETTERS = [
+    ("get_kick", "KICK"),
+    ("get_snare", "SNARE"),
+    ("get_hat", "HAT"),
+    ("get_kick_flux", "KICK_FLUX"),
+    ("get_snare_flux", "SNARE_FLUX"),
+    ("get_hat_flux", "HAT_FLUX"),
+]
+KICK_GETTERS = GETTERS + [
+    ("get_kick_probability", "KICK_PROBABILITY"),
+    ("get_filtered_kick", "FILTERED_KICK"),
+]
+
+
+def drum_kit(seconds=8.0):
+    """kick_and_bass with a noise burst between the kicks, for the snare and
+    hi-hat bands"""
+    x, _, _ = kick_and_bass(dur=seconds)
+    t = np.arange(len(x)) / SR
+    tb = np.mod(t + 0.25, 0.5)
+    noise = np.random.default_rng(2).uniform(-1, 1, len(x))
+    return (x + 0.3 * noise * np.exp(-tb / 0.02)).astype(aubio.float_type)
+
+
+def test_constants():
+    D = aubio.drums
+    assert [getattr(D, c) for _, c in KICK_GETTERS] == list(range(8))
+    assert (D.NOUT, D.KICK_NOUT, D.KICK_NFEAT) == (6, 8, 183)
+    d = D(WIN, HOP, SR)
+    assert d.KICK == 0 and d(aubio.cvec(WIN)).shape == (D.NOUT,)
+    assert d.get_kick_features().shape == (D.KICK_NFEAT,)
+
+
+def test_getters_before_any_call():
+    d = aubio.drums(WIN, HOP, SR)
+    for getter, _ in KICK_GETTERS:
+        value = getattr(d, getter)()
+        assert type(value) is float and value == 0.0
+
+
+def test_getters_follow_a_call():
+    """hop by hop, each getter is the call's output at its index, and the
+    do_kick getters stay 0 while only calls run"""
+    x = drum_kit()
+    pv, d = aubio.pvoc(WIN, HOP), aubio.drums(WIN, HOP, SR)
+    seen = np.zeros(6, bool)
+    for i in range(0, len(x) - HOP + 1, HOP):
+        out = d(pv(x[i:i + HOP]))
+        for getter, index in GETTERS:
+            assert getattr(d, getter)() == out[getattr(aubio.drums, index)], getter
+        assert d.get_kick_probability() == 0 and d.get_filtered_kick() == 0
+        seen |= out != 0
+    assert seen.all(), seen
+
+
+def test_getters_follow_do_kick():
+    """hop by hop, each getter is do_kick's output at its index"""
+    x = drum_kit()
+    pv, d = aubio.pvoc(WIN, HOP), aubio.drums(WIN, HOP, SR)
+    seen = np.zeros(8, bool)
+    for i in range(0, len(x) - HOP + 1, HOP):
+        hop = x[i:i + HOP]
+        out = d.do_kick(pv(hop), hop)
+        for getter, index in KICK_GETTERS:
+            assert getattr(d, getter)() == out[getattr(aubio.drums, index)], getter
+        seen |= out != 0
+    assert seen.all(), seen
+
+
+def test_getters_read_the_last_array():
+    """after do_kick, a call: the first six getters follow the call, the
+    last two keep do_kick's values"""
+    x = drum_kit(2.0)
+    pv, d = aubio.pvoc(WIN, HOP), aubio.drums(WIN, HOP, SR)
+    for i in range(0, len(x) - HOP + 1, HOP):
+        kick = d.do_kick(pv(x[i:i + HOP]), x[i:i + HOP]).copy()
+    out = d(pv(x[:HOP]))
+    assert [getattr(d, g)() for g, _ in GETTERS] == list(out)
+    assert d.get_kick_probability() == kick[6] and d.get_filtered_kick() == kick[7]
+
+
+def test_getters_need_an_initialised_object():
+    d = aubio.drums.__new__(aubio.drums)
+    with pytest.raises(RuntimeError):
+        d.get_kick()

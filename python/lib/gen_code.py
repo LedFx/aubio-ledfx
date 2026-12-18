@@ -99,6 +99,45 @@ objoutsize = {
         'chroma': '12',
         }
 
+# Typed getters of the last call's output, so that a caller needs no index
+# into the array a call returns: (method, index, 'bool' or 'float', doc).
+# Each reads one value of that array: no array is made, nothing is copied.
+# A new getter needs a line in python/lib/aubio/_aubio.pyi too (stubtest).
+objoutputgetters = {
+        'tempo': [
+            ('is_beat', 0, 'bool',
+                "is_beat()\\n\\nWhether the last call found a beat in its hop: "
+                "its output[0] is not 0. get_last() gives the beat's time."),
+            ],
+        'onset': [
+            ('is_onset', 0, 'bool',
+                "is_onset()\\n\\nWhether the last call found an onset in its "
+                "hop: its output[0] is not 0. get_last() gives the onset's "
+                "time."),
+            ],
+        'pitch': [
+            ('get_pitch', 0, 'float',
+                "get_pitch()\\n\\nThe pitch the last call found, in the unit "
+                "of set_unit() (0 when none): its output[0]."),
+            ],
+        'specdesc': [
+            ('get_descriptor', 0, 'float',
+                "get_descriptor()\\n\\nThe spectral descriptor of the last "
+                "call: its output[0]."),
+            ],
+        'notes': [
+            ('get_note_on', 0, 'float',
+                "get_note_on()\\n\\nThe MIDI note the last call started, or 0 "
+                "for none: its output[0]."),
+            ('get_velocity', 1, 'float',
+                "get_velocity()\\n\\nThe velocity of the note the last call "
+                "started (1 to 127), or 0 for none: its output[1]."),
+            ('get_note_off', 2, 'float',
+                "get_note_off()\\n\\nThe MIDI note the last call ended, or 0 "
+                "for none: its output[2]."),
+            ],
+        }
+
 objinputsize = {
         'mfcc': 'self->buf_size / 2 + 1',
         'notes': 'self->hop_size',
@@ -194,6 +233,8 @@ class MappedObject(object):
         self.outputs = get_params_types_names(self.do_proto)[2:]
         self.do_inputs = [get_params_types_names(self.do_proto)[1]]
         self.do_outputs = get_params_types_names(self.do_proto)[2:]
+        # the array a call returns, read by the objoutputgetters
+        self.call_output = self.do_outputs[0]['name']
         struct_output_str = ["PyObject *{0[name]}; {1} c_{0[name]}".format(i, i['type'][:-1]) for i in self.do_outputs]
         if len(self.prototypes['rdo']):
             rdo_outputs = get_params_types_names(prototypes['rdo'][0])[2:]
@@ -221,6 +262,7 @@ class MappedObject(object):
             out += self.gen_memberdef()
             out += self.gen_set()
             out += self.gen_get()
+            out += self.gen_output_getters()
             out += self.gen_methodef()
             out += self.gen_typeobject()
         except Exception as e:
@@ -650,6 +692,27 @@ Pyaubio_{shortname}_get_{param} (Py_{shortname} *self, PyObject *Py_UNUSED(unuse
         **self.__dict__)
         return out
 
+    def gen_output_getters(self):
+        out = ""
+        for name, index, kind, _ in objoutputgetters.get(self.shortname, []):
+            if kind == 'bool':
+                ret = "PyBool_FromLong ({value} != 0.)"
+            else:
+                ret = "PyFloat_FromDouble ({value})"
+            value = "PyAubio_OutputValue (self->{0}, {1})".format(
+                    self.call_output, index)
+            out += """
+static PyObject *
+Pyaubio_{shortname}_{name} (Py_{shortname} *self, PyObject *Py_UNUSED(unused))
+{{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {{
+    return NULL;
+  }}
+  return {ret};
+}}
+""".format(name = name, ret = ret.format(value = value), **self.__dict__)
+        return out
+
     def gen_methodef(self):
         out = """
 static PyMethodDef Py_{shortname}_methods[] = {{""".format(**self.__dict__)
@@ -671,6 +734,11 @@ static PyMethodDef Py_{shortname}_methods[] = {{""".format(**self.__dict__)
             out += """
   {{"{shortname}", (PyCFunction) Py{name},
     METH_VARARGS, ""}},""".format(name = name, shortname = shortname)
+        for name, _, _, doc in objoutputgetters.get(self.shortname, []):
+            out += """
+  {{"{name}", (PyCFunction) Pyaubio_{shortname}_{name},
+    METH_NOARGS, "{doc}"}},""".format(name = name, doc = doc,
+                    shortname = self.shortname)
         out += """
   {0} /* sentinel */
 };

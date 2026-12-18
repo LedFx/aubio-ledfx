@@ -126,3 +126,60 @@ def test_wrong_input():
 def test_bad_construction(args):
     with pytest.raises((ValueError, RuntimeError)):
         aubio.sections(*args)
+
+
+# The named getters and index constants (aubio-ledfx 0.6): each getter reads
+# one value of the array the last call or do_features() returned.
+CLASSES = ["OTHER", "BUILDUP", "DROP", "BREAKDOWN"]
+
+
+def test_constants():
+    S = aubio.sections
+    assert [getattr(S, c) for c in CLASSES] == [0, 1, 2, 3]
+    assert (S.INTENSITY, S.BREAKDOWN_FLAG, S.DROP_START, S.NOUT) == (4, 5, 6, 7)
+    s = S(WIN, HOP, SR)
+    assert s.get_features().shape == (S.NFEAT,)
+
+
+def check_getters(s, out):
+    for c in CLASSES:
+        index = getattr(aubio.sections, c)
+        assert s.get_probability(index) == out[index], c
+    assert s.get_intensity() == pytest.approx(out[aubio.sections.INTENSITY], abs=1e-6)
+    assert s.get_breakdown() == out[aubio.sections.BREAKDOWN_FLAG]
+    assert s.get_drop_start() is bool(out[aubio.sections.DROP_START])
+
+
+def test_getters_before_any_call():
+    s = aubio.sections(WIN, HOP, SR)
+    assert [s.get_probability(i) for i in range(4)] == [0.0] * 4
+    assert s.get_drop_start() is False
+
+
+def test_getters_follow_each_hop():
+    """hop by hop, each getter is the call's output at its index"""
+    x = kicks()
+    s, t = aubio.sections(WIN, HOP, SR), aubio.tempo("default", 4096, HOP, SR)
+    changed = 0
+    for i in range(0, len(x) - HOP + 1, HOP):
+        t(x[i:i + HOP])
+        out = s(x[i:i + HOP], t)
+        check_getters(s, out)
+        changed += out[0] != 1
+    assert changed > 0
+
+
+def test_getters_follow_do_features():
+    s = aubio.sections(WIN, HOP, SR)
+    run(kicks(), s)
+    features = s.get_features().copy()
+    rng = np.random.default_rng(3)
+    for _ in range(20):
+        out = s.do_features(features + rng.normal(0, 1, features.shape).astype(aubio.float_type))
+        check_getters(s, out)
+
+
+@pytest.mark.parametrize("bad", [-1, 4, 7])
+def test_bad_probability_index(bad):
+    with pytest.raises(ValueError):
+        aubio.sections(WIN, HOP, SR).get_probability(bad)

@@ -111,6 +111,25 @@ extern int PyAubio_ArrayToCFmat (PyObject *input, fmat_t *out);
 extern int PyAubio_ArrayToCFmatIn (PyObject *input, fmat_t *out,
     PyObject **owner);
 
+// The value at index k of an output array the object made (new_py_fvec),
+// for the getters that name its values: no copy, no new array.
+static inline double
+PyAubio_OutputValue (PyObject *array, npy_intp k)
+{
+  return (double) ((const smpl_t *) PyArray_DATA ((PyArrayObject *) array))[k];
+}
+
+// An int constant of a type, as aubio.drums.KICK: a table ends with a NULL
+// name. Set once on the ready type, before the module exposes it.
+typedef struct
+{
+  const char *name;
+  long value;
+} PyAubio_TypeConstant;
+
+extern int PyAubio_AddTypeConstants (PyTypeObject *type,
+    const PyAubio_TypeConstant *constants);
+
 // hand written wrappers
 extern PyTypeObject Py_filterType;
 
@@ -121,7 +140,9 @@ extern PyTypeObject Py_fftType;
 extern PyTypeObject Py_pvocType;
 
 extern PyTypeObject Py_drumsType;
+extern const PyAubio_TypeConstant Py_drums_constants[];
 extern PyTypeObject Py_sectionsType;
+extern const PyAubio_TypeConstant Py_sections_constants[];
 
 extern PyTypeObject Py_sourceType;
 

@@ -27,6 +27,36 @@ typedef struct
   fvec_t c_output;
 } Py_sections;
 
+// Where each value is in the output of a call: the type's OTHER, BUILDUP,
+// ... constants. The four classes are also get_section()'s numbers.
+enum {
+  PY_SECTIONS_OTHER = 0,
+  PY_SECTIONS_BUILDUP,
+  PY_SECTIONS_DROP,
+  PY_SECTIONS_BREAKDOWN,
+  PY_SECTIONS_INTENSITY,
+  PY_SECTIONS_BREAKDOWN_FLAG,
+  PY_SECTIONS_DROP_START,
+  PY_SECTIONS_NOUT
+};
+
+#if AUBIO_SECTIONS_NOUT != 7
+#error "py-sections.c names 7 sections outputs: update its table"
+#endif
+
+const PyAubio_TypeConstant Py_sections_constants[] = {
+  {"OTHER", PY_SECTIONS_OTHER},
+  {"BUILDUP", PY_SECTIONS_BUILDUP},
+  {"DROP", PY_SECTIONS_DROP},
+  {"BREAKDOWN", PY_SECTIONS_BREAKDOWN},
+  {"INTENSITY", PY_SECTIONS_INTENSITY},
+  {"BREAKDOWN_FLAG", PY_SECTIONS_BREAKDOWN_FLAG},
+  {"DROP_START", PY_SECTIONS_DROP_START},
+  {"NOUT", AUBIO_SECTIONS_NOUT},
+  {"NFEAT", AUBIO_SECTIONS_NFEAT},
+  {NULL, 0} // sentinel
+};
+
 static PyObject *
 Py_sections_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 {
@@ -219,6 +249,37 @@ Py_sections_get_beats (Py_sections * self, PyObject * Py_UNUSED(unused))
   return PyLong_FromLong ((long) aubio_sections_get_beats (self->o));
 }
 
+// The getters of the last hop's values read the array the last call (or
+// do_features) returned: no array, no copy.
+static PyObject *
+Py_sections_get_probability (Py_sections * self, PyObject * args)
+{
+  int section;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  if (!PyArg_ParseTuple (args, "i", &section)) {
+    return NULL;
+  }
+  if (section < PY_SECTIONS_OTHER || section > PY_SECTIONS_BREAKDOWN) {
+    PyErr_Format (PyExc_ValueError,
+        "sections.get_probability: section must be 0 to 3, not %d",
+        section);
+    return NULL;
+  }
+  return PyFloat_FromDouble (PyAubio_OutputValue (self->output, section));
+}
+
+static PyObject *
+Py_sections_get_drop_start (Py_sections * self, PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return PyBool_FromLong (
+      PyAubio_OutputValue (self->output, PY_SECTIONS_DROP_START) > 0.);
+}
+
 static PyObject *
 Py_sections_reset (Py_sections * self, PyObject * Py_UNUSED(unused))
 {
@@ -259,6 +320,15 @@ static PyMethodDef Py_sections_methods[] = {
     "instead of measuring them, and return the 7 outputs of a call."},
   {"reset", (PyCFunction) Py_sections_reset, METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
+  {"get_probability", (PyCFunction) Py_sections_get_probability,
+    METH_VARARGS,
+    "get_probability(section)\n\n"
+    "The probability of section (sections.OTHER, BUILDUP, DROP or\n"
+    "BREAKDOWN) from the last call or do_features(): its output[section]."},
+  {"get_drop_start", (PyCFunction) Py_sections_get_drop_start, METH_NOARGS,
+    "get_drop_start()\n\n"
+    "Whether a drop started on the last hop: its\n"
+    "output[sections.DROP_START] is 1."},
   {0} // sentinel
 };
 
