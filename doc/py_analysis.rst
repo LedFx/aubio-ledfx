@@ -14,4 +14,7 @@ Analysis
 
 .. autoclass:: tempo
 
+.. autoclass:: sections
+  :members:
+
 .. autoclass:: notes

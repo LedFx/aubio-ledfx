@@ -65,6 +65,7 @@ pyaubio_sources = files(
   'ext/py-filterbank.c',
   'ext/py-musicutils.c',
   'ext/py-phasevoc.c',
+  'ext/py-sections.c',
   'ext/py-sink.c',
   'ext/py-source.c',
   'ext/ufuncs.c',

@@ -1,0 +1,109 @@
+"""The aubio.sections binding: construction, outputs, reset, errors, and that
+it leaves the tempo object alone. tests/src/tempo/test-sections.c checks the
+classifier against the model it was exported from."""
+
+import numpy as np
+import pytest
+
+import aubio
+
+SR, HOP, WIN = 30000, 500, 1024
+
+
+def kicks(seconds=12, bpm=126, seed=0):
+    """a 55 Hz kick on every beat and hats between, over a little noise"""
+    rng = np.random.default_rng(seed)
+    t = np.arange(SR * seconds) / SR
+    beat = 60 / bpm
+    tb, th = np.mod(t, beat), np.mod(t + beat / 2, beat)
+    x = 0.5 * np.exp(-tb / 0.05) * np.sin(2 * np.pi * 55 * tb)
+    x += 0.08 * rng.uniform(-1, 1, len(t)) * np.exp(-th / 0.015)
+    return x.astype(aubio.float_type)
+
+
+def run(x, s, t=None):
+    t = t or aubio.tempo("default", 4096, HOP, SR)
+    outs = []
+    for i in range(0, len(x) - HOP + 1, HOP):
+        t(x[i:i + HOP])
+        outs.append(np.array(s(x[i:i + HOP], t)))
+    return np.array(outs)
+
+
+def test_defaults():
+    s = aubio.sections()
+    assert (s.buf_size, s.hop_size, s.samplerate) == (1024, 512, 44100)
+
+
+def test_before_any_beat():
+    s = aubio.sections(WIN, HOP, SR)
+    t = aubio.tempo("default", 4096, HOP, SR)
+    out = s(np.zeros(HOP, aubio.float_type), t)
+    assert out.shape == (7,) and out.dtype == aubio.float_type
+    np.testing.assert_allclose(out, [1, 0, 0, 0, 0.4, 0, 0], atol=1e-6)
+    assert s.get_section() == 0 and s.get_beats() == 0 and s.get_breakdown() == 0
+    assert s.get_intensity() == pytest.approx(0.4)
+    assert s.get_features().shape == (144,) and not s.get_features().any()
+
+
+def test_outputs_on_beats():
+    s = aubio.sections(WIN, HOP, SR)
+    outs = run(kicks(), s)
+    assert s.get_beats() > 15
+    np.testing.assert_allclose(outs[:, :4].sum(1), 1, atol=1e-5)
+    assert np.all((outs[:, 4] >= 0) & (outs[:, 4] <= 1))
+    assert set(np.unique(outs[:, 5:])) <= {0, 1}
+    assert np.isfinite(s.get_features()).all()
+    assert s.get_section() == int(np.argmax(outs[-1, :4]))
+
+
+def test_silence_is_finite():
+    s = aubio.sections(WIN, HOP, SR)
+    outs = run(np.zeros(SR * 5, aubio.float_type), s)
+    assert np.isfinite(outs).all() and s.get_beats() == 0
+
+
+def test_reset():
+    x = kicks()
+    a, b = aubio.sections(WIN, HOP, SR), aubio.sections(WIN, HOP, SR)
+    run(x, a)
+    a.reset()
+    assert a.get_beats() == 0
+    np.testing.assert_array_equal(run(x, a), run(x, b))
+
+
+def test_tempo_untouched():
+    x = kicks()
+    alone, read = aubio.tempo("default", 4096, HOP, SR), aubio.tempo("default", 4096, HOP, SR)
+    s = aubio.sections(WIN, HOP, SR)
+    for i in range(0, len(x) - HOP + 1, HOP):
+        fr = x[i:i + HOP]
+        a, b = alone(fr)[0], read(fr)[0]
+        s(fr, read)
+        assert a == b
+        assert alone.get_bpm() == read.get_bpm() and alone.get_phase() == read.get_phase()
+        assert alone.get_last() == read.get_last()
+
+
+def test_do_features():
+    s = aubio.sections(WIN, HOP, SR)
+    out = s.do_features(np.zeros(144, aubio.float_type))
+    assert out.shape == (7,) and s.get_beats() == 1
+    assert out[:4].sum() == pytest.approx(1, abs=1e-5)
+    with pytest.raises(ValueError):
+        s.do_features(np.zeros(10, aubio.float_type))
+
+
+def test_wrong_input():
+    s = aubio.sections(WIN, HOP, SR)
+    t = aubio.tempo("default", 4096, HOP, SR)
+    with pytest.raises(ValueError):
+        s(np.zeros(HOP + 1, aubio.float_type), t)
+    with pytest.raises(TypeError):
+        s(np.zeros(HOP, aubio.float_type), aubio.onset("default", 1024, HOP, SR))
+
+
+@pytest.mark.parametrize("args", [(1000, HOP, SR), (-1, HOP, SR), (WIN, 2048, SR), (WIN, -1, SR), (WIN, HOP, 4000)])
+def test_bad_construction(args):
+    with pytest.raises((ValueError, RuntimeError)):
+        aubio.sections(*args)
