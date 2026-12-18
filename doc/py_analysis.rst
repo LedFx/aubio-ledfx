@@ -8,6 +8,8 @@ Analysis
 
 .. autoclass:: onset
 
+.. autoclass:: drums
+
 .. autoclass:: pitch
 
 .. autoclass:: tempo
