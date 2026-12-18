@@ -189,6 +189,17 @@ static uint_t aubio_tempo_beat_is_silent (aubio_tempo_t *o, smpl_t beat)
 #define AUBIO_TEMPO_PHASE_EDGE_LOW 160.
 #define AUBIO_TEMPO_PHASE_EDGE_HIGH 2000.
 
+/* The top band counts half in the vote. Each band counts by how regularly it
+ * pulses, and an open hi-hat on every off-beat pulses as regularly as
+ * anything can, while a bass line between the kicks or a synth riff makes
+ * the two lower bands less regular without moving their phase: in the
+ * drops of a Techno track of Raveform the low band's DFT bin was a median
+ * 0.50 of its weighted sum and on the beat, the middle band's 0.08, the top
+ * band's 0.77 and on the off-beat, and the phase sat on the off-beat 64% of
+ * the time. At half, the top band still turns the phase when the two lower
+ * bands do not pulse at the beat period at all. */
+#define AUBIO_TEMPO_PHASE_TOP_WEIGHT 0.5
+
 static void aubio_tempo_band_flux (aubio_tempo_t *o)
 {
   uint_t b, j;
@@ -330,8 +341,10 @@ static void aubio_tempo_update_phase (aubio_tempo_t *o)
   /* the bands' vote: half a beat on when it is closer to the other half */
   for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
     if (bsum[b] > 0.) {
-      vre += bre[b] / bsum[b];
-      vim += bim[b] / bsum[b];
+      double w = b == AUBIO_TEMPO_PHASE_BANDS - 1
+        ? AUBIO_TEMPO_PHASE_TOP_WEIGHT : 1.;
+      vre += w * bre[b] / bsum[b];
+      vim += w * bim[b] / bsum[b];
     }
   }
   if (re * vre + im * vim < 0.) {
