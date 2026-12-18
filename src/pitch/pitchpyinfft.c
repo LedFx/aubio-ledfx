@@ -45,6 +45,7 @@
 #include "mathutils.h"
 #include "spectral/fft.h"
 #include "pitch/pitchpyinfft.h"
+#include "pitch/pitchpyinfft_priv.h"
 
 // pitch bins: C1 (MIDI 24) to C8 (MIDI 108), 10 bins per semitone
 #define PYIN_FMIN 32.703195662574829
@@ -86,11 +87,11 @@ struct _aubio_pitchpyinfft_t
   double *trough_prob;    /**< probability of each trough */
   smpl_t *obs;            /**< observation probabilities, 2 * n_bins */
   smpl_t *log_obs;        /**< their logarithm */
+  smpl_t log_obs_floor;   /**< the logarithm of an impossible observation */
   smpl_t *freqs;          /**< frequency of each pitch bin */
   // transitions
   uint_t half;            /**< half width of the triangular band */
-  smpl_t *tri;            /**< triangle weights, 2 * half + 1 */
-  smpl_t *log_tri;        /**< their logarithm */
+  smpl_t *log_tri;        /**< log of the triangle weights, 2 * half + 1 */
   smpl_t *inv_norm;       /**< 1 / row sum of the transition matrix */
   smpl_t *log_inv_norm;   /**< its logarithm */
   smpl_t log_stay;        /**< log(1 - switch probability) */
@@ -100,6 +101,8 @@ struct _aubio_pitchpyinfft_t
   smpl_t *scaled;         /**< alpha over the row sums, n_bins */
   smpl_t *sum_v;          /**< voiced mass reaching each bin */
   smpl_t *sum_u;          /**< unvoiced mass reaching each bin */
+  double *prefix;         /**< running sums of scaled, n_bins + 1 */
+  double *boxes;          /**< running sums of its boxes, n_bins + half + 1 */
   // fixed-lag Viterbi
   smpl_t *deltas;         /**< (lag + 1) log scores of the best paths */
   smpl_t *max_v;          /**< best voiced predecessor score of each bin */
@@ -265,13 +268,13 @@ new_aubio_pitchpyinfft (uint_t samplerate, uint_t bufsize, uint_t hopsize)
   if (max_semitones < 1) max_semitones = 1;
   o->half = max_semitones * PYIN_BINS_PER_SEMITONE / 2;
   if (o->half > (n - 1) / 2) o->half = (n - 1) / 2;
-  o->tri = AUBIO_ARRAY (smpl_t, 2 * o->half + 1);
   o->log_tri = AUBIO_ARRAY (smpl_t, 2 * o->half + 1);
-  if (!o->tri || !o->log_tri) goto beach;
+  o->prefix = AUBIO_ARRAY (double, n + 1);
+  o->boxes = AUBIO_ARRAY (double, n + o->half + 1);
+  if (!o->log_tri || !o->prefix || !o->boxes) goto beach;
   for (i = 0; i < 2 * o->half + 1; i++) {
     sint_t k = (sint_t)i - (sint_t)o->half;
     w = (double)((sint_t)o->half + 1 - (k < 0 ? -k : k)) / (double)(o->half + 1);
-    o->tri[i] = (smpl_t)w;
     o->log_tri[i] = (smpl_t)log(w);
   }
   // each row of the band, cut at the ends of the pitch range, sums to 1
@@ -280,13 +283,16 @@ new_aubio_pitchpyinfft (uint_t samplerate, uint_t bufsize, uint_t hopsize)
     uint_t hi = i + o->half > n - 1 ? n - 1 : i + o->half;
     norm = 0.;
     for (j = lo; j <= hi; j++) {
-      norm += o->tri[j + o->half - i];
+      sint_t k = (sint_t)j - (sint_t)i;
+      norm += (double)((sint_t)o->half + 1 - (k < 0 ? -k : k))
+        / (double)(o->half + 1);
     }
     o->inv_norm[i] = (smpl_t)(1. / norm);
     o->log_inv_norm[i] = (smpl_t)(-log(norm));
   }
   o->log_stay = (smpl_t)log(1. - PYIN_SWITCH_PROB);
   o->log_switch = (smpl_t)log(PYIN_SWITCH_PROB);
+  o->log_obs_floor = (smpl_t)log(0. + PYIN_LOG_FLOOR);
 
   if (aubio_pitchpyinfft_alloc_lag (o, PYIN_DEFAULT_LAG) != AUBIO_OK)
     goto beach;
@@ -315,7 +321,6 @@ del_aubio_pitchpyinfft (aubio_pitchpyinfft_t * o)
   if (o->obs) AUBIO_FREE (o->obs);
   if (o->log_obs) AUBIO_FREE (o->log_obs);
   if (o->freqs) AUBIO_FREE (o->freqs);
-  if (o->tri) AUBIO_FREE (o->tri);
   if (o->log_tri) AUBIO_FREE (o->log_tri);
   if (o->inv_norm) AUBIO_FREE (o->inv_norm);
   if (o->log_inv_norm) AUBIO_FREE (o->log_inv_norm);
@@ -323,6 +328,8 @@ del_aubio_pitchpyinfft (aubio_pitchpyinfft_t * o)
   if (o->scaled) AUBIO_FREE (o->scaled);
   if (o->sum_v) AUBIO_FREE (o->sum_v);
   if (o->sum_u) AUBIO_FREE (o->sum_u);
+  if (o->prefix) AUBIO_FREE (o->prefix);
+  if (o->boxes) AUBIO_FREE (o->boxes);
   if (o->deltas) AUBIO_FREE (o->deltas);
   if (o->max_v) AUBIO_FREE (o->max_v);
   if (o->max_u) AUBIO_FREE (o->max_u);
@@ -554,8 +561,47 @@ aubio_pitchpyinfft_observe (aubio_pitchpyinfft_t * o)
   }
   unvoiced = (1. - voiced) / n;
   for (m = n; m < 2 * n; m++) o->obs[m] = (smpl_t)unvoiced;
-  for (m = 0; m < 2 * n; m++) {
-    o->log_obs[m] = (smpl_t)log((double)o->obs[m] + PYIN_LOG_FLOOR);
+  // log(obs + floor), as librosa takes it. Most voiced states hold no trough
+  // and every unvoiced state holds the same value, so the logarithm of each
+  // distinct value is taken once: the same values as one log per state.
+  for (m = 0; m < n; m++) {
+    o->log_obs[m] = o->obs[m] == 0. ? o->log_obs_floor
+      : (smpl_t)log((double)o->obs[m] + PYIN_LOG_FLOOR);
+  }
+  {
+    const smpl_t log_unvoiced =
+      (smpl_t)log((double)o->obs[n] + PYIN_LOG_FLOOR);
+    for (m = n; m < 2 * n; m++) o->log_obs[m] = log_unvoiced;
+  }
+}
+
+/* dst[j] = sum_i src[i] (half + 1 - |i - j|) / (half + 1), over |i - j| <=
+   half: the local transition band of librosa's transition_local. That
+   triangle is a box of half + 1 bins run twice, divided by half + 1, and a
+   box is the difference of two running sums, so each output takes a few
+   additions instead of 2 * half + 1 multiplications (half is 35 at LedFx's
+   30 kHz and hop of 500). The sums run in double; the outputs keep about
+   1e-16 of the total of src as absolute error, and none goes below 0. */
+void
+aubio_pitchpyinfft_triangle (const smpl_t * src, smpl_t * dst, uint_t n,
+    uint_t half, double * prefix, double * boxes)
+{
+  uint_t i, m, j;
+  const uint_t n_boxes = n + half;
+  prefix[0] = 0.;
+  for (i = 0; i < n; i++) {
+    prefix[i + 1] = prefix[i] + (double)src[i];
+  }
+  // boxes[m + 1] - boxes[m]: the sum of src[i] for m - half <= i <= m
+  boxes[0] = 0.;
+  for (m = 0; m < n_boxes; m++) {
+    uint_t hi = m + 1 < n ? m + 1 : n;
+    uint_t lo = m > half ? m - half : 0;
+    boxes[m + 1] = boxes[m] + (prefix[hi] - prefix[lo]);
+  }
+  for (j = 0; j < n; j++) {
+    double sum = (boxes[j + half + 1] - boxes[j]) / (double)(half + 1);
+    dst[j] = sum > 0. ? (smpl_t)sum : (smpl_t)0.;
   }
 }
 
@@ -566,25 +612,16 @@ aubio_pitchpyinfft_forward (aubio_pitchpyinfft_t * o)
   const uint_t n = PYIN_N_BINS, half = o->half;
   const smpl_t stay = (smpl_t)(1. - PYIN_SWITCH_PROB);
   const smpl_t flip = (smpl_t)PYIN_SWITCH_PROB;
-  uint_t b, i, j, k;
+  uint_t b, i, j;
   smpl_t total = 0.;
   for (b = 0; b < 2; b++) {
     smpl_t *src = o->alpha + b * n;
     smpl_t *dst = b == 0 ? o->sum_v : o->sum_u;
     for (i = 0; i < n; i++) {
       o->scaled[i] = src[i] * o->inv_norm[i];
-      dst[i] = 0.;
     }
-    // dst[j] = sum_i scaled[i] tri[j - i + half]
-    for (k = 0; k < 2 * half + 1; k++) {
-      const smpl_t w = o->tri[k];
-      // j = i + k - half
-      uint_t jlo = k < half ? 0 : k - half;
-      uint_t jhi = k > half ? n : n - (half - k);
-      for (j = jlo; j < jhi; j++) {
-        dst[j] += o->scaled[j + half - k] * w;
-      }
-    }
+    aubio_pitchpyinfft_triangle (o->scaled, dst, n, half, o->prefix,
+        o->boxes);
   }
   for (j = 0; j < n; j++) {
     o->alpha[j] = (stay * o->sum_v[j] + flip * o->sum_u[j]) * o->obs[j];
