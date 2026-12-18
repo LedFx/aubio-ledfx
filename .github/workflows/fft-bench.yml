@@ -1,0 +1,66 @@
+# Throwaway: FFT backend timings on real x86_64, aarch64 and Apple runners,
+# for choosing aubio-ledfx's FFT. Not for merging.
+name: fft-bench
+
+on:
+  push:
+    branches: [bench/fft-backends]
+
+permissions: {}
+
+jobs:
+  bench:
+    name: bench (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Fetch the libraries
+        run: |
+          set -eu
+          mkdir ext && cd ext
+          fetch() {
+            git init -q "$1"
+            git -C "$1" fetch -q --depth 1 "$2" "$3"
+            git -C "$1" checkout -q FETCH_HEAD
+          }
+          fetch pffft https://github.com/marton78/pffft.git 993f43fe6d7ed46e1d4055fee1725fccab3918f3
+          fetch kissfft https://github.com/mborgerding/kissfft.git de93ec32a1bed6360d6c37a71bea4d984394bb42
+          fetch pocketfft https://github.com/mreineck/pocketfft.git 2b80f5e8f323e5c5f5aa8f4f579265d9c364728d
+          curl -sfL --retry 3 -o fft.tgz https://www.kurims.kyoto-u.ac.jp/~ooura/fft.tgz
+          echo "52bb637c70b971958ec79c9c8752b1df5ff0218a4db4510e60826e0cb79b5296  fft.tgz" | shasum -a 256 -c
+          tar xzf fft.tgz
+      - name: Install FFTW (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libfftw3-dev
+      - name: Install FFTW (macOS)
+        if: runner.os == 'macOS'
+        run: brew install fftw
+      - name: Build
+        run: |
+          set -eu
+          case "$RUNNER_OS" in Linux) FFTW=system ;; *) FFTW=brew ;; esac
+          export OOURA8="$GITHUB_WORKSPACE/src/spectral/ooura_fft8g.c"
+          sh tools/fftbench/build.sh "$PWD/ext" "$PWD/out" "$FFTW"
+          if [ "$(uname -m)" = x86_64 ]; then
+            PFFFT_CMAKE_EXTRA="-DPFFFT_SIMD_VARIANTS_FILE=" sh tools/fftbench/build.sh "$PWD/ext" "$PWD/out-nodispatch" "$FFTW"
+          fi
+          grep -h "Runtime SIMD dispatch for PFFFT" out*/cmake.log || true
+      - name: Machine
+        run: |
+          uname -a
+          if [ "$RUNNER_OS" = Linux ]; then lscpu | head -25; ls -l /usr/lib/*/libfftw3f.so.3*; else sysctl -n machdep.cpu.brand_string hw.ncpu; ls -l "$(brew --prefix fftw)"/lib/libfftw3f*.dylib; fi
+      - name: Benchmark
+        run: |
+          set -eu
+          for i in 1 2 3; do echo "== run $i"; out/fftbench; done
+          if [ -x out-nodispatch/fftbench ]; then echo "== pffft without dispatch (baseline SSE)"; out-nodispatch/fftbench 1024 4096; fi
