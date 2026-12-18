@@ -36,7 +36,9 @@ OPTIONS
   -t, --onset-threshold thres  Set the threshold value for the onset peak
   picking. Values are typically in the range [0.001, 0.900]. Lower threshold
   values imply more onsets detected. Increasing this threshold should reduce
-  the number of incorrect detections. Defaults to 0.3.
+  the number of incorrect detections. Defaults to the method's own. Every
+  method but energy and wphase picks peaks in low-latency mode, where the
+  threshold is a fraction of a running maximum of the detection function.
 
   -c, --cut  Cut input sound file at detected labels. A new sound files for
   each slice will be created in the current directory.

@@ -170,6 +170,34 @@ class aubio_fft_odd_sizes(TestCase):
         output_signal = f.rdo(c)
         assert_almost_equal(input_signal, output_signal)
 
+class aubio_fft_against_numpy(TestCase):
+    """ norm and phase against numpy's FFT, at sizes on either side of 32,
+    where the bundled pffft takes over from ooura in builds that have it """
+
+    def check(self, win_s, x):
+        f = fft(win_s)
+        c = f(x)
+        ref = np.fft.rfft(x.astype(np.float64))
+        scale = np.abs(ref).max()
+        assert np.abs(c.norm - np.abs(ref)).max() < 2e-6 * scale, win_s
+        # phase where the bin isn't negligible
+        big = np.abs(ref) > 1e-3 * scale
+        dphase = np.angle(np.exp(1j * (c.phas - np.angle(ref))))
+        assert np.abs(dphase[big]).max() < 1e-4, win_s
+        assert np.abs(f.rdo(c) - x).max() < 2e-5, win_s
+
+    def test_sizes(self):
+        rng = np.random.default_rng(3)
+        for win_s in [4, 16, 32, 64, 1024, 4096, 8192]:
+            self.check(win_s, rng.uniform(-1, 1, win_s).astype(fvec(1).dtype))
+
+    def test_unaligned_input(self):
+        """ a view one sample into an array, as a slice of a recording is """
+        rng = np.random.default_rng(4)
+        for win_s in [32, 1024, 4096]:
+            buf = rng.uniform(-1, 1, win_s + 1).astype(fvec(1).dtype)
+            self.check(win_s, buf[1:])
+
 class aubio_fft_wrong_params(TestCase):
 
     def test_large_input_timegrain(self):

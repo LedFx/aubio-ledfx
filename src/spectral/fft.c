@@ -163,6 +163,14 @@ void aubio_fftw_unlock (void) { pthread_mutex_unlock (&aubio_fftw_mutex); }
 // let's use ooura instead
 extern void aubio_ooura_rdft(int, int, smpl_t *, int *, smpl_t *);
 
+#ifdef HAVE_PFFFT // pffft (single precision), ooura for the sizes it can't take
+#if HAVE_AUBIO_DOUBLE
+#error "pffft is built for single precision only"
+#endif
+#define PFFFT_STATIC_DEFINE
+#include "spectral/pffft/pffft.h"
+#endif /* HAVE_PFFFT */
+
 #endif
 
 struct _aubio_fft_t {
@@ -191,6 +199,11 @@ struct _aubio_fft_t {
   smpl_t *in, *out;
   smpl_t *w;
   int *ip;
+#ifdef HAVE_PFFFT
+  PFFFT_Setup *pffft;    /* NULL: this size runs on ooura */
+  float *pdata;          /* aligned frame, transformed in place */
+  float *pwork;          /* aligned scratch space */
+#endif /* HAVE_PFFFT */
 #endif /* using OOURA */
 
   fvec_t * compspec;
@@ -315,6 +328,25 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
   s->ip    = AUBIO_ARRAY(int   , s->fft_size);
   s->w     = AUBIO_ARRAY(smpl_t, s->fft_size);
   s->ip[0] = 0;
+#ifdef HAVE_PFFFT
+  // pffft takes the power-of-two sizes from pffft_min_fft_size (32) up;
+  // smaller ones, or a failed allocation, stay on ooura. Its buffers must be
+  // aligned for SIMD, so each frame is copied into pdata, as ooura's is
+  // into in.
+  if (pffft_is_valid_size((int)winsize, PFFFT_REAL)) {
+    s->pffft = pffft_new_setup((int)winsize, PFFFT_REAL);
+    s->pdata = (float *)pffft_aligned_malloc(winsize * sizeof(float));
+    s->pwork = (float *)pffft_aligned_malloc(winsize * sizeof(float));
+    if (!s->pffft || !s->pdata || !s->pwork) {
+      if (s->pffft) pffft_destroy_setup(s->pffft);
+      if (s->pdata) pffft_aligned_free(s->pdata);
+      if (s->pwork) pffft_aligned_free(s->pwork);
+      s->pffft = NULL;
+      s->pdata = NULL;
+      s->pwork = NULL;
+    }
+  }
+#endif /* HAVE_PFFFT */
 #endif /* using OOURA */
 
   return s;
@@ -348,6 +380,11 @@ void del_aubio_fft(aubio_fft_t * s) {
 #else                         // using OOURA
   AUBIO_FREE(s->w);
   AUBIO_FREE(s->ip);
+#ifdef HAVE_PFFFT
+  if (s->pffft) pffft_destroy_setup(s->pffft);
+  if (s->pdata) pffft_aligned_free(s->pdata);
+  if (s->pwork) pffft_aligned_free(s->pwork);
+#endif /* HAVE_PFFFT */
 #endif
 
   del_fvec(s->compspec);
@@ -426,6 +463,21 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
   }
 
 #else                         // using OOURA
+#ifdef HAVE_PFFFT
+  if (s->pffft) {
+    // ordered real output: [ r0, rN, r1, i1, ..., rN-1, iN-1 ], e^-j as FFTW
+    memcpy(s->pdata, s->in, s->winsize * sizeof(float));
+    pffft_transform_ordered(s->pffft, s->pdata, s->pdata, s->pwork,
+        PFFFT_FORWARD);
+    compspec->data[0] = s->pdata[0];
+    compspec->data[s->winsize / 2] = s->pdata[1];
+    for (i = 1; i < s->fft_size - 1; i++) {
+      compspec->data[i] = s->pdata[2 * i];
+      compspec->data[s->winsize - i] = s->pdata[2 * i + 1];
+    }
+    return;
+  }
+#endif /* HAVE_PFFFT */
   aubio_ooura_rdft(s->winsize, 1, s->in, s->ip, s->w);
   compspec->data[0] = s->in[0];
   compspec->data[s->winsize / 2] = s->in[1];
@@ -494,6 +546,24 @@ void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * ou
   aubio_ippsMulC(output->data, 1 / (smpl_t)s->winsize, output->data, s->fft_size);
 
 #else                         // using OOURA
+#ifdef HAVE_PFFFT
+  if (s->pffft) {
+    // pffft's inverse is not scaled: it returns winsize times the frame
+    const smpl_t renorm = 1 / (smpl_t)s->winsize;
+    s->pdata[0] = compspec->data[0];
+    s->pdata[1] = compspec->data[s->winsize / 2];
+    for (i = 1; i < s->fft_size - 1; i++) {
+      s->pdata[2 * i] = compspec->data[i];
+      s->pdata[2 * i + 1] = compspec->data[s->winsize - i];
+    }
+    pffft_transform_ordered(s->pffft, s->pdata, s->pdata, s->pwork,
+        PFFFT_BACKWARD);
+    for (i = 0; i < s->winsize; i++) {
+      output->data[i] = s->pdata[i] * renorm;
+    }
+    return;
+  }
+#endif /* HAVE_PFFFT */
   smpl_t scale = 2 / (smpl_t)s->winsize;
   s->out[0] = compspec->data[0];
   s->out[1] = compspec->data[s->winsize / 2];

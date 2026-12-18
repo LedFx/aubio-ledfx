@@ -127,24 +127,50 @@ class aubio_onset_low_latency(TestCase):
 
     def test_set_low_latency(self):
         o = onset('hfc', 2048, 512, 44100)
-        assert_equal(o.get_low_latency(), 0)
-        o.set_low_latency(1)
         assert_equal(o.get_low_latency(), 1)
-        assert_almost_equal(o.get_threshold(), 0.06)
+        assert_almost_equal(o.get_threshold(), 0.1)
         assert_equal(o.get_delay(), 2048 // 4)
         o.set_low_latency(0)
         assert_equal(o.get_low_latency(), 0)
         assert_almost_equal(o.get_threshold(), 0.058)
         assert_equal(o.get_delay(), int(4.3 * 512))
+        o.set_low_latency(1)
+        assert_equal(o.get_low_latency(), 1)
+        assert_almost_equal(o.get_threshold(), 0.1)
+        assert_equal(o.get_delay(), 2048 // 4)
+
+    def test_default_picker_by_method(self):
+        on = ('default', 'hfc', 'complex', 'phase', 'specdiff', 'kl', 'mkl',
+              'specflux', 'superflux')
+        for method in on + ('energy', 'wphase'):
+            o = onset(method, 1024, 512, 44100)
+            assert_equal(o.get_low_latency(), int(method in on), method)
+
+    def test_threshold_by_window(self):
+        # each method has a threshold for windows of 1024, 2048 and 4096;
+        # other windows use the nearest one
+        cases = [('hfc', 1024, .15), ('hfc', 2048, .1), ('hfc', 4096, .12),
+                 ('hfc', 256, .15), ('hfc', 512, .15), ('hfc', 8192, .12),
+                 ('specflux', 1024, .3), ('complex', 2048, .08),
+                 ('superflux', 2048, .04), ('superflux', 4096, .2),
+                 ('energy', 1024, .6)]
+        for method, win, threshold in cases:
+            o = onset(method, win, 256, 44100)
+            o.set_low_latency(1)
+            assert_almost_equal(o.get_threshold(), threshold,
+                                err_msg=f"{method} at {win}")
+            assert_equal(o.get_delay(), win // 4)
 
     def test_bursts_on_their_own_hop(self):
-        # a noise burst every 16 hops: superflux reports each on its hop,
-        # hfc with the default picker three hops later
+        # a noise burst every 16 hops: superflux and hfc report each on its
+        # hop, hfc with the default picker three hops later
         hop, period = 512, 16
         rng = np.random.default_rng(1)
         lates = {}
-        for method in ('superflux', 'hfc'):
-            o = onset(method, 2048, hop, 44100)
+        for method in ('superflux', 'hfc', 'hfc-default-picker'):
+            o = onset(method.split('-')[0], 2048, hop, 44100)
+            if method.endswith('picker'):
+                o.set_low_latency(0)
             late = []
             for i in range(period * 20):
                 x = (4e-3 * (rng.random(hop) - .5)).astype(float_type)
@@ -154,10 +180,11 @@ class aubio_onset_low_latency(TestCase):
                 if o(x)[0] and i >= period:
                     late.append(i % period)
             lates[method] = late
-        assert_equal(len(lates['superflux']), 19)
-        assert_equal(set(lates['superflux']), {0})
-        assert_equal(len(lates['hfc']), 19)
-        assert min(lates['hfc']) >= 2
+        for method in ('superflux', 'hfc'):
+            assert_equal(len(lates[method]), 19)
+            assert_equal(set(lates[method]), {0})
+        assert_equal(len(lates['hfc-default-picker']), 19)
+        assert min(lates['hfc-default-picker']) >= 2
 
 
 class aubio_onset_digital_silence(TestCase):
