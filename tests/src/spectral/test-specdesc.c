@@ -3,6 +3,7 @@
 
 static int test_level_independent (const char_t *method, smpl_t power);
 static int test_superflux (void);
+static int test_flatness (void);
 
 int main (void)
 {
@@ -70,6 +71,7 @@ int main (void)
   // superflux is in dB
   err |= test_level_independent ("superflux", 0.);
   err |= test_superflux ();
+  err |= test_flatness ();
 
   aubio_cleanup ();
 
@@ -175,5 +177,65 @@ static int test_superflux (void)
   del_fvec (in);
   del_fvec (out);
   del_cvec (grain);
+  return err;
+}
+
+// flatness: exp (mean log p) / mean p over the power spectrum, every bin,
+// p floored at 1e-10 (librosa.feature.spectral_flatness)
+static double
+flatness_reference (const cvec_t *s)
+{
+  double logsum = 0., sum = 0.;
+  uint_t j;
+  for (j = 0; j < s->length; j++) {
+    double p = (double)s->norm[j] * s->norm[j];
+    if (p < 1e-10) p = 1e-10;
+    logsum += log (p);
+    sum += p;
+  }
+  return exp (logsum / s->length) / (sum / s->length);
+}
+
+static int
+test_flatness (void)
+{
+  uint_t win = 1024, j, k;
+  int err = 0;
+  double worst = 0.;
+  cvec_t *in = new_cvec (win);
+  fvec_t *out = new_fvec (1);
+  aubio_specdesc_t *o = new_aubio_specdesc ("flatness", win);
+  if (!o) return 1;
+  // flat: 1; one bin: near 0; silence: every bin at the floor, 1
+  cvec_norm_set_all (in, 1.);
+  aubio_specdesc_do (o, in, out);
+  if (fabs (out->data[0] - 1.) > 1e-5) err = 1;
+  cvec_zeros (in);
+  in->norm[100] = 1.;
+  aubio_specdesc_do (o, in, out);
+  if (out->data[0] > 1e-6) err = 1;
+  cvec_zeros (in);
+  aubio_specdesc_do (o, in, out);
+  if (fabs (out->data[0] - 1.) > 1e-5) err = 1;
+  // random spectra, against the double-precision formula
+  srand (3);
+  for (k = 0; k < 20; k++) {
+    for (j = 0; j < in->length; j++) {
+      double r = (double)rand () / RAND_MAX;
+      in->norm[j] = (smpl_t)(r * r * r);
+    }
+    aubio_specdesc_do (o, in, out);
+    {
+      double ref = flatness_reference (in);
+      double e = fabs (out->data[0] - ref) / ref;
+      if (e > worst) worst = e;
+    }
+  }
+  PRINT_MSG ("flatness: worst relative error %g\n", worst);
+  if (worst > 1e-5) err = 1;
+  if (err) PRINT_ERR ("flatness failed\n");
+  del_aubio_specdesc (o);
+  del_cvec (in);
+  del_fvec (out);
   return err;
 }

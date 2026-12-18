@@ -169,7 +169,9 @@
     "- `kurtosis`: a measure of the flatness of the spectrum,\n"\
     "- `slope`: decreasing rate of the amplitude,\n"\
     "- `decrease`: perceptual based measurement of the decreasing rate,\n"\
-    "- `rolloff`: 95th energy percentile.\n"\
+    "- `rolloff`: 95th energy percentile,\n"\
+    "- `flatness`: geometric over arithmetic mean of the power spectrum,\n"\
+    "  0 for a single tone, 1 for white noise.\n"\
     "\n"\
     "Parameters\n"\
     "----------\n"\

@@ -19,7 +19,8 @@ methods = ["default",
      "kurtosis",
      "slope",
      "decrease",
-     "rolloff"]
+     "rolloff",
+     "flatness"]
 buf_size = 2048
 
 class aubio_specdesc(TestCase):
@@ -263,6 +264,19 @@ class aubio_specdesc(TestCase):
         c.norm = a
         rolloff = self.get_rolloff (a)
         assert_equal (rolloff, o(c))
+
+class aubio_specdesc_flatness(TestCase):
+    """ the binding; tests/src/spectral/test-specdesc.c checks the values """
+
+    def test_flat_and_tone(self):
+        o = specdesc("flatness", buf_size)
+        c = cvec(buf_size)
+        c.norm = c.norm + 1.
+        assert_almost_equal(o(c)[0], 1., decimal=5)
+        a = zeros(c.length, dtype=float_type)
+        a[100] = 1.
+        c.norm = a
+        assert o(c)[0] < 1e-6
 
 class aubio_specdesc_wrong(TestCase):
 
