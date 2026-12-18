@@ -145,9 +145,6 @@ foreach test_src : test_sources
     install: false,
   )
 
-  # Test depends on the generated sound file. The slowest tests start
-  # first, so that under valgrind (sanitizers.yml) the longest one is not
-  # left running alone near its timeout at the end.
-  test(test_name, test_exe, depends: test_sound_gen,
-    priority: test_name in ['fft-sizes', 'sections'] ? 10 : 0)
+  # Test depends on the generated sound file
+  test(test_name, test_exe, depends: test_sound_gen)
 endforeach
