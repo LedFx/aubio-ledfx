@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.6.0](https://github.com/LedFx/aubio-ledfx/compare/v0.5.1...v0.6.0) (2026-12-19)
+
+
+### Features
+
+* **onset:** kick-not-bass probability and filtered kick in aubio_drums ([#148](https://github.com/LedFx/aubio-ledfx/issues/148)) ([49cb597](https://github.com/LedFx/aubio-ledfx/commit/49cb5970dcefc9213458fa31dc58e2eded7c2be4))
+* **onset:** kick, snare and hi-hat onsets from three bands ([#135](https://github.com/LedFx/aubio-ledfx/issues/135)) ([37454e1](https://github.com/LedFx/aubio-ledfx/commit/37454e1ed5e80b06a1e4449d2bdb70ba9d0bf38c))
+* **python:** typed API with stubs and named output getters ([#152](https://github.com/LedFx/aubio-ledfx/issues/152)) ([e4de28a](https://github.com/LedFx/aubio-ledfx/commit/e4de28a6aa82f8dd8767689404e138c5dd646cf1))
+* **sections:** stream-trained model on 554 tracks and a riser output ([#154](https://github.com/LedFx/aubio-ledfx/issues/154)) ([5134f78](https://github.com/LedFx/aubio-ledfx/commit/5134f786c111cc2269d5d7797caae631fdb210f2))
+* **specdesc:** spectral flatness ([#136](https://github.com/LedFx/aubio-ledfx/issues/136)) ([26431f7](https://github.com/LedFx/aubio-ledfx/commit/26431f702c357fa5547bb69bed51b99993dc8044))
+* **spectral:** chroma ([#142](https://github.com/LedFx/aubio-ledfx/issues/142)) ([79f5386](https://github.com/LedFx/aubio-ledfx/commit/79f538691b34725e1b8609a72f2b90adf39b84c1))
+* **tempo:** advance the reported phase and beats for output latency ([#145](https://github.com/LedFx/aubio-ledfx/issues/145)) ([6e03ce3](https://github.com/LedFx/aubio-ledfx/commit/6e03ce3829251235c623af7b2a96e7016b9c5d70))
+* **tempo:** causal song sections from live beats ([#146](https://github.com/LedFx/aubio-ledfx/issues/146)) ([c367507](https://github.com/LedFx/aubio-ledfx/commit/c367507a81f052ca36ed9b5b41b4ef20c0a8d8d2))
+* **tempo:** report the position in the bar ([#134](https://github.com/LedFx/aubio-ledfx/issues/134)) ([c837840](https://github.com/LedFx/aubio-ledfx/commit/c8378406b69bc8c406946df02fd2693e5d90478f))
+
+
+### Bug Fixes
+
+* **onset:** pick peaks in low-latency mode by default ([#140](https://github.com/LedFx/aubio-ledfx/issues/140)) ([f020836](https://github.com/LedFx/aubio-ledfx/commit/f0208368f7810f850281df2f57035b045c5504f9))
+* **sections:** analyse a beat on its own hop when tempo advances its phase ([#147](https://github.com/LedFx/aubio-ledfx/issues/147)) ([dc80f6d](https://github.com/LedFx/aubio-ledfx/commit/dc80f6d50381ff9c007249672182172fb3491356))
+* **tempo:** count the top band half in the beat phase's vote ([#139](https://github.com/LedFx/aubio-ledfx/issues/139)) ([b2c3f67](https://github.com/LedFx/aubio-ledfx/commit/b2c3f67cd5401c4eec0a2c239b2eff619629b197))
+* **tempo:** hold the beat phase through drum fills ([#126](https://github.com/LedFx/aubio-ledfx/issues/126)) ([1f60536](https://github.com/LedFx/aubio-ledfx/commit/1f60536b44cae4431d30cf8a6e306a6c1248ad64))
+* **tempo:** keep the beat phase on the kick when an off-beat hi-hat is louder ([#130](https://github.com/LedFx/aubio-ledfx/issues/130)) ([3a8d1c6](https://github.com/LedFx/aubio-ledfx/commit/3a8d1c6bd11619400dbd3836d1ccc0a0dab83e35))
+* **tempo:** place fast_response beats where the beat phase wraps ([#125](https://github.com/LedFx/aubio-ledfx/issues/125)) ([ecb963e](https://github.com/LedFx/aubio-ledfx/commit/ecb963e4c351f843221780e79c2b307dc3ae9e62))
+* **tempo:** put the beat phase on the kick while the low band pulses steadily ([#138](https://github.com/LedFx/aubio-ledfx/issues/138)) ([71ac921](https://github.com/LedFx/aubio-ledfx/commit/71ac921d1b4e3b44011f3be56056570b82cd6ff2))
+* **tempo:** put the beat phase on the strongest pulse near it ([#144](https://github.com/LedFx/aubio-ledfx/issues/144)) ([577b83c](https://github.com/LedFx/aubio-ledfx/commit/577b83cf8d649a38952b5a2d9e1bff052a5cc180))
+* **tempo:** report beats where the beat phase wraps without fast_response too ([#129](https://github.com/LedFx/aubio-ledfx/issues/129)) ([a3c169c](https://github.com/LedFx/aubio-ledfx/commit/a3c169cde76045d30da6b38723f079a566ee8457))
+* **tempo:** take back the kick's lag behind the strongest pulse ([#151](https://github.com/LedFx/aubio-ledfx/issues/151)) ([6f49e8a](https://github.com/LedFx/aubio-ledfx/commit/6f49e8a9d254149bf58582ebeb71d2d688519bbe))
+* **tempo:** turn fast_response back on by default ([#131](https://github.com/LedFx/aubio-ledfx/issues/131)) ([dc335a4](https://github.com/LedFx/aubio-ledfx/commit/dc335a48159d9477ac39375c29dcdb8deda2dbe7))
+* **tests:** skip FFT sizes under 32 that the build's backend refuses ([#141](https://github.com/LedFx/aubio-ledfx/issues/141)) ([531327a](https://github.com/LedFx/aubio-ledfx/commit/531327a25d5b5c67497fea25069e5badc76aeee6))
+
+
+### Performance Improvements
+
+* **fft:** bundle pffft for single-precision builds ([#137](https://github.com/LedFx/aubio-ledfx/issues/137)) ([6d7aa00](https://github.com/LedFx/aubio-ledfx/commit/6d7aa00108f783c18e913708e1260a910a1b1e7d))
+* **filterbank:** multiply each filter's nonzero span only ([#132](https://github.com/LedFx/aubio-ledfx/issues/132)) ([6da2e90](https://github.com/LedFx/aubio-ledfx/commit/6da2e905be8c54c2fa18f0db18842f099e12ed37))
+* **pitch:** pyinfft's forward filter in linear time ([#133](https://github.com/LedFx/aubio-ledfx/issues/133)) ([4247326](https://github.com/LedFx/aubio-ledfx/commit/4247326cfdb83d5d5e45097e72e71653e57bd103))
+
 ## [0.5.1](https://github.com/LedFx/aubio-ledfx/compare/v0.5.0...v0.5.1) (2026-12-17)
 
 
