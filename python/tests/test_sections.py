@@ -39,8 +39,8 @@ def test_before_any_beat():
     s = aubio.sections(WIN, HOP, SR)
     t = aubio.tempo("default", 4096, HOP, SR)
     out = s(np.zeros(HOP, aubio.float_type), t)
-    assert out.shape == (7,) and out.dtype == aubio.float_type
-    np.testing.assert_allclose(out, [1, 0, 0, 0, 0.4, 0, 0], atol=1e-6)
+    assert out.shape == (8,) and out.dtype == aubio.float_type
+    np.testing.assert_allclose(out, [1, 0, 0, 0, 0.4, 0, 0, 0], atol=1e-6)
     assert s.get_section() == 0 and s.get_beats() == 0 and s.get_breakdown() == 0
     assert s.get_intensity() == pytest.approx(0.4)
     assert s.get_features().shape == (144,) and not s.get_features().any()
@@ -52,7 +52,8 @@ def test_outputs_on_beats():
     assert s.get_beats() > 15
     np.testing.assert_allclose(outs[:, :4].sum(1), 1, atol=1e-5)
     assert np.all((outs[:, 4] >= 0) & (outs[:, 4] <= 1))
-    assert set(np.unique(outs[:, 5:])) <= {0, 1}
+    assert set(np.unique(outs[:, 5:7])) <= {0, 1}
+    assert np.all((outs[:, 7] >= 0) & (outs[:, 7] <= 1))
     assert np.isfinite(s.get_features()).all()
     assert s.get_section() == int(np.argmax(outs[-1, :4]))
 
@@ -107,7 +108,7 @@ def test_phase_advance():
 def test_do_features():
     s = aubio.sections(WIN, HOP, SR)
     out = s.do_features(np.zeros(144, aubio.float_type))
-    assert out.shape == (7,) and s.get_beats() == 1
+    assert out.shape == (8,) and s.get_beats() == 1
     assert out[:4].sum() == pytest.approx(1, abs=1e-5)
     with pytest.raises(ValueError):
         s.do_features(np.zeros(10, aubio.float_type))
@@ -136,7 +137,7 @@ CLASSES = ["OTHER", "BUILDUP", "DROP", "BREAKDOWN"]
 def test_constants():
     S = aubio.sections
     assert [getattr(S, c) for c in CLASSES] == [0, 1, 2, 3]
-    assert (S.INTENSITY, S.BREAKDOWN_FLAG, S.DROP_START, S.NOUT) == (4, 5, 6, 7)
+    assert (S.INTENSITY, S.BREAKDOWN_FLAG, S.DROP_START, S.RISER, S.NOUT) == (4, 5, 6, 7, 8)
     s = S(WIN, HOP, SR)
     assert s.get_features().shape == (S.NFEAT,)
 
@@ -148,6 +149,7 @@ def check_getters(s, out):
     assert s.get_intensity() == pytest.approx(out[aubio.sections.INTENSITY], abs=1e-6)
     assert s.get_breakdown() == out[aubio.sections.BREAKDOWN_FLAG]
     assert s.get_drop_start() is bool(out[aubio.sections.DROP_START])
+    assert s.get_riser() == pytest.approx(out[aubio.sections.RISER], abs=1e-6)
 
 
 def test_getters_before_any_call():

@@ -30,6 +30,11 @@
    by scripts/sections/export_model.py */
 #include "tempo/sections_model.h"
 
+#ifndef SECTIONS_RISER_H
+#define SECTIONS_RISER_H 0
+#define SECTIONS_RISER_KNEE .5
+#endif
+
 #if SECTIONS_NFEAT != AUBIO_SECTIONS_NFEAT
 #error "sections_model.h does not have the features of sections.c"
 #endif
@@ -95,7 +100,10 @@ struct _aubio_sections_t {
   float feat[SECTIONS_NFEAT];
   /* the classifier */
   float h[SECTIONS_GRU_N > 0 ? SECTIONS_GRU_N : 1][SECTIONS_GRU_H];
+  float hr[SECTIONS_RISER_H > 0 ? SECTIONS_RISER_H : 1];   /* riser GRU */
   double prob[SEC_NCLASS];        /* smoothed probabilities */
+  double riser_s;                 /* smoothed riser, before its knee */
+  double riser;
   uint_t section;
   double intensity;
   uint_t breakdown, low_count;
@@ -200,8 +208,12 @@ aubio_sections_reset (aubio_sections_t *o)
   for (i = 0; i < SECTIONS_NFEAT; i++) o->feat[i] = 0.f;
   for (i = 0; i < SECTIONS_GRU_N; i++)
     for (j = 0; j < SECTIONS_GRU_H; j++) o->h[i][j] = 0.f;
+  for (j = 0; j < (SECTIONS_RISER_H > 0 ? SECTIONS_RISER_H : 1); j++)
+    o->hr[j] = 0.f;
   o->prob[0] = 1.;
   for (i = 1; i < SEC_NCLASS; i++) o->prob[i] = 0.;
+  o->riser_s = 0.;
+  o->riser = 0.;
   o->section = 0;
   o->intensity = SECTIONS_W_OTHER;
   o->breakdown = 0;
@@ -382,6 +394,7 @@ sections_write (const aubio_sections_t *o, fvec_t *out)
   out->data[4] = (smpl_t)o->intensity;
   out->data[5] = (smpl_t)o->breakdown;
   out->data[6] = (smpl_t)o->drop_start;
+  out->data[7] = (smpl_t)o->riser;
 }
 
 void
@@ -478,26 +491,27 @@ sections_sigmoid (float x)
   return 1.f / (1.f + expf (-x));
 }
 
-/* one step of GRU g: update its state, add its probabilities to p */
+#define SEC_HMAX (SECTIONS_GRU_H > SECTIONS_RISER_H ? SECTIONS_GRU_H \
+    : SECTIONS_RISER_H)
+
+/* one step of a GRU of H units (PyTorch's layout: gates r, z, n) on the
+   scaled features xn: updates its state h */
 static void
-sections_gru (aubio_sections_t *o, uint_t g, const float *xn, double *p)
+sections_gru_step (uint_t H, const float *win, const float *bin,
+    const float *wih, const float *whh, const float *bih, const float *bhh,
+    const float *xn, float *h)
 {
-#if SECTIONS_GRU_N > 0
-  enum { H = SECTIONS_GRU_H, D = SECTIONS_NFEAT };
-  float z0[SECTIONS_GRU_H], gi[3 * SECTIONS_GRU_H], gh[3 * SECTIONS_GRU_H];
-  float *h = o->h[g];
-  double out[SEC_NCLASS];
-  const float *win = sections_gru_win[g], *wih = sections_gru_wih[g];
-  const float *whh = sections_gru_whh[g], *wo = sections_gru_wout[g];
+  enum { D = SECTIONS_NFEAT };
+  float z0[SEC_HMAX], gi[3 * SEC_HMAX], gh[3 * SEC_HMAX];
   uint_t i, j;
   for (i = 0; i < H; i++) {
-    float a = sections_gru_bin[g][i];
+    float a = bin[i];
     const float *w = win + i * D;
     for (j = 0; j < D; j++) a += w[j] * xn[j];
     z0[i] = tanhf (a);
   }
   for (i = 0; i < 3 * H; i++) {
-    float a = sections_gru_bih[g][i], b = sections_gru_bhh[g][i];
+    float a = bih[i], b = bhh[i];
     const float *wi = wih + i * H, *wh = whh + i * H;
     for (j = 0; j < H; j++) { a += wi[j] * z0[j]; b += wh[j] * h[j]; }
     gi[i] = a;
@@ -509,6 +523,21 @@ sections_gru (aubio_sections_t *o, uint_t g, const float *xn, double *p)
     float nn = tanhf (gi[2 * H + i] + r * gh[2 * H + i]);
     h[i] = (1.f - u) * nn + u * h[i];
   }
+}
+
+/* one step of class GRU g: update its state, add its probabilities to p */
+static void
+sections_gru (aubio_sections_t *o, uint_t g, const float *xn, double *p)
+{
+#if SECTIONS_GRU_N > 0
+  enum { H = SECTIONS_GRU_H };
+  float *h = o->h[g];
+  const float *wo = sections_gru_wout[g];
+  double out[SEC_NCLASS];
+  uint_t i, j;
+  sections_gru_step (H, sections_gru_win[g], sections_gru_bin[g],
+      sections_gru_wih[g], sections_gru_whh[g], sections_gru_bih[g],
+      sections_gru_bhh[g], xn, h);
   for (i = 0; i < SEC_NCLASS; i++) {
     float a = sections_gru_bout[g][i];
     for (j = 0; j < H; j++) a += wo[i * H + j] * h[j];
@@ -521,6 +550,24 @@ sections_gru (aubio_sections_t *o, uint_t g, const float *xn, double *p)
 #endif
 }
 
+/* one step of the riser GRU: its output, from 0 to 1 */
+static double
+sections_riser_gru (aubio_sections_t *o, const float *xn)
+{
+#if SECTIONS_RISER_H > 0
+  uint_t j;
+  float a = sections_rgru_bout[0];
+  sections_gru_step (SECTIONS_RISER_H, sections_rgru_win, sections_rgru_bin,
+      sections_rgru_wih, sections_rgru_whh, sections_rgru_bih,
+      sections_rgru_bhh, xn, o->hr);
+  for (j = 0; j < SECTIONS_RISER_H; j++) a += sections_rgru_wout[j] * o->hr[j];
+  return 1. / (1. + exp (-(double)a));
+#else
+  (void)o; (void)xn;
+  return 0.;
+#endif
+}
+
 static void
 sections_classify (aubio_sections_t *o, const float *x)
 {
@@ -529,7 +576,7 @@ sections_classify (aubio_sections_t *o, const float *x)
   static const double w[SEC_NCLASS] = { SECTIONS_W_OTHER,
     SECTIONS_W_BUILDUP, SECTIONS_W_DROP, SECTIONS_W_BREAKDOWN };
   uint_t i, g, best = 0;
-  double inten = 0.;
+  double inten = 0., riser = 0.;
   sections_trees (x, pl);
   sections_softmax (pl, SEC_NCLASS);
   for (i = 0; i < SECTIONS_NFEAT; i++) {
@@ -539,6 +586,7 @@ sections_classify (aubio_sections_t *o, const float *x)
   }
   for (i = 0; i < SEC_NCLASS; i++) pg[i] = 0.;
   for (g = 0; g < SECTIONS_GRU_N; g++) sections_gru (o, g, xn, pg);
+  riser = sections_riser_gru (o, xn);
   for (i = 0; i < SEC_NCLASS; i++)
     p[i] = SECTIONS_GRU_N > 0 ? .5 * (pl[i] + pg[i] / SECTIONS_GRU_N) : pl[i];
   /* smooth over the beats */
@@ -546,6 +594,13 @@ sections_classify (aubio_sections_t *o, const float *x)
     o->prob[i] = o->nbeats == 0 ? p[i]
       : SECTIONS_SMOOTH * o->prob[i] + (1. - SECTIONS_SMOOTH) * p[i];
   for (i = 1; i < SEC_NCLASS; i++) if (o->prob[i] > o->prob[best]) best = i;
+  /* the riser, smoothed as the probabilities, then stretched so that its
+     operating point (the knee) reads 0.5 */
+  o->riser_s = o->nbeats == 0 ? riser
+    : SECTIONS_SMOOTH * o->riser_s + (1. - SECTIONS_SMOOTH) * riser;
+  o->riser = o->riser_s <= SECTIONS_RISER_KNEE
+    ? .5 * o->riser_s / SECTIONS_RISER_KNEE
+    : .5 + .5 * (o->riser_s - SECTIONS_RISER_KNEE) / (1. - SECTIONS_RISER_KNEE);
   for (i = 0; i < SEC_NCLASS; i++) inten += w[i] * o->prob[i];
   o->intensity = inten;
   /* the breakdown flag: on after the intensity stays under "on" for "hold"
@@ -592,6 +647,12 @@ uint_t
 aubio_sections_get_breakdown (const aubio_sections_t *o)
 {
   return o->breakdown;
+}
+
+smpl_t
+aubio_sections_get_riser (const aubio_sections_t *o)
+{
+  return (smpl_t)o->riser;
 }
 
 uint_t

@@ -38,11 +38,13 @@
   beats, as level-invariant changes (144 numbers a beat, with the tempo), so
   the same music reads the same at any volume.
 
-  The classifier is the average of a small gradient-boosted tree ensemble
-  (60 rounds of 7 leaves a class) and three GRU networks of 32 units,
-  trained on 99 EDM tracks of Raveform with their section labels. Its class
-  probabilities are smoothed over the beats (half from the last beat, half
-  from this one), and the section is the most probable class.
+  The classifier is the average of a gradient-boosted tree ensemble (200
+  rounds of 15 leaves a class) and three GRU networks of 64 units, trained
+  on 554 EDM tracks of Raveform with their section labels, each track both
+  from its start and after the end of another track, as a live stream runs
+  one track into the next. Its class probabilities are smoothed over the
+  beats (half from the last beat, half from this one), and the section is
+  the most probable class. A separate GRU of 32 units gives the riser.
 
   Outputs, updated on each beat and held between them:
 
@@ -53,14 +55,19 @@
     a few beats and goes off when it rises again;
   - a drop start, set on the hop of the beat a drop is first reported after
     at least 16 beats without one and with at least 4 beats of buildup or
-    breakdown in the 32 beats before it.
+    breakdown in the 32 beats before it;
+  - the riser, from 0 to 1: trained to ramp up over the 32 beats before a
+    drop start, smoothed as the probabilities and scaled so that 0.5 is its
+    operating point (at most about 0.2 false alarms a minute).
 
   Everything is causal: nothing looks ahead. A section change is reported
-  on a later beat than the one it happened on. On 105 Raveform tracks held
-  out from training, a drop start was reported a median of 1.4 to 1.5 s
-  after the annotated one (1.39 s on 42 tracks, 1.49 s on the other 63); on
-  those 63, 63 % of the drop starts it reported were real ones and it found
-  72 % of them, and 76 % of the beats were given the annotated section.
+  on a later beat than the one it happened on. On 63 Raveform tracks held
+  out from training and tuning, a drop start was reported a median of
+  1.24 s after the annotated one; 66 % of the drop starts it reported were
+  real ones and it found 72 % of them, and 78 % of the beats were given the
+  annotated section, also when each track followed 120 s of another. The
+  riser passed 0.5 before 39 % of the drops, a median of 21 beats ahead,
+  with 0.17 false alarms a minute.
 
   It runs on the beats of aubio's own live beat tracker, not on annotated
   beats: give aubio_sections_do() the ::aubio_tempo_t that has just
@@ -85,7 +92,7 @@ extern "C" {
 typedef struct _aubio_sections_t aubio_sections_t;
 
 /** the number of values aubio_sections_do() writes */
-#define AUBIO_SECTIONS_NOUT 7
+#define AUBIO_SECTIONS_NOUT 8
 
 /** the number of features a beat, see aubio_sections_get_features() */
 #define AUBIO_SECTIONS_NFEAT 144
@@ -114,8 +121,8 @@ aubio_sections_t *new_aubio_sections (uint_t buf_size, uint_t hop_size,
   with aubio_tempo_do(); only its getters are called
   \param out output of ::AUBIO_SECTIONS_NOUT values: the probabilities of
   other, buildup, drop and breakdown, the intensity, the breakdown flag
-  (0 or 1) and the drop start (1 on the hop where a drop starts, 0
-  otherwise)
+  (0 or 1), the drop start (1 on the hop where a drop starts, 0
+  otherwise) and the riser (0 to 1, see aubio_sections_get_riser())
 
 */
 void aubio_sections_do (aubio_sections_t *o, const fvec_t *input,
@@ -149,6 +156,17 @@ smpl_t aubio_sections_get_intensity (const aubio_sections_t *o);
 
 */
 uint_t aubio_sections_get_breakdown (const aubio_sections_t *o);
+
+/** get the riser
+
+  \param o object, as returned by new_aubio_sections()
+
+  \return the tension before a drop, from 0 to 1: it rises over the beats
+  before a drop is expected and passes 0.5 when one is likely within the
+  next 32 beats; 0 before the first beat
+
+*/
+smpl_t aubio_sections_get_riser (const aubio_sections_t *o);
 
 /** get the number of beats analysed since creation or the last reset
 
