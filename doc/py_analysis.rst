@@ -92,6 +92,9 @@ A getter whose array the caller has resized raises ValueError.
    * - ``sections(x, t)[6]``
      - ``get_drop_start()``
      - ``DROP_START``
+   * - ``sections(x, t)[7]``
+     - ``get_riser()``
+     - ``RISER``
 
 The drums getters read the last call or :meth:`drums.do_kick`, whichever
 ran last; ``get_kick_probability()`` and ``get_filtered_kick()`` read

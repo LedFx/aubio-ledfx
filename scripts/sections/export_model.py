@@ -2,10 +2,12 @@
 
 usage: export_model.py MODELDIR [--flag ON,OFF,HOLD] [--check]
 
-Reads MODELDIR/lgb.txt and MODELDIR/gru.npz (train.py) and writes
+Reads MODELDIR/lgb.txt, MODELDIR/gru.npz and MODELDIR/riser.json
+(train.py) and writes
 
-- src/tempo/sections_model.h: the trees, the three GRUs and the constants
-  of the post-processing, with a note on where the weights come from;
+- src/tempo/sections_model.h: the trees, the class GRUs, the riser GRU and
+  the constants of the post-processing, with a note on where the weights
+  come from;
 - tests/src/tempo/sections-fixture.h: a short synthetic signal's expected
   outputs, computed here from the trained model (LightGBM and a numpy GRU)
   on the features aubio.sections measures for that signal. The C test
@@ -33,17 +35,24 @@ DROP_GAP, DROP_NEED, DROP_LOOKBACK = 16, 4, 32
 PROVENANCE = """\
   Provenance (2026-12-19)
 
-  - Trained on 99 EDM tracks of the Raveform dataset: audio from YouTube,
-    used locally for training only and never distributed, with Raveform's
-    section labels (buildup, drop, breakdown; anything else is "other").
-    The 105 Raveform tracks held out for scoring were excluded from
-    training and tuning.
+  - Trained on 554 EDM tracks of the Raveform dataset (Kim et al.,
+    TISMIR; annotations CC BY 4.0): audio from YouTube, used locally for
+    training only and never distributed, with Raveform's section labels
+    (buildup, drop, breakdown; anything else is "other"). The 105
+    Raveform tracks held out for scoring were excluded from training and
+    tuning.
+  - Each track is trained on twice: from its start, and after 60 to 180 s
+    of the end of another track with no reset, as a live stream runs one
+    track into the next.
   - Direct training on those labels: no teacher model, no other weights.
   - Features: aubio.sections itself (src/tempo/sections.c), at 30 kHz with
     a 1024-point window, a hop of 500 and aubio.tempo("default", 4096,
     500, 30000), through scripts/sections/features.py.
-  - Model: scripts/sections/train.py, LightGBM 60 rounds of 7 leaves per
-    class and three GRUs of 32 units (seeds 0, 1, 2), averaged.
+  - Model: scripts/sections/train.py, LightGBM 200 rounds of 15 leaves per
+    class and three GRUs of 64 units (seeds 0, 1, 2), averaged; the riser
+    is a separate GRU of 32 units on a ramp over the 32 beats before each
+    labelled drop start, its knee (0.44) chosen on cross-validation and
+    validation together.
   - This file: scripts/sections/export_model.py. Do not edit it by hand.
   - LedFx is non-commercial; its owner approved non-commercial training
     data for it (2026-12-19).
@@ -51,6 +60,9 @@ PROVENANCE = """\
 
 
 def load(modeldir):
+    """the boosted trees, the class GRUs, the riser GRU (or None), the feature
+    names and the riser's knee"""
+    import json
     import lightgbm as lgb
     bst = lgb.Booster(model_file=os.path.join(modeldir, "lgb.txt"))
     z = np.load(os.path.join(modeldir, "gru.npz"))
@@ -61,7 +73,12 @@ def load(modeldir):
         grus.append({nm[len(f"g{k}."):]: z[nm] for nm in z.files if nm.startswith(f"g{k}.")})
         grus[-1]["mu"], grus[-1]["sd"] = z[f"mu{k}"], z[f"sd{k}"]
         k += 1
-    return bst, grus, names
+    riser = None
+    if "rmu" in z:
+        riser = {nm[2:]: z[nm] for nm in z.files if nm.startswith("r.")}
+        riser["mu"], riser["sd"] = z["rmu"], z["rsd"]
+    meta = json.load(open(os.path.join(modeldir, "riser.json"))) if riser is not None else {"knee": 0.5}
+    return bst, grus, riser, names, float(meta["knee"])
 
 
 def trees(bst):
@@ -98,8 +115,9 @@ def lgb_probs(bst, F):
     return bst.predict(np.asarray(F, np.float64))
 
 
-def gru_probs(g, F):
-    """one GRU, in numpy float32, as the C code runs it"""
+def gru_logits(g, F):
+    """one GRU's output layer at each beat, in numpy float32, as the C code
+    runs it"""
     f32 = np.float32
     isd = (1.0 / g["sd"]).astype(f32)
     H = g["inp.weight"].shape[0]
@@ -117,22 +135,40 @@ def gru_probs(g, F):
         u = sig(gi[H:2 * H] + gh[H:2 * H])
         n = np.tanh(gi[2 * H:] + r * gh[2 * H:])
         h = ((1 - u) * n + u * h).astype(f32)
-        o = (g["out.weight"] @ h + g["out.bias"]).astype(np.float64)
-        e = np.exp(o - o.max())
-        out.append(e / e.sum())
+        out.append((g["out.weight"] @ h + g["out.bias"]).astype(np.float64))
     return np.array(out)
+
+
+def gru_probs(g, F):
+    """one class GRU's softmax at each beat"""
+    o = gru_logits(g, F)
+    e = np.exp(o - o.max(1, keepdims=True))
+    return e / e.sum(1, keepdims=True)
+
+
+def riser_raw(r, F):
+    """the riser GRU's sigmoid at each beat, before smoothing and scale"""
+    if r is None:
+        return np.zeros(len(F))
+    return 1.0 / (1.0 + np.exp(-gru_logits(r, F)[:, 0]))
 
 
 def raw_probs(bst, grus, F):
     return 0.5 * (lgb_probs(bst, F) + np.mean([gru_probs(g, F) for g in grus], 0))
 
 
-def post(P, flag):
-    """smoothing, section, intensity, breakdown flag and drop start, beat by beat:
-    the 7 outputs of aubio.sections at each beat"""
+def riser_map(v, knee):
+    """the riser GRU's smoothed output v onto 0 to 1, with knee at 0.5"""
+    return 0.5 * v / knee if v <= knee else 0.5 + 0.5 * (v - knee) / (1.0 - knee)
+
+
+def post(P, flag, R=None, knee=0.5):
+    """smoothing, section, intensity, breakdown flag, drop start and riser, beat
+    by beat: the 8 outputs of aubio.sections at each beat"""
     on, off, hold = flag
-    out = np.zeros((len(P), 7))
+    out = np.zeros((len(P), 8))
     s = None
+    rs = 0.0
     state = cnt = run = 0
     hist = []
     prev = 0
@@ -153,6 +189,9 @@ def post(P, flag):
             run = 0 if best == 2 else run + 1
         hist.append(int(best in (1, 3)))
         prev = best
+        if R is not None:
+            rs = R[k] if k == 0 else SMOOTH * rs + (1 - SMOOTH) * R[k]
+            out[k, 7] = riser_map(rs, knee)
         out[k, :4] = s
         out[k, 4] = inten
         out[k, 5] = state
@@ -175,19 +214,24 @@ def ffmt(v):
     return s + "f"
 
 
-def write_model(bst, grus, names, flag, path):
+def write_model(bst, grus, riser, names, flag, knee, path):
     roots, feat, thr, left, right, leaf = trees(bst)
     nf = len(names)
     assert names == fe.feature_names(), "feature order differs from aubio.sections"
     for g in grus[1:]:
         assert np.array_equal(g["mu"], grus[0]["mu"]) and np.array_equal(g["sd"], grus[0]["sd"])
     H = grus[0]["inp.weight"].shape[0]
+    RH = 0 if riser is None else riser["inp.weight"].shape[0]
+    if riser is not None:
+        assert np.array_equal(riser["mu"], grus[0]["mu"]) and np.array_equal(riser["sd"], grus[0]["sd"])
+        assert riser["out.weight"].shape == (1, RH)
+    assert max(len(feat), len(leaf)) < 32768, "tree indices are shorts"
     s = ["/* generated by scripts/sections/export_model.py: do not edit */",
          "/* The aubio.sections classifier and its post-processing.", "", PROVENANCE.rstrip(), "*/", "",
          "#ifndef AUBIO_SECTIONS_MODEL_H", "#define AUBIO_SECTIONS_MODEL_H", ""]
     defs = dict(SECTIONS_NFEAT=nf, SECTIONS_LGB_NTREES=len(roots),
                 SECTIONS_LGB_NNODES=len(feat), SECTIONS_LGB_NLEAVES=len(leaf), SECTIONS_GRU_N=len(grus),
-                SECTIONS_GRU_H=H, SECTIONS_SMOOTH=SMOOTH, SECTIONS_DECMAX=DECMAX,
+                SECTIONS_GRU_H=H, SECTIONS_RISER_H=RH, SECTIONS_RISER_KNEE=float(knee), SECTIONS_SMOOTH=SMOOTH, SECTIONS_DECMAX=DECMAX,
                 SECTIONS_W_OTHER=W[0], SECTIONS_W_BUILDUP=W[1], SECTIONS_W_DROP=W[2], SECTIONS_W_BREAKDOWN=W[3],
                 SECTIONS_FLAG_ON=flag[0], SECTIONS_FLAG_OFF=flag[1], SECTIONS_FLAG_HOLD=int(flag[2]),
                 SECTIONS_DROP_GAP=DROP_GAP, SECTIONS_DROP_NEED=DROP_NEED, SECTIONS_DROP_LOOKBACK=DROP_LOOKBACK)
@@ -206,7 +250,7 @@ def write_model(bst, grus, names, flag, path):
     s.append(carr("sections_lgb_left", "short", left, str, 16))
     s.append(carr("sections_lgb_right", "short", right, str, 16))
     s.append(carr("sections_lgb_leaf", "float", leaf, ffmt))
-    s.append("/* GRU input scaling, shared by the three: (x - mu) * isd */")
+    s.append("/* GRU input scaling, shared by all of them: (x - mu) * isd */")
     s.append(carr("sections_mu", "float", grus[0]["mu"], ffmt))
     s.append(carr("sections_isd", "float", (1.0 / grus[0]["sd"]).astype(np.float32), ffmt))
     parts = [("win", "inp.weight", H * nf), ("bin", "inp.bias", H), ("wih", "gru.weight_ih_l0", 3 * H * H),
@@ -221,6 +265,16 @@ def write_model(bst, grus, names, flag, path):
             rows.append("  {\n" + "\n".join("    " + ", ".join(ffmt(x) for x in v[i:i + 6]) + ","
                                               for i in range(0, size, 6)) + "\n  },")
         s.append(f"static const float sections_gru_{cn}[{len(grus)}][{size}] = {{\n" + "\n".join(rows) + "\n};\n")
+    if riser is not None:
+        s.append("/* the riser GRU: one output, through a sigmoid */")
+        rparts = [("win", "inp.weight", RH * nf), ("bin", "inp.bias", RH), ("wih", "gru.weight_ih_l0", 3 * RH * RH),
+                  ("whh", "gru.weight_hh_l0", 3 * RH * RH), ("bih", "gru.bias_ih_l0", 3 * RH), ("bhh", "gru.bias_hh_l0", 3 * RH),
+                  ("wout", "out.weight", RH), ("bout", "out.bias", 1)]
+        for cn, tn, size in rparts:
+            v = np.asarray(riser[tn], np.float32).ravel()
+            assert v.size == size
+            s.append(carr(f"sections_rgru_{cn}", "float", v, ffmt, 6))
+        parts = parts + [(cn, tn, size / len(grus)) for cn, tn, size in rparts]
     s.append("#endif /* AUBIO_SECTIONS_MODEL_H */")
     with open(path, "w") as f:
         f.write("\n".join(s) + "\n")
@@ -262,10 +316,10 @@ def fixture_signal():
     return x
 
 
-def write_fixture(bst, grus, names, flag, path):
+def write_fixture(bst, grus, riser, names, flag, knee, path):
     x = fixture_signal()
     tb, F, O = fe.beat_features(x, FIX_SR, FIX_HOP)
-    P = post(raw_probs(bst, grus, F), flag)
+    P = post(raw_probs(bst, grus, F), flag, riser_raw(riser, F), knee)
     nfb = min(FIX_NFEAT_BEATS, len(tb))
     s = ["/* generated by scripts/sections/export_model.py: do not edit */",
          "/* the expected outputs of aubio_sections_do at each beat of the synthetic",
@@ -273,11 +327,11 @@ def write_fixture(bst, grus, names, flag, path):
          "   features of its first beats, to check the classifier alone */", "",
          f"#define FIX_SR {FIX_SR}", f"#define FIX_HOP {FIX_HOP}", f"#define FIX_SECONDS {FIX_SECONDS}",
          f"#define FIX_BPM {FIX_BPM}", f"#define FIX_NBEATS {len(tb)}",
-         f"#define FIX_NFEAT_BEATS {nfb}", f"#define FIX_NFEAT {F.shape[1]}", "",
+         f"#define FIX_NFEAT_BEATS {nfb}", f"#define FIX_NFEAT {F.shape[1]}", f"#define FIX_NOUT {P.shape[1]}", "",
          carr("fix_feat", "float", F[:nfb].ravel(), ffmt, 6),
          carr("fix_beat_hop", "unsigned short", [int(round(t * FIX_SR / FIX_HOP)) - 1 for t in tb], str, 16),
-         "/* 7 outputs a beat */",
-         carr("fix_out", "float", P.ravel(), ffmt, 7)]
+         f"/* {P.shape[1]} outputs a beat */",
+         carr("fix_out", "float", P.ravel(), ffmt, P.shape[1])]
     with open(path, "w") as f:
         f.write("\n".join(s).rstrip("\n") + "\n")
     return tb, F, O, P
@@ -289,11 +343,13 @@ if __name__ == "__main__":
     if "--flag" in sys.argv:
         a = sys.argv[sys.argv.index("--flag") + 1].split(",")
         flag = (float(a[0]), float(a[1]), int(a[2]))
-    bst, grus, names = load(modeldir)
-    nbytes = write_model(bst, grus, names, flag, os.path.join(ROOT, "src", "tempo", "sections_model.h"))
-    print("model: %d trees, %d GRUs of %d, %d features, %d bytes of weights"
-          % (bst.num_trees(), len(grus), grus[0]["inp.weight"].shape[0], len(names), nbytes))
-    tb, F, O, P = write_fixture(bst, grus, names, flag, os.path.join(ROOT, "tests", "src", "tempo", "sections-fixture.h"))
+    bst, grus, riser, names, knee = load(modeldir)
+    nbytes = write_model(bst, grus, riser, names, flag, knee, os.path.join(ROOT, "src", "tempo", "sections_model.h"))
+    print("model: %d trees, %d GRUs of %d, a riser GRU of %d, %d features, %d bytes of weights"
+          % (bst.num_trees(), len(grus), grus[0]["inp.weight"].shape[0], 0 if riser is None else riser["inp.weight"].shape[0],
+             len(names), nbytes))
+    tb, F, O, P = write_fixture(bst, grus, riser, names, flag, knee,
+                                os.path.join(ROOT, "tests", "src", "tempo", "sections-fixture.h"))
     print("fixture: %d beats" % len(tb))
     if "--check" in sys.argv:
         # this aubio must have been built with the model just written
