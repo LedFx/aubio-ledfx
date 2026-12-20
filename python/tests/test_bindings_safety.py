@@ -31,7 +31,6 @@ FAILING_CONSTRUCTORS = {
     "pitch(samplerate=-1)": lambda: aubio.pitch("default", 1024, 512, -1),
     "specdesc(buf_size=-1)": lambda: aubio.specdesc("default", -1),
     "notes(hop_size=-1)": lambda: aubio.notes("default", 1024, -1, 44100),
-    "source(hop_size=-1)": lambda: aubio.source("missing.wav", 0, -1),
 }
 
 
@@ -89,11 +88,6 @@ UNINITIALISED_CALLS = {
     "notes": ["obj(aubio.fvec(512))", "obj.get_silence()"],
     "specdesc": ["obj(aubio.cvec(1024))"],
     "mfcc": ["obj(aubio.cvec(1024))"],
-    "source": ["obj()", "obj.do_multi()", "obj.get_channels()",
-               "obj.seek(0)", "obj.close()", "next(iter(obj))"],
-    "sink": ["obj(aubio.fvec(512), 512)",
-             "obj.do_multi(np.zeros((1, 512), dtype=aubio.float_type), 512)",
-             "obj.close()"],
 }
 
 UNINITIALISED_SCRIPT = """

@@ -3,11 +3,8 @@
 Build options
 =============
 
-If built without any external dependencies aubio can be somewhat useful, for
-instance to read, process, and write simple wav files.
-
-To support more media input formats and add more features to aubio, you can use
-one or all of the following `external libraries`_.
+aubio builds without any external dependencies. Some of the following
+`external libraries`_ can make it faster.
 
 You may also want to know more about the `other options`_ and the `platform
 notes`_
@@ -32,56 +29,6 @@ unusual location.
     succeed, but none of the external libraries will be used.
 
 To build aubio with no external libraries, use the ``--nodeps`` build option.
-
-Media libraries
----------------
-
-libav
-.....
-
-  `libav.org <https://libav.org/>`_, open source audio and video processing
-  tools.
-
-If all of the following libraries are found, they will be used to compile
-``aubio_source_avcodec``. so that ``aubio_source`` will be able to decode audio
-from all formats supported by `libav
-<https://libav.org/documentation/general.html#Audio-Codecs>`_.
-
-* libavcodec
-* libavformat
-* libavutil
-* libswresample
-
-To enable this option, configure with ``--enable-avcodec``. The build will then
-failed if the required libraries are not found. To disable this option,
-configure with ``--disable-avcodec``
-
-
-libsndfile
-..........
-
-  `libsndfile <http://www.mega-nerd.com/libsndfile/>`_, a C library for reading
-  and writing sampled sound files.
-
-With libsndfile built in, ``aubio_source_sndfile`` will be built in and used by
-``aubio_source``.
-
-To enable this option, configure with ``--enable-sndfile``. The build will then
-fail if the required library is not found. To disable this option, configure
-with ``--disable-sndfile``
-
-libsamplerate
-.............
-
-  `libsamplerate <http://www.mega-nerd.com/SRC/>`_, a sample rate converter for
-  audio.
-
-With libsamplerate built in, ``aubio_source_sndfile`` will support resampling,
-and ``aubio_resample`` will be fully functional.
-
-To enable this option, configure with ``--enable-samplerate``. The build will
-then fail if the required library is not found. To disable this option,
-configure with ``--disable-samplerate``
 
 Optimisation libraries
 ----------------------
@@ -206,8 +153,8 @@ On all platforms, you will need to have installed:
 Linux
 .....
 
-The following `External libraries`_ will be used if found: `libav`_,
-`libsamplerate`_, `libsndfile`_, `libfftw3`_.
+The following `External libraries`_ will be used if found:
+`libfftw3`_.
 
 macOS
 .....
@@ -226,8 +173,8 @@ The following system frameworks will be used on Mac OS X systems:
   To build a fat binary for both ``i386`` and ``x86_64``, use ``./waf configure
   --enable-fat``.
 
-The following `External libraries`_ will also be checked: `libav`_,
-`libsamplerate`_, `libsndfile`_, `libfftw3`_.
+The following `External libraries`_ will also be checked:
+`libfftw3`_.
 
 To build a fat binary on a darwin like system (macOS, tvOS, appleOS, ...)
 platforms, configure with ``--enable-fat``.
@@ -244,8 +191,8 @@ for ``x86`` using ``msvc 12.0``, use:
     waf configure --msvc_version='msvc 12.0' --msvc_target='x86'
 
 
-The following `External libraries`_ will be used if found: `libav`_,
-`libsamplerate`_, `libsndfile`_, `libfftw3`_.
+The following `External libraries`_ will be used if found:
+`libfftw3`_.
 
 iOS
 ...
@@ -292,11 +239,9 @@ Here is an example of a custom command:
 .. code:: bash
 
     $ ./waf --verbose configure build install \
-                --enable-avcodec --enable-wavread --disable-wavwrite \
-                --enable-sndfile --enable-samplerate --enable-docs \
+                --enable-fftw3 --enable-docs \
                 --destdir $PWD/build/destdir --testcmd="echo %s" \
                 --prefix=/opt --libdir=/opt/lib/multiarch \
-                --manpagesdir=/opt/share/man  \
                 uninstall clean distclean dist distcheck
 
 .. _doubleprecision:
@@ -365,7 +310,6 @@ If the following command line tools are found, the documentation will be built
 built:
 
  - `doxygen <http://doxygen.org>`_ to build the :ref:`doxygen-documentation`.
- - `txt2man <https://github.com/mvertes/txt2man>`_ to build the :ref:`manpages`
  - `sphinx <http://sphinx-doc.org>`_ to build this document
 
 These tools are searched for in the current ``PATH`` environment variable.

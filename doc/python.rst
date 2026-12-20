@@ -29,13 +29,10 @@ Contents
    :maxdepth: 1
 
    py_datatypes
-   py_io
    py_temporal
    py_spectral
    py_analysis
-   py_synth
    py_utils
-   py_examples
 
 Introduction
 ------------

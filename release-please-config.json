@@ -9,6 +9,7 @@
   "packages": {
     ".": {
       "package-name": "aubio-ledfx",
+      "release-as": "1.0.0",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         {
@@ -18,11 +19,6 @@
         {
           "type": "generic",
           "path": "VERSION"
-        },
-        {
-          "type": "json",
-          "path": "vcpkg.json",
-          "jsonpath": "$['version-string']"
         }
       ]
     }

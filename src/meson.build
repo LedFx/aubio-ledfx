@@ -12,14 +12,6 @@ aubio_sources = files(
 
 # Add subdirectory sources
 aubio_sources += files(
-  'effects/pitchshift_dummy.c',
-  'effects/rubberband_utils.c',
-  'effects/timestretch_dummy.c',
-  'io/ioutils.c',
-  'io/sink.c',
-  'io/sink_wavwrite.c',
-  'io/source.c',
-  'io/source_wavread.c',
   'notes/notes.c',
   'onset/drums.c',
   'onset/onset.c',
@@ -45,8 +37,6 @@ aubio_sources += files(
   'spectral/specdesc.c',
   'spectral/statistics.c',
   'spectral/tss.c',
-  'synth/sampler.c',
-  'synth/wavetable.c',
   'tempo/beattracking.c',
   'tempo/sections.c',
   'tempo/tempo.c',
@@ -54,7 +44,6 @@ aubio_sources += files(
   'temporal/biquad.c',
   'temporal/c_weighting.c',
   'temporal/filter.c',
-  'temporal/resampler.c',
   'utils/hist.c',
   'utils/log.c',
   'utils/parameter.c',
@@ -78,59 +67,9 @@ elif conf_data.has('HAVE_INTEL_IPP')
   aubio_sources += files('spectral/dct_ipp.c')
 endif
 
-# Platform-specific sources
-if host_system == 'darwin'
-  if conf_data.has('HAVE_SOURCE_APPLE_AUDIO') or conf_data.has('HAVE_SINK_APPLE_AUDIO')
-    aubio_sources += files(
-      'io/source_apple_audio.c',
-      'io/sink_apple_audio.c',
-      'io/utils_apple_audio.c',
-    )
-  endif
-
-  if conf_data.has('HAVE_AUDIO_UNIT')
-    aubio_sources += files('io/audio_unit.c')
-  endif
-endif
-
-# Optional library-specific sources
-if conf_data.has('HAVE_SNDFILE')
-  aubio_sources += files(
-    'io/source_sndfile.c',
-    'io/sink_sndfile.c',
-  )
-endif
-
-if conf_data.has('HAVE_LIBAV')
-  aubio_sources += files('io/source_avcodec.c')
-endif
-
-if conf_data.has('HAVE_VORBISENC')
-  aubio_sources += files('io/sink_vorbis.c')
-endif
-
-if conf_data.has('HAVE_FLAC')
-  aubio_sources += files('io/sink_flac.c')
-endif
-
-if conf_data.has('HAVE_RUBBERBAND')
-  aubio_sources += files(
-    'effects/pitchshift_rubberband.c',
-    'effects/timestretch_rubberband.c',
-  )
-endif
-
 # Windows-specific sources
 if host_system == 'windows'
   aubio_sources += files('utils/windll.c')
-endif
-
-# Platform-specific string utilities
-if host_system in ['darwin', 'linux', 'freebsd', 'netbsd', 'openbsd']
-  aubio_sources += files('utils/strutils.c')
-elif host_system == 'windows'
-  # strutils.c is already conditionally included in the file itself
-  aubio_sources += files('utils/strutils.c')
 endif
 
 # Include directories
@@ -212,19 +151,6 @@ install_headers('aubio.h', subdir: 'aubio')
 
 # Install headers from subdirectories, excluding *_priv.h files
 subdir_headers = [
-  'effects/pitchshift.h',
-  'effects/timestretch.h',
-  'io/audio_unit.h',
-  'io/ioutils.h',
-  'io/sink_apple_audio.h',
-  'io/sink_sndfile.h',
-  'io/sink_wavwrite.h',
-  'io/sink.h',
-  'io/source_apple_audio.h',
-  'io/source_avcodec.h',
-  'io/source_sndfile.h',
-  'io/source_wavread.h',
-  'io/source.h',
   'notes/notes.h',
   'onset/drums.h',
   'onset/onset.h',
@@ -249,8 +175,6 @@ subdir_headers = [
   'spectral/phasevoc.h',
   'spectral/specdesc.h',
   'spectral/tss.h',
-  'synth/sampler.h',
-  'synth/wavetable.h',
   'tempo/beattracking.h',
   'tempo/sections.h',
   'tempo/tempo.h',
@@ -258,7 +182,6 @@ subdir_headers = [
   'temporal/biquad.h',
   'temporal/c_weighting.h',
   'temporal/filter.h',
-  'temporal/resampler.h',
   'utils/hist.h',
   'utils/log.h',
   'utils/parameter.h',

@@ -106,7 +106,6 @@ extern "C" {
   using probabilistic threshold distributions", ICASSP 2014, pp. 659-663.
 
   \example pitch/test-pitch.c
-  \example examples/aubiopitch.c
 
 */
 
