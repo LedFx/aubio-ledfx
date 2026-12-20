@@ -2,15 +2,13 @@
 import sys, os, threading, urllib.request, hashlib, time
 url, out, nparts = sys.argv[1], sys.argv[2], int(sys.argv[3])
 md5 = sys.argv[4] if len(sys.argv) > 4 else None
-req = urllib.request.Request(url, method='HEAD')
-size = None
 with urllib.request.urlopen(urllib.request.Request(url, headers={'Range': 'bytes=0-0'})) as r:
-    cr = r.headers.get('Content-Range'); size = int(cr.split('/')[1])
+    size = int(str(r.headers['Content-Range']).split('/')[1])
 print('size', size, flush=True)
 with open(out, 'ab') as f: f.truncate(size)
 part = (size + nparts - 1) // nparts
 done = [0]*nparts
-def work(i):
+def work(i: int) -> None:
     a = i*part; b = min(size, (i+1)*part) - 1
     pos = a
     while pos <= b:

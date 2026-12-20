@@ -1,13 +1,20 @@
 """Shared harness: pitch-class frames for the note finder, chroma, pitch and notes."""
-import sys, numpy as np, aubio
 import os
+import sys
+from collections.abc import Iterator, Mapping, Sequence
+from typing import cast
+
+import numpy as np
+
+import aubio
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import load_split, SR
+from data import SR, F32, F64, Bools, Track, load_split  # noqa: E402,F401
 SETTINGS = {'30k': (30000, 500, 4096), '44k': (44100, 512, 4096), '30kpe': (30000, 500, 4096)}
 REAL = ['maestro', 'musicnet', 'guitarset', 'rwcpop']
 
-_cache = {}
-def track_audio(tr, setting):
+
+def track_audio(tr: Track, setting: str) -> tuple[F32, int]:
     sr, hop, win = SETTINGS[setting]
     x = tr['audio'].astype(np.float32) / 32768.0
     if sr != SR:
@@ -19,7 +26,7 @@ def track_audio(tr, setting):
     n = len(x) // hop
     return np.ascontiguousarray(x[:n*hop], dtype=aubio.float_type), n
 
-def labels(tr, n, setting):
+def labels(tr: Track, n: int, setting: str) -> tuple[Bools, Bools]:
     """(n,12) bool active pitch classes at each hop's end time; (n,) bool excluded."""
     sr, hop, win = SETTINGS[setting]
     t = (np.arange(n) + 1) * hop / sr
@@ -30,7 +37,7 @@ def labels(tr, n, setting):
         else: y[i0:i1, int(round(m)) % 12] = True
     return y, ex
 
-def spectra(x, n, setting):
+def spectra(x: F32, n: int, setting: str) -> F32:
     sr, hop, win = SETTINGS[setting]
     pv = aubio.pvoc(win, hop)
     out = np.empty((n, win//2+1), np.float32)
@@ -38,19 +45,21 @@ def spectra(x, n, setting):
         out[h] = pv(x[h*hop:(h+1)*hop]).norm
     return out
 
-def cvec_iter(S):
+def cvec_iter(S: F32) -> Iterator[aubio.cvec]:
     c = aubio.cvec((S.shape[1]-1)*2)
     for row in S:
         c.norm = row
         yield c
 
 # ---------------------------------------------------------------- methods
-def run_notefinder(S, setting, params, acts=None):
+def run_notefinder(S: F32, setting: str, params: Mapping[str, object], acts: F32 | None = None) -> F32:
     sr, hop, win = SETTINGS[setting]
     nf = aubio.notefinder(win, sr)
     nf.set_frontend('dsp' if acts is None else 'nn')  # sets that front end's defaults; params override them
     for k, v in params.items():
-        if k == 'range': nf.set_range(*v)
+        if k == 'range':
+            lo, hi = cast(Sequence[float], v)
+            nf.set_range(lo, hi)
         else: getattr(nf, 'set_' + k)(v)
     out = np.zeros((len(S), 12), np.float32)
     for h, c in enumerate(cvec_iter(S)):
@@ -58,7 +67,7 @@ def run_notefinder(S, setting, params, acts=None):
         else: out[h] = nf.do_activations(c, acts[h].astype(aubio.float_type))
     return out
 
-def nf_features(S, setting):
+def nf_features(S: F32, setting: str) -> F32:
     """the network's inputs: the 168 bands (0..1) and the level (dB), per hop"""
     sr, hop, win = SETTINGS[setting]
     nf = aubio.notefinder(win, sr)
@@ -67,7 +76,7 @@ def nf_features(S, setting):
         nf(c); X[h, :168] = nf.get_spectrum(); X[h, 168] = nf.get_level()
     return X
 
-def run_chroma(S, setting, alpha=0.0):
+def run_chroma(S: F32, setting: str, alpha: float = 0.0) -> F32:
     sr, hop, win = SETTINGS[setting]
     ch = aubio.chroma(win, sr)
     out = np.zeros((len(S), 12), np.float32); e = np.zeros(12, np.float32)
@@ -75,7 +84,7 @@ def run_chroma(S, setting, alpha=0.0):
         v = np.asarray(ch(c)); e = alpha * e + (1 - alpha) * v; out[h] = e
     return out
 
-def run_pitch(x, n, setting, method):
+def run_pitch(x: F32, n: int, setting: str, method: str) -> F32:
     sr, hop, win = SETTINGS[setting]
     p = aubio.pitch(method, win, hop, sr); p.set_unit('midi')
     out = np.zeros((n, 12), np.float32)
@@ -85,7 +94,7 @@ def run_pitch(x, n, setting, method):
             out[h, int(round(m)) % 12] = max(p.get_confidence(), 1e-3)
     return out
 
-def run_notes(x, n, setting):
+def run_notes(x: F32, n: int, setting: str) -> F32:
     sr, hop, win = SETTINGS[setting]
     nt = aubio.notes('default', win, hop, sr)
     out = np.zeros((n, 12), np.float32); cur = -1
@@ -97,7 +106,7 @@ def run_notes(x, n, setting):
     return out
 
 # ---------------------------------------------------------------- metrics
-def counts(score, y, ex, thr, lag, hop_s):
+def counts(score: F32, y: Bools, ex: Bools, thr: float, lag: int, hop_s: float) -> F64:
     """per-track counts: TP FP FN, top1 hits, frames with labels, pred set changes, label set changes, seconds"""
     if lag > 0:
         score = score[lag:]; y = y[:len(y)-lag]; ex = ex[:len(ex)-lag]
@@ -115,17 +124,19 @@ def counts(score, y, ex, thr, lag, hop_s):
     tc = int((t1[1:] != t1[:-1]).sum())
     return np.array([tp, fp, fn, hit, nl, pc, gc, tc, len(score) * hop_s], float)
 
-def summarise(C):
+def summarise(C: F64) -> dict[str, float]:
     """C: (tracks, 9) summed -> dict"""
     s = C.sum(0)
     tp, fp, fn, hit, nl, pc, gc, tc, sec = s
     P = tp / max(tp + fp, 1); R = tp / max(tp + fn, 1); F = 2*P*R / max(P + R, 1e-9)
-    return dict(P=P, R=R, F1=F, top1=hit / max(nl, 1), flicker=pc / max(gc, 1), set_changes_s=pc / max(sec, 1e-9),
-                ref_changes_s=gc / max(sec, 1e-9), top1_changes_s=tc / max(sec, 1e-9))
+    r = dict(P=P, R=R, F1=F, top1=hit / max(nl, 1), flicker=pc / max(gc, 1), set_changes_s=pc / max(sec, 1e-9),
+             ref_changes_s=gc / max(sec, 1e-9), top1_changes_s=tc / max(sec, 1e-9))
+    return {k: float(v) for k, v in r.items()}
 
-def bootstrap(C, B=2000, seed=0):
+def bootstrap(C: F64, B: int = 2000, seed: int = 0) -> dict[str, tuple[float, float]]:
     rng = np.random.default_rng(seed)
-    keys = list(summarise(C).keys()); vals = {k: [] for k in keys}
+    keys = list(summarise(C).keys())
+    vals: dict[str, list[float]] = {k: [] for k in keys}
     for b in range(B):
         idx = rng.integers(0, len(C), len(C))
         r = summarise(C[idx])

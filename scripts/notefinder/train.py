@@ -1,18 +1,22 @@
 """Train a small causal pitch-class network on the note finder's bands. One process trains the configs it is given, in turn."""
 import sys, os, json, time, math, numpy as np, torch, torch.nn as nn
+import numpy.typing as npt
 torch.set_num_threads(int(os.environ.get('FF_SLOTS', '8')))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import FEAT  # noqa: E402
-OUT = sys.argv[1]; cfgs = json.loads(sys.argv[2])
+OUT = sys.argv[1]
 TRAIN = os.environ.get('NN_TRAIN', 'maestro,musicnet,guitarset').split(','); VAL = os.environ.get('NN_VAL', 'maestro,musicnet,guitarset,rwcpop').split(',')
 SETS = ['30k', '44k']
-def load(ds, split, s):
+F32 = npt.NDArray[np.float32]
+Split = tuple[npt.NDArray[np.float16], npt.NDArray[np.uint8], npt.NDArray[np.bool_], npt.NDArray[np.int64]]
+def load(ds: str, split: str, s: str) -> Split:
     z = np.load(f'{FEAT}/{ds}-{split}-{s}.npz')
     Y = np.unpackbits(z['Y'], axis=1)[:, :12]
     return z['X'], Y, z['ex'], z['offsets']
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from model import Net, fold_np, NB
-def macs(c):
+from model import Cfg, Net, fold_np, NB
+cfgs: list[Cfg] = json.loads(sys.argv[2])
+def macs(c: Cfg) -> int:
     nin = (24 if c['kind'] == 'fold' else NB) + 1
     m = nin * c['ctx'] * c['hidden'] + 12 * (c['gru'] or c['hidden'])
     m += 3 * c['gru'] * (c['hidden'] + c['gru']) if c['gru'] else c['hidden'] ** 2
@@ -21,7 +25,7 @@ def macs(c):
 print('loading', flush=True)
 train = {(ds, s): load(ds, 'train', s) for ds in TRAIN for s in SETS}
 val = {(ds, s): load(ds, 'validation', s) for ds in VAL for s in SETS}
-def stats(kind):
+def stats(kind: str) -> tuple[F32, F32]:
     Xs = np.concatenate([train[k][0][::50].astype(np.float32) for k in train])
     if kind == 'fold': Xs = np.concatenate([fold_np(Xs), Xs[:, NB:]], 1)
     Xs[:, -1] = np.clip(Xs[:, -1], -100, 0)
@@ -31,18 +35,18 @@ W = {'maestro': 0.35, 'musicnet': 0.45, 'guitarset': 0.2}
 # LedFx's spectrum is taken after one of them
 _fk = 440.0 * 2 ** ((np.arange(NB) - 90) / 24.0)
 _z = np.exp(-1j * 2 * np.pi * _fk / 30000.0)
-PE_GAINS = []
+PE_GAINS: list[F32] = []
 for b0, b1, b2, a1, a2 in [(0.8268, -1.6536, 0.8268, -1.6536, 0.6536), (1.3662, -1.9256, 0.5621, -1.9256, 0.9283),
                            (0.85870, -1.71740, 0.85870, -1.71605, 0.71874)]:
     h = (b0 + b1 * _z + b2 * _z ** 2) / (1 + a1 * _z + a2 * _z ** 2)
     PE_GAINS.append((20 * np.log10(np.abs(h) + 1e-12)).astype(np.float32))
-def pre_emphasis(x, g):
+def pre_emphasis(x: F32, g: F32) -> F32:
     db = np.where(x[:, :NB] > 0, 80.0 * (x[:, :NB] - 1), -90.0) + g
     m = db.max(1, keepdims=True)
     x[:, :NB] = np.clip((db - m + 80.0) / 80.0, 0, 1); x[:, NB] += m[:, 0]
     return x
 PE_P = 0.0
-def batch(rng, B, T):
+def batch(rng: np.random.Generator, B: int, T: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     X = np.zeros((B, T, NB + 1), np.float32); Y = np.zeros((B, T, 12), np.float32); M = np.ones((B, T), np.float32)
     keys = list(train.keys()); p = np.array([W.get(k[0], 0.3) / len(SETS) for k in keys]); p /= p.sum()
     for b in range(B):
@@ -60,8 +64,8 @@ def batch(rng, B, T):
         X[b], Y[b] = x, y; M[b] = ~Ea[i:i+T]
     return torch.from_numpy(X), torch.from_numpy(Y), torch.from_numpy(M)
 
-def evaluate(net):
-    net.eval(); per = {}
+def evaluate(net: Net) -> dict[str, float]:
+    net.eval(); per: dict[str, float] = {}
     with torch.no_grad():
         for (ds, s), (Xa, Ya, Ea, offs) in val.items():
             P = []
@@ -77,7 +81,7 @@ def evaluate(net):
     net.train()
     return per
 
-results = []
+results: list[dict[str, object]] = []
 for c in cfgs:
     torch.manual_seed(c.get('seed', 0)); rng = np.random.default_rng(c.get('seed', 0)); PE_P = c.get('pe', 0.0)
     mu, sd = stats(c['kind'])
@@ -86,7 +90,7 @@ for c in cfgs:
     steps = c.get('steps', 6000); T = 96 if c['gru'] else 32
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=c.get('lr', 2e-3), total_steps=steps)
     bce = nn.BCEWithLogitsLoss(reduction='none')
-    best = (-1, None, None); t0 = time.time()
+    best: tuple[float, int, dict[str, torch.Tensor], dict[str, float]] | None = None; t0 = time.time()
     for step in range(1, steps + 1):
         X, Y, M = batch(rng, 64, T)
         loss = (bce(net(X), Y).mean(-1) * M).sum() / M.sum()
@@ -94,7 +98,8 @@ for c in cfgs:
         if step % 1000 == 0 or step == steps:
             per = evaluate(net); score = float(np.mean([v for k, v in per.items() if not k.startswith('rwcpop')]))
             print(json.dumps(dict(cfg=c, step=step, loss=float(loss), score=score, per=per, sec=time.time() - t0)), flush=True)
-            if score > best[0]: best = (score, step, {k: v.detach().clone() for k, v in net.state_dict().items()}, per)
+            if best is None or score > best[0]: best = (score, step, {k: v.detach().clone() for k, v in net.state_dict().items()}, per)
+    assert best is not None
     name = c['name']
     torch.save(dict(cfg=c, state=best[2], step=best[1], score=best[0], per=best[3], macs=macs(c)), f'{OUT}/{name}.pt')
     results.append(dict(name=name, cfg=c, score=best[0], step=best[1], per=best[3], macs=macs(c)))

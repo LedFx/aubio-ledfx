@@ -15,31 +15,55 @@ The steps, each a script here:
 4. train.py OUTDIR CONFIGS: the networks; tune_nn.py and tune_dsp.py (on
    specs.py's validation spectra) choose the tracker parameters; all on
    validation.
-5. export_model.py CHECKPOINT HEADER PROVENANCE: src/notes/notefinder_nn_weights.h;
+5. export_model.py CHECKPOINT HEADER: src/notes/notefinder_nn_weights.h, with its provenance;
    parity.py checks aubio's C network against PyTorch.
 6. scores.py, then summarise.py METHOD OUT.json --test (thresholds and lags
    chosen on validation, test scored once with track bootstrap CIs);
    table.py, paired.py and low_notes.py print the results.
 """
-import numpy as np, io, json, os
+import io
+import json
+import os
+import tarfile
+import zipfile
+from collections.abc import Buffer, Sequence
+from typing import TypedDict, override
+
+import numpy as np
+import numpy.typing as npt
+
 SR = 44100
+F32 = npt.NDArray[np.float32]
+F64 = npt.NDArray[np.float64]
+I16 = npt.NDArray[np.int16]
+Bools = npt.NDArray[np.bool_]
+
+
+class Track(TypedDict):
+    """one recording of a split: 44.1 kHz int16 audio and its notes (start_s, end_s, midi; midi < 0 excludes)"""
+    name: str
+    audio: I16
+    notes: F64
+
+
 # NOTEFINDER_DATA holds raw/ (the downloads), data/ (the splits), feat/ (the
 # network's inputs); NOTEFINDER_WORK the scores and tuning results.
 ROOT = os.environ.get('NOTEFINDER_DATA', 'notefinder-data')
 RAW, DATA, FEAT = (os.path.join(ROOT, d) for d in ('raw', 'data', 'feat'))
 WORK = os.environ.get('NOTEFINDER_WORK', os.path.join(ROOT, 'work'))
 
-def to_mono_44k(x, sr):
+def to_mono_44k(x: npt.ArrayLike, sr: int) -> F32:
     import soxr
     x = np.asarray(x, dtype=np.float32)
     if x.ndim == 2: x = x.mean(axis=1)
     if sr != SR: x = soxr.resample(x, sr, SR, quality='HQ')
     return x
 
-def to_i16(x):
+def to_i16(x: F32) -> I16:
     return np.clip(np.round(x * 32767), -32768, 32767).astype(np.int16)
 
-def save_split(dataset, split, names, audios, notes, extra=None):
+def save_split(dataset: str, split: str, names: Sequence[str], audios: Sequence[I16], notes: Sequence[F64],
+               extra: dict[str, object] | None = None) -> None:
     """audios: list of int16 arrays at 44.1 kHz; notes: list of (n,3) float arrays (start_s, end_s, midi) relative to the audio start."""
     os.makedirs(f'{DATA}/{dataset}', exist_ok=True)
     offs = np.cumsum([0] + [len(a) for a in audios])
@@ -52,28 +76,28 @@ def save_split(dataset, split, names, audios, notes, extra=None):
                  extra=json.dumps(extra or {}))
     os.replace(tmp, f'{DATA}/{dataset}/{split}.npz')
 
-def load_split(dataset, split):
+def load_split(dataset: str, split: str) -> tuple[list[Track], dict[str, object]]:
     z = np.load(f'{DATA}/{dataset}/{split}.npz')
     offs = z['offsets']; audio = z['audio']; names = list(z['names'])
-    tracks = []
+    tracks: list[Track] = []
     for i, n in enumerate(names):
         sel = z['note_track'] == i
-        tracks.append(dict(name=str(n), audio=audio[offs[i]:offs[i+1]], notes=z['notes'][sel]))
-    return tracks, json.loads(str(z['extra']))
+        tracks.append(Track(name=str(n), audio=audio[offs[i]:offs[i+1]], notes=z['notes'][sel]))
+    extra: dict[str, object] = json.loads(str(z['extra']))
+    return tracks, extra
 
-def midi_notes(data, pedal=True):
+def midi_notes(data: bytes, pedal: bool = True) -> F64:
     """Notes (start, end, pitch) from a MIDI file's bytes; with pedal, sustain (CC64>=64) extends offsets, as in MAESTRO's frame labels."""
     import mido
     mf = mido.MidiFile(file=io.BytesIO(data))
-    t = 0.0; active = {}; out = []; sustain = {}; pedal_on = {}
-    held = {}  # (ch,pitch) -> list of (start) waiting pedal release
-    events = []
-    for msg in mf:
-        t += msg.time
-        events.append((t, msg))
-    # per channel
-    pend = {}  # (ch,p) -> start of note released while pedal down
-    for t, msg in events:
+    msgs = list(mf)
+    times = [float(v) for v in np.cumsum([m.time for m in msgs])]
+    t = times[-1] if times else 0.0
+    active: dict[tuple[int, int], float] = {}
+    out: list[tuple[float, float, int]] = []
+    pedal_on: dict[int, bool] = {}
+    pend: dict[tuple[int, int], float] = {}  # (ch,p) -> start of note released while pedal down
+    for t, msg in zip(times, msgs):
         ch = getattr(msg, 'channel', 0)
         if msg.type == 'control_change' and msg.control == 64:
             on = msg.value >= 64
@@ -102,32 +126,40 @@ class HttpFile(io.RawIOBase):
     """A remote file read by HTTP range requests, seekable, so that zipfile can
     read single members of a large remote zip (MAESTRO's is 101 GB)."""
 
-    def __init__(self, url):
+    def __init__(self, url: str) -> None:
+        super().__init__()
         import urllib.request
         self.url, self.pos = url, 0
         req = urllib.request.Request(url, method='HEAD')
         with urllib.request.urlopen(req, timeout=60) as r:
             self.size = int(r.headers['Content-Length'])
 
-    def seekable(self):
+    @override
+    def seekable(self) -> bool:
         return True
 
-    def readable(self):
+    @override
+    def readable(self) -> bool:
         return True
 
-    def tell(self):
+    @override
+    def tell(self) -> int:
         return self.pos
 
-    def seek(self, off, whence=0):
+    @override
+    def seek(self, off: int, whence: int = 0) -> int:
         self.pos = off if whence == 0 else (self.pos + off if whence == 1 else self.size + off)
         return self.pos
 
-    def readinto(self, b):
+    @override
+    def readinto(self, b: Buffer) -> int:
         import urllib.request
-        n = min(len(b), self.size - self.pos)
+        view = memoryview(b).cast('B')
+        n = min(len(view), self.size - self.pos)
         if n <= 0:
             return 0
         req = urllib.request.Request(self.url, headers={'Range': f'bytes={self.pos}-{self.pos + n - 1}'})
+        data = b''
         for attempt in range(5):
             try:
                 with urllib.request.urlopen(req, timeout=300) as r:
@@ -136,12 +168,27 @@ class HttpFile(io.RawIOBase):
             except OSError:
                 if attempt == 4:
                     raise
-        b[:len(data)] = data
+        view[:len(data)] = data
         self.pos += len(data)
         return len(data)
 
 
-def remote_zip(url):
+def save_npz(path: str, arrays: dict[str, npt.ArrayLike]) -> None:
+    """np.savez(path, **arrays), with each array's name as given (np.savez's keyword form, typed)"""
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_STORED, allowZip64=True) as z:
+        for k, v in arrays.items():
+            with z.open(k + '.npy', 'w', force_zip64=True) as f:
+                np.lib.format.write_array(f, np.asanyarray(v), allow_pickle=False)
+
+
+def extract(tf: tarfile.TarFile, m: tarfile.TarInfo) -> bytes:
+    """a regular file member's bytes"""
+    f = tf.extractfile(m)
+    if f is None:
+        raise ValueError(f'{m.name} is not a regular file')
+    return f.read()
+
+
+def remote_zip(url: str) -> zipfile.ZipFile:
     """zipfile.ZipFile over HttpFile: members are read (and CRC checked) one at a time."""
-    import zipfile
     return zipfile.ZipFile(io.BufferedReader(HttpFile(url), buffer_size=1 << 23))

@@ -9,11 +9,13 @@ wavs = {n.split('/')[-1].replace('_mic.wav', ''): n for n in zw.namelist() if n.
 jams = {n.split('/')[-1][:-5]: n for n in za.namelist() if n.endswith('.jams')}
 splits = {'train': ['00', '01', '02', '03'], 'validation': ['04'], 'test': ['05']}
 for split, players in splits.items():
-    names, audios, notes = [], [], []
+    names: list[str] = []
+    audios: list[I16] = []
+    notes: list[F64] = []
     for k in sorted(jams):
         if k[:2] not in players or k not in wavs: continue
         j = json.loads(za.read(jams[k]))
-        nn = []
+        nn: list[tuple[float, float, float]] = []
         for a in j['annotations']:
             if a['namespace'] != 'note_midi': continue
             d = a['data']

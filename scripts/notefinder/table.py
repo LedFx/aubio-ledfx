@@ -11,7 +11,7 @@ print('method'.ljust(11), 'lag'.ljust(6), ' '.join(s.ljust(20) for s in sets))
 for m in ms:
     r = json.load(open(f'{B}/final-{m}.json'))[f'{m}-{setting}']
     hop_ms = 500 / 30 if setting != '44k' else 512 / 44.1
-    cells = []
+    cells: list[str] = []
     for s in sets:
         t = r['test'].get(s)
         if not t: cells.append('-'.ljust(20)); continue

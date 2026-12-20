@@ -30,7 +30,7 @@ for ds, (a, n), y, ex in data:
     X = nf_features(S, setting)
     with torch.no_grad(): A = torch.sigmoid(net(torch.from_numpy(X)[None]))[0].numpy()
     for ci, cf in [(-1, None)] * (w == 0) + list(enumerate(mine)):
-        sc = A if ci < 0 else run_notefinder(S, setting, cf, acts=A)
+        sc = A if cf is None else run_notefinder(S, setting, cf, acts=A)
         for thr in THR:
             for lag in LAGS:
                 C.setdefault((ci, thr, lag), {}).setdefault(ds, []).append(counts(sc, y, ex, thr, lag, hop / sr))

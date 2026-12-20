@@ -37,7 +37,7 @@ PROVENANCE = """\
   - This file: scripts/notefinder/export_model.py. Do not edit it by hand.
 """
 c, st = ck['cfg'], ck['state']
-def arr(name, t):
+def arr(name: str, t: object) -> str:
     a = np.asarray(t, dtype=np.float32).ravel()
     body = ',\n  '.join(', '.join(f'{v:.9g}f' for v in a[i:i+6]) for i in range(0, len(a), 6))
     return f'static const float {name}[{len(a)}] = {{\n  {body}\n}};\n'

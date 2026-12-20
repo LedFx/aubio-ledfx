@@ -5,7 +5,9 @@ from data import *
 import mir_eval
 D = os.environ['RWC_DIR']
 for split, ids in [('validation', range(1, 13)), ('test', range(13, 41))]:
-    names, audios, notes = [], [], []
+    names: list[str] = []
+    audios: list[I16] = []
+    notes: list[F64] = []
     for i in ids:
         n = f'RWC_P{i:03d}'
         meta = json.load(open(f'{D}/{n}.json'))
@@ -14,7 +16,7 @@ for split, ids in [('validation', range(1, 13)), ('test', range(13, 41))]:
         L = len(x) / SR
         st = meta['start'] if abs(L - meta['length']) < 1 else 0.0
         rows = list(csv.DictReader(open(f'{D}/{n}.chords.csv'), delimiter=';'))
-        nn = []
+        nn: list[tuple[float, float, int]] = []
         for r in rows:
             a, b = float(r['t_start']) - st, float(r['t_end']) - st
             if b <= 0 or a >= L: continue

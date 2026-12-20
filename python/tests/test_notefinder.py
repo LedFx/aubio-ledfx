@@ -2,8 +2,10 @@
 numpy forward pass of the weights it was compiled with (src/notes/notefinder_nn_weights.h)."""
 import os
 import re
+from collections.abc import Callable, Sequence
 
 import numpy as np
+import numpy.typing as npt
 import pytest
 from numpy.testing import assert_allclose
 
@@ -13,7 +15,11 @@ SR, HOP, WIN = 30000, 500, 4096
 WEIGHTS = os.path.join(os.path.dirname(__file__), "..", "..", "src", "notes", "notefinder_nn_weights.h")
 
 
-def tone(midis, seconds=3.0, sr=SR, amp=0.15, harmonics=4, seed=0):
+F64 = npt.NDArray[np.float64]
+
+
+def tone(midis: Sequence[float], seconds: float = 3.0, sr: int = SR, amp: float = 0.15, harmonics: int = 4,
+         seed: int = 0) -> npt.NDArray[np.float32]:
     """notes with a few harmonics each, and a little noise"""
     t = np.arange(int(seconds * sr)) / sr
     s = np.zeros_like(t)
@@ -25,14 +31,20 @@ def tone(midis, seconds=3.0, sr=SR, amp=0.15, harmonics=4, seed=0):
     return s.astype(aubio.float_type)
 
 
-def run(signal, frontend=None, sr=SR, hop=HOP, setup=None):
+def run(signal: npt.NDArray[np.float32], frontend: str | None = None, sr: int = SR, hop: int = HOP,
+        setup: Callable[[aubio.notefinder], None] | None = None) -> tuple[aubio.notefinder, dict[str, F64]]:
     o = aubio.notefinder(WIN, sr)
     if frontend:
         o.set_frontend(frontend)
     if setup:
         setup(o)
     pv = aubio.pvoc(WIN, hop)
-    outs, acts, bands, levels, counts, ids = [], [], [], [], [], []
+    outs: list[npt.NDArray[np.float32]] = []
+    acts: list[npt.NDArray[np.float32]] = []
+    bands: list[npt.NDArray[np.float32]] = []
+    ids: list[npt.NDArray[np.float32]] = []
+    levels: list[float] = []
+    counts: list[int] = []
     for i in range(len(signal) // hop):
         out = o(pv(signal[i * hop:(i + 1) * hop]))
         outs.append(np.array(out))
@@ -41,24 +53,27 @@ def run(signal, frontend=None, sr=SR, hop=HOP, setup=None):
         levels.append(o.get_level())
         counts.append(o.get_count())
         ids.append(np.array(o.get_ids()))
-    return o, dict(out=np.array(outs), act=np.array(acts), bands=np.array(bands), level=np.array(levels),
-                   count=np.array(counts), ids=np.array(ids))
+    def f64(v: Sequence[npt.ArrayLike]) -> F64:
+        return np.asarray(v, np.float64)
+    return o, dict(out=f64(outs), act=f64(acts), bands=f64(bands), level=f64(levels), count=f64(counts),
+                   ids=f64(ids))
 
 
-def read_weights(path):
-    text = open(path).read()
+def read_weights(path: str) -> tuple[dict[str, int], dict[str, F64]]:
+    with open(path) as fh:
+        text = fh.read()
     consts = {k: int(v) for k, v in re.findall(r"#define NFNN_(\w+) (\d+)", text)}
-    arrays = {}
+    arrays: dict[str, F64] = {}
     for name, body in re.findall(r"static const float nfnn_(\w+)\[\d+\] = \{(.*?)\};", text, re.S):
         arrays[name] = np.array([float(v.rstrip("f")) for v in re.findall(r"[-+0-9.eE]+f", body)], np.float64)
     return consts, arrays
 
 
-def sigmoid(x):
+def sigmoid(x: F64) -> F64:
     return 1.0 / (1.0 + np.exp(-x))
 
 
-def reference(bands, level, c, w):
+def reference(bands: F64, level: F64, c: dict[str, int], w: dict[str, F64]) -> F64:
     """the network of src/notes/notefinder.c, in float64, from the bands and level the note finder computed"""
     n = len(bands)
     nin, ctx, h, g = c["NIN"], c["CTX"], c["H"], c["G"]
@@ -88,7 +103,7 @@ def reference(bands, level, c, w):
 
 @pytest.mark.skipif(not os.path.exists(WEIGHTS), reason="needs the source tree's notefinder_nn_weights.h")
 @pytest.mark.parametrize("sr, hop", [(30000, 500), (44100, 512)])
-def test_nn_activations_match_reference(sr, hop):
+def test_nn_activations_match_reference(sr: int, hop: int) -> None:
     c, w = read_weights(WEIGHTS)
     rng = np.random.RandomState(2)
     signal = np.concatenate([tone([57, 61, 64], 2.0, sr), tone([50, 53, 57, 60], 2.0, sr),
@@ -100,7 +115,7 @@ def test_nn_activations_match_reference(sr, hop):
 
 @pytest.mark.parametrize("frontend", ["dsp", "nn"])
 @pytest.mark.parametrize("midis", [[57, 61, 64], [48, 52, 55], [50, 53, 57, 60]])
-def test_chord_classes(frontend, midis):
+def test_chord_classes(frontend: str, midis: list[int]) -> None:
     _, r = run(tone(midis), frontend)
     late = r["out"][60:]  # after a second
     want = sorted({m % 12 for m in midis})
@@ -112,7 +127,7 @@ def test_chord_classes(frontend, midis):
 
 
 @pytest.mark.parametrize("frontend", ["dsp", "nn"])
-def test_notes_keep_their_ids(frontend):
+def test_notes_keep_their_ids(frontend: str) -> None:
     o, r = run(tone([57, 61, 64], 3.0), frontend)
     ids = [frozenset(int(v) for v in row if v > 0) for row in r["ids"][60:]]
     assert len(set(ids)) == 1 and len(ids[0]) >= 3
@@ -124,7 +139,7 @@ def test_notes_keep_their_ids(frontend):
 
 
 @pytest.mark.parametrize("frontend", ["dsp", "nn"])
-def test_silence_after_notes(frontend):
+def test_silence_after_notes(frontend: str) -> None:
     signal = np.concatenate([tone([57, 61, 64], 1.0), np.zeros(2 * SR, aubio.float_type)])
     o, r = run(signal, frontend)
     assert r["count"][50] > 0
@@ -133,18 +148,19 @@ def test_silence_after_notes(frontend):
     assert np.all(np.array(o.get_positions()) == -1)
 
 
-def test_silence_from_start():
+def test_silence_from_start() -> None:
     o, r = run(np.zeros(SR, aubio.float_type))
     assert np.all(r["out"] == 0) and np.all(r["count"] == 0)
     assert o.get_level() == -200.0
 
 
-def test_do_activations_uses_given_strengths():
+def test_do_activations_uses_given_strengths() -> None:
     o = aubio.notefinder(WIN, SR)
     pv = aubio.pvoc(WIN, HOP)
     signal = tone([57, 61, 64], 1.0)
     act = np.zeros(12, aubio.float_type)
     act[2] = act[7] = 0.9
+    out = np.zeros(12, aubio.float_type)
     for i in range(len(signal) // HOP):
         out = o.do_activations(pv(signal[i * HOP:(i + 1) * HOP]), act)
     assert set(np.nonzero(out)[0]) == {2, 7}
@@ -153,7 +169,7 @@ def test_do_activations_uses_given_strengths():
         o.do_activations(pv(signal[:HOP]), np.zeros(11, aubio.float_type))
 
 
-def test_reset():
+def test_reset() -> None:
     o, _ = run(tone([57, 61, 64], 1.0))
     assert o.get_count() > 0
     o.reset()
@@ -161,7 +177,7 @@ def test_reset():
     assert np.all(np.array(o.get_amplitudes()) == 0)
 
 
-def test_getters_shapes():
+def test_getters_shapes() -> None:
     o, _ = run(tone([57], 0.5))
     assert o.get_positions().shape == (aubio.notefinder.MAXNOTES,)
     assert o.get_amplitudes().shape == (aubio.notefinder.MAXNOTES,)
@@ -174,7 +190,7 @@ def test_getters_shapes():
     assert o.buf_size == WIN and o.samplerate == SR
 
 
-def test_frontends_and_their_defaults():
+def test_frontends_and_their_defaults() -> None:
     o = aubio.notefinder(WIN, SR)
     assert o.get_frontend() == "nn"
     nn_threshold = o.get_threshold()
@@ -193,7 +209,7 @@ def test_frontends_and_their_defaults():
     ("threshold", 0.4, 1.5), ("release", 0.2, -0.1), ("attack", 0.9, 0.0), ("smoothing", 0.3, 1.0),
     ("blur", 0.5, 2.0), ("contrast", 4.0, 0.5), ("exponent", 1.5, 3.0), ("jump", 1.5, 5.0),
     ("silence", -60.0, 10.0), ("tuning", 442.0, 100.0)])
-def test_parameters(name, good, bad):
+def test_parameters(name: str, good: float, bad: float) -> None:
     o = aubio.notefinder(WIN, SR)
     getattr(o, "set_" + name)(good)
     assert getattr(o, "get_" + name)() == pytest.approx(good)
@@ -202,7 +218,7 @@ def test_parameters(name, good, bad):
     assert getattr(o, "get_" + name)() == pytest.approx(good)
 
 
-def test_range():
+def test_range() -> None:
     o = aubio.notefinder(WIN, SR)
     o.set_range(80.0, 1000.0)
     assert (o.get_fmin(), o.get_fmax()) == (80.0, 1000.0)
@@ -212,12 +228,12 @@ def test_range():
     assert (o.get_fmin(), o.get_fmax()) == (80.0, 1000.0)
 
 
-def test_tuning_moves_positions():
+def test_tuning_moves_positions() -> None:
     # a chord a quarter tone sharp sits between the classes until the tuning follows it
     sharp = 440.0 * 2 ** (0.5 / 12)
     signal = tone([57.5, 61.5, 64.5])
 
-    def at(tuning):
+    def at(tuning: float) -> npt.NDArray[np.float32]:
         o, _ = run(signal, "dsp", setup=lambda o: o.set_tuning(tuning))
         pos = np.array(o.get_positions())
         return pos[pos >= 0]
@@ -226,7 +242,7 @@ def test_tuning_moves_positions():
         assert min(abs(p - k) for k in (9, 1, 4)) < 0.25
 
 
-def test_wrong_sizes():
+def test_wrong_sizes() -> None:
     o = aubio.notefinder(WIN, SR)
     with pytest.raises(ValueError):
         o(aubio.cvec(1024))

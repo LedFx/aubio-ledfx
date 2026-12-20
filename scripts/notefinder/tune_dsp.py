@@ -21,7 +21,7 @@ for k, (ds, n) in enumerate(zip(L['ds'], L['n'])):
     y = np.unpackbits(L[f'y{k}'], axis=1)[:, :12].astype(bool)
     data.append((str(ds), (o, int(n)), y, L[f'e{k}'])); o += int(n)
 NBINS = win // 2 + 1
-def full_spec(span):
+def full_spec(span: tuple[int, int]) -> F32:
     a, n = span
     S = np.zeros((n, NBINS), np.float32); S[:, :mm.shape[1]] = mm[a:a+n]
     return S

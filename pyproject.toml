@@ -133,6 +133,7 @@ search-path = [
     "python/tests/typecheck",
     "python/demos",
     "scripts/drums",
+    "scripts/notefinder",
     "scripts/numerics",
     "scripts/sections",
 ]

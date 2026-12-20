@@ -13,7 +13,7 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import SR, midi_notes, remote_zip, save_split, to_i16, to_mono_44k  # noqa: E402
+from data import SR, F64, I16, midi_notes, remote_zip, save_split, to_i16, to_mono_44k  # noqa: E402
 
 URL = 'https://storage.googleapis.com/magentadata/datasets/maestro/v3.0.0/maestro-v3.0.0.zip'
 rows = list(csv.DictReader(io.StringIO(remote_zip(URL).read('maestro-v3.0.0/maestro-v3.0.0.csv').decode())))
@@ -24,7 +24,7 @@ for split, (n, dur) in plan.items():
     rng.shuffle(cand)
     pick = cand[:n]
 
-    def one(r, dur=dur, split=split):
+    def one(r: dict[str, str], dur: float = dur, split: str = split) -> tuple[str, I16, F64, dict[str, object]]:
         z = remote_zip(URL)  # one per thread
         a = z.read('maestro-v3.0.0/' + r['audio_filename'])
         m = z.read('maestro-v3.0.0/' + r['midi_filename'])
