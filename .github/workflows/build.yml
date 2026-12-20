@@ -444,7 +444,8 @@ jobs:
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # armv7l builds under QEMU, numpy from source included.
+    timeout-minutes: ${{ matrix.arch == 'armv7l' && 240 || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -461,6 +462,16 @@ jobs:
         env:
           DEPLOYMENT_TARGET: ${{ matrix.macosx_deployment_target }}
         run: echo "MACOSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET" >> "$GITHUB_ENV"
+
+      # armv7l: GitHub's arm64 runners cannot run 32-bit Arm code (the
+      # manylinux armv7l image fails with "exec format error"), so it builds
+      # in emulation. numpy has no armv7l wheel and compiles from source in
+      # the container for each CPython, which is most of the job's time.
+      - name: QEMU (armv7l)
+        if: matrix.arch == 'armv7l'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm
 
       # Everything else is in pyproject.toml [tool.cibuildwheel].
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1

@@ -190,9 +190,9 @@ runner = "ubuntu-24.04-arm"
 [[tool.release-ci.targets]]
 platform = "linux"
 arch = "armv7l"
-# Native, no QEMU: the arm64 runner runs 32-bit Arm code, which cibuildwheel
-# checks with linux32 before it builds.
-runner = "ubuntu-24.04-arm"
+# Under QEMU (build.yml sets it up): GitHub's arm64 runners cannot run 32-bit
+# Arm code ("exec format error" from the armv7l image).
+runner = "ubuntu-latest"
 
 [[tool.release-ci.targets]]
 platform = "windows"
