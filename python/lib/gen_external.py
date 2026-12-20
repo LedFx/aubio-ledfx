@@ -352,7 +352,9 @@ void add_generated_objects( PyObject *m );
 
 if __name__ == '__main__':
     # gen_external.py [header [output_path]] [--double]
-    args = [a for a in sys.argv[1:] if a != '--double']
+    if '--no-file-io' in sys.argv:
+        default_skip_objects += ['pitchshift', 'sampler', 'wavetable']
+    args = [a for a in sys.argv[1:] if a not in ('--double', '--no-file-io')]
     if len(args) > 0:
         header = args[0]
     if len(args) > 1:

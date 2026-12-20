@@ -1,9 +1,9 @@
 #! /usr/bin/env python
 
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
-from aubio import notes, source, float_type
+from aubio import notes, float_type
 import numpy as np
-from utils import list_all_sounds
+from utils import list_all_sounds, read_wav, hops
 
 list_of_sounds = list_all_sounds('sounds')
 
@@ -169,8 +169,7 @@ class aubio_notes_sinewave(TestCase):
         win_s = 512 # fft size
         hop_s = 256 # hop size
 
-        s = source(filepath, samplerate, hop_s)
-        samplerate = s.samplerate
+        samples, samplerate = read_wav(filepath)
 
         tolerance = 0.8
 
@@ -178,14 +177,11 @@ class aubio_notes_sinewave(TestCase):
         total_frames = 0
 
         results = []
-        while True:
-            samples, read = s()
-            new_note = notes_o(samples)
+        for block, read in hops(samples, hop_s):
+            new_note = notes_o(block)
             if (new_note[0] != 0):
-                note_str = ' '.join(["%.2f" % i for i in new_note])
                 results.append( [total_frames, np.copy(new_note)] )
             total_frames += read
-            if read < hop_s: break
         return results
 
     def test_sinewave(self):

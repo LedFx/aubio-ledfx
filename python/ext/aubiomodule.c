@@ -432,8 +432,10 @@ initaubio (void)
       || (PyType_Ready (&Py_pvocType) < 0)
       || (PyType_Ready (&Py_drumsType) < 0)
       || (PyType_Ready (&Py_sectionsType) < 0)
+#ifndef AUBIO_NO_FILE_IO
       || (PyType_Ready (&Py_sourceType) < 0)
       || (PyType_Ready (&Py_sinkType) < 0)
+#endif
       // generated objects
       || (generated_types_ready() < 0 )
       // the index constants of the multi-value outputs
@@ -474,10 +476,12 @@ initaubio (void)
   PyModule_AddObject (m, "drums", (PyObject *) & Py_drumsType);
   Py_INCREF (&Py_sectionsType);
   PyModule_AddObject (m, "sections", (PyObject *) & Py_sectionsType);
+#ifndef AUBIO_NO_FILE_IO
   Py_INCREF (&Py_sourceType);
   PyModule_AddObject (m, "source", (PyObject *) & Py_sourceType);
   Py_INCREF (&Py_sinkType);
   PyModule_AddObject (m, "sink", (PyObject *) & Py_sinkType);
+#endif
 
   PyModule_AddStringConstant(m, "float_type", AUBIO_NPY_SMPL_STR);
   PyModule_AddStringConstant(m, "__version__", DEFINEDSTRING(AUBIO_VERSION));

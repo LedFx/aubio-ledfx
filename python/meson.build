@@ -24,31 +24,33 @@ gen_external_script = files('lib/gen_external.py')
 # gen_external.py imports gen_code.py: a change to either regenerates
 gen_code_script = files('lib/gen_code.py')
 
+gen_outputs = [
+  'aubio-generated.c',
+  'aubio-generated.h',
+  'gen-chroma.c',
+  'gen-dct.c',
+  'gen-mfcc.c',
+  'gen-notes.c',
+  'gen-onset.c',
+  'gen-pcen.c',
+  'gen-pitch.c',
+  'gen-specdesc.c',
+  'gen-tempo.c',
+  'gen-tss.c',
+]
+if file_io
+  gen_outputs += ['gen-pitchshift.c', 'gen-sampler.c', 'gen-wavetable.c']
+endif
+
 gen_wrapper_sources = custom_target('generate_python_wrappers',
-  output: [
-    'aubio-generated.c',
-    'aubio-generated.h',
-    'gen-chroma.c',
-    'gen-dct.c',
-    'gen-mfcc.c',
-    'gen-notes.c',
-    'gen-onset.c',
-    'gen-pcen.c',
-    'gen-pitch.c',
-    'gen-pitchshift.c',
-    'gen-sampler.c',
-    'gen-specdesc.c',
-    'gen-tempo.c',
-    'gen-tss.c',
-    'gen-wavetable.c',
-  ],
+  output: gen_outputs,
   # smpl_t arguments are parsed as float or double to match the library
   command: [
     py,
     gen_external_script,
     meson.project_source_root() / 'src' / 'aubio.h',
     '@OUTDIR@',
-  ] + (enable_double ? ['--double'] : []),
+  ] + (enable_double ? ['--double'] : []) + (file_io ? [] : ['--no-file-io']),
   depend_files: [gen_external_script, gen_code_script],
   # Set CC environment variable so gen_external.py can find the compiler
   env: {'CC': ' '.join(cc.cmd_array())},
@@ -66,10 +68,11 @@ pyaubio_sources = files(
   'ext/py-musicutils.c',
   'ext/py-phasevoc.c',
   'ext/py-sections.c',
-  'ext/py-sink.c',
-  'ext/py-source.c',
   'ext/ufuncs.c',
 )
+if file_io
+  pyaubio_sources += files('ext/py-sink.c', 'ext/py-source.c')
+endif
 
 # Add all generated wrapper sources
 pyaubio_sources += gen_wrapper_sources
@@ -87,6 +90,9 @@ pyaubio_c_args = [
 ]
 # the public headers pick smpl_t: the bindings must agree with the library
 pyaubio_c_args += aubio_public_c_args
+if not file_io
+  pyaubio_c_args += ['-DAUBIO_NO_FILE_IO']
+endif
 
 # Python.h defines _POSIX_C_SOURCE itself (200809L up to 3.14, 202405L from
 # 3.15) and every extension source includes it first, through aubio-types.h.
@@ -104,7 +110,7 @@ if cc.get_id() == 'msvc'
 endif
 
 # Platform-specific args and dependencies
-if host_system == 'darwin'
+if host_system == 'darwin' and file_io
   pyaubio_link_args = [
     '-framework', 'CoreFoundation',
     '-framework', 'AudioToolbox',
@@ -119,8 +125,10 @@ elif host_system == 'linux'
   # Add C++ standard library as a dependency
   # Use the C compiler to find libstdc++ (no need for C++ compiler in project)
   c_compiler = meson.get_compiler('c')
-  cpp_stdlib = c_compiler.find_library('stdc++', required: true)
-  dependencies += [cpp_stdlib]
+  if conf_data.has('HAVE_RUBBERBAND')
+    cpp_stdlib = c_compiler.find_library('stdc++', required: true)
+    dependencies += [cpp_stdlib]
+  endif
 
   pyaubio_link_args = []
 else
@@ -152,17 +160,24 @@ py.extension_module('_aubio',
 
 # Install Python package files, with the type stubs and the PEP 561 marker
 # (py.typed) that tells type checkers to read them
-py.install_sources(
+py_lib_sources = [
   'lib/aubio/__init__.py',
   'lib/aubio/__init__.pyi',
   'lib/aubio/_aubio.pyi',
-  'lib/aubio/cmd.py',
-  'lib/aubio/cut.py',
   'lib/aubio/midiconv.py',
   'lib/aubio/midiconv.pyi',
   'lib/aubio/py.typed',
-  'lib/aubio/slicing.py',
-  'lib/aubio/slicing.pyi',
+]
+if file_io
+  py_lib_sources += [
+    'lib/aubio/cmd.py',
+    'lib/aubio/cut.py',
+    'lib/aubio/slicing.py',
+    'lib/aubio/slicing.pyi',
+  ]
+endif
+py.install_sources(
+  py_lib_sources,
   subdir: 'aubio',
   pure: false,
 )

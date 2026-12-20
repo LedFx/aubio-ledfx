@@ -166,11 +166,16 @@ endif
 
 message('Using vcpkg triplet: ' + vcpkg_triplet)
 
+file_io = get_option('file_io')
+
 # Check if vcpkg dependencies are already installed (e.g., by CI/CD before-all step)
 vcpkg_installed_dir = vcpkg_install_root / vcpkg_triplet
 vcpkg_already_installed = fs.is_dir(vcpkg_installed_dir)
 
-if vcpkg_already_installed
+if not file_io
+  message('file I/O disabled: no vcpkg dependencies')
+  vcpkg_found = false
+elif vcpkg_already_installed
   message('vcpkg dependencies already installed at: ' + vcpkg_installed_dir)
   vcpkg_found = true
 else
@@ -322,10 +327,13 @@ if get_option('memcpy')
 endif
 
 # Wavread/wavwrite support
-if get_option('wavread')
+if file_io
+  conf_data.set('HAVE_FILE_IO', 1)
+endif
+if get_option('wavread') and file_io
   conf_data.set('HAVE_WAVREAD', 1)
 endif
-if get_option('wavwrite')
+if get_option('wavwrite') and file_io
   conf_data.set('HAVE_WAVWRITE', 1)
 endif
 
@@ -442,7 +450,7 @@ endif
 apple_audio_deps = []
 apple_audio_opt = get_option('apple-audio').require(host_system == 'darwin',
   error_message: 'Apple AudioToolbox is only available on macOS')
-if not apple_audio_opt.disabled()
+if not apple_audio_opt.disabled() and file_io
   corefoundation_dep = dependency('CoreFoundation', required: apple_audio_opt)
   audiotoolbox_dep = dependency('AudioToolbox', required: apple_audio_opt)
 
@@ -493,7 +501,7 @@ single_feature_specs = [
 # On Linux, when building shared library with static dependencies,
 # we must explicitly link transitive dependencies of libsndfile
 # (see https://stackoverflow.com/questions/8140494)
-if host_system == 'linux'
+if host_system == 'linux' and file_io
   linux_transitive_specs = [
     {'pkg': 'opus', 'fallback_libs': ['opus']},
     {'pkg': 'mp3lame', 'fallback_libs': ['mp3lame']},
@@ -527,7 +535,7 @@ jack_dep = dependency('', required: false)
 
 foreach spec : single_feature_specs
   opt = get_option(spec['option'])
-  if opt.disabled()
+  if opt.disabled() or (not file_io and spec['option'] != 'jack')
     continue
   endif
 
@@ -569,7 +577,7 @@ endforeach
 # libsamplerate (not compatible with double precision)
 if not enable_double
   samplerate_opt = get_option('samplerate')
-  if not samplerate_opt.disabled()
+  if not samplerate_opt.disabled() and file_io
     samplerate_dep = dependency('samplerate', version: '>=0.0.15', required: false, disabler: true)
     if not samplerate_dep.found() and vcpkg_found
       samplerate_dep = cc.find_library('samplerate', dirs: vcpkg_library_dirs, required: samplerate_opt.enabled())
@@ -591,7 +599,7 @@ endif
 
 # rubberband (C++ library, requires C++ standard library)
 rubberband_opt = get_option('rubberband')
-if not rubberband_opt.disabled()
+if not rubberband_opt.disabled() and file_io
   rubberband_dep = dependency('rubberband', version: '>=1.3', required: false, disabler: true)
   if not rubberband_dep.found() and vcpkg_found
     rubberband_dep = cc.find_library('rubberband', dirs: vcpkg_library_dirs, required: rubberband_opt.enabled())
@@ -622,7 +630,7 @@ endif
 
 # libav (avcodec, avformat, avutil, swresample)
 avcodec_opt = get_option('avcodec')
-if not avcodec_opt.disabled()
+if not avcodec_opt.disabled() and file_io
   libav_specs = [
     {'pkg': 'libavcodec', 'version': '>=54.35.0', 'fallback': 'avcodec', 'define': 'HAVE_AVCODEC'},
     {'pkg': 'libavformat', 'version': '>=52.3.0', 'fallback': 'avformat', 'define': 'HAVE_AVFORMAT'},
@@ -667,7 +675,7 @@ endif
 
 # vorbis
 vorbis_opt = get_option('vorbis')
-if not vorbis_opt.disabled()
+if not vorbis_opt.disabled() and file_io
   vorbis_specs = [
     {'pkg': 'vorbisenc', 'fallback': 'vorbisenc'},
     {'pkg': 'vorbis', 'fallback': 'vorbis'},

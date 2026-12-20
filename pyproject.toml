@@ -46,9 +46,6 @@ Changelog = "https://github.com/LedFx/aubio-ledfx/blob/main/CHANGELOG.md"
 Documentation = "https://aubio.org/manual/latest/"
 Upstream = "https://github.com/aubio/aubio"
 
-[project.scripts]
-aubio = "aubio.cmd:main"
-aubiocut = "aubio.cut:main"
 
 [tool.cibuildwheel]
 # CPython 3.11-3.15 (3.15 from its release candidates: the ABI is final at
@@ -81,33 +78,12 @@ build-verbosity = 1
 #   cibuildwheel's /host mount (VCPKG_BINARY_SOURCES, set by the workflow and
 #   passed in with environment-pass); a warm run only unpacks archives.
 # - gcc-toolset-14: rubberband needs C++17.
-before-all = """
-    yum install -y git zip unzip tar curl make nasm && \
-    if [ ! -d /tmp/vcpkg ]; then
-        BASELINE=$(sed -n 's/.*"builtin-baseline": *"\\([0-9a-f]\\{40\\}\\)".*/\\1/p' {project}/vcpkg.json) && \
-        git clone --quiet --filter=tree:0 --no-checkout https://github.com/microsoft/vcpkg.git /tmp/vcpkg && \
-        git -C /tmp/vcpkg checkout --quiet "$BASELINE" && \
-        cd /tmp/vcpkg && ./bootstrap-vcpkg.sh -disableMetrics
-    fi && \
-    case "$AUDITWHEEL_ARCH" in
-        x86_64) VCPKG_TRIPLET=x64-linux-pic ;;
-        aarch64) VCPKG_TRIPLET=arm64-linux-pic ;;
-        *) echo "ERROR: Unknown architecture: $AUDITWHEEL_ARCH"; exit 1 ;;
-    esac && \
-    cd {project} && \
-    CC=/opt/rh/gcc-toolset-14/root/usr/bin/gcc \
-    CXX=/opt/rh/gcc-toolset-14/root/usr/bin/g++ \
-    /tmp/vcpkg/vcpkg install --triplet=$VCPKG_TRIPLET --overlay-triplets=./vcpkg-triplets || {
-        # vcpkg only names its logs, which die with the container: show them
-        find /tmp/vcpkg/buildtrees -maxdepth 2 -name '*.log' -mmin -5 \
-            -exec sh -c 'echo "=== $1"; tail -n 50 "$1"' _ {} \\; ; exit 1; }
-"""
 
 # The workflow points VCPKG_BINARY_SOURCES at its cache under /host.
 environment-pass = ["VCPKG_BINARY_SOURCES"]
 # vcpkg's static libraries carry debug information, which ELF linking copies
 # into the extension (an 88 MB wheel with FFmpeg); the wheels ship without it.
-config-settings = { "setup-args" = "-Dc_link_args=-Wl,--strip-debug" }
+config-settings = { "setup-args" = ["-Dc_link_args=-Wl,--strip-debug", "-Dfile_io=false"] }
 
 [tool.cibuildwheel.linux.environment]
 # cibuildwheel copies the project to /project in the container ({project} is
@@ -123,7 +99,7 @@ CXX = "/opt/rh/gcc-toolset-14/root/usr/bin/g++"
 # The workflow installs the vcpkg dependencies (static, release-only triplets
 # built for the wheel's deployment target) and sets PKG_CONFIG_PATH.
 # Like Linux, the wheels ship without the static libraries' debug information.
-config-settings = { "setup-args" = "-Dc_link_args=-Wl,-S" }
+config-settings = { "setup-args" = ["-Dc_link_args=-Wl,-S", "-Dfile_io=false"] }
 
 [tool.cibuildwheel.windows]
 # vcpkg builds DLLs (x64-windows-release): rubberband doesn't support static

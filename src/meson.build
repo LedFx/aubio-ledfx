@@ -12,14 +12,6 @@ aubio_sources = files(
 
 # Add subdirectory sources
 aubio_sources += files(
-  'effects/pitchshift_dummy.c',
-  'effects/rubberband_utils.c',
-  'effects/timestretch_dummy.c',
-  'io/ioutils.c',
-  'io/sink.c',
-  'io/sink_wavwrite.c',
-  'io/source.c',
-  'io/source_wavread.c',
   'notes/notes.c',
   'onset/drums.c',
   'onset/onset.c',
@@ -45,8 +37,6 @@ aubio_sources += files(
   'spectral/specdesc.c',
   'spectral/statistics.c',
   'spectral/tss.c',
-  'synth/sampler.c',
-  'synth/wavetable.c',
   'tempo/beattracking.c',
   'tempo/sections.c',
   'tempo/tempo.c',
@@ -60,6 +50,22 @@ aubio_sources += files(
   'utils/parameter.c',
   'utils/scale.c',
 )
+
+# File I/O, effects and synthesis (-Dfile_io=false leaves them out)
+if file_io
+  aubio_sources += files(
+    'effects/pitchshift_dummy.c',
+    'effects/rubberband_utils.c',
+    'effects/timestretch_dummy.c',
+    'io/ioutils.c',
+    'io/sink.c',
+    'io/sink_wavwrite.c',
+    'io/source.c',
+    'io/source_wavread.c',
+    'synth/sampler.c',
+    'synth/wavetable.c',
+  )
+endif
 
 # FFT implementation sources
 # Always compile plain/ooura as fallback for all cases

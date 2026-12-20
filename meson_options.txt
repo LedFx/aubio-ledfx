@@ -114,6 +114,12 @@ option('wavwrite',
   description: 'Compile with sink_wavwrite'
 )
 
+option('file_io',
+  type: 'boolean',
+  value: true,
+  description: 'Build the file I/O layer (src/io: source, sink and their backends), src/effects and src/synth, and their dependencies'
+)
+
 option('examples',
   type: 'boolean',
   value: false,

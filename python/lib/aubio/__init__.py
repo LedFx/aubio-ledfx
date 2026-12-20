@@ -23,11 +23,13 @@ imported with:
 """
 
 import numpy
+from . import _aubio
 from ._aubio import __version__ as version
 from ._aubio import float_type
 from ._aubio import *
 from .midiconv import *
-from .slicing import *
+if hasattr(_aubio, "source"):
+    from .slicing import *
 
 
 class fvec(numpy.ndarray):

@@ -118,3 +118,37 @@ def open_source(path, samplerate, hop_size):
         except RuntimeError as e:
             skipTest('failed opening with hop_s={:d}, samplerate={:d} ({:s})'
                     .format(hop_size, samplerate, str(e)))
+
+
+def read_wav(path):
+    """The samples of a PCM WAV file as a mono float_type array, and its
+    samplerate: the test sounds, read without aubio.source (stdlib wave)."""
+    import wave
+    import numpy as np
+    from aubio import float_type
+    with wave.open(path, 'rb') as w:
+        width, channels = w.getsampwidth(), w.getnchannels()
+        samplerate, raw = w.getframerate(), w.readframes(w.getnframes())
+    if width == 3:
+        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3)
+        ints = (b[:, 0].astype(np.int32) | (b[:, 1].astype(np.int32) << 8)
+                | (b[:, 2].astype(np.int8).astype(np.int32) << 16))
+        x = ints / float(1 << 23)
+    elif width == 1:
+        x = (np.frombuffer(raw, dtype=np.uint8).astype(np.float64) - 128) / 128.
+    else:
+        dtype = {2: '<i2', 4: '<i4'}[width]
+        x = np.frombuffer(raw, dtype=dtype) / float(1 << (8 * width - 1))
+    x = x.reshape(-1, channels).mean(axis=1)
+    return x.astype(float_type), samplerate
+
+
+def hops(samples, hop_size):
+    """(block, read) pairs like aubio.source's, the last block zero-padded."""
+    import numpy as np
+    for start in range(0, len(samples), hop_size):
+        block = samples[start:start + hop_size]
+        read = len(block)
+        if read < hop_size:
+            block = np.concatenate([block, np.zeros(hop_size - read, dtype=block.dtype)])
+        yield np.ascontiguousarray(block), read
