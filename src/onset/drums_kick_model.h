@@ -34,6 +34,8 @@
 #ifndef AUBIO_DRUMS_KICK_MODEL_H
 #define AUBIO_DRUMS_KICK_MODEL_H
 
+#include "nn/nn.h"
+
 #define DRUMS_KICK_NFEAT1 114
 #define DRUMS_KICK_NTMPL 66
 #define DRUMS_KICK_NFEAT2 183
@@ -467,6 +469,16 @@ static const float drums_kick_s2_leaf[420] = {
   0.0100009115f, -0.0314769447f, 0.0564751029f, 0.0152461026f, -0.00694057811f, -0.0380645841f, -0.0136242388f, 0.0250693765f,
   -0.0247908048f, 0.00509377895f, -0.0142178386f, 0.0558802746f, -0.0622840002f, -0.0913109854f, -0.0125246886f, 0.0166363977f,
   0.0590498298f, 0.0561175309f, -0.00511738751f, -0.0436224341f,
+};
+
+/* the tables the functions of src/nn/nn.h run */
+static const aubio_nn_trees_t drums_kick_s1 = {
+  60, 1, drums_kick_s1_root, drums_kick_s1_feat, drums_kick_s1_thr,
+  drums_kick_s1_left, drums_kick_s1_right, drums_kick_s1_leaf
+};
+static const aubio_nn_trees_t drums_kick_s2 = {
+  60, 1, drums_kick_s2_root, drums_kick_s2_feat, drums_kick_s2_thr,
+  drums_kick_s2_left, drums_kick_s2_right, drums_kick_s2_leaf
 };
 
 #endif /* AUBIO_DRUMS_KICK_MODEL_H */

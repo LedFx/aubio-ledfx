@@ -7,6 +7,7 @@ aubio_sources = files(
   'lvec.c',
   'mathutils.c',
   'musicutils.c',
+  'nn/nn.c',
   'vecutils.c',
 )
 

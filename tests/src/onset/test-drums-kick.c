@@ -21,8 +21,7 @@ fixture_signal (fvec_t *x)
   uint_t i, seed = 1;
   for (i = 0; i < x->length; i++) {
     double t = (double)i / FIX_SR, tb = fmod (t, 0.5), s = 0., noise;
-    seed = seed * 1103515245u + 12345u;
-    noise = ((seed >> 9) & 0xffff) / 32768.0 - 1.0;
+    noise = utils_lcg_noise (&seed);
     if (t >= 0.5) {
       double ph = 50.0 * tb + 70.0 * 0.02 * (1.0 - exp (-tb / 0.02));
       s += 0.6 * exp (-tb / 0.12) * sin (TWO_PI * ph);
