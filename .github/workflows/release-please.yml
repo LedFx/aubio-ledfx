@@ -1,8 +1,8 @@
 # Keeps a release PR open while releasable commits (Conventional Commits; see
 # pr-title.yml) are on main, and releases when a maintainer merges it.
 #
-# Merging the release PR bumps pyproject.toml, meson.build, VERSION and
-# vcpkg.json, writes CHANGELOG.md, and (on the push that follows) creates the
+# Merging the release PR bumps pyproject.toml, meson.build and VERSION,
+# writes CHANGELOG.md, and (on the push that follows) creates the
 # v<version> tag and a DRAFT GitHub release holding the changelog. The tag
 # triggers build.yml, which builds the wheels and sdist, publishes them to
 # PyPI behind the pypi environment, then attaches them to that draft and

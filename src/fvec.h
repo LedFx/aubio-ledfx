@@ -61,7 +61,7 @@ extern "C" {
 
   \endcode
 
-  See `examples/` and `tests/src` directories for more examples.
+  See the `tests/src` directory for more examples.
 
  */
 typedef struct {

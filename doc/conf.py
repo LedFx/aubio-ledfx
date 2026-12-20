@@ -85,7 +85,6 @@ exclude_patterns = ['_build',
         'android.rst',
         'xcode_frameworks.rst',
         'requirements.rst',
-        'cli_features.rst',
         ]
 
 # The reST default role (used for this markup: `text`) to use for all documents.

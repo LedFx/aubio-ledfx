@@ -213,10 +213,6 @@
 #define AUBIO_MEMSET(_dst,_src,_t)   memset(_dst,_src,_t)
 #define AUBIO_FREE(_p)               free(_p)
 
-/* a new NUL-terminated copy of path, or NULL if it is PATH_MAX characters or
-   longer or the allocation fails (strutils.c) */
-char_t *aubio_str_copy_path(const char_t *path);
-
 /* highest degree aubio_filter_set_analog accepts */
 #define AUBIO_FILTER_MAX_ANALOG_DEGREE 15
 
@@ -227,17 +223,6 @@ struct _aubio_filter_t;
 uint_t aubio_filter_set_analog (struct _aubio_filter_t * f, const lsmp_t * num,
     const lsmp_t * den, uint_t degree);
 
-
-/* file interface */
-#define AUBIO_FOPEN(_f,_m)           fopen(_f,_m)
-#define AUBIO_FCLOSE(_f)             fclose(_f)
-#define AUBIO_FREAD(_p,_s,_n,_f)     fread(_p,_s,_n,_f)
-/* a 64-bit offset: fseek takes a long, which is 32 bits on Windows */
-#if defined(_WIN32)
-#define AUBIO_FSEEK(_f,_n,_set)      _fseeki64(_f,(__int64)(_n),_set)
-#else
-#define AUBIO_FSEEK(_f,_n,_set)      fseeko(_f,(off_t)(_n),_set)
-#endif
 
 /* strings */
 #define AUBIO_STRLEN(_s)             strlen(_s)
@@ -294,9 +279,6 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 
 #define AUBIO_QUIT(_s)               exit(_s)
 #define AUBIO_SNPRINTF               snprintf
-
-#define AUBIO_MAX_SAMPLERATE (192000*8)
-#define AUBIO_MAX_CHANNELS 1024
 
 /* pi and 2*pi */
 #ifndef M_PI

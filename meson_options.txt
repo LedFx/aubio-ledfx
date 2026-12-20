@@ -42,54 +42,6 @@ option('accelerate',
   description: 'Use Accelerate framework (macOS only)'
 )
 
-option('apple-audio',
-  type: 'feature',
-  value: 'auto',
-  description: 'Use CoreFoundation and AudioToolbox (macOS only)'
-)
-
-option('jack',
-  type: 'feature',
-  value: 'auto',
-  description: 'JACK input and output for the example programs (not used by the library)'
-)
-
-option('sndfile',
-  type: 'feature',
-  value: 'auto',
-  description: 'Enable libsndfile support'
-)
-
-option('avcodec',
-  type: 'feature',
-  value: 'auto',
-  description: 'Enable libavcodec support'
-)
-
-option('vorbis',
-  type: 'feature',
-  value: 'auto',
-  description: 'Enable libvorbis support'
-)
-
-option('flac',
-  type: 'feature',
-  value: 'auto',
-  description: 'Enable FLAC support'
-)
-
-option('samplerate',
-  type: 'feature',
-  value: 'auto',
-  description: 'Enable libsamplerate support'
-)
-
-option('rubberband',
-  type: 'feature',
-  value: 'auto',
-  description: 'Enable rubberband support'
-)
-
 option('blas',
   type: 'feature',
   value: 'disabled',
@@ -100,24 +52,6 @@ option('memcpy',
   type: 'boolean',
   value: true,
   description: 'Use memcpy hacks'
-)
-
-option('wavread',
-  type: 'boolean',
-  value: true,
-  description: 'Compile with source_wavread'
-)
-
-option('wavwrite',
-  type: 'boolean',
-  value: true,
-  description: 'Compile with sink_wavwrite'
-)
-
-option('examples',
-  type: 'boolean',
-  value: false,
-  description: 'Build examples'
 )
 
 option('tests',

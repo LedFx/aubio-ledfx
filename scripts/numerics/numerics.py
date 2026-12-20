@@ -202,14 +202,24 @@ class Recorder:
 
 
 def read_sound(aubio, path, seconds):
-    s = aubio.source(path, 0, 512)
-    data = []
-    while True:
-        v, r = s()
-        data.append(v[:r].copy())
-        if r < 512:
-            break
-    return np.concatenate(data)[:int(s.samplerate * seconds)], s.samplerate
+    """The first seconds of a PCM .wav file, mixed down to mono (the
+    standard library's wave module: aubio-ledfx has no file input since 1.0,
+    and builds before it read the same samples this way)."""
+    import wave
+    with wave.open(path, "rb") as w:
+        width, channels = w.getsampwidth(), w.getnchannels()
+        samplerate, raw = w.getframerate(), w.readframes(w.getnframes())
+    if width == 3:
+        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3).astype(np.int32)
+        x = (b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16)) << 8 >> 8
+        x = x / float(1 << 23)
+    elif width == 1:
+        x = (np.frombuffer(raw, dtype=np.uint8) - 128.) / 128.
+    else:
+        x = np.frombuffer(raw, dtype={2: "<i2", 4: "<i4"}[width])
+        x = x / float(1 << (8 * width - 1))
+    x = x.reshape(-1, channels).mean(axis=1)
+    return as_input(aubio, x[:int(samplerate * seconds)]), samplerate
 
 
 def record(args):

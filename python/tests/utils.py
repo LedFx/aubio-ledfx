@@ -1,13 +1,8 @@
 #! /usr/bin/env python
 
 import os
-import re
-import glob
 import struct
 import numpy as np
-from tempfile import mkstemp
-
-DEFAULT_SOUND = '22050Hz_5s_brownnoise.wav'
 
 def is32bit():
     return struct.calcsize("P") * 8 == 32
@@ -16,34 +11,9 @@ def array_from_text_file(filename, dtype = 'float'):
     realpathname = os.path.join(os.path.dirname(__file__), filename)
     return np.loadtxt(realpathname, dtype = dtype)
 
-def list_all_sounds(rel_dir):
-    datadir = os.path.join(os.path.dirname(__file__), rel_dir)
-    return glob.glob(os.path.join(datadir,'*.*'))
-
-def get_default_test_sound(TestCase, rel_dir = 'sounds'):
-    all_sounds = list_all_sounds(rel_dir)
-    if len(all_sounds) == 0:
-        TestCase.skipTest("please add some sounds in \'python/tests/sounds\'")
-    else:
-        default_sound = all_sounds[0]
-        if DEFAULT_SOUND in map(os.path.basename, all_sounds):
-            while os.path.basename(default_sound) != DEFAULT_SOUND:
-                default_sound = all_sounds.pop(0)
-        return default_sound
-
-def get_tmp_sink_path():
-    fd, path = mkstemp()
-    os.close(fd)
-    return path
-
-def del_tmp_sink_path(path):
-    try:
-        os.unlink(path)
-    except OSError as e:
-        # removing the temporary directory sometimes fails on windows
-        import warnings
-        errmsg = "failed deleting temporary file {:s} ({:s})"
-        warnings.warn(UserWarning(errmsg.format(path, repr(e))))
+def sound_path(name):
+    """The path of a test sound in python/tests/sounds."""
+    return os.path.join(os.path.dirname(__file__), 'sounds', name)
 
 def array_from_yaml_file(filename):
     import yaml
@@ -52,69 +22,37 @@ def array_from_yaml_file(filename):
     f.close()
     return yaml_data
 
-def count_samples_in_file(file_path):
-    from aubio import source
-    hopsize = 256
-    s = source(file_path, 0, hopsize)
-    total_frames = 0
-    while True:
-        _, read = s()
-        total_frames += read
-        if read < hopsize: break
-    return total_frames
-
-def count_samples_in_directory(samples_dir):
-    total_frames = 0
-    for f in os.walk(samples_dir):
-        if len(f[2]):
-            for each in f[2]:
-                file_path = os.path.join(f[0], each)
-                if file_path:
-                    total_frames += count_samples_in_file(file_path)
-    return total_frames
-
-def count_files_in_directory(samples_dir):
-    total_files = 0
-    for f in os.walk(samples_dir):
-        if len(f[2]):
-            for each in f[2]:
-                file_path = os.path.join(f[0], each)
-                if file_path:
-                    total_files += 1
-    return total_files
-
-def parse_file_samplerate(soundfile):
-    samplerate = None
-    # parse samplerate - match numbers followed by Hz in filename, with optional path separator
-    re_sr = re.compile(r'[/\\]?([0-9]{4,})Hz[^0-9]')
-    match_samplerate = re_sr.findall(soundfile)
-    if match_samplerate:
-        samplerate = int(match_samplerate[0])
+def read_wav(path):
+    """The samples of a PCM WAV file as a mono float_type array, and its
+    samplerate: the test sounds, read with the standard library's wave module
+    (aubio-ledfx has no file input since 1.0)."""
+    import wave
+    from aubio import float_type
+    with wave.open(path, 'rb') as w:
+        width, channels = w.getsampwidth(), w.getnchannels()
+        samplerate, raw = w.getframerate(), w.readframes(w.getnframes())
+    if width == 3:
+        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3)
+        ints = (b[:, 0].astype(np.int32) | (b[:, 1].astype(np.int32) << 8)
+                | (b[:, 2].astype(np.int8).astype(np.int32) << 16))
+        x = ints / float(1 << 23)
+    elif width == 1:
+        x = (np.frombuffer(raw, dtype=np.uint8).astype(np.float64) - 128) / 128.
     else:
-        import warnings
-        warnings.warn(UserWarning(f"could not parse samplerate for {soundfile}"))
-    return samplerate
+        dtype = {2: '<i2', 4: '<i4'}[width]
+        x = np.frombuffer(raw, dtype=dtype) / float(1 << (8 * width - 1))
+    x = x.reshape(-1, channels).mean(axis=1)
+    return x.astype(float_type), samplerate
 
-def open_source(path, samplerate, hop_size):
-    """Open `path` with aubio.source, or skip the calling test.
-
-    Upsampling must emit a UserWarning. A backend that cannot open the file
-    at this samplerate and hop size raises RuntimeError, which skips the test.
-    The skip happens inside the warning check on purpose: pytest >= 8 fails a
-    `pytest.warns` block that exits with an ordinary exception, but lets
-    pytest.skip through.
-    """
-    import contextlib
-    from aubio import source
-    from _tools import assert_warns, skipTest
-    orig_samplerate = parse_file_samplerate(path)
-    if orig_samplerate is not None and orig_samplerate < samplerate:
-        expect = assert_warns(UserWarning)
-    else:
-        expect = contextlib.nullcontext()
-    with expect:
-        try:
-            return source(path, samplerate, hop_size)
-        except RuntimeError as e:
-            skipTest('failed opening with hop_s={:d}, samplerate={:d} ({:s})'
-                    .format(hop_size, samplerate, str(e)))
+def hops(samples, hop_size):
+    """(block, read) pairs, as aubio.source gave them: hop_size samples at a
+    time, the last block zero-padded, read the number of real samples in it.
+    A signal that is a whole number of hops ends with an empty block, read 0."""
+    for start in range(0, len(samples) + 1, hop_size):
+        block = samples[start:start + hop_size]
+        read = len(block)
+        if read < hop_size:
+            block = np.concatenate([block, np.zeros(hop_size - read, dtype=samples.dtype)])
+        yield np.ascontiguousarray(block), read
+        if read < hop_size:
+            break

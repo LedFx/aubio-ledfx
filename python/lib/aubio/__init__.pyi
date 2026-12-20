@@ -1,16 +1,14 @@
 """Type stubs for the aubio package: the C extension's classes and functions
-(aubio._aubio), the MIDI conversions (aubio.midiconv), slicing
-(aubio.slicing) and fvec."""
+(aubio._aubio), the MIDI conversions (aubio.midiconv) and fvec."""
 
 from typing import Any, Final
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from . import midiconv as midiconv, slicing as slicing
+from . import midiconv as midiconv
 from ._aubio import *
 from .midiconv import *
-from .slicing import *
 
 version: Final[str]
 
