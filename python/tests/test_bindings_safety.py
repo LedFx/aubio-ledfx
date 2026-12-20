@@ -153,6 +153,22 @@ def preemphasis():
     return f
 
 
+def test_set_biquad_coefficients() -> None:
+    """set_biquad's coefficients reach the filter at the build's precision:
+    in double-precision builds it read them as doubles into long doubles,
+    and the filter gave NaN, even on silence."""
+    f = aubio.digital_filter(3)
+    # y[n] = x[n] / 2 + x[n - 1] / 4 + x[n - 2] / 8 + y[n - 1] / 2
+    f.set_biquad(0.5, 0.25, 0.125, -0.5, 0.0)
+    impulse = np.zeros(8, dtype=FLOAT)
+    impulse[0] = 1.0
+    want = [0.5, 0.5, 0.375, 0.1875, 0.09375, 0.046875, 0.0234375, 0.01171875]
+    np.testing.assert_array_equal(f(impulse), np.array(want, dtype=FLOAT))
+    silent = aubio.digital_filter(3)
+    silent.set_biquad(0.5, 0.25, 0.125, -0.5, 0.0)
+    np.testing.assert_array_equal(silent(np.zeros(8, dtype=FLOAT)), np.zeros(8, dtype=FLOAT))
+
+
 @pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
 def test_filter_recovers_after_non_finite_input(bad):
     f = preemphasis()

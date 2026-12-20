@@ -389,6 +389,37 @@ jobs:
           site=$("$VENV/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["platlib"])')
           "$VENV/bin/python" "$GITHUB_WORKSPACE/tools/pyrefly_check.py" --search-path "$site" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
 
+  # The Python tests against a double-precision build (-Ddouble=true), which
+  # no wheel ships and the C tests' double job builds without Python. smpl_t
+  # and lsmp_t change size there, so a binding that parses an argument into
+  # the wrong one fails only here: set_biquad gave NaN (2026-12-20).
+  python-double:
+    name: Python tests (double precision)
+    needs: [plan, lint]
+    if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: false
+      - name: Build and install the extension in double precision
+        run: |
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          venv="$RUNNER_TEMP/venv"
+          UV_PROJECT_ENVIRONMENT="$venv" uv sync -q --frozen --python 3.12 --no-install-project --only-group typing
+          uv pip install -q --python "$venv/bin/python" --no-build-isolation -Csetup-args=-Ddouble=true .
+          echo "VENV=$venv" >> "$GITHUB_ENV"
+      - name: Run the Python tests
+        # From python/tests, so that aubio is the installed package, not
+        # python/lib.
+        working-directory: python/tests
+        run: '"$VENV/bin/python" -m pytest -q'
+
   build-sdist:
     name: Build source distribution
     needs: [plan, lint]
@@ -456,7 +487,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [plan, lint, c-tests, typing, build-sdist, build-wheels]
+    needs: [plan, lint, c-tests, typing, python-double, build-sdist, build-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -471,12 +502,13 @@ jobs:
           C_RESULT: ${{ needs.c-tests.result }}
           SDIST_RESULT: ${{ needs.build-sdist.result }}
           TYPING_RESULT: ${{ needs.typing.result }}
+          PYTHON_DOUBLE_RESULT: ${{ needs.python-double.result }}
           WHEELS_RESULT: ${{ needs.build-wheels.result }}
         run: |
           echo "Results: $RESULTS"
           if [[ "$VERSION_ONLY" != "true" ]]; then
             if [[ "$C_TESTS" == true && "$C_RESULT" == skipped ]] ||
-               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped ) ]]; then
+               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped || "$PYTHON_DOUBLE_RESULT" == skipped ) ]]; then
               echo "::error::a planned build job was skipped outside a version-only change"
               exit 1
             fi
