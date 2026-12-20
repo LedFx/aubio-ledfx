@@ -65,6 +65,6 @@ that uses aubio. Vectors are typed ``numpy.typing.NDArray[numpy.float32]``,
 the wheels' :data:`float_type`, and the getters return Python scalars:
 see :ref:`py-named-outputs` for the getters that replace indices such as
 ``out[6]``. CI checks the stubs against the built extension with mypy's
-stubtest.
+stubtest, and code that uses them with pyrefly.
 
 .. _numpy: https://www.numpy.org

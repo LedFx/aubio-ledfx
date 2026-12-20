@@ -23,6 +23,11 @@
           "type": "json",
           "path": "vcpkg.json",
           "jsonpath": "$['version-string']"
+        },
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value==='aubio-ledfx')].version"
         }
       ]
     }
