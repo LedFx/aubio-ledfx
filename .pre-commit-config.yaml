@@ -15,6 +15,8 @@ repos:
       - id: check-merge-conflict
       - id: trailing-whitespace
       - id: end-of-file-fixer
+        # pyrefly writes its baseline without a final newline.
+        exclude: ^pyrefly_errors\.json$
   # Python: the pyflakes error classes only (config in pyproject.toml), so the
   # inherited upstream code is held to "no real bugs" without a mass rewrite.
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -22,18 +24,27 @@ repos:
     hooks:
       - id: ruff-check
         args: [--fix]
-  # The type stubs (python/lib/aubio/*.pyi) and the typed example that uses
-  # them, with mypy --strict ([tool.mypy] in pyproject.toml), read from the
-  # source tree. CI's Typing job (build.yml) checks the stubs against the
-  # built extension too, with stubtest.
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.5.0
+  # Types, as LedFx checks them: pyrefly strict ([tool.pyrefly] in
+  # pyproject.toml) over the package and its stubs (read from the source tree:
+  # nothing is built), the tests, demos and scripts. Type-coverage ratchet:
+  # pyrefly_errors.json holds the baseline; new errors fail CI
+  # (--error-stale-baseline). Routine pay-down: fix errors, then prune the
+  # baseline with `uv run --isolated --locked --python 3.12 --only-group typing
+  # python tools/pyrefly_check.py --prune-baseline`. This drops fixed errors
+  # without adding new ones; never use --update-baseline to "make CI pass".
+  # Select both the locked environment and the interpreter Pyrefly queries.
+  # Launching its binary alone can discover an unrelated .venv instead. Needs
+  # uv on PATH (the lint job and the shared autofix workflow install it).
+  # CI's Typing job (build.yml) checks the stubs against the built extension
+  # with stubtest.
+  - repo: https://github.com/facebook/pyrefly-pre-commit
+    rev: 1.3.2
     hooks:
-      - id: mypy
-        args: []
+      - id: pyrefly-check
+        entry: uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py
+        args: [--error-stale-baseline]
+        language: system
         pass_filenames: false
-        files: ^(python/lib/aubio/.*\.pyi|python/tests/typecheck/.*\.py|pyproject\.toml)$
-        additional_dependencies: [numpy]
   # GitHub Actions security audit. Config in .github/zizmor.yml; the gate is
   # --min-severity high (lower findings stay advisory).
   - repo: https://github.com/zizmorcore/zizmor-pre-commit

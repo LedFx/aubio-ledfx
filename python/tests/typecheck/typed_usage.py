@@ -1,4 +1,4 @@
-"""Typed use of aubio's named accessors, checked by mypy --strict.
+"""Typed use of aubio's named accessors, checked by pyrefly (strict).
 
 pre-commit checks it against the stubs in python/lib/aubio; CI's Typing job
 checks it against the built package, where mypy's stubtest also checks the

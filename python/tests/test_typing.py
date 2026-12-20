@@ -1,5 +1,5 @@
 """The typed example (python/tests/typecheck/typed_usage.py) runs, and what
-its getters read matches the arrays. mypy --strict checks the same file in
+its getters read matches the arrays. pyrefly checks the same file in
 pre-commit and in CI's Typing job, with stubtest on the stubs."""
 
 import os

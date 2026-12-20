@@ -19,6 +19,11 @@
         {
           "type": "generic",
           "path": "VERSION"
+        },
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value==='aubio-ledfx')].version"
         }
       ]
     }

@@ -90,31 +90,65 @@ select = ["E9", "F63", "F7", "F82"]
 
 [dependency-groups]
 wheel-build = ["cibuildwheel==4.3.5"]
-# CI's Typing job (build.yml): build the extension, then check the type stubs
-# against it (mypy's stubtest) and the typed example with mypy --strict and
-# with pyrefly, LedFx's checker.
+# Type checking. pyrefly ([tool.pyrefly]) runs from this group in pre-commit
+# and in CI. CI's Typing job (build.yml) also builds the extension (meson,
+# meson-python, ninja) and checks the type stubs against it with stubtest,
+# which is why mypy is here: stubtest ships with mypy, and nothing else runs
+# mypy. pyrefly is pinned to LedFx's version (LedFx uv.lock).
 typing = [
     "meson>=1.9.0",
     "meson-python",
     "mypy==2.5.0",
     "ninja",
     "numpy>=1.26.4",
-    "pyrefly==1.5.3",
+    "pyrefly==1.3.2",
+    "pytest",
 ]
 
-[tool.mypy]
-# The type stubs (python/lib/aubio/*.pyi) and the typed example that uses
-# them, read from the source tree: pre-commit runs this without building the
-# extension. CI's Typing job checks the example against the built package
-# instead, and the stubs against the extension with stubtest.
-mypy_path = "python/lib"
-strict = true
-files = [
-    "python/lib/aubio/__init__.pyi",
-    "python/lib/aubio/_aubio.pyi",
-    "python/lib/aubio/midiconv.pyi",
-    "python/tests/typecheck",
+[tool.pyrefly]
+# LedFx's settings (LedFx pyproject.toml). Require complete annotations and
+# reject unsafe uses of Any.
+preset = "strict"
+# Match CI so diagnostics do not depend on the contributor's OS.
+python-platform = "linux"
+# Run via tools/pyrefly_check.py in the locked Python 3.12 typing environment
+# (pre-commit, CI's lint job). Existing errors are baselined; new errors must
+# be fixed.
+project-includes = [
+    "python/lib",
+    "python/tests",
+    "python/demos",
+    "scripts",
 ]
+# Imports resolve as they do at run time. python/lib: the package, so the
+# type stubs (python/lib/aubio/*.pyi) are read from the source tree and
+# nothing needs building. CI's Typing job checks the stubs against the built
+# extension with stubtest, and the typed example against the installed
+# package. The others: directories whose modules import each other as
+# top-level modules (pytest puts the test directory on sys.path, and each
+# script its own directory).
+search-path = [
+    "python/lib",
+    "python/tests",
+    "python/tests/typecheck",
+    "python/demos",
+    "scripts/drums",
+    "scripts/numerics",
+    "scripts/sections",
+]
+
+# Type-coverage ratchet: existing errors live in pyrefly_errors.json, checked
+# in the locked typing environment so CI, weekly maintenance, and local
+# checks see the same diagnostics. New errors fail CI; routine pay-down prunes
+# fixed entries with --prune-baseline; --update-baseline is for full resets.
+baseline = "pyrefly_errors.json"
+
+[tool.pyrefly.errors]
+# Optional imports (matplotlib, torch, pyaudio...) are not in the locked
+# typing environment, so missing-import diagnostics remain outside this ratchet.
+missing-import = "ignore"
+# Keep Any from bypassing the strict checker; use object or a concrete type.
+explicit-any = "error"
 
 [[tool.release-ci.targets]]
 platform = "linux"

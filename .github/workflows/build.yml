@@ -199,6 +199,8 @@ jobs:
               case "$f" in
                 "") ;;
                 .github/workflows/build.yml) build_all; macos=true ;;
+                # the type-check baseline and its wrapper: the lint job runs pyrefly
+                pyrefly_errors.json|tools/pyrefly_check.py) ;;
                 # linted, nothing to build
                 .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
@@ -227,6 +229,7 @@ jobs:
               d = copy.deepcopy(d)
               tool = d.get("tool", {})
               tool.pop("ruff", None)  # lint config
+              tool.pop("pyrefly", None)  # type-check config: the lint job runs pyrefly
               cibw = tool.get("cibuildwheel", {})
               return {p: cibw.pop(p, None) for p in ("linux", "windows", "macos")}, d
           old, old_rest = split(sys.argv[1])
@@ -291,6 +294,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # The pyrefly hook runs from the locked typing group with uv run.
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: false
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
           prek-version: "v0.6.0"
@@ -345,13 +352,13 @@ jobs:
   # The type stubs (python/lib/aubio/*.pyi) against the extension built from
   # this tree: mypy's stubtest fails on any class, method or constant that
   # one of them has and the other lacks, so the stubs cannot drift from the C
-  # code (python/stubtest-allowlist.txt lists the known exceptions). Then the
-  # typed example with mypy --strict, against the installed package, and with
-  # pyrefly, LedFx's checker (which reads [tool.mypy], so the stubs in
-  # python/lib). pre-commit runs mypy on the stubs and the example without a
-  # build.
+  # code (python/stubtest-allowlist.txt lists the known exceptions). pyrefly
+  # has no equivalent, so mypy stays in the typing group for stubtest alone.
+  # Then the typed example with pyrefly ([tool.pyrefly]) against the installed
+  # package. The lint job's pyrefly hook checks the whole project, stubs
+  # included, against the baseline, without a build.
   typing:
-    name: Typing (stubtest, mypy, pyrefly)
+    name: Typing (stubtest, pyrefly)
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ubuntu-latest
@@ -374,11 +381,13 @@ jobs:
       - name: Check the stubs and the typed example
         working-directory: ${{ runner.temp }}
         run: |
-          # From outside the checkout, so that both read the installed package
-          # and not python/lib.
+          # From outside the checkout, so that stubtest reads the installed
+          # package and not python/lib.
           "$VENV/bin/python" -m mypy.stubtest aubio --allowlist "$GITHUB_WORKSPACE/python/stubtest-allowlist.txt"
-          "$VENV/bin/python" -m mypy --strict "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
-          "$VENV/bin/pyrefly" check --python-interpreter-path "$VENV/bin/python" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
+          # [tool.pyrefly] puts python/lib on the search path; one given on the
+          # command line comes before it, so aubio is the installed package.
+          site=$("$VENV/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["platlib"])')
+          "$VENV/bin/python" "$GITHUB_WORKSPACE/tools/pyrefly_check.py" --search-path "$site" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
 
   build-sdist:
     name: Build source distribution
