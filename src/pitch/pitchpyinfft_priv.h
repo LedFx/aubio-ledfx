@@ -20,8 +20,8 @@
 
 /** \file
 
-  Private: the triangular transition band of pitchpyinfft's forward filter,
-  for its tests. Not installed (see src/meson.build).
+  Private: the transition bands of pitchpyinfft's forward filter and Viterbi
+  step, for their tests. Not installed (see src/meson.build).
 
 */
 
@@ -45,6 +45,19 @@ extern "C" {
 */
 void aubio_pitchpyinfft_triangle (const smpl_t * src, smpl_t * dst, uint_t n,
     uint_t half, double * prefix, double * boxes);
+
+/** dst[j] = max over |i - j| <= half of src[i] + weights[j + half - i], for
+  j < n: the transition band of pitchpyinfft's Viterbi step
+
+  \param src input, n values
+  \param weights 2 * half + 1 values
+  \param dst output, n values; -INFINITY where no candidate is above it
+  \param n number of values
+  \param half half width of the band
+
+*/
+void aubio_pitchpyinfft_band_max (const smpl_t * src, const smpl_t * weights,
+    smpl_t * dst, uint_t n, uint_t half);
 
 #ifdef __cplusplus
 }
