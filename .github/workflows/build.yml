@@ -269,11 +269,16 @@ jobs:
           fi
 
           # Every wheel job; the plan keeps those of the selected platforms.
-          # On a mid-stack PR Linux means x86_64 only.
+          # On a mid-stack PR Linux means x86_64 only. No PR builds armv7l:
+          # under QEMU, numpy compiled from source for each CPython, it takes
+          # about 90 minutes. A push to main builds it with the other Linux
+          # wheels, and the weekly, manual and tag runs always do; to check a
+          # PR's armv7l wheels, run this workflow by hand on its branch.
           wheels=$(jq -c --argjson linux "$linux" --argjson windows "$windows" --argjson macos "$macos" \
-            --arg midstack "${above:-0}" '
+            --arg midstack "${above:-0}" --arg event "$EVENT" '
             map(select(
-              (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64"))
+              (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64")
+                and ($event != "pull_request" or .arch != "armv7l"))
               or (.platform == "windows" and $windows)
               or (.platform == "macos" and $macos)))' <<< "$(jq -c '.include' <<< "$WHEEL_MATRIX")"
           )
