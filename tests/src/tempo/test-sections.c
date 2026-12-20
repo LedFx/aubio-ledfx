@@ -14,8 +14,7 @@ fixture_signal (fvec_t *x)
   for (i = 0; i < x->length; i++) {
     double t = (double)i / FIX_SR, tb = fmod (t, beat);
     double th = fmod (t + beat / 2, beat), noise, s = 0.;
-    seed = seed * 1103515245u + 12345u;
-    noise = ((seed >> 9) & 0xffff) / 32768. - 1.;
+    noise = utils_lcg_noise (&seed);
     if (t < 8 || t >= 16) {
       double g = t < 8 ? 1. : 1.6;
       s += g * 0.5 * exp (-tb / 0.05) * sin (two_pi * 55. * tb);

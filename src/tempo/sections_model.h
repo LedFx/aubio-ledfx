@@ -29,6 +29,8 @@
 #ifndef AUBIO_SECTIONS_MODEL_H
 #define AUBIO_SECTIONS_MODEL_H
 
+#include "nn/nn.h"
+
 #define SECTIONS_NFEAT 144
 #define SECTIONS_LGB_NTREES 800
 #define SECTIONS_LGB_NNODES 11200
@@ -24371,6 +24373,43 @@ static const float sections_rgru_wout[32] = {
 
 static const float sections_rgru_bout[1] = {
   -1.32231355f,
+};
+
+/* the tables the functions of src/nn/nn.h run */
+static const aubio_nn_trees_t sections_lgb = {
+  800, 4, sections_lgb_root, sections_lgb_feat, sections_lgb_thr,
+  sections_lgb_left, sections_lgb_right, sections_lgb_leaf
+};
+static const aubio_nn_scale_t sections_scale = {
+  144, sections_mu, sections_isd
+};
+static const aubio_nn_dense_t sections_gru_in[3] = {
+  { 144, 64, sections_gru_win[0], sections_gru_bin[0] },
+  { 144, 64, sections_gru_win[1], sections_gru_bin[1] },
+  { 144, 64, sections_gru_win[2], sections_gru_bin[2] },
+};
+static const aubio_nn_gru_t sections_gru_rnn[3] = {
+  { 64, 64, sections_gru_wih[0], sections_gru_whh[0], sections_gru_bih[0],
+    sections_gru_bhh[0] },
+  { 64, 64, sections_gru_wih[1], sections_gru_whh[1], sections_gru_bih[1],
+    sections_gru_bhh[1] },
+  { 64, 64, sections_gru_wih[2], sections_gru_whh[2], sections_gru_bih[2],
+    sections_gru_bhh[2] },
+};
+static const aubio_nn_dense_t sections_gru_out[3] = {
+  { 64, 4, sections_gru_wout[0], sections_gru_bout[0] },
+  { 64, 4, sections_gru_wout[1], sections_gru_bout[1] },
+  { 64, 4, sections_gru_wout[2], sections_gru_bout[2] },
+};
+static const aubio_nn_dense_t sections_rgru_in = {
+  144, 32, sections_rgru_win, sections_rgru_bin
+};
+static const aubio_nn_gru_t sections_rgru_rnn = {
+  32, 32, sections_rgru_wih, sections_rgru_whh, sections_rgru_bih,
+  sections_rgru_bhh
+};
+static const aubio_nn_dense_t sections_rgru_out = {
+  32, 1, sections_rgru_wout, sections_rgru_bout
 };
 
 #endif /* AUBIO_SECTIONS_MODEL_H */
