@@ -199,10 +199,11 @@ void aubio_notefinder_get_folded (const aubio_notefinder_t *o, fvec_t *out);
 
   "nn" (the default) is a small causal network (a ReLU layer of 96 and a
   GRU of 64, about 48000 multiply-adds a hop) trained on annotated piano,
-  chamber music and guitar recordings; it reads all 168 bands and the level, so
+  chamber music and guitar recordings (provenance and licences in
+  notefinder_nn_weights.h); it reads all 168 bands and the level, so
   aubio_notefinder_set_range() does not change what it finds. "dsp" folds
   the bands between fmin and fmax onto one octave and finds its peaks, at
-  about half the cost.
+  about a fifth of the cost.
 
   Each front end comes with its own threshold, attack, release, jump and
   silence, chosen on the validation sets: setting a front end sets them

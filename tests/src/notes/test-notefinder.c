@@ -39,7 +39,7 @@ check_chord (const char_t *frontend, const int *midis, uint_t n)
   if (aubio_notefinder_set_frontend (o, frontend)) return 1;
   for (j = 0; j < n; j++) want[midis[j] % 12] = 1;
   for (h = 0; h < hops; h++) {
-    chord (in, h * HOP, midis, n, 1e-3);
+    chord (in, h * HOP, midis, n, (smpl_t)1e-3);
     aubio_pvoc_do (pv, in, spec);
     aubio_notefinder_do (o, spec, out);
     if (h == hops / 2) {
@@ -105,7 +105,7 @@ check_activations (void)
   uint_t h, c, err = 0;
   if (!o || !spec || !act || !out) return 1;
   for (c = 0; c < spec->length; c++) spec->norm[c] = 1.;
-  act->data[2] = act->data[7] = .9;
+  act->data[2] = act->data[7] = (smpl_t).9;
   for (h = 0; h < 20; h++) aubio_notefinder_do_activations (o, spec, act, out);
   for (c = 0; c < 12; c++) {
     if ((out->data[c] > 0) != (c == 2 || c == 7)) {
