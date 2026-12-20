@@ -33,7 +33,7 @@ efficient tools to process and analyse audio signals, including:
 It analyses audio you give it as NumPy arrays: read files with soundfile or
 PyAV, and live audio with sounddevice or PyAudio.
 
-This fork supports **Python 3.11 through 3.15** on Linux (x86_64, ARM64), macOS (Intel, Apple Silicon), and Windows (AMD64).
+This fork supports **Python 3.11 through 3.15** on Linux (x86_64, ARM64, ARMv7), macOS (Intel, Apple Silicon), and Windows (AMD64).
 
 Installation
 ------------
@@ -45,7 +45,13 @@ pip install aubio-ledfx
 ```
 
 Pre-built wheels are available for:
-- **Linux:** x86_64, ARM64 (manylinux)
+- **Linux:** x86_64, ARM64 (manylinux); ARMv7 (manylinux_2_31: 32-bit
+  Raspberry Pi OS Bullseye and later, CPython 3.11 to 3.14). numpy publishes
+  no ARMv7 wheels, so an installer builds it from source unless it finds one
+  elsewhere, such as [piwheels](https://www.piwheels.org/) for Raspberry Pi
+  OS's own Python (pip there uses piwheels by default; uv does not read
+  pip.conf). The Pi 1 and Zero (ARMv6) have no PyPI wheel; piwheels builds
+  aubio-ledfx for them.
 - **macOS:** Intel (x86_64), Apple Silicon (ARM64)
 - **Windows:** AMD64
 
