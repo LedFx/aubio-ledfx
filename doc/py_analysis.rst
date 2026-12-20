@@ -20,6 +20,36 @@ Analysis
 
 .. autoclass:: notes
 
+.. autoclass:: notefinder
+  :members:
+
+Several notes at once
+.....................
+
+:class:`notefinder` follows the pitch classes of chords: up to 12 notes,
+each with a position on the circle of pitch classes (0 for C to 12, with
+a fraction), a strength, a slower strength and an id that stays the same
+while the note lasts. Give it the spectra of the phase vocoder an effect
+already runs, at 4096 points or more:
+
+.. code-block:: python
+
+    pv = aubio.pvoc(4096, 500)
+    finder = aubio.notefinder(4096, 30000)
+    strengths = finder(pv(samples))     # 12 values, C first, 0 to 1
+    for pos, amp, nid in zip(finder.get_positions(), finder.get_amplitudes(),
+                             finder.get_ids()):
+        if nid > 0:
+            hue = pos / 12              # a colour for each note
+            ...
+
+Its default front end, ``"nn"``, is a small causal network trained on
+piano, chamber music and guitar recordings; ``"dsp"`` folds the spectrum
+onto one octave and picks its peaks, at about half the cost (see
+:meth:`notefinder.set_frontend`). Both take a few microseconds a hop.
+The note finding follows ColorChord's (Charles Lohr et al.,
+https://github.com/cnlohr/colorchord); it is a new implementation.
+
 .. _py-named-outputs:
 
 Reading outputs by name

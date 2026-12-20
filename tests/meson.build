@@ -15,6 +15,7 @@ test_sources = files(
   'src/test-vecutils.c',
   'src/test-null-alloc.c',
   # Notes tests
+  'src/notes/test-notefinder.c',
   'src/notes/test-notes.c',
   # Onset tests
   'src/onset/test-drums.c',

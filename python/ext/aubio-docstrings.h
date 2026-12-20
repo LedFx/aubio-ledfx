@@ -1,3 +1,30 @@
+#define PYAUBIO_notefinder_doc \
+    "notefinder(buf_size=1024, samplerate=44100)\n"\
+    "\n"\
+    "Find the pitch classes being played, as up to 12 notes held from hop\n"\
+    "to hop (after ColorChord's note finder).\n"\
+    "\n"\
+    "`notefinder` creates a callable which takes a :class:`cvec` of\n"\
+    "`buf_size` // 2 + 1 bins and returns 12 values, C first: the\n"\
+    "strength (0 to 1) of the strongest note in each pitch class, 0 for\n"\
+    "none. :meth:`get_positions`, :meth:`get_amplitudes`,\n"\
+    ":meth:`get_slow_amplitudes` and :meth:`get_ids` give the notes\n"\
+    "themselves. Use a window of 4096 or more.\n"\
+    "\n"\
+    "The default front end, \"nn\", is a small causal network (a GRU)\n"\
+    "that gives the 12 strengths from the 168 bands of\n"\
+    ":meth:`get_spectrum` and the level; \"dsp\" folds the bands\n"\
+    "between :meth:`get_fmin` and :meth:`get_fmax` onto one octave and\n"\
+    "picks its peaks. :meth:`set_frontend` also sets that front end's\n"\
+    "threshold, attack, release, jump and silence: set those after it.\n"\
+    "Nothing looks ahead.\n"\
+    "\n"\
+    "Examples\n"\
+    "--------\n"\
+    ">>> n = aubio.notefinder(4096, 30000)\n"\
+    ">>> n(aubio.cvec(4096)).shape\n"\
+    "(12,)\n"
+
 #define PYAUBIO_drums_doc \
     "drums(buf_size=1024, hop_size=512, samplerate=44100)\n"\
     "\n"\
