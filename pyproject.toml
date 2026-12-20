@@ -1,5 +1,11 @@
 [build-system]
-requires = ["meson-python", "numpy"]
+# Build against numpy 2: by default its headers target an older C API
+# (NPY_FEATURE_VERSION, 1.25 in numpy 2.5), so the extension loads under the
+# numpy>=1.26.4 runtime below and every numpy 2.x. One built against numpy
+# 1.x does not import under numpy 2. Any numpy 2.x works: a source build on
+# an older compiler can pin an older one with a build constraint (numpy 2.5.1
+# and later need GCC 10.3).
+requires = ["meson-python", "numpy>=2.0"]
 build-backend = "mesonpy"
 
 [project]
@@ -49,9 +55,10 @@ Upstream = "https://github.com/aubio/aubio"
 # rc1, so these wheels work on 3.15.0). Free-threaded builds (cp3XXt) are
 # not selected by these patterns: the extension still needs the GIL.
 build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*"]
-before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=1.26.4\""
-# Skip 32-bit builds and musllinux wheels
-skip = ["*-win32", "*-manylinux_i686", "*-musllinux*"]
+before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
+# Skip 32-bit x86 and musllinux wheels. 32-bit Arm (armv7l) is built: see the
+# override below for why it has no CPython 3.15 wheel.
+skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l"]
 
 # Test the wheels - ensure they're portable by verifying imports work
 test-requires = ["pytest", "numpy>=1.26.4"]
@@ -64,6 +71,25 @@ build-frontend = { name = "pip", args = ["--no-build-isolation"] }
 # Show meson's configure output, including its feature summary, in the CI
 # logs: pip hides the build backend's output by default.
 build-verbosity = 1
+
+[tool.cibuildwheel.linux]
+# armv7l (32-bit Raspberry Pi OS on a Pi 2 to 5 or Zero 2 W, and other ARMv7
+# Linux): glibc 2.31, so the wheel installs on Raspberry Pi OS and Debian
+# Bullseye and later and Ubuntu 20.04 and later. manylinux has no armv6l
+# (Pi 1, Zero); piwheels builds those.
+manylinux-armv7l-image = "manylinux_2_31"
+
+# numpy publishes no armv7l wheels, so the armv7l builds compile numpy from
+# source, with the image's GCC 9. numpy 2.5.1 and later need GCC 10.3, so
+# build and test with numpy 2.5.0 (2.4.6 on CPython 3.11). The wheel built
+# against it loads under any later numpy 2.x (numpy's ABI is forward
+# compatible). No numpy release both supports CPython 3.15 (2.5.2 and later)
+# and builds with GCC 9, hence no cp315 armv7l wheel; LedFx supports up to
+# 3.14.
+[[tool.cibuildwheel.overrides]]
+select = "*-manylinux_armv7l"
+before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0,<2.5.1\""
+test-requires = ["pytest", "numpy>=1.26.4,<2.5.1"]
 
 [tool.cibuildwheel.windows]
 # Build with MSVC, like CPython. Without --vsenv meson takes the first C
@@ -159,6 +185,13 @@ runner = "ubuntu-latest"
 [[tool.release-ci.targets]]
 platform = "linux"
 arch = "aarch64"
+runner = "ubuntu-24.04-arm"
+
+[[tool.release-ci.targets]]
+platform = "linux"
+arch = "armv7l"
+# Native, no QEMU: the arm64 runner runs 32-bit Arm code, which cibuildwheel
+# checks with linux32 before it builds.
 runner = "ubuntu-24.04-arm"
 
 [[tool.release-ci.targets]]
