@@ -18,9 +18,8 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
-  # Weekly on main: GitHub evicts caches unused for 7 days, and pull requests
-  # restore main's, so this keeps the vcpkg binary caches warm. It also
-  # catches runner image and dependency changes before a release does.
+  # Weekly on main: catches runner image and dependency changes before a
+  # release does.
   schedule:
     - cron: "17 4 * * 1"
 
@@ -36,24 +35,23 @@ jobs:
   # Decides what a run builds, here rather than with paths filters: a workflow
   # skipped by a filter never reports, so the required "CI passed" check would
   # wait forever, and skipped jobs count as passed. Also checks that the tag,
-  # pyproject.toml, meson.build, VERSION and vcpkg.json agree on the version.
+  # pyproject.toml, meson.build and VERSION agree on the version.
   #
   # Tags, the weekly run and manual runs build everything. A pull request, and
   # a push to main, builds what its changed files can affect:
   # - prose, docs, other workflows, bot config: lint only;
-  # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table, its
-  #   vcpkg triplets or its platform-only sources: that platform's wheels;
+  # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table or
+  #   its platform-only sources: that platform's wheels;
   # - Python bindings and tests: every Linux and Windows wheel (the tests run
   #   inside each wheel build, against that platform's backends);
   # - the C library, its tests, meson.build: the C tests and every Linux and
   #   Windows wheel (meson.build is one file for every platform);
-  # - vcpkg.json and vcpkg-ports (the dependencies): every wheel, macOS too;
   # - this workflow, or anything not classified here: everything, macOS only
   #   for this workflow.
   # macOS wheels build on a pull request or main push only for those
   # macOS-specific changes, the sources whose results depend on the FFT and
   # vector backend (fft.c, dct, filterbank.c, mathutils.c) and their tests,
-  # the dependencies and this workflow. GitHub's macOS
+  # and this workflow. GitHub's macOS
   # runners are scarce: in December 2026 nearly every red run was a macOS job
   # cancelled before any runner took it, never a macOS test failure. Before a
   # release PR is merged, a manual run on main (workflow_dispatch: every
@@ -90,7 +88,6 @@ jobs:
             uv.lock
             meson.build
             VERSION
-            vcpkg.json
           sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
@@ -108,7 +105,6 @@ jobs:
             pyproject.toml
             uv.lock
             meson.build
-            vcpkg.json
           simple-version-files: |
             VERSION
       # VERSION also holds the libtool ABI numbers meson.build builds with; a
@@ -154,12 +150,11 @@ jobs:
             exit 1
           fi
           meson=$(sed -nE "s/^  version: '([^']+)'.*/\1/p" meson.build)
-          vcpkg=$(python3 -c "import json; print(json.load(open('vcpkg.json'))['version-string'])")
           # shellcheck disable=SC1091
           file=$(. ./VERSION && echo "$AUBIO_MAJOR_VERSION.$AUBIO_MINOR_VERSION.$AUBIO_PATCH_VERSION$AUBIO_VERSION_STATUS")
-          for other in "$meson" "$vcpkg" "$file"; do
+          for other in "$meson" "$file"; do
             if [[ "$other" != "$version" ]]; then
-              echo "::error::Version mismatch: pyproject.toml $version, meson.build $meson, vcpkg.json $vcpkg, VERSION $file"
+              echo "::error::Version mismatch: pyproject.toml $version, meson.build $meson, VERSION $file"
               exit 1
             fi
           done
@@ -208,7 +203,6 @@ jobs:
                 .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
                   |.release-please-manifest.json|.pre-commit-config.yaml|.gitignore|python/demos/*) ;;
-                src/io/audio_unit.[ch]|src/io/*_apple_audio.[ch]|tests/src/io/test-*_apple_audio.c) macos=true ;;
                 # Sources whose code or results differ with the FFT and vector
                 # backend (Accelerate on macOS), and their tests: macOS too.
                 # #137's FFT tests passed on Linux and Windows and failed on
@@ -217,7 +211,6 @@ jobs:
                   |tests/src/spectral/test-fft*.c|tests/src/spectral/test-dct*.c) build_all; macos=true ;;
                 python/tests/test_fft.py|python/tests/test_dct.py|python/tests/test_filterbank.py) build_wheels; macos=true ;;
                 src/utils/windll.c) windows=true ;;
-                vcpkg-triplets/*-linux-*.cmake) linux=true ;;
                 pyproject.toml)
                   # Only the [tool.cibuildwheel.<platform>] tables that changed,
                   # unless anything else that builds did.
@@ -254,8 +247,7 @@ jobs:
                     esac
                   done
                   ;;
-                vcpkg.json|vcpkg-ports/*) build_wheels; macos=true ;;
-                python/*|vcpkg-triplets/*|MANIFEST.in) build_wheels ;;
+                python/*|MANIFEST.in) build_wheels ;;
                 *) build_all ;; # the C library, its tests, meson.build, anything new
               esac
             done <<< "$files"
@@ -306,7 +298,7 @@ jobs:
       - name: Shared publication wiring contracts
         run: python3 ci/test_shared_release.py
 
-  # The C library and its own test programs, against system libraries.
+  # The C library and its own test programs.
   c-tests:
     name: C tests (${{ matrix.name }})
     needs: [plan, lint]
@@ -329,14 +321,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install system libraries
+      - name: Install FFTW (the fftw3f build)
+        if: contains(matrix.setup, 'fftw3f')
         run: |
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends \
-            libsndfile1-dev libsamplerate0-dev libfftw3-dev \
-            libavcodec-dev libavformat-dev libswresample-dev libavutil-dev
+          sudo apt-get install -y -q --no-install-recommends libfftw3-dev
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: false
@@ -413,7 +404,7 @@ jobs:
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -423,80 +414,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # vcpkg at the commit vcpkg.json pins (builtin-baseline), not the
-      # runner image's copy, so every platform builds the same port versions.
-      # Its binary cache keeps one archive per package, keyed by the package's
-      # ABI hash: a warm run only unpacks archives, and a vcpkg.json change
-      # rebuilds just the packages it affects. On Linux the dependencies are
-      # built inside the manylinux container, which sees the host at /host.
-      - name: Set up vcpkg
-        shell: bash
-        run: |
-          baseline=$(sed -n 's/.*"builtin-baseline": *"\([0-9a-f]\{40\}\)".*/\1/p' vcpkg.json)
-          mkdir -p "$RUNNER_TEMP/vcpkg-cache"
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            echo "VCPKG_BINARY_SOURCES=clear;files,/host$RUNNER_TEMP/vcpkg-cache,readwrite" >> "$GITHUB_ENV"
-            exit 0 # the container clones vcpkg itself (pyproject.toml before-all)
-          fi
-          git clone --quiet --filter=tree:0 --no-checkout https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
-          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$baseline"
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            cmd //c "$RUNNER_TEMP\\vcpkg\\bootstrap-vcpkg.bat" -disableMetrics
-          else
-            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
-          fi
-          {
-            echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg"
-            echo "VCPKG_BINARY_SOURCES=clear;files,$RUNNER_TEMP/vcpkg-cache,readwrite"
-          } >> "$GITHUB_ENV"
-
-      - name: Cache vcpkg binary packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/vcpkg-cache
-          key: vcpkg-bin-${{ matrix.runner }}-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-triplets/*.cmake', 'vcpkg-ports/**') }}
-          restore-keys: |
-            vcpkg-bin-${{ matrix.runner }}-${{ matrix.arch }}-
-          lookup-only: ${{ github.ref_type == 'tag' }} # zizmor: ignore[cache-poisoning] release builds never restore
-
-      # Windows: meson finds the vcpkg DLLs through vcpkg's own pkgconf (the
-      # pkg-config on the image's PATH is Strawberry Perl's, which meson
-      # rejects), and delvewheel bundles msvcp140.dll from this Visual Studio,
-      # the toolset vcpkg builds rubberband and sleef with.
-      - name: Windows build environment
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $prefix = "$env:GITHUB_WORKSPACE\vcpkg_installed\x64-windows-release"
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $crt = Get-ChildItem "$vs\VC\Redist\MSVC" -Recurse -Filter msvcp140.dll |
-            Where-Object { $_.FullName -match '\\x64\\Microsoft\.VC\d+\.CRT\\' } |
-            Sort-Object { $_.VersionInfo.FileVersionRaw } | Select-Object -Last 1
-          if (-not $crt) { throw "No x64 msvcp140.dll in $vs\VC\Redist\MSVC" }
-          Write-Output "Bundling $($crt.FullName) ($($crt.VersionInfo.FileVersionRaw))"
-          @(
-            "PKG_CONFIG=$prefix\tools\pkgconf\pkgconf.exe"
-            "PKG_CONFIG_PATH=$prefix\lib\pkgconfig"
-            "CMAKE_PREFIX_PATH=$prefix"
-            "MSVC_CRT_DIR=$($crt.DirectoryName)"
-          ) | Add-Content $env:GITHUB_ENV
-
-      # macOS: build the vcpkg dependencies with the wheel's deployment target,
-      # with static release-only triplets.
-      - name: Install vcpkg dependencies (macOS)
+      # macOS: the deployment target each wheel is built for
+      # ([[tool.release-ci.targets]] in pyproject.toml).
+      - name: macOS deployment target
         if: runner.os == 'macOS'
         env:
-          TRIPLET: ${{ matrix.triplet }}
           DEPLOYMENT_TARGET: ${{ matrix.macosx_deployment_target }}
-        run: |
-          brew install nasm
-          export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
-          "$VCPKG_ROOT/vcpkg" install --triplet="$TRIPLET"
-          {
-            echo "MACOSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET"
-            echo "CMAKE_PREFIX_PATH=$GITHUB_WORKSPACE/vcpkg_installed/$TRIPLET"
-            echo "PKG_CONFIG_PATH=$GITHUB_WORKSPACE/vcpkg_installed/$TRIPLET/lib/pkgconfig:$GITHUB_WORKSPACE/vcpkg_installed/$TRIPLET/share/pkgconfig"
-          } >> "$GITHUB_ENV"
+        run: echo "MACOSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET" >> "$GITHUB_ENV"
 
       # Everything else is in pyproject.toml [tool.cibuildwheel].
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1

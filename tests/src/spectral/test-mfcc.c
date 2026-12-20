@@ -1,35 +1,26 @@
 #include <aubio.h>
 #include "utils_tests.h"
+#include "test_signal.h"
 
 int test_wrong_params(void);
 
-int main (int argc, char** argv)
+int main (void)
+{
+  PRINT_MSG("running the built-in tests\n");
+  return test_wrong_params();
+}
+
+// the mfcc of the test signal (test_signal.h)
+static int test_on_signal (void)
 {
   sint_t err = 0;
-
-  if (argc < 2) {
-    err = 2;
-    PRINT_MSG("no arguments given, running the built-in tests\n");
-    err = test_wrong_params();
-    PRINT_MSG("usage: %s <input_path> [samplerate] [hop_size]\n", argv[0]);
-    return err;
-  }
-
-  uint_t win_s; // fft size
   uint_t hop_s = 256; // block size
-  uint_t samplerate = 0; // samplerate
+  uint_t win_s = 2 * hop_s; // fft size
+  uint_t samplerate = TEST_SIGNAL_SAMPLERATE;
   uint_t n_filters = 40; // number of filters
   uint_t n_coeffs = 13; // number of coefficients
-  uint_t read = 0;
+  uint_t read = 0, pos = 0;
 
-  char_t *source_path = argv[1];
-
-  if ( argc >= 3 ) samplerate = atoi(argv[2]);
-  if ( argc >= 4 ) hop_s = atoi(argv[3]);
-
-  win_s = 2 * hop_s;
-
-  aubio_source_t *source = 0;
   aubio_pvoc_t *pv = 0;
   aubio_mfcc_t *mfcc = 0;
 
@@ -38,11 +29,6 @@ int main (int argc, char** argv)
   fvec_t *out = new_fvec (n_coeffs);   // mfcc output
 
   if (!in || !fftgrain || !out) { err = 1; goto failure; }
-
-  // source
-  source = new_aubio_source(source_path, samplerate, hop_s);
-  if (!source) { err = 1; goto failure; }
-  if (samplerate == 0) samplerate = aubio_source_get_samplerate(source);
 
   // phase vocoder
   pv = new_aubio_pvoc(win_s, hop_s);
@@ -54,7 +40,7 @@ int main (int argc, char** argv)
 
   // processing loop
   do {
-    aubio_source_do(source, in, &read);
+    test_signal_do(in, &pos, &read);
     aubio_pvoc_do(pv, in, fftgrain);
     aubio_mfcc_do(mfcc, fftgrain, out);
     fvec_print(out);
@@ -66,8 +52,6 @@ failure:
     del_aubio_mfcc(mfcc);
   if (pv)
     del_aubio_pvoc(pv);
-  if (source)
-    del_aubio_source(source);
   if (in)
     del_fvec(in);
   if (fftgrain)
@@ -134,5 +118,5 @@ int test_wrong_params()
     del_fvec(again);
   }
 
-  return run_on_default_source(main);
+  return test_on_signal();
 }

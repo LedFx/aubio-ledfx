@@ -82,37 +82,6 @@ Basic Types
     del_fmat(mat);
 
 
-Reading a sound file
---------------------
-
-In this example, `aubio_source <https://aubio.org/doc/latest/source_8h.html>`_
-is used to read a media file.
-
-First, define a few variables and allocate some memory.
-
-.. literalinclude:: ../tests/src/io/test-source.c
-   :language: C
-   :lines: 24-26, 30, 32-34
-
-.. note::
-   With ``samplerate = 0``, ``aubio_source`` will be created with the file's
-   original samplerate.
-
-Now for the processing loop:
-
-.. literalinclude:: ../tests/src/io/test-source.c
-   :language: C
-   :lines: 41-45
-
-At the end of the processing loop, memory is deallocated:
-
-.. literalinclude:: ../tests/src/io/test-source.c
-   :language: C
-   :lines: 55-58
-
-See the complete example: :download:`test-source.c
-<../tests/src/io/test-source.c>`.
-
 Computing a spectrum
 --------------------
 

@@ -18,11 +18,6 @@
         {
           "type": "generic",
           "path": "VERSION"
-        },
-        {
-          "type": "json",
-          "path": "vcpkg.json",
-          "jsonpath": "$['version-string']"
         }
       ]
     }

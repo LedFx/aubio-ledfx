@@ -8,8 +8,6 @@ on:
       - 'src/**/*.h'
       - 'python/ext/**/*.c'
       - 'python/ext/**/*.h'
-      - 'examples/**/*.c'
-      - 'examples/**/*.h'
       - 'tests/**/*.c'
       - 'tests/**/*.h'
       - 'meson.build'
@@ -23,8 +21,6 @@ on:
       - 'src/**/*.h'
       - 'python/ext/**/*.c'
       - 'python/ext/**/*.h'
-      - 'examples/**/*.c'
-      - 'examples/**/*.h'
       - 'tests/**/*.c'
       - 'tests/**/*.h'
       - 'meson.build'
@@ -59,9 +55,7 @@ jobs:
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends \
-            libsndfile1-dev libsamplerate0-dev libfftw3-dev \
-            libavcodec-dev libavformat-dev libswresample-dev libavutil-dev
+          sudo apt-get install -y -q --no-install-recommends libfftw3-dev
           pip install meson ninja numpy
 
       - name: Setup build with sanitizers
@@ -122,9 +116,7 @@ jobs:
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends \
-            libsndfile1-dev libsamplerate0-dev libfftw3-dev \
-            libavcodec-dev libavformat-dev libswresample-dev libavutil-dev
+          sudo apt-get install -y -q --no-install-recommends libfftw3-dev
           pip install meson ninja numpy
 
       - name: Setup build with UBSAN
@@ -171,8 +163,7 @@ jobs:
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update
-          sudo apt-get install -y -q --no-install-recommends valgrind libsndfile1-dev libsamplerate0-dev libfftw3-dev \
-            libavcodec-dev libavformat-dev libswresample-dev libavutil-dev
+          sudo apt-get install -y -q --no-install-recommends valgrind libfftw3-dev
           pip install meson ninja numpy
 
       - name: Setup build

@@ -25,9 +25,8 @@ aubio is a library to label music and sounds. It listens to audio signals and
 attempts to detect events. For instance, when a drum is hit, at which frequency
 is a note, or at what tempo is a rhythmic melody.
 
-Its features include segmenting a sound file before each of its attacks,
-performing pitch detection, tapping the beat and producing midi streams from
-live audio.
+Its features include onset and pitch detection, tapping the beat and
+producing midi streams from live audio.
 
 aubio provide several algorithms and routines, including:
 
@@ -36,11 +35,9 @@ aubio provide several algorithms and routines, including:
   - tempo tracking and beat detection
   - MFCC (mel-frequency cepstrum coefficients)
   - FFT and phase vocoder
-  - up/down-sampling
   - digital filters (low pass, high pass, and more)
   - spectral filtering
   - transient/steady-state separation
-  - sound file read and write access
   - various mathematics utilities for music applications
 
 The name aubio comes from _audio_ with a typo: some errors are likely to be
@@ -53,23 +50,48 @@ A python module for aubio is provided. For more information on how to use it,
 please see the file [`python/README.md`](python/README.md) and the
 [manual](https://aubio.org/manual/latest/) .
 
-Tools
------
+## 1.0: analysis only, no file input or output
 
-The python module comes with the following command line tools:
+From 1.0, aubio-ledfx has no file input or output. The source and sink
+classes, the effects built on Rubber Band, the synthesis classes and the
+command line tools have been removed. These were the only parts that needed
+libsndfile, libsamplerate, FFmpeg, Vorbis, FLAC or Rubber Band. Without them
+the wheels have no bundled libraries: the Linux x86_64 wheel is 0.79 MB
+(14.5 MB in 0.6.0). The analysis API (onset, pitch, tempo, notes, pvoc,
+filterbank, mfcc, pcen, digital_filter and the other classes and functions)
+is unchanged.
 
- - `aubio` extracts informations from sound files
- - `aubiocut` slices sound files at onset or beat timestamps
+| Removed in 1.0 | Use instead |
+| --- | --- |
+| `aubio.source` (read and decode audio files) | [soundfile](https://pypi.org/project/soundfile/) (`soundfile.read`, or `soundfile.blocks(path, blocksize=hop_size, fill_value=0)` for hop-sized blocks); [PyAV](https://pypi.org/project/av/) for AAC/M4A, MP4 and other FFmpeg formats |
+| resampling in `aubio.source(path, samplerate)` | [soxr](https://pypi.org/project/soxr/) or [samplerate](https://pypi.org/project/samplerate/) |
+| `aubio.sink` (write audio files) | `soundfile.write` |
+| `aubio.pitchshift`, and `aubio_timestretch` in C (Rubber Band) | [pylibrb](https://pypi.org/project/pylibrb/), or `librosa.effects.pitch_shift` / `time_stretch` |
+| `aubio.sampler`, `aubio.wavetable` | numpy |
+| `aubio.slice_source_at_stamps` | soundfile, slicing the array at the stamps |
+| the `aubio` and `aubiocut` commands, and the C tools (`aubioonset`, `aubiopitch`, `aubiotrack`, `aubionotes`, `aubiomfcc`, `aubioquiet`) | no replacement here: pin `aubio-ledfx<1` |
 
-Additional command line tools are included along with the library:
+The C library has lost `aubio_source_*`, `aubio_sink_*`, `aubio_resampler_*`,
+`aubio_pitchshift_*`, `aubio_timestretch_*`, `aubio_sampler_*` and
+`aubio_wavetable_*`, and their headers; its soname version moved on.
 
- - `aubioonset` outputs the time stamp of detected note onsets
- - `aubiopitch` attempts to identify a fundamental frequency, or pitch, for
-   each frame of the input sound
- - `aubiomfcc` computes Mel-frequency Cepstrum Coefficients
- - `aubiotrack` outputs the time stamp of detected beats
- - `aubionotes` emits midi-like notes, with an onset, a pitch, and a duration
- - `aubioquiet` extracts quiet and loud regions
+An analysis loop that read a file with `aubio.source` reads it with soundfile:
+
+```python
+import aubio
+import soundfile as sf
+
+hop_size = 512
+tempo = aubio.tempo("default", 1024, hop_size, 44100)
+for block in sf.blocks("song.wav", blocksize=hop_size, fill_value=0,
+                       dtype="float32", always_2d=True):
+    tempo(block.mean(axis=1))
+    if tempo.is_beat():
+        print(tempo.get_last_s())
+```
+
+The file must be at the samplerate the objects were made with: resample it
+first (soxr) when it is not.
 
 Documentation
 -------------
@@ -84,35 +106,20 @@ The latest version of the documentation can be found at:
 Quick Start - Building aubio
 ----------------------------
 
-aubio uses the [Meson build system](https://mesonbuild.com/) and [vcpkg](https://vcpkg.io) for dependency management. It compiles on Linux, macOS, Windows, and iOS.
+aubio uses the [Meson build system](https://mesonbuild.com/) and needs no external libraries. It compiles on Linux, macOS, Windows, and iOS.
 
 ### Prerequisites
 
 - **Meson** >= 1.9.0: `pip install "meson>=1.9.0"` or `apt install meson`
 - **Ninja**: `pip install ninja` or `apt install ninja-build`
 - **C compiler**: GCC, Clang, or MSVC
-- **Python** >= 3.8 (for Python bindings)
+- **Python** >= 3.11 (for Python bindings)
 - **NumPy** (for Python bindings): `pip install numpy`
-- **vcpkg** (optional, for automatic dependency management): See [vcpkg installation](https://vcpkg.io/en/getting-started.html)
-
-### Dependency Management with vcpkg
-
-aubio uses vcpkg manifest mode (vcpkg.json) to automatically manage dependencies. If vcpkg is installed, dependencies will be fetched automatically during build.
-
-```bash
-# Install vcpkg (one-time setup)
-git clone https://github.com/microsoft/vcpkg.git
-./vcpkg/bootstrap-vcpkg.sh  # or .bat on Windows
-export VCPKG_ROOT=$(pwd)/vcpkg
-export PATH=$VCPKG_ROOT:$PATH
-```
-
-Dependencies (libsndfile, libsamplerate, fftw3) will be installed automatically via vcpkg.json when you build.
 
 ### Building the C Library
 
 ```bash
-# Configure the build (vcpkg will install dependencies automatically)
+# Configure the build
 meson setup builddir
 
 # Compile
@@ -153,14 +160,13 @@ pip install dist/aubio-*.whl
 
 Common build options (use with `meson setup -Doption=value builddir`):
 
-- `-Dexamples=true/false` - Build example programs (default: false)
 - `-Dtests=true/false` - Build test suite (default: false)
 - `-Ddocs=true/false` - Build documentation (default: false)
 - `-Ddouble=true/false` - Compile in double precision (default: false)
 
 Example:
 ```bash
-meson setup builddir -Dexamples=true -Dtests=true
+meson setup builddir -Dtests=true
 meson compile -C builddir
 meson test -C builddir
 ```
@@ -171,11 +177,8 @@ meson test -C builddir
 
 **macOS:** Automatically detects and uses the Accelerate framework for optimized FFT operations.
 
-**Linux:** Install optional dependencies for additional features:
-- `libsndfile-dev` - For audio file I/O
-- `libsamplerate-dev` - For sample rate conversion
-- `libfftw3-dev` - For FFTW3 FFT implementation
-- `libjack-dev` - For JACK audio support
+**Linux:** `libfftw3-dev` is the one optional dependency, for the FFTW3 FFT
+implementation (`-Dfftw3f=enabled`, or `-Dfftw3=enabled` in double precision).
 
 ### Documentation
 
@@ -249,7 +252,7 @@ For optimization and modernization priorities, see:
 Production keeps `build.yml` and environment `pypi`, with the SHA-pinned
 [shared release transaction](https://github.com/LedFx/release-ci) with the
 generated native wheel plan and existing `pyproject.toml` metadata. One queued job downloads both
-`wheels-*` and `cibw-sdist` from the same tested run. The existing Meson/vcpkg
+`wheels-*` and `cibw-sdist` from the same tested run. The existing Meson
 version guards, C tests, wheel/native dependency and bundled-library/license
 contracts are unchanged. Publication targets production PyPI only; manual
 workflow runs build and test without publishing.

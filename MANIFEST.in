@@ -3,14 +3,9 @@ include AUTHORS COPYING README.md VERSION ChangeLog
 include pyproject.toml
 include python/README.md
 
-# vcpkg manifest for dependency management
-include vcpkg.json
-include meson-vcpkg.txt
-
 # Meson build files (required for meson-python)
 include meson.build meson_options.txt
 include src/meson.build
-include examples/meson.build
 include tests/meson.build
 include python/meson.build
 include aubio.pc.in
@@ -18,7 +13,6 @@ include aubio.pc.in
 # Source files
 include src/*.c src/*.h
 include src/*/*.c src/*/*.h
-include examples/*.c examples/*.h
 recursive-include tests *.h *.c *.py
 
 # Python extension files

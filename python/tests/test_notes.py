@@ -1,11 +1,9 @@
 #! /usr/bin/env python
 
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
-from aubio import notes, source, float_type
+from aubio import notes, float_type
 import numpy as np
-from utils import list_all_sounds
-
-list_of_sounds = list_all_sounds('sounds')
+from utils import read_wav, hops, sound_path
 
 AUBIO_DEFAULT_NOTES_SILENCE = -70.
 AUBIO_DEFAULT_NOTES_RELEASE_DROP = 10.
@@ -165,12 +163,11 @@ class aubio_notes_params(TestCase):
 
 class aubio_notes_sinewave(TestCase):
 
-    def analyze_file(self, filepath, samplerate=0):
+    def analyze_file(self, filepath):
         win_s = 512 # fft size
         hop_s = 256 # hop size
 
-        s = source(filepath, samplerate, hop_s)
-        samplerate = s.samplerate
+        signal, samplerate = read_wav(filepath)
 
         tolerance = 0.8
 
@@ -178,24 +175,20 @@ class aubio_notes_sinewave(TestCase):
         total_frames = 0
 
         results = []
-        while True:
-            samples, read = s()
+        for samples, read in hops(signal, hop_s):
             new_note = notes_o(samples)
             if (new_note[0] != 0):
                 note_str = ' '.join(["%.2f" % i for i in new_note])
                 results.append( [total_frames, np.copy(new_note)] )
             total_frames += read
-            if read < hop_s: break
         return results
 
     def test_sinewave(self):
-        for filepath in list_of_sounds:
-            if '44100Hz_44100f_sine441.wav' in filepath:
-                results = self.analyze_file(filepath)
-                assert_equal (len(results), 1)
-                assert_equal (len(results[0]), 2)
-                assert_equal (results[0][0], 1280)
-                assert_equal (results[0][1], [69, 123, -1])
+        results = self.analyze_file(sound_path('44100Hz_44100f_sine441.wav'))
+        assert_equal (len(results), 1)
+        assert_equal (len(results[0]), 2)
+        assert_equal (results[0][0], 1280)
+        assert_equal (results[0][1], [69, 123, -1])
 
 if __name__ == '__main__':
     from unittest import main

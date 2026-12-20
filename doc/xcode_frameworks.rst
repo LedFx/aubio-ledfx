@@ -40,31 +40,26 @@ Once you have downloaded and installed :ref:`aubio.framework
 Swift source files.
 
 
-Here is a short example showing how to read a sound file in swift:
+Here is a short example showing how to detect onsets in swift, one hop of
+samples at a time (aubio reads no files: decode them with AVAudioFile):
 
 
   .. code-block:: swift
 
     import aubio
 
-    let path = Bundle.main.path(forResource: "example", ofType: "mp4")
-    if (path != nil) {
-        let hop_size : uint_t = 512
-        let a = new_fvec(hop_size)
-        let b = new_aubio_source(path, 0, hop_size)
-        var read: uint_t = 0
-        var total_frames : uint_t = 0
-        while (true) {
-            aubio_source_do(b, a, &read)
-            total_frames += read
-            if (read < hop_size) { break }
-        }
-        print("read", total_frames, "frames at", aubio_source_get_samplerate(b), "Hz")
-        del_aubio_source(b)
-        del_fvec(a)
-    } else {
-        print("could not find file")
+    let hop_size : uint_t = 512
+    let input = new_fvec(hop_size)
+    let output = new_fvec(1)
+    let onset = new_aubio_onset("default", 1024, hop_size, 44100)
+    // for each hop: copy hop_size samples into input, then
+    aubio_onset_do(onset, input, output)
+    if (fvec_get_sample(output, 0) != 0) {
+        print("onset at", aubio_onset_get_last_s(onset), "s")
     }
+    del_aubio_onset(onset)
+    del_fvec(output)
+    del_fvec(input)
 
 
 .. _Binary frameworks: https://aubio.org/download
