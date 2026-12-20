@@ -575,6 +575,39 @@ aubio_pitchpyinfft_observe (aubio_pitchpyinfft_t * o)
   }
 }
 
+/* dst[j] = max of src[i] + weights[j + half - i], over |i - j| <= half: the
+   transition band of the Viterbi step, in log probabilities. For each weight
+   k the outputs that read src[j + half - k] form one run, walked from offset
+   0 of two base pointers: written as src[j + half - k] with j from jlo, GCC
+   kept the loop scalar ("no vectype"), a quarter of the time of LedFx's
+   whole per-hop analysis on x86-64 (2026-12-20). Every output still takes its candidates in the same order, k from
+   0 up, so the results are the same to the bit. */
+void
+aubio_pitchpyinfft_band_max (const smpl_t * src, const smpl_t * weights,
+    smpl_t * dst, uint_t n, uint_t half)
+{
+  uint_t j, k;
+  for (j = 0; j < n; j++) dst[j] = -INFINITY;
+  for (k = 0; k < 2 * half + 1; k++) {
+    /* j and j + half - k both in [0, n) */
+    const sint_t shift = (sint_t)k - (sint_t)half;
+    const sint_t lo = shift > 0 ? shift : 0;
+    const sint_t hi = shift < 0 ? (sint_t)n + shift : (sint_t)n;
+    const smpl_t w = weights[k];
+    const smpl_t *s;
+    smpl_t *d;
+    uint_t m, len;
+    if (hi <= lo) continue;
+    s = src + (lo - shift);
+    d = dst + lo;
+    len = (uint_t)(hi - lo);
+    for (m = 0; m < len; m++) {
+      const smpl_t x = s[m] + w;
+      d[m] = x > d[m] ? x : d[m];
+    }
+  }
+}
+
 /* dst[j] = sum_i src[i] (half + 1 - |i - j|) / (half + 1), over |i - j| <=
    half: the local transition band of librosa's transition_local. That
    triangle is a box of half + 1 bins run twice, divided by half + 1, and a
@@ -646,23 +679,14 @@ aubio_pitchpyinfft_viterbi (aubio_pitchpyinfft_t * o, const smpl_t * prev,
     smpl_t * next)
 {
   const uint_t n = PYIN_N_BINS, half = o->half;
-  uint_t b, i, j, k;
+  uint_t b, i, j;
   for (b = 0; b < 2; b++) {
     const smpl_t *src = prev + b * n;
     smpl_t *dst = b == 0 ? o->max_v : o->max_u;
     for (i = 0; i < n; i++) {
       o->scaled[i] = src[i] + o->log_inv_norm[i];
-      dst[i] = -INFINITY;
     }
-    for (k = 0; k < 2 * half + 1; k++) {
-      const smpl_t lw = o->log_tri[k];
-      uint_t jlo = k < half ? 0 : k - half;
-      uint_t jhi = k > half ? n : n - (half - k);
-      for (j = jlo; j < jhi; j++) {
-        smpl_t x = o->scaled[j + half - k] + lw;
-        dst[j] = x > dst[j] ? x : dst[j];
-      }
-    }
+    aubio_pitchpyinfft_band_max (o->scaled, o->log_tri, dst, n, half);
   }
   for (j = 0; j < n; j++) {
     smpl_t v = o->max_v[j] + o->log_stay, u = o->max_u[j] + o->log_switch;
