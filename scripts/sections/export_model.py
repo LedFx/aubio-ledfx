@@ -199,6 +199,8 @@ def gru_tables(prefix: str, nf: int, H: int, nout: int, idx: str = "") -> list[s
 
 
 def write_model(m: Model, flag: tuple[float, float, int], path: str) -> int:
+    nclass = m.bst.dump_model()["num_class"]
+    assert nclass == 4, f"a sections model has 4 classes, not {nclass}"
     f = tr.flatten(m.bst)
     nf = len(m.names)
     assert m.names == fe.feature_names(), "feature order differs from aubio.sections"
