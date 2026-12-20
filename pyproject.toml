@@ -81,15 +81,16 @@ manylinux-armv7l-image = "manylinux_2_31"
 
 # numpy publishes no armv7l wheels, so the armv7l builds compile numpy from
 # source, with the image's GCC 9. numpy 2.5.1 and later need GCC 10.3, so
-# build and test with numpy 2.5.0 (2.4.6 on CPython 3.11). The wheel built
+# build and test with numpy 2.5.0 (2.4.6 on CPython 3.11): a pip constraint,
+# since the test step installs the wheel and its numpy before test-requires
+# (/project is the checkout in the container). The wheel built
 # against it loads under any later numpy 2.x (numpy's ABI is forward
 # compatible). No numpy release both supports CPython 3.15 (2.5.2 and later)
 # and builds with GCC 9, hence no cp315 armv7l wheel; LedFx supports up to
 # 3.14.
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
-before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0,<2.5.1\""
-test-requires = ["pytest", "numpy>=1.26.4,<2.5.1"]
+environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
 
 [tool.cibuildwheel.windows]
 # Build with MSVC, like CPython. Without --vsenv meson takes the first C
