@@ -318,3 +318,32 @@ def test_silence_threshold():
     for i in range(0, len(x) - HOP + 1, HOP):
         t1(x[i:i + HOP])
         np.testing.assert_array_equal(a(x[i:i + HOP], t1), b(x[i:i + HOP], t1))
+
+
+@pytest.mark.parametrize("nhops", [1, 2])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, 1e30, 3e38])
+def test_recovers_from_broken_hops(bad: float, nhops: int) -> None:
+    """one or two hops of samples that are not finite, or so large that their
+    spectrum overflows, are left out: the outputs stay valid and come back to
+    those of the same music without them (the tempo object hears the music)"""
+    x = music(seconds=24)
+    first = 12 * SR // HOP
+    t, a, b = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR), aubio.sections(WIN, HOP, SR)
+    diff: list[float] = []
+    for n, h in enumerate(hops(x)):
+        t(h)
+        clean = np.array(a(h, t))
+        out = np.array(b(np.full(HOP, bad, aubio.float_type) if first <= n < first + nhops else h, t))
+        assert np.isfinite(out).all() and out[:4].sum() == pytest.approx(1, abs=1e-5)
+        diff.append(float(np.abs(out - clean)[:4].max()))
+    assert np.isfinite(b.get_features()).all()
+    assert max(diff[first + 5 * SR // HOP:]) < 0.05
+
+
+def test_large_samples_are_heard() -> None:
+    """integer-sized samples are music, not broken hops"""
+    x = music()
+    a, _ = heard(x)
+    b, _ = heard((x * 32768).astype(aubio.float_type))
+    assert len(np.unique(b[:, 0])) > 20
+    assert np.isfinite(b).all() and a.shape == b.shape

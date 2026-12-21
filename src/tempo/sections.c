@@ -63,6 +63,10 @@
    can read 1e6 against a median under 1: the cap keeps such a hop out of the
    beat series' long averages (99.9 % of the hops of music read under 70) */
 #define SEC_ODF_MAX 100.
+/* a hop with a sample beyond this, or not finite, is broken, not loud: its
+   spectrum overflows, and one infinite level stays in the averages and the
+   networks' states for good. 32-bit integer samples stay under it */
+#define SEC_SAMPLE_MAX 1e10
 /* silence this long (seconds) ends what was heard before: the beat after it
    is only part of a beat, as the first beat after a reset is */
 #define SEC_GAP_S 1.
@@ -323,10 +327,20 @@ sections_odf (smpl_t v)
   return v < SEC_ODF_MAX ? v : (smpl_t)SEC_ODF_MAX;
 }
 
+/* whether every sample of a hop is finite and of a possible size */
+static uint_t
+sections_usable (const fvec_t *input)
+{
+  uint_t i;
+  for (i = 0; i < input->length; i++)
+    if (!(fabs ((double)input->data[i]) < SEC_SAMPLE_MAX)) return 0;   /* also NaN */
+  return 1;
+}
+
 /* measure one hop and push it into the ring. A silent hop is only taken
    into the phase vocoder's window: it is left out of the analysis, so that
    silence before a track or between two leaves the state as the music
-   before it left it */
+   before it left it. A broken hop is read as silence */
 static void
 sections_hop (aubio_sections_t *o, const fvec_t *input)
 {
@@ -335,6 +349,7 @@ sections_hop (aubio_sections_t *o, const fvec_t *input)
   uint_t i, k, nbins = o->spec->length;
   double scale = 2. / o->buf_size, tot = 0., cen = 0., lsum = 0., psum = 0.;
   double hz = (double)o->samplerate / o->buf_size;
+  if (!sections_usable (input)) input = o->zeros;
   aubio_pvoc_do_norm (o->pv, input, o->spec);
   if (aubio_silence_detection (input, o->silence)) {
     if (o->silent_run < UINT_MAX / 2) o->silent_run++;
@@ -499,7 +514,7 @@ sections_beat (aubio_sections_t *o, smpl_t bpm)
   f[n++] = (float)log1p (o->since_pump);
   f[n++] = (float)log1p (o->since_nopump);
   f[n++] = (float)log1p (o->since_quiet);
-  f[n++] = (float)bpm;
+  f[n++] = isfinite (bpm) ? (float)bpm : 0.f;   /* 0: no tempo */
   AUBIO_ASSERT (n == SECTIONS_NFEAT);
   sections_classify (o, f);
 }
