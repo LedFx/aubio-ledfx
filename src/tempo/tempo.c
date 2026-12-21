@@ -41,12 +41,12 @@
 static const double aubio_tempo_bar_edges[AUBIO_TEMPO_BAR_BANDS + 1] = {
   20., 60., 120., 250., 500., 1000., 2000., 4000., 8000., 15000. };
 
-/* structure to store object state */
 /* "beatnn": the weight of the spectral flux in the mix with the network's
  * activation, and the most hops the activation can be delayed by */
 #define AUBIO_TEMPO_NN_FLUX ((smpl_t)0.3)
 #define AUBIO_TEMPO_NN_DELAY_MAX 8
 
+/* structure to store object state */
 struct _aubio_tempo_t {
   aubio_specdesc_t * od;   /** onset detection */
   aubio_pvoc_t * pv;             /** phase vocoder */
@@ -670,7 +670,6 @@ static void aubio_tempo_bar_beat (aubio_tempo_t *o)
   o->nbeats++;
 }
 
-/* execute tempo detection function on iput buffer */
 /* "beatnn": the network's beat activation, mixed with the spectral flux.
  * The flux is divided by 4 times its running mean (a time constant of 100
  * hops) and capped at 1, so that both run from 0 to 1, and the earlier of
@@ -683,8 +682,8 @@ static void aubio_tempo_bar_beat (aubio_tempo_t *o)
  * 40 Slakh2100 songs (beats from their MIDI), 0.3 of the flux raised the
  * beat F-measure of GTZAN from 0.771 to 0.791 with the first network of
  * this method and kept the others within 0.01; 0.5 lowered it on 12
- * Raveform tracks from 0.90 to 0.77. With the current network, 0.2 and 0.4
- * were within noise of 0.3 on the same clips. */
+ * Raveform tracks from 0.90 to 0.77. With the second network, 0.2 and 0.4
+ * were within noise of 0.3 on the same clips; the current one keeps 0.3. */
 static smpl_t aubio_tempo_nn_mix (aubio_tempo_t *o, smpl_t act)
 {
   uint_t k;
@@ -702,6 +701,7 @@ static smpl_t aubio_tempo_nn_mix (aubio_tempo_t *o, smpl_t act)
     + AUBIO_TEMPO_NN_FLUX * o->fluxhist[o->fluxdelay];
 }
 
+/* execute tempo detection function on iput buffer */
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
 {
   uint_t i;

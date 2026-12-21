@@ -1,15 +1,14 @@
 /* The "beatnn" tempo method: a beat activation network, mixed with the
-   spectral flux, in place of the onset detection function. On a house
-   groove, its activation stays between 0 and 1, peaks higher on the kicks
-   than on an open hi-hat on every off-beat 3 dB down (0.68 against 0.22
-   with the weights trained on 2026-12-19), and does not depend on the
-   tempo object's window; with the hi-hats 6 dB down, the beats fall on the
-   kicks. With the hi-hats as loud as the kicks, this network peaks on the
-   hi-hats instead (0.35 against 0.55), where Beat This!, which trained it,
-   puts the beats on the kicks. */
+   spectral flux, in place of the onset detection function. The network gives
+   the probabilities the trained one gives in Python. On a house groove, its
+   activation stays between 0 and 1, peaks on the kicks and not on an open
+   hi-hat as loud on every off-beat (0.71 against 0.004 with the weights of
+   2026-12-21), and does not depend on the tempo object's window; with the
+   hi-hats 6 dB down, the beats fall on the kicks. */
 
 #include <aubio.h>
 #include "utils_tests.h"
+#include "src/tempo/beatnn-fixture.h"
 #include <stdint.h>
 
 static uint32_t seed;
@@ -136,9 +135,53 @@ static void peaks (fvec_t *x, uint_t win, uint_t hop, uint_t samplerate,
   del_fvec (out);
 }
 
+/* the network alone: the fixture's signal (scripts/beatnn/export_model.py,
+   fixture_signal) gives the probabilities the trained network gives in
+   Python. The fixture's mel bands are from a single precision build: a
+   double precision one, or another FFT, moves the outputs by up to about
+   1e-4. python/tests/test_tempo_beatnn.py checks the network to 1e-5 on the
+   same build's bands. */
+static uint_t parity (void)
+{
+  const double two_pi = 6.283185307179586, beat = 60. / FIX_BPM;
+  static const double notes[4] = { 220., 261.6, 196., 246.9 };
+  aubio_tempo_t *o = new_aubio_tempo ("beatnn", 4096, FIX_HOP, FIX_SR);
+  fvec_t *in = new_fvec (FIX_HOP), *out = new_fvec (1);
+  uint_t n, j, lcg = 1;
+  double maxdiff = 0.;
+  if (!o || !in || !out) return 1;
+  for (n = 0; n < FIX_NHOPS; n++) {
+    double got[2];
+    for (j = 0; j < FIX_HOP; j++) {
+      double t = (double)(n * FIX_HOP + j) / FIX_SR, tb = fmod (t, beat);
+      double th = fmod (t + beat / 2, beat);
+      double s = 0.5 * exp (-tb / 0.08) * sin (two_pi * 55. * tb);
+      s += 0.05 * utils_lcg_noise (&lcg) * exp (-th / 0.015);
+      if (t >= 5) {
+        double f = notes[(uint_t)(t / (2 * beat)) % 4];
+        s += 0.06 * (sin (two_pi * f * t) + sin (two_pi * 1.5 * f * t));
+      }
+      in->data[j] = (smpl_t)(float)s;
+    }
+    aubio_tempo_do (o, in, out);
+    got[0] = aubio_tempo_get_activation (o);
+    got[1] = aubio_tempo_get_downbeat_activation (o);
+    for (j = 0; j < 2; j++) {
+      double d = fabs (got[j] - fix_act[2 * n + j]);
+      if (!(d <= maxdiff)) maxdiff = d;
+    }
+  }
+  PRINT_MSG ("network against the trained one in Python: at most %.1e apart\n",
+      maxdiff);
+  del_aubio_tempo (o);
+  del_fvec (in);
+  del_fvec (out);
+  return !(maxdiff <= 5e-4);
+}
+
 int main (void)
 {
-  uint_t err = 0, beats, on_kick;
+  uint_t err = parity (), beats, on_kick;
   smpl_t lo, hi, bpm;
   fvec_t *x = groove (126., 20., 30000, .5);
   if (!x) return 1;
@@ -153,9 +196,9 @@ int main (void)
 
   del_fvec (x);
 
-  /* hi-hats 3 dB down: the activation peaks on the kicks, the same
-     whatever the tempo object's window */
-  x = groove (126., 20., 30000, .7);
+  /* hi-hats as loud as the kicks: the activation peaks on the kicks, the
+     same whatever the tempo object's window */
+  x = groove (126., 20., 30000, 1.);
   if (!x) return 1;
   {
     double on_kicks, on_hats, k2, h2;
@@ -178,8 +221,8 @@ int main (void)
   del_fvec (x);
 
   /* bad parameters fail as for the other methods */
-  if (new_aubio_tempo ("beatnn", 1024, 0, 30000) != NULL) err++;
-  if (new_aubio_tempo ("beatnn", 1024, 500, 0) != NULL) err++;
+  EXPECT_LOGGED (if (new_aubio_tempo ("beatnn", 1024, 0, 30000)) err++);
+  EXPECT_LOGGED (if (new_aubio_tempo ("beatnn", 1024, 500, 0)) err++);
 
   aubio_cleanup ();
   return err;

@@ -56,6 +56,30 @@ aubio_nn_dense (const aubio_nn_dense_t *l, const float *x, float *y)
 }
 
 void
+aubio_nn_conv_step (const aubio_nn_conv_t *c, const float *x, float *hist,
+    uint_t *pos, float *y)
+{
+  uint_t i, j, k, nin = c->nin;
+  uint_t span = AUBIO_NN_CONV_SPAN (c->ksize, c->dilation);
+  uint_t oldest = *pos + 1 < span ? *pos + 1 : 0;
+  const float *w = c->w;
+  for (i = 0; i < nin; i++) hist[*pos * nin + i] = x[i];
+  for (j = 0; j < c->nout; j++) {
+    float a = c->b[j];
+    uint_t slot = oldest;
+    for (k = 0; k < c->ksize; k++) {
+      const float *h = hist + slot * nin;
+      for (i = 0; i < nin; i++) a += w[i] * h[i];
+      w += nin;
+      slot += c->dilation;
+      if (slot >= span) slot -= span;
+    }
+    y[j] = a;
+  }
+  *pos = oldest;
+}
+
+void
 aubio_nn_gru_step (const aubio_nn_gru_t *g, const float *x, float *h,
     float *scratch)
 {

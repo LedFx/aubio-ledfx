@@ -22,6 +22,41 @@ test_dense (void)
   return !(y[0] == 5.5f && y[1] == -3.f);
 }
 
+// a causal convolution against the sum it stands for, over more steps than
+// its history holds
+static int
+test_conv (void)
+{
+  enum { NIN = 2, NOUT = 2, K = 3, D = 2, N = 13 };
+  static const float w[NOUT * K * NIN] = { 1.f, 2.f, 3.f, 4.f, 5.f, 6.f,
+    -1.f, .5f, .25f, -2.f, 0.f, 1.f };
+  static const float b[NOUT] = { .5f, -1.f };
+  const aubio_nn_conv_t c = { NIN, NOUT, K, D, w, b };
+  float hist[AUBIO_NN_CONV_SPAN (K, D) * NIN] = { 0.f }, y[NOUT];
+  float x[N][NIN];
+  uint_t n, i, j, k, pos = 0;
+  for (n = 0; n < N; n++) {
+    x[n][0] = (float)(n + 1);
+    x[n][1] = (float)(n * n) - 3.f;
+    aubio_nn_conv_step (&c, x[n], hist, &pos, y);
+    for (j = 0; j < NOUT; j++) {
+      double want = b[j];
+      for (k = 0; k < K; k++) {
+        uint_t ago = (K - 1 - k) * D;
+        if (ago > n) continue;   // before the first input: zeros
+        for (i = 0; i < NIN; i++)
+          want += (double)w[(j * K + k) * NIN + i] * x[n - ago][i];
+      }
+      if (y[j] != want) {
+        PRINT_ERR ("conv: step %d, output %d is %f, not %f\n", n, j, y[j],
+            want);
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
 // one GRU step against the equations of PyTorch's nn.GRU, in double
 static int
 test_gru (void)
@@ -110,9 +145,10 @@ main (void)
 {
   int err = 0;
   if (test_dense ()) { PRINT_ERR ("dense\n"); err = 1; }
+  if (test_conv ()) { PRINT_ERR ("conv\n"); err = 1; }
   if (test_gru ()) { PRINT_ERR ("gru\n"); err = 1; }
   if (test_trees ()) { PRINT_ERR ("trees\n"); err = 1; }
   if (test_activations ()) { PRINT_ERR ("activations\n"); err = 1; }
-  if (!err) PRINT_MSG ("nn: dense, gru, trees and activations as expected\n");
+  if (!err) PRINT_MSG ("nn: dense, conv, gru, trees and activations as expected\n");
   return err;
 }
