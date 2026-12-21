@@ -7,6 +7,7 @@ aubio_sources = files(
   'lvec.c',
   'mathutils.c',
   'musicutils.c',
+  'nn/nn.c',
   'vecutils.c',
 )
 
@@ -38,6 +39,7 @@ aubio_sources += files(
   'spectral/specdesc.c',
   'spectral/statistics.c',
   'spectral/tss.c',
+  'tempo/beatnn.c',
   'tempo/beattracking.c',
   'tempo/sections.c',
   'tempo/tempo.c',

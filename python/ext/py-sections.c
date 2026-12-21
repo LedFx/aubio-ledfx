@@ -56,6 +56,10 @@ const PyAubio_TypeConstant Py_sections_constants[] = {
   {"RISER", PY_SECTIONS_RISER},
   {"NOUT", AUBIO_SECTIONS_NOUT},
   {"NFEAT", AUBIO_SECTIONS_NFEAT},
+  {"PROVISIONAL_NONE", aubio_sections_provisional_none},
+  {"PROVISIONAL_STARTED", aubio_sections_provisional_started},
+  {"PROVISIONAL_CONFIRMED", aubio_sections_provisional_confirmed},
+  {"PROVISIONAL_WITHDRAWN", aubio_sections_provisional_withdrawn},
   {NULL, 0} // sentinel
 };
 
@@ -298,6 +302,79 @@ Py_sections_get_riser (Py_sections * self, PyObject * Py_UNUSED(unused))
 }
 
 static PyObject *
+Py_sections_set_silence (Py_sections * self, PyObject * args)
+{
+  smpl_t silence;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  if (!PyArg_ParseTuple (args, AUBIO_NPY_SMPL_CHR, &silence)) {
+    return NULL;
+  }
+  if (aubio_sections_set_silence (self->o, silence) != 0) {
+    PyErr_SetString (PyExc_ValueError,
+        "the silence threshold must be at most 0 dB");
+    return NULL;
+  }
+  Py_RETURN_NONE;
+}
+
+static PyObject *
+Py_sections_get_silence (Py_sections * self, PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return PyFloat_FromDouble (aubio_sections_get_silence (self->o));
+}
+
+static PyObject *
+Py_sections_set_provisional (Py_sections * self, PyObject * args)
+{
+  int enable;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  if (!PyArg_ParseTuple (args, "p", &enable)) {
+    return NULL;
+  }
+  aubio_sections_set_provisional (self->o, enable);
+  Py_RETURN_NONE;
+}
+
+static PyObject *
+Py_sections_get_provisional (Py_sections * self,
+    PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return PyBool_FromLong (aubio_sections_get_provisional (self->o));
+}
+
+static PyObject *
+Py_sections_get_provisional_drop_start (Py_sections * self,
+    PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return PyLong_FromLong (
+      aubio_sections_get_provisional_drop_start (self->o));
+}
+
+static PyObject *
+Py_sections_get_provisional_probability (Py_sections * self,
+    PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return PyFloat_FromDouble (
+      aubio_sections_get_provisional_probability (self->o));
+}
+
+static PyObject *
 Py_sections_reset (Py_sections * self, PyObject * Py_UNUSED(unused))
 {
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
@@ -338,6 +415,30 @@ static PyMethodDef Py_sections_methods[] = {
   {"do_features", (PyCFunction) Py_sections_do_features, METH_VARARGS,
     "do_features(features)\n\nClassify one beat from its 144 features\n"
     "instead of measuring them, and return the 8 outputs of a call."},
+  {"set_silence", (PyCFunction) Py_sections_set_silence, METH_VARARGS,
+    "set_silence(silence)\n\nSet the silence threshold in dB (at most 0,\n"
+    "-70 by default): quieter hops are left out of the analysis."},
+  {"get_silence", (PyCFunction) Py_sections_get_silence, METH_NOARGS,
+    "get_silence()\n\nThe silence threshold, in dB."},
+  {"set_provisional", (PyCFunction) Py_sections_set_provisional,
+    METH_VARARGS,
+    "set_provisional(enable)\n\n"
+    "Listen for provisional drop starts (off by default): see\n"
+    "get_provisional_drop_start(). The outputs of a call stay the same."},
+  {"get_provisional", (PyCFunction) Py_sections_get_provisional, METH_NOARGS,
+    "get_provisional()\n\nWhether it listens for provisional drop starts."},
+  {"get_provisional_drop_start",
+    (PyCFunction) Py_sections_get_provisional_drop_start, METH_NOARGS,
+    "get_provisional_drop_start()\n\n"
+    "An early signal, on the last hop: PROVISIONAL_STARTED when a drop may\n"
+    "just have started, a second or so before get_drop_start() can say so.\n"
+    "Then, on one later hop, PROVISIONAL_CONFIRMED with the drop start that\n"
+    "confirms it, or PROVISIONAL_WITHDRAWN when none came; PROVISIONAL_NONE\n"
+    "otherwise. More than half of the drop starts have no provisional one."},
+  {"get_provisional_probability",
+    (PyCFunction) Py_sections_get_provisional_probability, METH_NOARGS,
+    "get_provisional_probability()\n\n"
+    "The probability behind it on the last hop, 0 where no drop could follow."},
   {"reset", (PyCFunction) Py_sections_reset, METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
   {"get_probability", (PyCFunction) Py_sections_get_probability,

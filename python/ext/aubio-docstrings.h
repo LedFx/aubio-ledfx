@@ -321,7 +321,13 @@
 #define PYAUBIO_tempo_doc \
     "tempo(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n"\
     "\n"\
-    "Tempo detection and beat tracking.\n"
+    "Tempo detection and beat tracking.\n"\
+    "\n"\
+    "`method` is the onset detection function the beats are tracked on:\n"\
+    "`default` (spectral flux), any method of :class:`specdesc`, or\n"\
+    "`beatnn`, a small causal network that outputs the probability of a\n"\
+    "beat at every hop (:meth:`get_activation`), mixed with the spectral\n"\
+    "flux. `beatnn` was trained at 30000 Hz with a hop of 500.\n"
 
 #define PYAUBIO_tss_doc \
     "tss(buf_size=1024, hop_size=512)\n"\

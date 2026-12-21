@@ -58,6 +58,15 @@ aubio_tests_capture_log (void)
 
 #define EXPECT_LOGGED(stmt) EXPECT_LOGGED_UNLESS(stmt, 0)
 
+// the noise of the parity fixtures' signals (scripts/nn/fixture.py, Lcg): a
+// 32-bit linear congruential generator, from -1 to 1
+static inline double
+utils_lcg_noise (uint_t *seed)
+{
+  *seed = *seed * 1103515245u + 12345u;
+  return ((*seed >> 9) & 0xffff) / 32768. - 1.;
+}
+
 #ifndef M_PI
 #define M_PI         (3.14159265358979323846)
 #endif

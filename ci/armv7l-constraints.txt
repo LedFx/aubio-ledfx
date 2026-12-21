@@ -1,0 +1,4 @@
+# pip constraints for the armv7l wheel builds and tests (pyproject.toml
+# [[tool.cibuildwheel.overrides]]): the manylinux_2_31 armv7l image has GCC 9,
+# and numpy 2.5.1 and later need GCC 10.3 to build.
+numpy<2.5.1

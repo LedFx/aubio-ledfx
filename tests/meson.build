@@ -14,6 +14,8 @@ test_sources = files(
   'src/test-mathutils-window.c',
   'src/test-vecutils.c',
   'src/test-null-alloc.c',
+  # Shared network layers
+  'src/nn/test-nn.c',
   # Notes tests
   'src/notes/test-notefinder.c',
   'src/notes/test-notes.c',
@@ -32,6 +34,7 @@ test_sources = files(
   'src/pitch/test-pitchyinfft.c',
   'src/pitch/test-pitchpyinfft.c',
   'src/pitch/test-pitchpyinfft-triangle.c',
+  'src/pitch/test-pitchpyinfft-bandmax.c',
   # Spectral tests
   'src/spectral/test-awhitening.c',
   'src/spectral/test-dct.c',
@@ -51,11 +54,14 @@ test_sources = files(
   'src/tempo/test-beattracking.c',
   'src/tempo/test-tempo-advance.c',
   'src/tempo/test-tempo-bar.c',
+  'src/tempo/test-tempo-beatnn.c',
   'src/tempo/test-tempo-fills.c',
+  'src/tempo/test-tempo-invalid.c',
   'src/tempo/test-tempo-kick.c',
   'src/tempo/test-tempo-loudhats.c',
   'src/tempo/test-tempo-rolling.c',
   'src/tempo/test-sections.c',
+  'src/tempo/test-sections-provisional.c',
   'src/tempo/test-tempo-swing.c',
   'src/tempo/test-tempo-trance.c',
   'src/tempo/test-tempo.c',

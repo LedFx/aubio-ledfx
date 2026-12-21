@@ -248,7 +248,9 @@ static PyObject *
 Py_filter_set_biquad(Py_filter * self, PyObject *args)
 {
   uint_t err = 0;
-  lsmp_t b0, b1, b2, a1, a2;
+  /* doubles, as "d" writes: lsmp_t is a long double in double-precision
+     builds, and aubio_filter_set_biquad converts them */
+  double b0, b1, b2, a1, a2;
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
   }

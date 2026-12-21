@@ -89,7 +89,7 @@ jobs:
             meson.build
             VERSION
           sparse-checkout-cone-mode: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - id: wheels
@@ -269,11 +269,16 @@ jobs:
           fi
 
           # Every wheel job; the plan keeps those of the selected platforms.
-          # On a mid-stack PR Linux means x86_64 only.
+          # On a mid-stack PR Linux means x86_64 only. No PR builds armv7l:
+          # under QEMU, numpy compiled from source for each CPython, it takes
+          # about 90 minutes. A push to main builds it with the other Linux
+          # wheels, and the weekly, manual and tag runs always do; to check a
+          # PR's armv7l wheels, run this workflow by hand on its branch.
           wheels=$(jq -c --argjson linux "$linux" --argjson windows "$windows" --argjson macos "$macos" \
-            --arg midstack "${above:-0}" '
+            --arg midstack "${above:-0}" --arg event "$EVENT" '
             map(select(
-              (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64"))
+              (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64")
+                and ($event != "pull_request" or .arch != "armv7l"))
               or (.platform == "windows" and $windows)
               or (.platform == "macos" and $macos)))' <<< "$(jq -c '.include' <<< "$WHEEL_MATRIX")"
           )
@@ -295,7 +300,7 @@ jobs:
         with:
           persist-credentials: false
       # The pyrefly hook runs from the locked typing group with uv run.
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
@@ -335,7 +340,7 @@ jobs:
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libfftw3-dev
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build and test
@@ -367,7 +372,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build and install the extension
@@ -389,6 +394,37 @@ jobs:
           site=$("$VENV/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["platlib"])')
           "$VENV/bin/python" "$GITHUB_WORKSPACE/tools/pyrefly_check.py" --search-path "$site" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
 
+  # The Python tests against a double-precision build (-Ddouble=true), which
+  # no wheel ships and the C tests' double job builds without Python. smpl_t
+  # and lsmp_t change size there, so a binding that parses an argument into
+  # the wrong one fails only here: set_biquad gave NaN (2026-12-20).
+  python-double:
+    name: Python tests (double precision)
+    needs: [plan, lint]
+    if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Build and install the extension in double precision
+        run: |
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          venv="$RUNNER_TEMP/venv"
+          UV_PROJECT_ENVIRONMENT="$venv" uv sync -q --frozen --python 3.12 --no-install-project --only-group typing
+          uv pip install -q --python "$venv/bin/python" --no-build-isolation -Csetup-args=-Ddouble=true .
+          echo "VENV=$venv" >> "$GITHUB_ENV"
+      - name: Run the Python tests
+        # From python/tests, so that aubio is the installed package, not
+        # python/lib.
+        working-directory: python/tests
+        run: '"$VENV/bin/python" -m pytest -q'
+
   build-sdist:
     name: Build source distribution
     needs: [plan, lint]
@@ -399,7 +435,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - run: uv build --sdist --python 3.12
@@ -413,7 +449,8 @@ jobs:
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # armv7l builds under QEMU, numpy from source included.
+    timeout-minutes: ${{ matrix.arch == 'armv7l' && 240 || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -431,8 +468,18 @@ jobs:
           DEPLOYMENT_TARGET: ${{ matrix.macosx_deployment_target }}
         run: echo "MACOSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET" >> "$GITHUB_ENV"
 
+      # armv7l: GitHub's arm64 runners cannot run 32-bit Arm code (the
+      # manylinux armv7l image fails with "exec format error"), so it builds
+      # in emulation. numpy has no armv7l wheel and compiles from source in
+      # the container for each CPython, which is most of the job's time.
+      - name: QEMU (armv7l)
+        if: matrix.arch == 'armv7l'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm
+
       # Everything else is in pyproject.toml [tool.cibuildwheel].
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build and test wheels
@@ -456,7 +503,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [plan, lint, c-tests, typing, build-sdist, build-wheels]
+    needs: [plan, lint, c-tests, typing, python-double, build-sdist, build-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -471,12 +518,13 @@ jobs:
           C_RESULT: ${{ needs.c-tests.result }}
           SDIST_RESULT: ${{ needs.build-sdist.result }}
           TYPING_RESULT: ${{ needs.typing.result }}
+          PYTHON_DOUBLE_RESULT: ${{ needs.python-double.result }}
           WHEELS_RESULT: ${{ needs.build-wheels.result }}
         run: |
           echo "Results: $RESULTS"
           if [[ "$VERSION_ONLY" != "true" ]]; then
             if [[ "$C_TESTS" == true && "$C_RESULT" == skipped ]] ||
-               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped ) ]]; then
+               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped || "$PYTHON_DOUBLE_RESULT" == skipped ) ]]; then
               echo "::error::a planned build job was skipped outside a version-only change"
               exit 1
             fi

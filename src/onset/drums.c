@@ -22,6 +22,7 @@
 #include "fvec.h"
 #include "cvec.h"
 #include "onset/drums.h"
+#include "nn/nn.h"
 #include "onset/drums_kick_model.h"
 
 #if !HAVE_AUBIO_DOUBLE
@@ -549,37 +550,33 @@ drums_kick_features (const aubio_drums_t *o, smpl_t *x)
 
 /* a boosted tree ensemble: the probability that a hit is a kick drum */
 static smpl_t
-drums_kick_trees (const smpl_t *x, uint_t ntrees, const short *root,
-    const unsigned char *feat, const float *thr, const short *left,
-    const short *right, const float *leaf)
+drums_kick_trees (const aubio_nn_trees_t *t, const smpl_t *x)
 {
-  double s = 0.;
-  uint_t t;
-  for (t = 0; t < ntrees; t++) {
-    sint_t n = root[t];
-    while (n >= 0)
-      n = (float)x[feat[n]] <= thr[n] ? left[n] : right[n];
-    s += leaf[~n];
-  }
-  return (smpl_t)(1. / (1. + exp (-s)));
+  double s;
+#if HAVE_AUBIO_DOUBLE
+  /* the trees compare float32 features */
+  float xf[AUBIO_DRUMS_KICK_NFEAT];
+  uint_t i;
+  for (i = 0; i < AUBIO_DRUMS_KICK_NFEAT; i++) xf[i] = (float)x[i];
+  aubio_nn_trees_sum (t, xf, &s);
+#else
+  aubio_nn_trees_sum (t, x, &s);
+#endif
+  return (smpl_t)aubio_nn_sigmoid (s);
 }
 
 /* stage 1, on the first DRUMS_KICK_NFEAT1 features */
 static smpl_t
 drums_kick_stage1 (const smpl_t *x)
 {
-  return drums_kick_trees (x, DRUMS_KICK_S1_NTREES, drums_kick_s1_root,
-      drums_kick_s1_feat, drums_kick_s1_thr, drums_kick_s1_left,
-      drums_kick_s1_right, drums_kick_s1_leaf);
+  return drums_kick_trees (&drums_kick_s1, x);
 }
 
 /* stage 2, on all of them */
 static smpl_t
 drums_kick_stage2 (const smpl_t *x)
 {
-  return drums_kick_trees (x, DRUMS_KICK_S2_NTREES, drums_kick_s2_root,
-      drums_kick_s2_feat, drums_kick_s2_thr, drums_kick_s2_left,
-      drums_kick_s2_right, drums_kick_s2_leaf);
+  return drums_kick_trees (&drums_kick_s2, x);
 }
 
 /* the template features, after the first DRUMS_KICK_NFEAT1: each column
