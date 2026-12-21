@@ -2,6 +2,7 @@
 
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
 import numpy as np
+import numpy.typing as npt
 from aubio import onset, fvec, float_type
 
 class aubio_onset_default(TestCase):
@@ -185,6 +186,40 @@ class aubio_onset_low_latency(TestCase):
             assert_equal(set(lates[method]), {0})
         assert_equal(len(lates['hfc-default-picker']), 19)
         assert min(lates['hfc-default-picker']) >= 2
+
+
+class aubio_onset_after_pop(TestCase):
+    """one spike 10 to 30 dB louder than the music used to hide the onsets
+    after it from the low-latency picker for seconds"""
+
+    samplerate, hop, win = 30000, 500, 1024
+
+    def bursts(self, pop: float) -> npt.NDArray[np.floating]:
+        """24 decaying noise bursts, one every 0.4 s, and a spike of 20 ms
+        pop dB louder after the 8th"""
+        rng = np.random.RandomState(1)
+        n = 24 * 12000
+        t = (np.arange(n) % 12000) / self.samplerate
+        x = (1e-4 + .02 * np.exp(-t / .01)) * rng.uniform(-1, 1, n)
+        if pop:
+            i = 8 * 12000 + 5000
+            x[i:i + 600] = .02 * 10 ** (pop / 20.) * rng.uniform(-1, 1, 600)
+        return x.astype(float_type)
+
+    def found(self, method: str, x: npt.NDArray[np.floating]) -> list[int]:
+        """the bursts from 1 s after the spike that have an onset"""
+        o = onset(method, self.win, self.hop, self.samplerate)
+        hops = [i for i in range(len(x) // self.hop)
+                if o(x[i * self.hop:(i + 1) * self.hop])[0] > 0]
+        return [b for b in range(12, 24) if {b * 24, b * 24 + 1} & set(hops)]
+
+    def test_onsets_come_back(self) -> None:
+        for method in ['default', 'complex', 'specdiff', 'kl', 'mkl', 'specflux']:
+            clean = self.found(method, self.bursts(0))
+            assert_equal(len(clean), 12, method)
+            for pop in (10, 20, 30):
+                got = self.found(method, self.bursts(pop))
+                assert len(got) >= 11, (method, pop, got)
 
 
 class aubio_onset_digital_silence(TestCase):
