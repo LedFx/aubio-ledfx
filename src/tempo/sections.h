@@ -107,6 +107,16 @@ typedef struct _aubio_sections_t aubio_sections_t;
 /** the number of features a beat, see aubio_sections_get_features() */
 #define AUBIO_SECTIONS_NFEAT 144
 
+/** what aubio_sections_get_provisional_drop_start() reports on a hop */
+typedef enum {
+  aubio_sections_provisional_none = 0,  /**< nothing on this hop */
+  aubio_sections_provisional_started,   /**< a drop may just have started */
+  aubio_sections_provisional_confirmed, /**< the drop start of this hop
+                                          confirms the last one */
+  aubio_sections_provisional_withdrawn  /**< no drop start came for the last
+                                          one */
+} aubio_sections_provisional_t;
+
 /** create a song section object
 
   \param buf_size size of the FFT window it computes on each hop, a power
@@ -246,6 +256,78 @@ void aubio_sections_get_features (const aubio_sections_t *o,
 */
 void aubio_sections_do_features (aubio_sections_t *o,
     const fvec_t *features, fvec_t *out);
+
+/** listen for provisional drop starts
+
+  A drop start is reported on a beat, a second or so into the drop, once the
+  music sounds like one. With this on, every hop is also heard for the low
+  end coming back while a drop could follow, and
+  aubio_sections_get_provisional_drop_start() reports it at once: an early
+  signal that may be wrong, and that the drop start confirms or not. The
+  other outputs are the same with and without it.
+
+  It hears the last 4 seconds, so it reports nothing in the first ones after
+  it is turned on, nor after aubio_sections_reset(), until the sections allow
+  a drop start.
+
+  \param o object, as returned by new_aubio_sections()
+  \param enable 1 to listen, 0 not to (the default): then it costs nothing
+
+  \return 0 if successful, non-zero otherwise
+
+*/
+uint_t aubio_sections_set_provisional (aubio_sections_t *o, uint_t enable);
+
+/** whether it listens for provisional drop starts
+
+  \param o object, as returned by new_aubio_sections()
+
+  \return 1 if it does, see aubio_sections_set_provisional(), 0 otherwise
+
+*/
+uint_t aubio_sections_get_provisional (const aubio_sections_t *o);
+
+/** get the provisional drop start of the last hop
+
+  Read it after each aubio_sections_do(). Each state is reported on one hop
+  only. After ::aubio_sections_provisional_started comes exactly one of
+
+  - ::aubio_sections_provisional_confirmed, on the hop of the drop start
+    (the output of aubio_sections_do()) that confirms it;
+  - ::aubio_sections_provisional_withdrawn, after 6 beats without a drop
+    start, or sooner when the beats stop or the input is silent for a second;
+
+  unless aubio_sections_reset() or aubio_sections_set_provisional() makes it
+  forget. So an effect can start on the first, carry on with the second and
+  be taken back on the third. A drop start can also come without a
+  provisional one before it: more than half of them do, so follow both. The
+  next provisional one comes at least 16 beats later.
+
+  On the 63 Raveform tracks held out from training and tuning, from their
+  start and after 120 s of another track, 79 and 80 % of the provisional
+  ones were of a real drop, and 40 % of the drops had one, a median of 0.05 s
+  after the annotated start (90 % within 0.09 s), with 0.04 false ones a
+  minute; the drop start that confirms one came a median of 0.9 s later. 82
+  and 83 % were confirmed, and 92 and 91 % of those were of a real drop,
+  against 14 and 23 % of those withdrawn.
+
+  \param o object, as returned by new_aubio_sections()
+
+  \return a value of ::aubio_sections_provisional_t
+
+*/
+uint_t aubio_sections_get_provisional_drop_start (const aubio_sections_t *o);
+
+/** get the probability behind the provisional drop start
+
+  From 0 to 1, for the last hop: 0 where a drop start could not follow, or
+  when it does not listen. A provisional drop start is reported at 0.905; a
+  caller that wants fewer or more of them can compare it with another level.
+
+  \param o object, as returned by new_aubio_sections()
+
+*/
+smpl_t aubio_sections_get_provisional_probability (const aubio_sections_t *o);
 
 /** delete a song section object
 

@@ -102,3 +102,26 @@ the last :meth:`drums.do_kick` and are 0 before it. Every getter is 0 (or
 False) before the first call. ``drums.NOUT``, ``drums.KICK_NOUT``,
 ``sections.NOUT`` and the feature counts ``drums.KICK_NFEAT`` and
 ``sections.NFEAT`` give the array sizes.
+
+An early drop start
+...................
+
+``sections.get_drop_start()`` comes about a second into a drop. After
+``sections.set_provisional(True)`` there is an early signal beside it, which
+may be wrong and is settled afterwards; the outputs of the call stay the same.
+
+.. code-block:: python
+
+    s = aubio.sections(1024, hop_size, samplerate)
+    s.set_provisional(True)
+    ...
+    s(samples, tempo)
+    early = s.get_provisional_drop_start()
+    if early == s.PROVISIONAL_STARTED:        # a drop may just have started
+        ...
+    elif early == s.PROVISIONAL_CONFIRMED:    # with the drop start: it was one
+        ...
+    elif early == s.PROVISIONAL_WITHDRAWN:    # no drop start came: take it back
+        ...
+    if s.get_drop_start() and early != s.PROVISIONAL_CONFIRMED:
+        ...                                   # a drop with no early signal

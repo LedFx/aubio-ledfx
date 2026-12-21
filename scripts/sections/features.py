@@ -42,6 +42,12 @@ class Entry(Part, total=False):
     bands: F16          # beat_bands()
     dur: float          # seconds
     prefix: Part | None
+    # hop_levels() of the track, and its labelled drop starts in seconds
+    # (provisional.py)
+    hop: I64
+    low: F32
+    full: F32
+    drop_times: F64
 
 # what the classifier was trained on: LedFx's settings
 SR, HOP, WIN, TEMPO_WIN = 30000, 500, 1024, 4096
@@ -141,6 +147,44 @@ def beat_bands(x: npt.ArrayLike, tb: npt.ArrayLike, sr: int = SR, hop: int = HOP
         out[k, :H.shape[1]] = H[a:h].mean(0)
         prev = h
     return out.astype(np.float16)
+
+
+def hop_levels(x: npt.ArrayLike, sr: int = SR, hop: int = HOP, win: int = WIN) -> tuple[I64, F32, F32]:
+    """what aubio.sections' provisional drop start hears: for each hop that is
+    not silent, its number, its low-band level (the mean of 20-60 Hz and
+    60-120 Hz) and its full level, in dB, as sections.c measures them"""
+    y = np.ascontiguousarray(x, dtype=aubio.float_type)
+    pv = aubio.pvoc(win, hop)
+    e = [int(np.ceil(f * win / sr)) for f in (20, 60, 120)]
+    num: list[int] = []
+    low: list[float] = []
+    full: list[float] = []
+
+    def db(p: F64) -> float:
+        return float(10 * np.log10(p.sum() + 1e-10))
+    for i in range(len(y) // hop):
+        h = y[i * hop:(i + 1) * hop]
+        m = np.asarray(pv(h).norm, np.float64)
+        if aubio.silence_detection(h, -70.0):
+            continue
+        p = (m * 2 / win) ** 2
+        num.append(i)
+        low.append(0.5 * (db(p[e[0]:e[1]]) + db(p[e[1]:e[2]])))
+        full.append(db(p))
+    return np.array(num, np.int64), np.array(low, np.float32), np.array(full, np.float32)
+
+
+def drop_times(sections: Sequence[Section]) -> F64:
+    """the start of each labelled drop that follows something else, seconds"""
+    return np.array([s["start"] for k, s in enumerate(sections)
+                     if s["name"] == "drop" and (k == 0 or sections[k - 1]["name"] != "drop")], np.float64)
+
+
+def add_levels(e: Entry, x: npt.ArrayLike, sections: Sequence[Section]) -> Entry:
+    """an entry with what provisional.py needs of its track x"""
+    e["hop"], e["low"], e["full"] = hop_levels(x)
+    e["drop_times"] = drop_times(sections)
+    return e
 
 
 def track_entry(x: npt.ArrayLike, sections: Sequence[Section], sr: int = SR, hop: int = HOP, win: int = WIN,
