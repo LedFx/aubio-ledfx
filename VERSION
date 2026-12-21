@@ -2,10 +2,10 @@
 # meson.build checks they match its project version. The libtool numbers are
 # bumped by hand when the C ABI changes.
 # x-release-please-start-major
-AUBIO_MAJOR_VERSION=0
+AUBIO_MAJOR_VERSION=1
 # x-release-please-end
 # x-release-please-start-minor
-AUBIO_MINOR_VERSION=6
+AUBIO_MINOR_VERSION=0
 # x-release-please-end
 # x-release-please-start-patch
 AUBIO_PATCH_VERSION=0
