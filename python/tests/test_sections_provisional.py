@@ -158,6 +158,45 @@ def test_music_under_way_after_noise(drop: Samples, level: float, seconds: float
     assert [v for _, v in changes(states)] in ([], [1, 2], [1, 3])
 
 
+@pytest.fixture(scope="module")
+def quiet_then_drop(drop: Samples) -> Samples:
+    """the same with all that comes before the drop turned down, so that the
+    drop itself is a rise of more than 18 dB over everything heard"""
+    n = int(LOUD * BEAT * SR)
+    return np.concatenate([drop[:n] * 0.2, drop[n:]]).astype(aubio.float_type)
+
+
+def test_a_drop_that_is_the_rise(quiet_then_drop: Samples) -> None:
+    """the second reading that starts at such a rise leaves the decisions
+    alone: the drop start is reported"""
+    outs, _, _ = run(quiet_then_drop, aubio.sections(WIN, HOP, SR))
+    (found,) = np.flatnonzero(outs[:, aubio.sections.DROP_START])
+    assert 0 <= found * HOP / SR - LOUD * BEAT < 3
+
+
+def test_early_signal_at_the_rise(quiet_then_drop: Samples) -> None:
+    """a provisional drop start raised at such a rise is confirmed by the
+    drop start, not forgotten or withdrawn"""
+    outs, states, _ = run(quiet_then_drop, listening())
+    (first, a), (second, b) = changes(states)
+    assert (a, b) == (aubio.sections.PROVISIONAL_STARTED, aubio.sections.PROVISIONAL_CONFIRMED)
+    assert 0 <= first * HOP / SR - LOUD * BEAT < 0.3
+    assert np.flatnonzero(outs[:, aubio.sections.DROP_START]).tolist() == [second]
+
+
+@pytest.mark.parametrize("gap", ["silence", "noise"])
+def test_loud_music_is_remembered_for_a_minute(drop: Samples, gap: str) -> None:
+    """music, then 62 s of silence or noise: the music that comes next is a
+    rise, however loud the first was, so the breakdown is found"""
+    x = drop[int((QUIET - 8) * BEAT * SR) // HOP * HOP:]
+    quiet = np.zeros(54 * SR, aubio.float_type) if gap == "silence" else noise(-60, 54)
+    before = np.concatenate([drop[:20 * SR], quiet, noise(-60, 8)])
+    outs, _, _ = run(np.concatenate([before, x]), aubio.sections(WIN, HOP, SR))
+    outs = outs[len(before) // HOP:]
+    pad = slice(int(18 * BEAT * SR) // HOP, int(38 * BEAT * SR) // HOP)
+    assert (outs[pad, :4].argmax(1) == aubio.sections.BREAKDOWN).mean() > 0.8
+
+
 def test_steady_music_is_read_once(drop: Samples) -> None:
     """music that rises by less than 18 dB over what was heard is not taken
     for music after a lead-in: a level change of the whole gives the same

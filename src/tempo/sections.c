@@ -72,11 +72,11 @@
 #define SEC_GAP_S 1.
 
 /* a lead-in: the level is followed in blocks of LEAD_BLOCK_S, and LEAD_NBLOCKS
-   of them are how long the music may take to rise; LEAD_NOLD maxima of as
-   many blocks go back 60 s */
+   of them are how long the music may take to rise; with LEAD_NOLD maxima of
+   as many blocks before them, 55 to 60 s are remembered */
 #define LEAD_BLOCK_S .25
 #define LEAD_NBLOCKS 20
-#define LEAD_NOLD 12
+#define LEAD_NOLD 11
 #define LEAD_RISE_DB 18.
 #define LEAD_BEATS 128          /* the second reading is kept so long */
 #define LEAD_NO_LEVEL -1e9
@@ -156,13 +156,15 @@ typedef struct {
 
 /* the level of what was heard, in blocks, to tell a lead-in: lead_hop() */
 typedef struct {
-  double block[LEAD_NBLOCKS];   /* the last blocks, in dB, the oldest first */
+  double block[LEAD_NBLOCKS];   /* the last blocks, in dB, the oldest first
+                                   (LEAD_NO_LEVEL: only silence) */
   uint_t n;
   double old[LEAD_NOLD];        /* the highest of each LEAD_NBLOCKS before */
   uint_t nold, inold, pos;
   double acc;                   /* the block under way: its power, */
-  uint_t nacc, len;             /* its hops, and the hops of a block */
+  uint_t nacc, heard, len;      /* its hops, those not silent, a block's */
   uint_t beats;                 /* of the tempo object since the reset */
+  uint_t rose;                  /* since the last beat analysed */
 } sec_lead_t;
 
 struct _aubio_sections_t {
@@ -190,7 +192,6 @@ struct _aubio_sections_t {
   uint_t nread;
   sec_lead_t lead;
   uint_t nbeats;                  /* analysed since the reset */
-  uint_t nsmooth;                 /* and since the last lead-in */
   /* the decisions */
   double prob[SEC_NCLASS];        /* smoothed probabilities */
   double riser_s;                 /* smoothed riser, before its knee */
@@ -209,9 +210,8 @@ static void sections_read (sec_reading_t *r, double *p, double *riser);
 static void sections_decide (aubio_sections_t *o, const double *p,
     double riser);
 static void reading_reset (sec_reading_t *r);
-static void decisions_reset (aubio_sections_t *o);
 static void lead_reset (aubio_sections_t *o);
-static void lead_hop (aubio_sections_t *o, double power);
+static void lead_hop (aubio_sections_t *o, double power, uint_t silent);
 static void prov_reset (sec_prov_t *v);
 static void prov_hop (sec_prov_t *v, smpl_t low, smpl_t full);
 static void prov_beat (aubio_sections_t *o, const double *p);
@@ -320,8 +320,9 @@ del_aubio_sections (aubio_sections_t *o)
    the music rises LEAD_RISE_DB over all that was heard in the last 60 s (or
    since the reset), it is read in two ways for LEAD_BEATS beats, after the
    quiet stretch and as the first thing heard, and the probabilities are
-   averaged. Music rarely does that by itself (19 of 553 tracks, most of them
-   in their first seconds). */
+   averaged. The decisions made from them go on as before: the rise may be the
+   drop itself. One track in ten does that by itself, nearly always in its
+   first seconds. */
 
 static void
 lead_reset (aubio_sections_t *o)
@@ -329,43 +330,49 @@ lead_reset (aubio_sections_t *o)
   sec_lead_t *l = &o->lead;
   l->n = l->nold = l->inold = l->pos = 0;
   l->acc = 0.;
-  l->nacc = 0;
+  l->nacc = l->heard = 0;
   l->len = MAX (1, (uint_t)floor (LEAD_BLOCK_S * o->samplerate / o->hop_size
         + .5));
-  l->beats = 0;
+  l->beats = l->rose = 0;
 }
 
-/* follow the level with the power of a hop */
+/* follow the level with the power of a hop, or, when it is silent, only let
+   the time pass */
 static void
-lead_hop (aubio_sections_t *o, double power)
+lead_hop (aubio_sections_t *o, double power, uint_t silent)
 {
   sec_lead_t *l = &o->lead;
   double p, m = LEAD_NO_LEVEL;
   uint_t i, rise = 0;
-  l->acc += power;
+  if (silent) {
+    /* nothing remembered: silence before the music leaves no trace */
+    if (l->n == 0 && l->nold == 0 && l->heard == 0) return;
+  } else {
+    l->acc += power;
+    l->heard++;
+  }
   if (++l->nacc < l->len) return;
-  p = 10. * log10 (l->acc / l->nacc + SEC_DB_FLOOR);
+  p = l->heard > 0 ? 10. * log10 (l->acc / l->heard + SEC_DB_FLOOR)
+    : LEAD_NO_LEVEL;
   l->acc = 0.;
-  l->nacc = 0;
-  /* over all that came before the last blocks, or, when there is no more yet,
-     over the first of them? */
+  l->nacc = l->heard = 0;
+  /* over all that came before the last blocks, or, when that is nothing, over
+     the first of them that is not silent? */
   for (i = 0; i < l->nold; i++) m = MAX (m, l->old[i]);
-  if (l->nold > 0) rise = m <= p - LEAD_RISE_DB;
-  else if (l->n > 0) rise = l->block[0] <= p - LEAD_RISE_DB;
+  for (i = 0; i < l->n && !(m > LEAD_NO_LEVEL); i++) m = l->block[i];
+  rise = m > LEAD_NO_LEVEL && m <= p - LEAD_RISE_DB;
   if (rise) {
     /* what was heard before is a lead-in: forget its level */
     for (i = 0; i < l->n && l->block[i] <= p - LEAD_RISE_DB; i++);
     l->n -= i;
     memmove (l->block, l->block + i, l->n * sizeof (l->block[0]));
     l->nold = l->inold = l->pos = 0;
-    if (l->beats > 0) {
+    if (o->nbeats > 0) {
+      l->rose = 1;
+    } else if (l->beats > 0) {
+      /* nothing was analysed yet: start at the next whole beat */
       o->partial = 1;
       o->since_beat = 0;
-      if (o->nbeats > 0) {
-        reading_reset (&o->read[1]);
-        o->nread = 2;
-        o->nsmooth = 0;
-      }
     }
   }
   if (l->n == LEAD_NBLOCKS) {
@@ -384,6 +391,11 @@ lead_hop (aubio_sections_t *o, double power)
     l->n--;
   }
   l->block[l->n++] = p;
+  /* a minute of silence: nothing is remembered */
+  for (i = 0; i < l->nold && !(l->old[i] > LEAD_NO_LEVEL); i++);
+  if (i < l->nold) return;
+  for (i = 0; i < l->n && !(l->block[i] > LEAD_NO_LEVEL); i++);
+  if (i == l->n) l->n = l->nold = l->inold = l->pos = 0;
 }
 
 /* nothing heard yet */
@@ -407,25 +419,6 @@ reading_reset (sec_reading_t *r)
     r->hr[j] = 0.f;
 }
 
-static void
-decisions_reset (aubio_sections_t *o)
-{
-  uint_t i;
-  o->nsmooth = 0;
-  o->prob[0] = 1.;
-  for (i = 1; i < SEC_NCLASS; i++) o->prob[i] = 0.;
-  o->riser_s = 0.;
-  o->riser = 0.;
-  o->section = 0;
-  o->intensity = SECTIONS_W_OTHER;
-  o->breakdown = 0;
-  o->low_count = 0;
-  o->run = 0;
-  for (i = 0; i < SECTIONS_DROP_LOOKBACK; i++) o->hist[i] = 0;
-  o->hist_pos = 0;
-  o->hist_count = 0;
-}
-
 void
 aubio_sections_reset (aubio_sections_t *o)
 {
@@ -446,7 +439,18 @@ aubio_sections_reset (aubio_sections_t *o)
   o->nread = 1;
   o->nbeats = 0;
   o->drop_start = 0;
-  decisions_reset (o);
+  o->prob[0] = 1.;
+  for (i = 1; i < SEC_NCLASS; i++) o->prob[i] = 0.;
+  o->riser_s = 0.;
+  o->riser = 0.;
+  o->section = 0;
+  o->intensity = SECTIONS_W_OTHER;
+  o->breakdown = 0;
+  o->low_count = 0;
+  o->run = 0;
+  for (i = 0; i < SECTIONS_DROP_LOOKBACK; i++) o->hist[i] = 0;
+  o->hist_pos = 0;
+  o->hist_count = 0;
   lead_reset (o);
   prov_reset (&o->prov);
 }
@@ -487,6 +491,7 @@ sections_hop (aubio_sections_t *o, const fvec_t *input)
     if (o->silent_run < UINT_MAX / 2) o->silent_run++;
     if (o->silent_run * o->hop_size >= SEC_GAP_S * o->samplerate)
       o->partial = 1;
+    lead_hop (o, 0., 1);
     return;
   }
   o->silent_run = 0;
@@ -532,7 +537,7 @@ sections_hop (aubio_sections_t *o, const fvec_t *input)
   o->pos = (o->pos + 1) % o->cap;
   if (o->since_beat < o->cap) o->since_beat++;
   if (o->prov.on) prov_hop (&o->prov, h[H_LOW], h[H_RMS]);
-  lead_hop (o, power);
+  lead_hop (o, power, 0);
 }
 
 /* hop j of the m hops of this beat, 0 the oldest */
@@ -638,7 +643,7 @@ sections_beat (aubio_sections_t *o, smpl_t bpm)
   }
   base[S_HAT] = mean[H_HAT];
   base[S_SNARE] = mean[H_SNARE];
-  if (o->nread == 2 && o->nsmooth >= LEAD_BEATS) o->nread = 1;
+  if (o->nread == 2 && o->read[1].nbeats >= LEAD_BEATS) o->nread = 1;
   for (j = 0; j < o->nread; j++) {
     sec_reading_t *r = &o->read[j];
     double pr[SEC_NCLASS], q;
@@ -662,6 +667,12 @@ sections_beat (aubio_sections_t *o, smpl_t bpm)
     riser += q / o->nread;
   }
   sections_decide (o, p, riser);
+  if (o->lead.rose) {
+    /* the second reading starts with the first whole beat after the rise */
+    reading_reset (&o->read[1]);
+    o->nread = 2;
+    o->lead.rose = 0;
+  }
 }
 
 static void
@@ -813,18 +824,14 @@ sections_decide (aubio_sections_t *o, const double *p, double riser)
     SECTIONS_W_BUILDUP, SECTIONS_W_DROP, SECTIONS_W_BREAKDOWN };
   uint_t i, best = 0;
   double inten = 0.;
-  if (o->nsmooth == 0) {
-    decisions_reset (o);
-    prov_reset (&o->prov);
-  }
   /* smooth over the beats */
   for (i = 0; i < SEC_NCLASS; i++)
-    o->prob[i] = o->nsmooth == 0 ? p[i]
+    o->prob[i] = o->nbeats == 0 ? p[i]
       : SECTIONS_SMOOTH * o->prob[i] + (1. - SECTIONS_SMOOTH) * p[i];
   for (i = 1; i < SEC_NCLASS; i++) if (o->prob[i] > o->prob[best]) best = i;
   /* the riser, smoothed as the probabilities, then stretched so that its
      operating point (the knee) reads 0.5 */
-  o->riser_s = o->nsmooth == 0 ? riser
+  o->riser_s = o->nbeats == 0 ? riser
     : SECTIONS_SMOOTH * o->riser_s + (1. - SECTIONS_SMOOTH) * riser;
   o->riser = o->riser_s <= SECTIONS_RISER_KNEE
     ? .5 * o->riser_s / SECTIONS_RISER_KNEE
@@ -842,7 +849,7 @@ sections_decide (aubio_sections_t *o, const double *p, double riser)
   }
   /* a drop start: into a drop after enough beats without one, with some
      buildup or breakdown just before */
-  if (o->nsmooth > 0) {
+  if (o->nbeats > 0) {
     if (best == 2 && o->section != 2 && o->run >= SECTIONS_DROP_GAP
         && o->hist_count >= SECTIONS_DROP_NEED)
       o->drop_start = 1;
@@ -857,7 +864,6 @@ sections_decide (aubio_sections_t *o, const double *p, double riser)
   }
   o->section = best;
   o->nbeats++;
-  o->nsmooth++;
   if (o->prov.on) prov_beat (o, p);
 }
 
