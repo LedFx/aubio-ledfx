@@ -1,7 +1,7 @@
 #! /usr/bin/env python
 
 import numpy as np
-from numpy.testing import TestCase, assert_equal, assert_almost_equal
+from numpy.testing import TestCase, assert_equal, assert_almost_equal, assert_allclose
 from aubio import fvec, zero_crossing_rate, alpha_norm, min_removal
 from aubio import float_type
 
@@ -102,10 +102,16 @@ class aubio_wrong_fvec_input(TestCase):
 class aubio_alpha_norm(TestCase):
 
     def test_alpha_norm_of_random(self):
-        x = np.random.rand(1024).astype(float_type)
-        alpha = np.random.rand() * 5.
-        x_alpha_norm = (np.sum(np.abs(x)**alpha)/len(x))**(1/alpha)
-        assert_almost_equal(alpha_norm(x, alpha), x_alpha_norm, decimal = 4)
+        # A fixed seed, alpha kept away from 0 (where the 1/alpha power
+        # amplifies float32 rounding), and a relative tolerance: the old
+        # unseeded version with alpha in [0, 5) and an absolute 1e-4 bound
+        # failed about once in 10,000 runs.
+        rng = np.random.default_rng(20261221)
+        for _ in range(100):
+            x = rng.random(1024).astype(float_type)
+            alpha = 0.5 + rng.random() * 4.5
+            x_alpha_norm = (np.sum(np.abs(x.astype(np.float64))**alpha)/len(x))**(1/alpha)
+            assert_allclose(alpha_norm(x, alpha), x_alpha_norm, rtol = 1e-4)
 
 class aubio_zero_crossing_rate_test(TestCase):
 
