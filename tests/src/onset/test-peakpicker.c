@@ -2,8 +2,10 @@
 
 #include <aubio.h>
 #include "utils_tests.h"
+#include "onset/peakpicker_priv.h"
 
 static int test_low_latency (void);
+static int test_spike_recovery (void);
 
 int main (void)
 {
@@ -21,7 +23,54 @@ int main (void)
   del_aubio_peakpicker(o);
   del_fvec(out);
   del_fvec(in);
-  return test_low_latency ();
+  return test_low_latency () || test_spike_recovery ();
+}
+
+// A peak of 1 every 8 frames, each below a third of a peak of 10 at frame 40
+// that hides them. SPIKE: the input is 20 dB louder for that frame only, and
+// the peaks come back once the picker has forgotten it. The others are not
+// lone spikes, and must keep the running maximum up: PAD, the input stays
+// loud after the peak; PAD_ENDS, for 40 frames only; STOP, it was loud before;
+// OFF, no recovery is set.
+static int test_spike_recovery (void)
+{
+  enum { SPIKE, PAD, PAD_ENDS, STOP, OFF, N_CASES };
+  const uint_t hold = 30, settle = 3, gap = 12, spike = 40, n = 160;
+  uint_t c, i, err = 0;
+  fvec_t *in = new_fvec (1), *out = new_fvec (1);
+  if (!in || !out) return 1;
+  for (c = 0; c < N_CASES; c++) {
+    uint_t early = 0, late = 0, before = 0;
+    aubio_peakpicker_t *p = new_aubio_peakpicker ();
+    if (!p) return 1;
+    aubio_peakpicker_set_threshold (p, (smpl_t).3);
+    if (aubio_peakpicker_set_low_latency (p, 1, 2, 6, (smpl_t).998)) return 1;
+    if (aubio_peakpicker_set_spike_recovery (p, c == OFF ? 0 : hold, settle,
+          gap)) return 1;
+    // a peak must be over before the frames after it can tell anything: this
+    // is refused, and changes nothing
+    if (!aubio_peakpicker_set_spike_recovery (p, 3, 3, gap)) return 1;
+    for (i = 0; i < n; i++) {
+      smpl_t level = (smpl_t).01;
+      in->data[0] = i == spike ? (smpl_t)10. : (smpl_t)(i % 8 == 4);
+      if (i == spike || (c == PAD && i > spike) || (c == STOP && i < spike)
+          || (c == PAD_ENDS && i > spike && i <= spike + 40))
+        level = 1.;
+      aubio_peakpicker_do_level (p, in, level, out);
+      if (out->data[0] == 0) continue;
+      if (i < spike) before++;
+      else if (i > spike + hold) late++;
+      else if (i > spike) early++;
+    }
+    PRINT_MSG ("spike recovery, case %d: %d peaks before, %d in the %d frames "
+        "after, %d later\n", c, before, early, hold, late);
+    if (before != 5 || early != 0) err = 1;
+    if (late != (c == SPIKE ? 11 : 0)) err = 1;
+    del_aubio_peakpicker (p);
+  }
+  del_fvec (in);
+  del_fvec (out);
+  return err;
 }
 
 // the low-latency mode reports a peak on the frame that holds it; the
