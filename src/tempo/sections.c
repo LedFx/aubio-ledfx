@@ -331,9 +331,17 @@ lead_reset (aubio_sections_t *o)
   l->n = l->nold = l->inold = l->pos = 0;
   l->acc = 0.;
   l->nacc = l->heard = 0;
-  l->len = MAX (1, (uint_t)floor (LEAD_BLOCK_S * o->samplerate / o->hop_size
-        + .5));
+  l->len = MAX (1, (uint_t)floor (LEAD_BLOCK_S * o->samplerate / o->hop_size));
   l->beats = l->rose = 0;
+}
+
+/* the second reading starts with the first whole beat after the rise */
+static void
+lead_read (aubio_sections_t *o)
+{
+  reading_reset (&o->read[1]);
+  o->nread = 2;
+  o->lead.rose = 0;
 }
 
 /* follow the level with the power of a hop, or, when it is silent, only let
@@ -608,6 +616,7 @@ sections_beat (aubio_sections_t *o, smpl_t bpm)
      series start at the next one */
   if (o->partial) {
     o->partial = 0;
+    if (o->lead.rose) lead_read (o);
     return;
   }
   for (i = 0; i < SEC_NHOP; i++) mean[i] = 0.;
@@ -667,12 +676,7 @@ sections_beat (aubio_sections_t *o, smpl_t bpm)
     riser += q / o->nread;
   }
   sections_decide (o, p, riser);
-  if (o->lead.rose) {
-    /* the second reading starts with the first whole beat after the rise */
-    reading_reset (&o->read[1]);
-    o->nread = 2;
-    o->lead.rose = 0;
-  }
+  if (o->lead.rose) lead_read (o);
 }
 
 static void
