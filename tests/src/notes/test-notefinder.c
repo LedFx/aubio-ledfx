@@ -95,6 +95,38 @@ check_chord (const char_t *frontend, const int *midis, uint_t n)
   return err;
 }
 
+// a chord, half a second of blocks that are silent, not finite or huge, and
+// the chord again: the note finder must end the notes, then find them again
+static int
+check_recovery (const char_t *frontend, smpl_t bad)
+{
+  const int midis[3] = { 57, 61, 64 };
+  aubio_notefinder_t *o = new_aubio_notefinder (WIN, SR);
+  aubio_pvoc_t *pv = new_aubio_pvoc (WIN, HOP);
+  fvec_t *in = new_fvec (HOP), *out = new_fvec (12);
+  cvec_t *spec = new_cvec (WIN);
+  uint_t h, c, err = 0;
+  if (!o || !pv || !in || !out || !spec) return 1;
+  if (aubio_notefinder_set_frontend (o, frontend)) return 1;
+  for (h = 0; h < 210; h++) {
+    if (h >= 60 && h < 90) fvec_set_all (in, bad);
+    else chord (in, h * HOP, midis, 3, (smpl_t)1e-3);
+    aubio_pvoc_do (pv, in, spec);
+    aubio_notefinder_do (o, spec, out);
+    for (c = 0; c < 12; c++) if (!isfinite (out->data[c])) err = 1;
+    if (h == 89 && aubio_notefinder_get_count (o) != 0) err = 1;
+  }
+  for (c = 0; c < 12; c++)
+    if ((out->data[c] > .2) != (c == 9 || c == 1 || c == 4)) err = 1;
+  if (err) PRINT_ERR ("%s: no recovery from blocks of %f\n", frontend, bad);
+  del_aubio_notefinder (o);
+  del_aubio_pvoc (pv);
+  del_fvec (in);
+  del_fvec (out);
+  del_cvec (spec);
+  return err;
+}
+
 // given activations decide the classes, whatever the spectrum
 static int
 check_activations (void)
@@ -152,12 +184,18 @@ check_parameters (void)
 int main (void)
 {
   const int a_major[3] = { 57, 61, 64 }, d_minor7[4] = { 50, 53, 57, 60 };
+  const smpl_t bad[5] = { 0, NAN, INFINITY, -INFINITY, (smpl_t)1e30 };
+  uint_t i;
   int err = 0;
   srand (1);
   err |= check_chord ("dsp", a_major, 3);
   err |= check_chord ("nn", a_major, 3);
   err |= check_chord ("dsp", d_minor7, 4);
   err |= check_chord ("nn", d_minor7, 4);
+  for (i = 0; i < 5; i++) {
+    err |= check_recovery ("dsp", bad[i]);
+    err |= check_recovery ("nn", bad[i]);
+  }
   err |= check_activations ();
   err |= check_parameters ();
   if (!err) PRINT_MSG ("notefinder: all checks passed\n");

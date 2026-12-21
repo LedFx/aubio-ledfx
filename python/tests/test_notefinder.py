@@ -45,8 +45,11 @@ def run(signal: npt.NDArray[np.float32], frontend: str | None = None, sr: int = 
     ids: list[npt.NDArray[np.float32]] = []
     levels: list[float] = []
     counts: list[int] = []
+    norms: list[npt.NDArray[np.float32]] = []
     for i in range(len(signal) // hop):
-        out = o(pv(signal[i * hop:(i + 1) * hop]))
+        grain = pv(signal[i * hop:(i + 1) * hop])
+        norms.append(np.array(grain.norm))
+        out = o(grain)
         outs.append(np.array(out))
         acts.append(np.array(o.get_activations()))
         bands.append(np.array(o.get_spectrum()))
@@ -56,7 +59,7 @@ def run(signal: npt.NDArray[np.float32], frontend: str | None = None, sr: int = 
     def f64(v: Sequence[npt.ArrayLike]) -> F64:
         return np.asarray(v, np.float64)
     return o, dict(out=f64(outs), act=f64(acts), bands=f64(bands), level=f64(levels), count=f64(counts),
-                   ids=f64(ids))
+                   ids=f64(ids), norm=f64(norms))
 
 
 def read_weights(path: str) -> tuple[dict[str, int], dict[str, F64]]:
@@ -73,32 +76,37 @@ def sigmoid(x: F64) -> F64:
     return 1.0 / (1.0 + np.exp(-x))
 
 
-def reference(bands: F64, level: F64, c: dict[str, int], w: dict[str, F64]) -> F64:
-    """the network of src/notes/notefinder.c, in float64, from the bands and level the note finder computed"""
-    n = len(bands)
-    nin, ctx, h, g = c["NIN"], c["CTX"], c["H"], c["G"]
-    x = bands.reshape(n, 7, 24).mean(1) if c["FOLD"] else bands
-    x = np.concatenate([x, np.clip(level, -100, 0)[:, None]], 1)
-    x = (x - w["mu"]) / w["sd"]
-    xp = np.concatenate([np.zeros((ctx - 1, nin)), x])
-    stacked = np.concatenate([xp[k:k + n] for k in range(ctx)], 1)
-    h1 = np.maximum(stacked @ w["w1"].reshape(h, ctx * nin).T + w["b1"], 0)
-    if g:
-        wih, whh = w["gru_wih"].reshape(3 * g, h), w["gru_whh"].reshape(3 * g, g)
-        gi = h1 @ wih.T + w["gru_bih"]
+def linear_bins(norm: F64, sr: int, nlin: int = 389, step: float = 44100 / 4096) -> F64:
+    """the network's linear inputs from the FFT magnitudes: the power under triangles step Hz wide on each side,
+    step Hz apart, in relative dB over 80 dB, then the loudest bin in dB"""
+    f = np.arange(norm.shape[1]) * sr / WIN
+    fc = (np.arange(nlin) + 1) * step
+    w = np.clip(1 - np.abs(f[:, None] - fc) / step, 0, None)
+    p = norm ** 2 @ (w / np.maximum(w.sum(0), 1e-12)) / (WIN * WIN / 16.0)
+    top = p.max(1, keepdims=True)
+    level = 10 * np.log10(top + 1e-30)
+    rel = np.clip((10 * np.log10(p + 1e-30) - level + 80) / 80, 0, 1) * (top > 0)
+    return np.concatenate([rel, np.maximum(level, -200)], 1)
+
+
+def reference(x: F64, c: dict[str, int], w: dict[str, F64]) -> F64:
+    """the network of src/notes/notefinder.c, in float64, from its inputs (the level last)"""
+    n, h, g = len(x), c["H"], c["G"]
+    x = np.concatenate([x[:, :-1], np.clip(x[:, -1:], -100, 0)], 1)
+    x = (x - w["mu"]) * w["isd"]
+    y = np.maximum(x @ w["w1"].reshape(h, -1).T + w["b1"], 0)
+    for layer in range(c["LAYERS"]):
+        wih, whh, bih, bhh = (w[f"gru{layer}_{k}"] for k in ("wih", "whh", "bih", "bhh"))
+        gi = y @ wih.reshape(3 * g, -1).T + bih
         st = np.zeros(g)
-        hs = np.empty((n, g))
+        y = np.empty((n, g))
         for i in range(n):
-            gh = whh @ st + w["gru_bhh"]
+            gh = whh.reshape(3 * g, g) @ st + bhh
             r = sigmoid(gi[i, :g] + gh[:g])
             z = sigmoid(gi[i, g:2 * g] + gh[g:2 * g])
-            nn = np.tanh(gi[i, 2 * g:] + r * gh[2 * g:])
-            st = (1 - z) * nn + z * st
-            hs[i] = st
-        last = hs
-    else:
-        last = np.maximum(h1 @ w["w2"].reshape(h, h).T + w["b2"], 0)
-    return sigmoid(last @ w["wo"].reshape(12, -1).T + w["bo"])
+            st = (1 - z) * np.tanh(gi[i, 2 * g:] + r * gh[2 * g:]) + z * st
+            y[i] = st
+    return sigmoid(y @ w["wo"].reshape(12, -1).T + w["bo"])
 
 
 @pytest.mark.skipif(not os.path.exists(WEIGHTS), reason="needs the source tree's notefinder_nn_weights.h")
@@ -109,7 +117,7 @@ def test_nn_activations_match_reference(sr: int, hop: int) -> None:
     signal = np.concatenate([tone([57, 61, 64], 2.0, sr), tone([50, 53, 57, 60], 2.0, sr),
                              (0.05 * rng.randn(sr)).astype(aubio.float_type), np.zeros(sr // 2, aubio.float_type)])
     _, r = run(signal, "nn", sr, hop)
-    ref = reference(r["bands"].astype(np.float64), r["level"].astype(np.float64), c, w)
+    ref = reference(linear_bins(r["norm"], sr), c, w)
     assert_allclose(r["act"], ref, atol=1e-5, rtol=0)
 
 
@@ -152,6 +160,47 @@ def test_silence_from_start() -> None:
     o, r = run(np.zeros(SR, aubio.float_type))
     assert np.all(r["out"] == 0) and np.all(r["count"] == 0)
     assert o.get_level() == -200.0
+
+
+@pytest.mark.parametrize("frontend", ["dsp", "nn"])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, 1e30])
+def test_recovers_from_bad_blocks(frontend: str, bad: float) -> None:
+    # half a second with a bad sample a block, or silence, in the middle of a chord: aubio.pvoc reads the bad
+    # blocks as silence, so both end the chord, and it comes back the same after either
+    chord = tone([57, 61, 64], 4.5)
+    a, b = 120 * HOP, 150 * HOP
+    broken, silent = chord.copy(), chord.copy()
+    broken[a:b:HOP] = bad
+    silent[a:b] = 0
+    _, r = run(broken, frontend)
+    _, want = run(silent, frontend)
+    for v in r.values():
+        assert np.all(np.isfinite(v))
+    assert r["count"][145] == 0
+    assert np.all(r["out"][210:, [9, 1, 4]] > 0.2)
+    for k in ("out", "act", "count", "level"):
+        assert_allclose(r[k], want[k])
+
+
+@pytest.mark.parametrize("frontend", ["dsp", "nn"])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, 1e30])
+def test_recovers_from_bad_spectra(frontend: str, bad: float) -> None:
+    # spectra from elsewhere than aubio.pvoc
+    chord = tone([57, 61, 64], 4.0)
+    o = aubio.notefinder(WIN, SR)
+    o.set_frontend(frontend)
+    pv = aubio.pvoc(WIN, HOP)
+    out = np.zeros(12, aubio.float_type)
+    for i in range(len(chord) // HOP):
+        grain = pv(chord[i * HOP:(i + 1) * HOP])
+        if 60 <= i < 90:
+            grain.norm[:] = bad
+        out = np.array(o(grain))
+        if 60 <= i < 90:
+            assert o.get_level() == -200.0  # nothing left to hear
+        assert np.all(np.isfinite(out))
+        assert np.all(np.isfinite(o.get_activations())) and np.all(np.isfinite(o.get_folded()))
+    assert np.all(out[[9, 1, 4]] > 0.2)
 
 
 def test_do_activations_uses_given_strengths() -> None:
@@ -228,17 +277,16 @@ def test_range() -> None:
     assert (o.get_fmin(), o.get_fmax()) == (80.0, 1000.0)
 
 
-def test_tuning_moves_positions() -> None:
+@pytest.mark.parametrize("frontend", ["dsp", "nn"])
+def test_tuning_moves_positions(frontend: str) -> None:
     # a chord a quarter tone sharp sits between the classes until the tuning follows it
     sharp = 440.0 * 2 ** (0.5 / 12)
     signal = tone([57.5, 61.5, 64.5])
-
-    def at(tuning: float) -> npt.NDArray[np.float32]:
-        o, _ = run(signal, "dsp", setup=lambda o: o.set_tuning(tuning))
-        pos = np.array(o.get_positions())
-        return pos[pos >= 0]
-
-    for p in at(sharp):
+    o, _ = run(signal, frontend, setup=lambda o: o.set_tuning(sharp))
+    pos = np.array(o.get_positions())
+    held = pos[pos >= 0]
+    assert len(held) == 3
+    for p in held:
         assert min(abs(p - k) for k in (9, 1, 4)) < 0.25
 
 

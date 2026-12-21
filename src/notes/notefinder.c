@@ -42,6 +42,12 @@
 #define FRONTEND_DSP 0
 #define FRONTEND_NN 1
 
+/* the network's inputs: linear bins, NFNN_DLIN Hz apart, and their level */
+#define NLIN (NFNN_NIN - 1)
+/* a spectral magnitude over this, or not finite, is left out: its square
+   would overflow. Audio within aubio_pvoc's own limit stays far below */
+#define NORM_MAX ((smpl_t)1e15)
+
 struct _aubio_notefinder_t {
   uint_t buf_size;
   uint_t samplerate;
@@ -63,15 +69,11 @@ struct _aubio_notefinder_t {
   smpl_t act[NCLASS];
   uint_t frontend;
   uint_t started;
-  /* the network: its last NFNN_CTX normalised inputs, oldest first, and
-     its state */
-  smpl_t nn_in[NFNN_CTX * NFNN_NIN];
-  smpl_t nn_h1[NFNN_H];
-#if NFNN_G
-  smpl_t nn_g[NFNN_G];
-#else
-  smpl_t nn_h2[NFNN_H];
-#endif
+  /* the network's linear bins: weights over the FFT bins, as for the
+     bands */
+  uint_t lstart[NLIN], llen[NLIN], loff[NLIN];
+  smpl_t *lw;
+  float nn_g[NFNN_LAYERS][NFNN_G];      /* the network's state */
   /* parameters */
   smpl_t threshold, release, attack, smoothing, blur, contrast, exponent,
          jump, combine, slow, silence;
@@ -147,6 +149,42 @@ nf_weights (aubio_notefinder_t *o)
   return AUBIO_OK;
 }
 
+/* the linear bins' weights: a triangle one step wide on each side of the
+   bin's centre over the FFT bins under it, summing to 1. The step is
+   NFNN_DLIN Hz at A4 = 440 Hz and follows the tuning, so that the network
+   finds a note where it learned it (scripts/notefinder/inputs.py) */
+static uint_t
+nf_lin_weights (aubio_notefinder_t *o)
+{
+  uint_t j, i, nbins = o->buf_size / 2 + 1, total = 0;
+  double df = (double)o->samplerate / (double)o->buf_size;
+  double step = NFNN_DLIN * ((double)o->a4 / 440.);
+  smpl_t *w;
+  for (j = 0; j < NLIN; j++) {
+    double lo = ceil (j * step / df), hi = floor ((j + 2) * step / df);
+    if (hi > nbins - 1) hi = nbins - 1;
+    o->lstart[j] = hi >= lo ? (uint_t)lo : 0;
+    o->llen[j] = hi >= lo ? (uint_t)(hi - lo) + 1 : 0;
+    o->loff[j] = total;
+    total += o->llen[j];
+  }
+  w = AUBIO_ARRAY (smpl_t, total > 0 ? total : 1);
+  if (!w) return AUBIO_FAIL;
+  if (o->lw) AUBIO_FREE (o->lw);
+  o->lw = w;
+  for (j = 0; j < NLIN; j++) {
+    double sum = 0.;
+    smpl_t *wj = o->lw + o->loff[j];
+    for (i = 0; i < o->llen[j]; i++) {
+      double v = 1. - fabs ((o->lstart[j] + i) * df / step - (j + 1));
+      wj[i] = (smpl_t)(v > 0 ? v : 0);
+      sum += wj[i];
+    }
+    if (sum > 0) for (i = 0; i < o->llen[j]; i++) wj[i] /= (smpl_t)sum;
+  }
+  return AUBIO_OK;
+}
+
 static void
 nf_range_bands (aubio_notefinder_t *o)
 {
@@ -211,7 +249,7 @@ new_aubio_notefinder (uint_t buf_size, uint_t samplerate)
   o->slow = (smpl_t)0.1;
   nf_frontend_defaults (o, FRONTEND_NN);
   o->pnorm = (smpl_t)(1. / ((double)buf_size * buf_size / 16.));
-  if (nf_weights (o) != AUBIO_OK) {
+  if (nf_weights (o) != AUBIO_OK || nf_lin_weights (o) != AUBIO_OK) {
     del_aubio_notefinder (o);
     return NULL;
   }
@@ -232,13 +270,8 @@ aubio_notefinder_reset (aubio_notefinder_t *o)
     o->amp[i] = o->samp[i] = 0.;
     o->id[i] = 0;
   }
-  for (i = 0; i < NFNN_CTX * NFNN_NIN; i++) o->nn_in[i] = 0.;
-  for (i = 0; i < NFNN_H; i++) o->nn_h1[i] = 0.;
-#if NFNN_G
-  for (i = 0; i < NFNN_G; i++) o->nn_g[i] = 0.;
-#else
-  for (i = 0; i < NFNN_H; i++) o->nn_h2[i] = 0.;
-#endif
+  for (i = 0; i < NFNN_LAYERS * NFNN_G; i++)
+    o->nn_g[i / NFNN_G][i % NFNN_G] = 0.f;
   o->next_id = 1;
   o->count = 0;
   o->started = 0;
@@ -250,38 +283,52 @@ del_aubio_notefinder (aubio_notefinder_t *o)
 {
   if (!o) return;
   if (o->w) AUBIO_FREE (o->w);
+  if (o->lw) AUBIO_FREE (o->lw);
   AUBIO_FREE (o);
+}
+
+/* the power p of n bands or bins, each the weighted sum over the FFT bins
+   w[off[k] .. + len[k]] from bin start[k], and in relative dB, 0 to 1;
+   returns the loudest in dB */
+static smpl_t
+nf_rel_db (const aubio_notefinder_t *o, const cvec_t *fftgrain, uint_t n,
+    const uint_t *start, const uint_t *len, const uint_t *off,
+    const smpl_t *w, smpl_t *p, smpl_t *rel)
+{
+  uint_t k, j;
+  smpl_t pmax = 0.;
+  double lmax;
+  for (k = 0; k < n; k++) {
+    smpl_t s = 0.;
+    const smpl_t *wk = w + off[k], *x = fftgrain->norm + start[k];
+    for (j = 0; j < len[k]; j++) {
+      smpl_t m = x[j];
+      if (!(m > 0 && m < NORM_MAX)) continue;   /* NaN too */
+      s += wk[j] * m * m;
+    }
+    s *= o->pnorm;
+    p[k] = s;
+    if (s > pmax) pmax = s;
+  }
+  lmax = 10. * log10 ((double)pmax + 1e-30);
+  for (k = 0; k < n; k++) {
+    double db = 10. * log10 ((double)p[k] + 1e-30) - lmax;
+    double v = (db + DB_RANGE) / DB_RANGE;
+    rel[k] = (smpl_t)(pmax > 0 ? (v < 0 ? 0 : (v > 1 ? 1 : v)) : 0);
+  }
+  return (smpl_t)(lmax < -200. ? -200. : lmax);
 }
 
 /* bands, relative dB and the folded octave */
 static void
 nf_bands (aubio_notefinder_t *o, const cvec_t *fftgrain)
 {
-  uint_t k, j, b;
-  smpl_t pmax = 0., f[BPO], gmax = 0.;
+  uint_t k, b;
+  smpl_t f[BPO], gmax = 0.;
   smpl_t half = o->exponent / 2;
-  double lmax;
   uint_t nfold = o->kmax - o->kmin;
-  for (k = 0; k < NB; k++) {
-    smpl_t s = 0.;
-    const smpl_t *wk = o->w + o->woff[k];
-    const smpl_t *x = fftgrain->norm + o->wstart[k];
-    for (j = 0; j < o->wlen[k]; j++) {
-      smpl_t m = x[j];
-      if (!(m > 0) || !isfinite (m)) continue;
-      s += wk[j] * m * m;
-    }
-    s *= o->pnorm;
-    o->p[k] = s;
-    if (s > pmax) pmax = s;
-  }
-  lmax = 10. * log10 ((double)pmax + 1e-30);
-  o->level = (smpl_t)(lmax < -200. ? -200. : lmax);
-  for (k = 0; k < NB; k++) {
-    double db = 10. * log10 ((double)o->p[k] + 1e-30) - lmax;
-    double v = (db + DB_RANGE) / DB_RANGE;
-    o->spec[k] = (smpl_t)(pmax > 0 ? (v < 0 ? 0 : (v > 1 ? 1 : v)) : 0);
-  }
+  o->level = nf_rel_db (o, fftgrain, NB, o->wstart, o->wlen, o->woff, o->w,
+      o->p, o->spec);
   /* fold, with the first and last octave of the range tapered */
   for (b = 0; b < BPO; b++) f[b] = 0.;
   for (k = o->kmin; k < o->kmax; k++) {
@@ -497,81 +544,30 @@ nf_act_candidates (aubio_notefinder_t *o, const smpl_t *act, smpl_t *cpos,
   return nc;
 }
 
-static smpl_t
-nf_sigmoid (smpl_t x)
-{
-  return (smpl_t)(1. / (1. + EXP (-x)));
-}
-
-/* the network, one hop: normalised bands (or their mean octave) and the
-   level, stacked with the NFNN_CTX - 1 hops before (zeros before the
-   first), a ReLU layer, then a GRU or a second ReLU layer, then 12
-   sigmoids */
+/* the network, one hop (src/nn, its tables in notefinder_nn_weights.h):
+   the linear bins and their level, standardised, a ReLU layer, the GRU
+   layers and 12 sigmoids */
 static void
-nf_nn (aubio_notefinder_t *o, smpl_t *act)
+nf_nn (aubio_notefinder_t *o, const cvec_t *fftgrain, smpl_t *act)
 {
-  uint_t i, j;
-  smpl_t *x = o->nn_in + (NFNN_CTX - 1) * NFNN_NIN;
-  const smpl_t *h;
-  for (i = 0; i + NFNN_NIN < NFNN_CTX * NFNN_NIN; i++)
-    o->nn_in[i] = o->nn_in[i + NFNN_NIN];
-  for (i = 0; i < NFNN_NIN - 1; i++) {
-#if NFNN_FOLD
-    smpl_t s = 0.;
-    uint_t k;
-    for (k = 0; k < NB / BPO; k++) s += o->spec[k * BPO + i];
-    x[i] = s / (NB / BPO);
-#else
-    x[i] = o->spec[i];
-#endif
+  uint_t i;
+  smpl_t p[NLIN], rel[NLIN], level;
+  float x[NFNN_NIN], h1[NFNN_H], y[NCLASS];
+  float scratch[AUBIO_NN_GRU_SCRATCH (NFNN_G)];
+  const float *h = h1;
+  level = nf_rel_db (o, fftgrain, NLIN, o->lstart, o->llen, o->loff, o->lw,
+      p, rel);
+  for (i = 0; i < NLIN; i++) x[i] = (float)rel[i];
+  x[NLIN] = level < -100 ? -100.f : (level > 0 ? 0.f : (float)level);
+  aubio_nn_scale (&nfnn_scale, x, x);
+  aubio_nn_dense (&nfnn_fc1, x, h1);
+  aubio_nn_relu (h1, NFNN_H);
+  for (i = 0; i < NFNN_LAYERS; i++) {
+    aubio_nn_gru_step (&nfnn_gru[i], h, o->nn_g[i], scratch);
+    h = o->nn_g[i];
   }
-  x[NFNN_NIN - 1] = o->level < -100 ? (smpl_t)-100
-    : (o->level > 0 ? (smpl_t)0 : o->level);
-  for (i = 0; i < NFNN_NIN; i++) x[i] = (x[i] - nfnn_mu[i]) / nfnn_sd[i];
-  for (j = 0; j < NFNN_H; j++) {
-    const float *w = nfnn_w1 + j * NFNN_CTX * NFNN_NIN;
-    smpl_t s = nfnn_b1[j];
-    for (i = 0; i < NFNN_CTX * NFNN_NIN; i++) s += w[i] * o->nn_in[i];
-    o->nn_h1[j] = s > 0 ? s : 0;
-  }
-#if NFNN_G
-  {
-    /* PyTorch's gate order: r, z, n */
-    smpl_t gi[3 * NFNN_G], gh[3 * NFNN_G];
-    for (j = 0; j < 3 * NFNN_G; j++) {
-      const float *wi = nfnn_gru_wih + j * NFNN_H;
-      const float *wh = nfnn_gru_whh + j * NFNN_G;
-      smpl_t s = nfnn_gru_bih[j], t = nfnn_gru_bhh[j];
-      for (i = 0; i < NFNN_H; i++) s += wi[i] * o->nn_h1[i];
-      for (i = 0; i < NFNN_G; i++) t += wh[i] * o->nn_g[i];
-      gi[j] = s;
-      gh[j] = t;
-    }
-    for (j = 0; j < NFNN_G; j++) {
-      smpl_t r = nf_sigmoid (gi[j] + gh[j]);
-      smpl_t z = nf_sigmoid (gi[NFNN_G + j] + gh[NFNN_G + j]);
-      smpl_t n = (smpl_t)tanh (gi[2 * NFNN_G + j] + r * gh[2 * NFNN_G + j]);
-      o->nn_g[j] = (1 - z) * n + z * o->nn_g[j];
-    }
-    h = o->nn_g;
-  }
-#define NFNN_LAST NFNN_G
-#else
-  for (j = 0; j < NFNN_H; j++) {
-    const float *w = nfnn_w2 + j * NFNN_H;
-    smpl_t s = nfnn_b2[j];
-    for (i = 0; i < NFNN_H; i++) s += w[i] * o->nn_h1[i];
-    o->nn_h2[j] = s > 0 ? s : 0;
-  }
-  h = o->nn_h2;
-#define NFNN_LAST NFNN_H
-#endif
-  for (j = 0; j < NCLASS; j++) {
-    const float *w = nfnn_wo + j * NFNN_LAST;
-    smpl_t s = nfnn_bo[j];
-    for (i = 0; i < NFNN_LAST; i++) s += w[i] * h[i];
-    act[j] = nf_sigmoid (s);
-  }
+  aubio_nn_dense (&nfnn_out, h, y);
+  for (i = 0; i < NCLASS; i++) act[i] = aubio_nn_sigmoidf (y[i]);
 }
 
 void
@@ -584,7 +580,7 @@ aubio_notefinder_do (aubio_notefinder_t *o, const cvec_t *fftgrain,
   nf_bands (o, fftgrain);
   if (o->frontend == FRONTEND_NN) {
     smpl_t act[NCLASS];
-    nf_nn (o, act);
+    nf_nn (o, fftgrain, act);
     nc = nf_act_candidates (o, act, cpos, cstr);
   } else {
     nc = nf_dsp_candidates (o, cpos, cstr);
@@ -730,8 +726,9 @@ aubio_notefinder_set_tuning (aubio_notefinder_t *o, smpl_t a4)
     return AUBIO_FAIL;
   }
   o->a4 = a4;
-  if (nf_weights (o) != AUBIO_OK) {
+  if (nf_lin_weights (o) != AUBIO_OK || nf_weights (o) != AUBIO_OK) {
     o->a4 = old;
+    nf_lin_weights (o);
     return AUBIO_FAIL;
   }
   nf_range_bands (o);

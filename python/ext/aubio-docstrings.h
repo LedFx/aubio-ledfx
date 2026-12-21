@@ -11,9 +11,9 @@
     ":meth:`get_slow_amplitudes` and :meth:`get_ids` give the notes\n"\
     "themselves. Use a window of 4096 or more.\n"\
     "\n"\
-    "The default front end, \"nn\", is a small causal network (a GRU)\n"\
-    "that gives the 12 strengths from the 168 bands of\n"\
-    ":meth:`get_spectrum` and the level; \"dsp\" folds the bands\n"\
+    "The default front end, \"nn\", is a small causal network (two GRU\n"\
+    "layers) that gives the 12 strengths from the spectrum up to\n"\
+    "4.2 kHz and its level; \"dsp\" folds the bands\n"\
     "between :meth:`get_fmin` and :meth:`get_fmax` onto one octave and\n"\
     "picks its peaks. :meth:`set_frontend` also sets that front end's\n"\
     "threshold, attack, release, jump and silence: set those after it.\n"\

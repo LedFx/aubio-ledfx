@@ -44,12 +44,13 @@ already runs, at 4096 points or more:
             ...
 
 Its default front end, ``"nn"``, is a small causal network trained on
-piano, chamber music and guitar recordings (MAESTRO, which is CC BY-NC-SA
-4.0, and MusicNet and GuitarSet, both CC BY 4.0; the provenance is in
-``src/notes/notefinder_nn_weights.h``); ``"dsp"`` folds the spectrum onto one octave and picks its peaks
-(see :meth:`notefinder.set_frontend`). On a desktop x86 the network takes
-about 15 microseconds a hop and the DSP front end about 3, not counting
-the FFT.
+piano, chamber music and guitar recordings and on synthetic pop and rock
+renders (MAESTRO, which is CC BY-NC-SA 4.0, and MusicNet, GuitarSet and
+Slakh2100, all CC BY 4.0; the provenance is in
+``src/notes/notefinder_nn_weights.h``); ``"dsp"`` folds the spectrum onto
+one octave and picks its peaks (see :meth:`notefinder.set_frontend`). On a
+desktop x86 the network takes about 30 microseconds a hop and the DSP front
+end about 3, not counting the FFT.
 The note finding follows ColorChord's (Charles Lohr et al.,
 https://github.com/cnlohr/colorchord); it is a new implementation.
 
