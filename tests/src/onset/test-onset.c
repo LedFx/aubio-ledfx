@@ -11,6 +11,7 @@ int test_low_latency(void);
 int test_low_latency_defaults(void);
 int test_digital_silence(void);
 int test_quiet_start(void);
+int test_after_pop(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
     smpl_t *hops_late);
 
@@ -98,6 +99,7 @@ int test_wrong_params(void)
   if (test_low_latency()) return 1;
   if (test_digital_silence()) return 1;
   if (test_quiet_start()) return 1;
+  if (test_after_pop()) return 1;
 
   return test_on_signal();
 }
@@ -398,6 +400,53 @@ int test_quiet_start(void)
     }
     PRINT_MSG("%s, quiet noise from the start: %d onsets\n", methods[m], found);
     if (found) err = 1;
+    del_aubio_onset(o);
+  }
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+// Noise bursts every 24 hops, with one 20 dB louder half way: the onsets
+// after it are found again within a second. The running maximum the
+// low-latency picker measures them against used to stay at the pop, and hid
+// 6 of the first 17 (hfc) to all of them (kl, specdiff).
+int test_after_pop(void)
+{
+  const uint_t win_size = 1024, hop_size = 500, samplerate = 30000;
+  const uint_t period = 24, n_bursts = 40, pop = 20 * 24 + 9;
+  // the last one also gets a block that the phase vocoder reads as silence,
+  // 0.4 s before the pop: its huge level must not pass for loud music
+  const char_t *methods[] = { "default", "hfc", "complex", "specdiff", "kl",
+    "mkl", "specflux", "hfc" };
+  uint_t i, j, m, err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+  if (!in || !out) return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+    aubio_onset_t *o = new_aubio_onset(methods[m], win_size, hop_size,
+        samplerate);
+    uint_t seed = 1, before = 0, after = 0, extra = 0;
+    if (!o) return 1;
+    for (i = 0; i < period * n_bursts; i++) {
+      // bursts of 40 ms that decay, over a floor 50 dB below them
+      double t = (double)((i % period) * hop_size) / samplerate;
+      for (j = 0; j < hop_size; j++) {
+        double g = 1e-4 + .03 * exp(-(t + (double)j / samplerate) / .01);
+        if (i == pop) g = .3;
+        in->data[j] = (smpl_t)(g * utils_lcg_noise(&seed));
+      }
+      if (i == pop - 24 && m == sizeof(methods) / sizeof(methods[0]) - 1)
+        in->data[0] = (smpl_t)1e11;
+      aubio_onset_do(o, in, out);
+      if (out->data[0] == 0 || i < period) continue;
+      if (i % period > 1) {
+        if (i > pop + 3) extra++;
+      } else if (i < pop) before++;
+      else if (i > pop + samplerate / hop_size) after++;
+    }
+    PRINT_MSG("%s: %d of 20 bursts before a pop, %d of 17 from 1 s after it, "
+        "%d other onsets\n", methods[m], before, after, extra);
+    if (before < 19 || after < 16 || extra > 1) err = 1;
     del_aubio_onset(o);
   }
   del_fvec(in);

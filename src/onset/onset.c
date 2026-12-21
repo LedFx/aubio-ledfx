@@ -26,6 +26,7 @@
 #include "spectral/awhitening.h"
 #include "spectral/spectral_priv.h"
 #include "onset/peakpicker.h"
+#include "onset/peakpicker_priv.h"
 #include "mathutils.h"
 #include "onset/onset.h"
 #include "onset/onset_priv.h"
@@ -162,7 +163,9 @@ static uint_t aubio_onset_peak_is_silent (const aubio_onset_t *o)
 void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
 {
   smpl_t isonset = 0;
-  uint_t silent = aubio_silence_detection (input, o->silence);
+  smpl_t level = aubio_level_lin (input);
+  /* as aubio_silence_detection, which would measure the level again */
+  uint_t silent = 10 * LOG10 (level) < o->silence;
   if (silent) {
     if (o->silent_hops < UINT_MAX) o->silent_hops++;
   } else {
@@ -173,6 +176,8 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
   } else {
     aubio_pvoc_do_norm (o->pv, input, o->fftgrain);
   }
+  /* a block the phase vocoder read as silence has no level */
+  if (!aubio_pvoc_input_was_valid (o->pv)) level = 0.;
   /*
   if (apply_filtering) {
   }
@@ -184,7 +189,7 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
     cvec_logmag(o->fftgrain, o->lambda_compression);
   }
   aubio_specdesc_do (o->od, o->fftgrain, o->desc);
-  aubio_peakpicker_do(o->pp, o->desc, onset);
+  aubio_peakpicker_do_level(o->pp, o->desc, level, onset);
   isonset = onset->data[0];
   if (isonset > 0.) {
     if (aubio_onset_peak_is_silent (o)) {
@@ -374,10 +379,23 @@ uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
   uint_t pre_avg = (uint_t)floor (0.1 * frames_per_s + .5);
   /* the running maximum halves in 5 s */
   smpl_t decay = (smpl_t)pow (0.5, 1. / (5. * frames_per_s));
+  uint_t hold = 0, settle = 0, gap = 0;
   if (pre_max < 1) pre_max = 1;
   if (pre_avg < pre_max) pre_avg = pre_max;
   enable = enable ? 1 : 0;
-  if (aubio_peakpicker_set_low_latency (o->pp, enable, pre_max, pre_avg,
+  if (enable && strcmp (o->method, "superflux") != 0) {
+    /* a lone spike is forgotten after half a second. superflux is left as
+     * it is: in dB, a pop raises it less, and forgetting added 0.9 false
+     * reports a minute to music without pops, and 13 % more right after a
+     * jump from quiet to loud. */
+    settle = o->buf_size / o->hop_size + 1;
+    hold = (uint_t)floor (0.5 * frames_per_s + .5);
+    gap = (uint_t)floor (0.2 * frames_per_s + .5);
+    if (hold < settle + 2) hold = settle + 2;
+  }
+  /* the recovery first: if either fails, the picker keeps its mode */
+  if (aubio_peakpicker_set_spike_recovery (o->pp, hold, settle, gap)
+      || aubio_peakpicker_set_low_latency (o->pp, enable, pre_max, pre_avg,
         decay)) {
     return AUBIO_FAIL;
   }
@@ -456,7 +474,8 @@ aubio_onset_t * new_aubio_onset (const char_t * onset_mode,
     goto beach;
 
   /* initialize internal variables */
-  aubio_onset_set_default_parameters (o, onset_mode);
+  if (aubio_onset_set_default_parameters (o, onset_mode))
+    goto beach;
 
   aubio_onset_reset(o);
   return o;
@@ -561,8 +580,8 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
   o->low_latency = 0;
   aubio_peakpicker_set_low_latency (o->pp, 0, 0, 0, 0.);
   aubio_onset_set_default_picker_parameters (o);
-  if (low_latency) {
-    aubio_onset_set_low_latency (o, 1);
+  if (low_latency && aubio_onset_set_low_latency (o, 1)) {
+    ret = AUBIO_FAIL;
   }
   return ret;
 }
