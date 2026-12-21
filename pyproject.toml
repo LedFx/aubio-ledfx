@@ -161,6 +161,7 @@ search-path = [
     "python/demos",
     "scripts",
     "scripts/drums",
+    "scripts/notefinder",
     "scripts/numerics",
     "scripts/sections",
 ]

@@ -431,11 +431,14 @@ initaubio (void)
       || (PyType_Ready (&Py_fftType) < 0)
       || (PyType_Ready (&Py_pvocType) < 0)
       || (PyType_Ready (&Py_drumsType) < 0)
+      || (PyType_Ready (&Py_notefinderType) < 0)
       || (PyType_Ready (&Py_sectionsType) < 0)
       // generated objects
       || (generated_types_ready() < 0 )
       // the index constants of the multi-value outputs
       || (PyAubio_AddTypeConstants (&Py_drumsType, Py_drums_constants) < 0)
+      || (PyAubio_AddTypeConstants (&Py_notefinderType,
+              Py_notefinder_constants) < 0)
       || (PyAubio_AddTypeConstants (&Py_sectionsType,
               Py_sections_constants) < 0)
   ) {
@@ -470,6 +473,8 @@ initaubio (void)
   PyModule_AddObject (m, "pvoc", (PyObject *) & Py_pvocType);
   Py_INCREF (&Py_drumsType);
   PyModule_AddObject (m, "drums", (PyObject *) & Py_drumsType);
+  Py_INCREF (&Py_notefinderType);
+  PyModule_AddObject (m, "notefinder", (PyObject *) & Py_notefinderType);
   Py_INCREF (&Py_sectionsType);
   PyModule_AddObject (m, "sections", (PyObject *) & Py_sectionsType);
 

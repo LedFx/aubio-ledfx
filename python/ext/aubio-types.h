@@ -150,6 +150,8 @@ extern PyTypeObject Py_fftType;
 extern PyTypeObject Py_pvocType;
 
 extern PyTypeObject Py_drumsType;
+extern PyTypeObject Py_notefinderType;
+extern const PyAubio_TypeConstant Py_notefinder_constants[];
 extern const PyAubio_TypeConstant Py_drums_constants[];
 extern PyTypeObject Py_sectionsType;
 extern const PyAubio_TypeConstant Py_sections_constants[];

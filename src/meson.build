@@ -14,6 +14,7 @@ aubio_sources = files(
 # Add subdirectory sources
 aubio_sources += files(
   'notes/notes.c',
+  'notes/notefinder.c',
   'onset/drums.c',
   'onset/onset.c',
   'onset/peakpicker.c',
@@ -154,6 +155,7 @@ install_headers('aubio.h', subdir: 'aubio')
 # Install headers from subdirectories, excluding *_priv.h files
 subdir_headers = [
   'notes/notes.h',
+  'notes/notefinder.h',
   'onset/drums.h',
   'onset/onset.h',
   'onset/peakpicker.h',
