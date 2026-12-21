@@ -131,3 +131,37 @@ def test_turned_off_while_it_waits(drop: Samples) -> None:
     assert s.get_provisional_drop_start() == 0 and s.get_provisional_probability() == 0
     s.set_provisional(True)
     assert s.get_provisional()
+
+
+def noise(level: float, seconds: float) -> Samples:
+    """white noise at level dBFS"""
+    n = int(seconds * SR) // HOP * HOP
+    return (10 ** (level / 20) * np.random.default_rng(3).standard_normal(n)).astype(aubio.float_type)
+
+
+@pytest.mark.parametrize("seconds", [2, 8])
+@pytest.mark.parametrize("level", [-60, -50])
+def test_music_under_way_after_noise(drop: Samples, level: float, seconds: float) -> None:
+    """noise over the silence threshold (a microphone, a line in), then music
+    from 8 beats before its breakdown: the breakdown and the drop start are
+    still found, and the early signal is confirmed or withdrawn"""
+    x = drop[int((QUIET - 8) * BEAT * SR) // HOP * HOP:]
+    alone, _, _ = run(x, listening())
+    lead = noise(level, seconds)
+    outs, states, _ = run(np.concatenate([lead, x]), listening())
+    outs = outs[len(lead) // HOP:]
+    start = aubio.sections.DROP_START
+    (want,), found = np.flatnonzero(alone[:, start]), np.flatnonzero(outs[:, start])
+    assert len(found) == 1 and abs(found[0] - want) * HOP / SR < 1.5
+    pad = slice(int(18 * BEAT * SR) // HOP, int(38 * BEAT * SR) // HOP)
+    assert (outs[pad, :4].argmax(1) == aubio.sections.BREAKDOWN).mean() > 0.3
+    assert [v for _, v in changes(states)] in ([], [1, 2], [1, 3])
+
+
+def test_steady_music_is_read_once(drop: Samples) -> None:
+    """music that rises by less than 18 dB over what was heard is not taken
+    for music after a lead-in: a level change of the whole gives the same
+    sections"""
+    a, _, _ = run(drop, listening())
+    b, _, _ = run((drop * 0.1).astype(aubio.float_type), listening())
+    assert (a[:, :4].argmax(1) == b[:, :4].argmax(1)).mean() > 0.98

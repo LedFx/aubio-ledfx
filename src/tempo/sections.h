@@ -54,6 +54,13 @@
   silence is only part of a beat, and is not analysed. A hop with a sample
   that is not finite, or beyond 1e10 in size, is read as silence too.
 
+  Noise over that threshold (a microphone, a line in) is heard. When the
+  music then rises 18 dB over all of the last minute, the quiet stretch may
+  have been the start of a track or only noise before music well under way.
+  So the next 128 beats are read in both ways, and their probabilities
+  averaged: twice the networks' work on those beats. Music that starts inside
+  a song is still read less well than a whole song, with or without noise.
+
   Outputs, updated on each beat and held between them:
 
   - the four class probabilities, which sum to 1;
