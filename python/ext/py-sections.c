@@ -298,6 +298,33 @@ Py_sections_get_riser (Py_sections * self, PyObject * Py_UNUSED(unused))
 }
 
 static PyObject *
+Py_sections_set_silence (Py_sections * self, PyObject * args)
+{
+  smpl_t silence;
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  if (!PyArg_ParseTuple (args, AUBIO_NPY_SMPL_CHR, &silence)) {
+    return NULL;
+  }
+  if (aubio_sections_set_silence (self->o, silence) != 0) {
+    PyErr_SetString (PyExc_ValueError,
+        "the silence threshold must be at most 0 dB");
+    return NULL;
+  }
+  Py_RETURN_NONE;
+}
+
+static PyObject *
+Py_sections_get_silence (Py_sections * self, PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return PyFloat_FromDouble (aubio_sections_get_silence (self->o));
+}
+
+static PyObject *
 Py_sections_reset (Py_sections * self, PyObject * Py_UNUSED(unused))
 {
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
@@ -338,6 +365,11 @@ static PyMethodDef Py_sections_methods[] = {
   {"do_features", (PyCFunction) Py_sections_do_features, METH_VARARGS,
     "do_features(features)\n\nClassify one beat from its 144 features\n"
     "instead of measuring them, and return the 8 outputs of a call."},
+  {"set_silence", (PyCFunction) Py_sections_set_silence, METH_VARARGS,
+    "set_silence(silence)\n\nSet the silence threshold in dB (at most 0,\n"
+    "-70 by default): quieter hops are left out of the analysis."},
+  {"get_silence", (PyCFunction) Py_sections_get_silence, METH_NOARGS,
+    "get_silence()\n\nThe silence threshold, in dB."},
   {"reset", (PyCFunction) Py_sections_reset, METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
   {"get_probability", (PyCFunction) Py_sections_get_probability,

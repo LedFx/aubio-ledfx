@@ -21,6 +21,7 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "cvec.h"
+#include "musicutils.h"
 #include "spectral/phasevoc.h"
 #include "spectral/spectral_priv.h"
 #include "onset/drums.h"
@@ -39,6 +40,9 @@
 #if SECTIONS_NFEAT != AUBIO_SECTIONS_NFEAT
 #error "sections_model.h does not have the features of sections.c"
 #endif
+#if SECTIONS_LGB_NTREES == 0 && SECTIONS_GRU_N == 0
+#error "sections_model.h has neither trees nor GRUs"
+#endif
 
 #define SEC_NCLASS 4
 #define SEC_NBANDS 9
@@ -49,6 +53,16 @@
    flatness */
 #define SEC_DB_FLOOR 1e-10
 #define SEC_FLAT_FLOOR 1e-12
+/* the default silence threshold, in dB, see aubio_sections_set_silence() */
+#define SEC_SILENCE_DB -70.
+/* each drum onset function is read against its own recent mean, which is
+   near 0 at the start and after silence or a quiet passage, where one hop
+   can read 1e6 against a median under 1: the cap keeps such a hop out of the
+   beat series' long averages (99.9 % of the hops of music read under 70) */
+#define SEC_ODF_MAX 100.
+/* silence this long (seconds) ends what was heard before: the beat after it
+   is only part of a beat, as the first beat after a reset is */
+#define SEC_GAP_S 1.
 
 static const double sec_band_edges[SEC_NBANDS + 1] = { 20., 60., 120., 250.,
   500., 1000., 2000., 4000., 8000., 15000. };
@@ -79,6 +93,7 @@ typedef struct {
 
 struct _aubio_sections_t {
   uint_t buf_size, hop_size, samplerate;
+  smpl_t silence;       /* hops quieter than this, in dB, are silence */
   aubio_pvoc_t *pv;
   cvec_t *spec;
   fvec_t *zeros;        /* a hop of silence, to clear the windows */
@@ -90,6 +105,8 @@ struct _aubio_sections_t {
   /* the hops since the last beat, as a ring of SEC_NHOP series */
   smpl_t *hops;
   uint_t cap, pos, since_beat;
+  /* silent hops in a row, and whether the next beat is only part of one */
+  uint_t silent_run, partial;
   /* the tempo object's last beat */
   uint_t last_ref, has_ref;
   /* hops until the beat reported is analysed, 0 when none waits */
@@ -137,11 +154,22 @@ new_aubio_sections (uint_t buf_size, uint_t hop_size, uint_t samplerate)
         samplerate);
     return NULL;
   }
+  /* the classifier was trained on a 1024-point window at 30 kHz (34 ms);
+     1024 and 2048 points at 44.1 kHz (23 and 46 ms) scored within 0.01 of
+     it, a window more than twice as long or as short reads differently */
+  if (buf_size * 30000. > 2. * 1024. * samplerate
+      || buf_size * 30000. * 2. < 1024. * samplerate) {
+    AUBIO_WRN ("sections: a %d-point window at %d Hz is %.0f ms, but the"
+        " classifier was trained on 34 ms (1024 points at 30 kHz); use a"
+        " window of 17 to 68 ms\n", buf_size, samplerate,
+        1000. * buf_size / samplerate);
+  }
   o = AUBIO_NEW (aubio_sections_t);
   if (!o) return NULL;
   o->buf_size = buf_size;
   o->hop_size = hop_size;
   o->samplerate = samplerate;
+  o->silence = (smpl_t)SEC_SILENCE_DB;
   nbins = buf_size / 2 + 1;
   n = (double)buf_size / samplerate;   /* bins per Hz */
   for (i = 0; i < SEC_NBANDS; i++) {
@@ -194,6 +222,8 @@ aubio_sections_reset (aubio_sections_t *o)
   for (i = 0; i < o->cap * SEC_NHOP; i++) o->hops[i] = 0.;
   o->pos = 0;
   o->since_beat = 0;
+  o->silent_run = 0;
+  o->partial = 1;
   o->has_ref = 0;
   o->last_ref = 0;
   o->pending = 0;
@@ -226,7 +256,18 @@ aubio_sections_reset (aubio_sections_t *o)
   o->hist_count = 0;
 }
 
-/* measure one hop and push it into the ring */
+/* a drum onset function's value, capped */
+static smpl_t
+sections_odf (smpl_t v)
+{
+  if (!(v > 0.)) return 0.;   /* also NaN */
+  return v < SEC_ODF_MAX ? v : (smpl_t)SEC_ODF_MAX;
+}
+
+/* measure one hop and push it into the ring. A silent hop is only taken
+   into the phase vocoder's window: it is left out of the analysis, so that
+   silence before a track or between two leaves the state as the music
+   before it left it */
 static void
 sections_hop (aubio_sections_t *o, const fvec_t *input)
 {
@@ -236,6 +277,13 @@ sections_hop (aubio_sections_t *o, const fvec_t *input)
   double scale = 2. / o->buf_size, tot = 0., cen = 0., lsum = 0., psum = 0.;
   double hz = (double)o->samplerate / o->buf_size;
   aubio_pvoc_do_norm (o->pv, input, o->spec);
+  if (aubio_silence_detection (input, o->silence)) {
+    if (o->silent_run < UINT_MAX / 2) o->silent_run++;
+    if (o->silent_run * o->hop_size >= SEC_GAP_S * o->samplerate)
+      o->partial = 1;
+    return;
+  }
+  o->silent_run = 0;
   /* clean the spectrum: NaN or negative magnitudes read as 0 */
   for (k = 0; k < nbins; k++)
     if (!(o->spec->norm[k] > 0)) o->spec->norm[k] = 0.;
@@ -267,9 +315,9 @@ sections_hop (aubio_sections_t *o, const fvec_t *input)
     h[H_LFLAT] = 0.;
   }
   h[H_LCENT] = (smpl_t)log (cen / (tot + SEC_FLAT_FLOOR) + 1.);
-  h[H_ODK] = o->drums_out->data[3];
-  h[H_ODS] = o->drums_out->data[4];
-  h[H_ODH] = o->drums_out->data[5];
+  h[H_ODK] = sections_odf (o->drums_out->data[3]);
+  h[H_ODS] = sections_odf (o->drums_out->data[4]);
+  h[H_ODH] = sections_odf (o->drums_out->data[5]);
   h[H_LOW] = (smpl_t)(.5 * (h[0] + h[1]));
   h[H_KICK] = o->drums_out->data[0] > 0 ? 1. : 0.;
   h[H_SNARE] = o->drums_out->data[1] > 0 ? 1. : 0.;
@@ -338,6 +386,15 @@ sections_beat (aubio_sections_t *o, smpl_t bpm)
   double base[SEC_NSER], mean[SEC_NHOP];
   uint_t m = o->since_beat, i, j, n = 0;
   float *f = o->feat;
+  /* a beat with only silence since the last one: nothing to analyse */
+  if (m == 0) return;
+  /* the first beat after a reset or a long silence has no beat before it:
+     its hops are not a whole beat (and may hold the lead-in), so the beat
+     series start at the next one */
+  if (o->partial) {
+    o->partial = 0;
+    return;
+  }
   for (i = 0; i < SEC_NHOP; i++) mean[i] = 0.;
   for (j = 0; j < m; j++) {
     const smpl_t *h = sections_hop_at (o, m, j);
@@ -504,18 +561,21 @@ sections_classify (aubio_sections_t *o, const float *x)
     SECTIONS_W_BUILDUP, SECTIONS_W_DROP, SECTIONS_W_BREAKDOWN };
   uint_t i, g, best = 0;
   double inten = 0., riser = 0.;
-#if SECTIONS_LGB_NTREES > 0
-  aubio_nn_trees_sum (&sections_lgb, x, pl);
-#else
-  for (i = 0; i < SEC_NCLASS; i++) pl[i] = 0.;
-#endif
-  aubio_nn_softmax (pl, SEC_NCLASS);
   aubio_nn_scale (&sections_scale, x, xn);
   for (i = 0; i < SEC_NCLASS; i++) pg[i] = 0.;
   for (g = 0; g < SECTIONS_GRU_N; g++) sections_gru (o, g, xn, pg);
   riser = sections_riser_gru (o, xn);
+#if SECTIONS_LGB_NTREES > 0
+  /* the trees and the mean of the GRUs, averaged */
+  aubio_nn_trees_sum (&sections_lgb, x, pl);
+  aubio_nn_softmax (pl, SEC_NCLASS);
   for (i = 0; i < SEC_NCLASS; i++)
     p[i] = SECTIONS_GRU_N > 0 ? .5 * (pl[i] + pg[i] / SECTIONS_GRU_N) : pl[i];
+#else
+  /* the mean of the GRUs */
+  (void)pl;
+  for (i = 0; i < SEC_NCLASS; i++) p[i] = pg[i] / SECTIONS_GRU_N;
+#endif
   /* smooth over the beats */
   for (i = 0; i < SEC_NCLASS; i++)
     o->prob[i] = o->nbeats == 0 ? p[i]
@@ -586,6 +646,24 @@ uint_t
 aubio_sections_get_beats (const aubio_sections_t *o)
 {
   return o->nbeats;
+}
+
+uint_t
+aubio_sections_set_silence (aubio_sections_t *o, smpl_t silence)
+{
+  if (!(silence <= 0.)) {
+    AUBIO_ERR ("sections: got a silence threshold of %f dB, but it must be"
+        " at most 0\n", silence);
+    return AUBIO_FAIL;
+  }
+  o->silence = silence;
+  return AUBIO_OK;
+}
+
+smpl_t
+aubio_sections_get_silence (const aubio_sections_t *o)
+{
+  return o->silence;
 }
 
 void

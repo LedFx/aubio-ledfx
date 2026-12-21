@@ -3,11 +3,13 @@ it leaves the tempo object alone. tests/src/tempo/test-sections.c checks the
 classifier against the model it was exported from."""
 
 import numpy as np
+import numpy.typing as npt
 import pytest
 
 import aubio
 
 SR, HOP, WIN = 30000, 500, 1024
+Samples = npt.NDArray[np.floating]
 
 
 def kicks(seconds=12, bpm=126, seed=0):
@@ -87,8 +89,9 @@ def test_tempo_untouched():
 
 
 def test_phase_advance():
-    """a tempo that reports its beats early: every beat is still analysed, on
-    the hop of the beat itself (26 ms is 2 hops here)"""
+    """a tempo that reports its beats early: every beat but the first (only
+    part of a beat) is still analysed, on the hop of the beat itself (26 ms
+    is 2 hops here)"""
     x = kicks()
     t = aubio.tempo("default", 4096, HOP, SR)
     t.set_phase_advance_ms(26)
@@ -102,7 +105,7 @@ def test_phase_advance():
         if s.get_beats() != nb:
             analysed.append(n)
     assert len(reported) > 15
-    assert analysed == [n + 2 for n in reported if n + 2 < len(x) // HOP]
+    assert analysed == [n + 2 for n in reported[1:] if n + 2 < len(x) // HOP]
 
 
 def test_do_features():
@@ -196,3 +199,122 @@ def test_getters_refuse_a_resized_output():
         s.get_probability(aubio.sections.DROP)
     with pytest.raises(ValueError):
         s.get_drop_start()
+
+
+def music(seconds: int = 16, bpm: float = 126, seed: int = 0) -> Samples:
+    """kick and hats, then a pad over them from half way, then a bass"""
+    x = kicks(seconds, bpm, seed)
+    t = np.arange(len(x)) / SR
+    pad = 0.1 * (np.sin(2 * np.pi * 220 * t) + np.sin(2 * np.pi * 277.2 * t) + np.sin(2 * np.pi * 329.6 * t))
+    x = x + np.where(t >= seconds / 2, pad, 0) + np.where(t >= 3 * seconds / 4, 0.2 * np.sin(2 * np.pi * 55 * t), 0)
+    return x.astype(aubio.float_type)
+
+
+def hops(x: Samples | None) -> list[Samples]:
+    """x in hops (none for None)"""
+    return [] if x is None else [x[i:i + HOP] for i in range(0, len(x) - HOP + 1, HOP)]
+
+
+def heard(x: Samples, lead: Samples | None = None, gaps: dict[int, Samples] | None = None
+          ) -> tuple[Samples, aubio.sections]:
+    """sections' outputs at each hop of x, by a tempo object that hears only x;
+    the sections object first hears lead, and gaps[i] after hop i"""
+    t, s = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
+    for h in hops(lead):
+        s(h, t)
+    outs = []
+    for k, i in enumerate(range(0, len(x) - HOP + 1, HOP)):
+        t(x[i:i + HOP])
+        outs.append(np.array(s(x[i:i + HOP], t)))
+        for h in hops((gaps or {}).get(k)):
+            s(h, t)
+    return np.array(outs), s
+
+
+@pytest.mark.parametrize("level", [0.0, 1e-4])
+def test_a_quiet_lead_in_changes_nothing(level: float) -> None:
+    """0.1 s of silence or -80 dB noise before the music leaves every output
+    as it is without it (a stream that starts in the middle of a track)"""
+    x = music()
+    lead = (level * np.random.default_rng(1).standard_normal(SR // 10)).astype(aubio.float_type)
+    a, sa = heard(x)
+    b, sb = heard(x, lead)
+    assert sa.get_beats() > 20
+    np.testing.assert_array_equal(a, b)
+
+
+def features(x: Samples, gaps: dict[int, Samples] | None = None) -> dict[int, Samples]:
+    """the features of each beat, by the hop it was analysed on, as heard()"""
+    t, s = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
+    out: dict[int, Samples] = {}
+    nb = 0
+    for k, i in enumerate(range(0, len(x) - HOP + 1, HOP)):
+        t(x[i:i + HOP])
+        s(x[i:i + HOP], t)
+        if s.get_beats() != nb:
+            nb = s.get_beats()
+            out[k] = np.array(s.get_features())
+        for h in hops((gaps or {}).get(k)):
+            s(h, t)
+    return out
+
+
+def test_silence_between_tracks():
+    """3 s of silence between two tracks changes nothing while it lasts, and
+    from 4 s into the second track its beats read as they do when the two
+    play back to back"""
+    x = np.concatenate([music(seed=0), music(bpm=128, seed=1)])
+    cut = len(music()) // HOP - 1
+    a, _ = heard(x)
+    b, s = heard(x, gaps={cut: np.zeros(3 * SR, aubio.float_type)})
+    np.testing.assert_array_equal(a[:cut + 1], b[:cut + 1])
+    fa, fb = features(x), features(x, gaps={cut: np.zeros(3 * SR, aubio.float_type)})
+    scale = np.std(list(fa.values()), axis=0) + 1e-3
+    after = [k for k in fa if k in fb and k > cut + 4 * SR // HOP]
+    assert len(after) > 20
+    d = np.array([np.abs(fa[k] - fb[k]) / scale for k in after])
+    assert d.mean() < 0.05 and np.percentile(d, 99) < 0.5
+
+
+def test_silence_holds_the_outputs():
+    """after the last beat of the music, silence leaves the outputs as the
+    music left them, for as long as it lasts"""
+    t, s = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
+    x = music()
+    for i in range(0, len(x) - HOP + 1, HOP):
+        t(x[i:i + HOP])
+        s(x[i:i + HOP], t)
+    z = np.zeros(HOP, aubio.float_type)
+    outs: list[Samples] = []
+    beats: list[int] = []
+    for _ in range(6 * SR // HOP):
+        t(z)
+        outs.append(np.array(s(z, t)))
+        beats.append(s.get_beats())
+    # the beats the music had already made are analysed in its first second
+    one = SR // HOP
+    assert len(set(beats[one:])) == 1
+    np.testing.assert_array_equal(np.array(outs[one:])[:, [0, 1, 2, 3, 4, 5, 7]],
+                                  np.repeat(outs[one][None, [0, 1, 2, 3, 4, 5, 7]], len(outs) - one, 0))
+    assert not np.array(outs[one:])[:, 6].any()
+
+
+def test_silence_threshold():
+    s = aubio.sections(WIN, HOP, SR)
+    assert s.get_silence() == pytest.approx(-70)
+    s.set_silence(-40)
+    assert s.get_silence() == pytest.approx(-40)
+    with pytest.raises(ValueError):
+        s.set_silence(1)
+    # -50 dB noise is silence at -40 dB
+    x = music()
+    lead = (10 ** (-50 / 20) * np.random.default_rng(2).standard_normal(SR // 2)).astype(aubio.float_type)
+    t1, t2 = aubio.tempo("default", 4096, HOP, SR), aubio.tempo("default", 4096, HOP, SR)
+    a, b = aubio.sections(WIN, HOP, SR), aubio.sections(WIN, HOP, SR)
+    a.set_silence(-40)
+    b.set_silence(-40)
+    for i in range(0, len(lead) - HOP + 1, HOP):
+        b(lead[i:i + HOP], t2)
+    for i in range(0, len(x) - HOP + 1, HOP):
+        t1(x[i:i + HOP])
+        np.testing.assert_array_equal(a(x[i:i + HOP], t1), b(x[i:i + HOP], t1))
