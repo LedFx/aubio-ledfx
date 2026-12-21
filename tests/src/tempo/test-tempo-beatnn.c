@@ -147,7 +147,7 @@ static uint_t parity (void)
   static const double notes[4] = { 220., 261.6, 196., 246.9 };
   aubio_tempo_t *o = new_aubio_tempo ("beatnn", 4096, FIX_HOP, FIX_SR);
   fvec_t *in = new_fvec (FIX_HOP), *out = new_fvec (1);
-  uint_t n, j, lcg = 1;
+  uint_t n, j, lcg = 1, bad = 0;
   double maxdiff = 0.;
   if (!o || !in || !out) return 1;
   for (n = 0; n < FIX_NHOPS; n++) {
@@ -168,15 +168,16 @@ static uint_t parity (void)
     got[1] = aubio_tempo_get_downbeat_activation (o);
     for (j = 0; j < 2; j++) {
       double d = fabs (got[j] - fix_act[2 * n + j]);
-      if (!(d <= maxdiff)) maxdiff = d;
+      if (!(d <= 5e-4)) bad++;   /* a NaN counts too */
+      if (d > maxdiff) maxdiff = d;
     }
   }
-  PRINT_MSG ("network against the trained one in Python: at most %.1e apart\n",
-      maxdiff);
+  PRINT_MSG ("network against the trained one in Python: at most %.1e apart, "
+      "%d values off\n", maxdiff, bad);
   del_aubio_tempo (o);
   del_fvec (in);
   del_fvec (out);
-  return !(maxdiff <= 5e-4);
+  return bad != 0;
 }
 
 int main (void)
@@ -206,7 +207,7 @@ int main (void)
     peaks (x, 1024, 500, 30000, 126., &k2, &h2);
     PRINT_MSG ("activation peaks: %.3f on the kicks, %.3f on the hi-hats\n",
         on_kicks, on_hats);
-    if (on_kicks < 2. * on_hats) err++;
+    if (!(on_kicks > .3 && on_kicks >= 2. * on_hats)) err++;
     if (k2 != on_kicks || h2 != on_hats) err++;
   }
   del_fvec (x);
