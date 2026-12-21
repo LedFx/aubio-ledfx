@@ -77,7 +77,7 @@ def fixture_signal() -> F32:
         noise = lcg.noise()
         s = 0.0
         if t < FIX_QUIET * beat or t >= FIX_LOUD * beat:
-            g = 1.0 if t < FIX_QUIET * beat else 2.0
+            g = 1.0 if t < FIX_QUIET * beat else 3.0
             s += g * 0.5 * math.exp(-tb / 0.05) * math.sin(two_pi * 55.0 * tb)
             s += g * 0.08 * noise * math.exp(-th / 0.015)
             s += g * 0.2 * math.sin(two_pi * 55.0 * t) * (1.0 - math.exp(-tb / 0.1))
@@ -101,9 +101,9 @@ def write_model(f: tr.Flat, point: dict[str, float], path: str) -> None:
         fo.write("\n".join(s) + "\n")
 
 
-def expected(m: em.Model, f: tr.Flat, point: dict[str, float], x: F32) -> tuple[I64, F64, list[tuple[int, int]]]:
-    """the hops with a probability, the probabilities, and (hop, state) of
-    each provisional drop start and what became of it"""
+def expected(m: em.Model, f: tr.Flat, point: dict[str, float], x: F32) -> tuple[I64, I64, F64, list[tuple[int, int]]]:
+    """the hops of the beats, the hops with a probability, the probabilities,
+    and (hop, state) of each provisional drop start and what became of it"""
     tb, F, _ = fe.beat_features(x)
     P = em.raw_probs(m.bst, m.grus, F)
     hops, X = pv.features(P, tb, F[:, -1], *fe.hop_levels(x))
@@ -120,7 +120,7 @@ def expected(m: em.Model, f: tr.Flat, point: dict[str, float], x: F32) -> tuple[
             events.append((int(after[n - 1]), 2))
         elif len(after) >= k:
             events.append((int(after[k - 1]), 3))
-    return hops, p, events
+    return hb, hops, p, events
 
 
 if __name__ == "__main__":
@@ -130,14 +130,15 @@ if __name__ == "__main__":
     f = tr.flatten(lgb.Booster(model_file=os.path.join(sys.argv[1], "provisional.txt")))
     write_model(f, point, os.path.join(ROOT, "src", "tempo", "sections_provisional_model.h"))
     x = fixture_signal()
-    hops, p, events = expected(em.load(sys.argv[2]), f, point, x)
+    hb, hops, p, events = expected(em.load(sys.argv[2]), f, point, x)
     fx.write(os.path.join(ROOT, "tests", "src", "tempo", "sections-provisional-fixture.h"), GENERATOR,
              ["/* the provisional drop start on the synthetic signal of",
               "   test-sections-provisional.c, from the references in Python: the",
               "   probability on each hop that has one, and what is reported when */"],
              dict(PFIX_SR=fe.SR, PFIX_HOP=fe.HOP, PFIX_SECONDS=FIX_SECONDS, PFIX_BPM=FIX_BPM, PFIX_QUIET=FIX_QUIET,
-                  PFIX_LOUD=FIX_LOUD, PFIX_NPROB=len(hops), PFIX_NEVENTS=len(events)),
-             [ch.carr("pfix_hop", "unsigned short", hops.tolist(), ch.ints, 16), ch.carr("pfix_prob", "float", p, per_line=6),
+                  PFIX_LOUD=FIX_LOUD, PFIX_NBEATS=len(hb), PFIX_NPROB=len(hops), PFIX_NEVENTS=len(events)),
+             ["/* the hops of the beats analysed */", ch.carr("pfix_beat_hop", "unsigned short", hb.tolist(), ch.ints, 16),
+              "/* the hops with a probability, and it */", ch.carr("pfix_hop", "unsigned short", hops.tolist(), ch.ints, 16), ch.carr("pfix_prob", "float", p, per_line=6),
               "/* the hop and the state of each event */",
               ch.carr("pfix_events", "unsigned short", [v for e in events for v in e], ch.ints, 16)])
     print(len(f.roots), "trees; fixture:", len(hops), "hops with a probability, highest %.3f," % p.max(initial=0.0), "events", events)

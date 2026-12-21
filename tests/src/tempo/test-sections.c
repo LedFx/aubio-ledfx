@@ -51,12 +51,12 @@ check_out (const fvec_t *out)
 }
 
 // run x through a new tempo and sections; outputs of each hop in outs
-// (hops x AUBIO_SECTIONS_NOUT) and the tempo's beats in beats; returns non-zero on an invalid
-// output
+// (hops x AUBIO_SECTIONS_NOUT) and the hops of the beats analysed in beats;
+// returns non-zero on an invalid output
 static int
 run (const fvec_t *x, aubio_sections_t *s, fmat_t *outs, fvec_t *beats)
 {
-  uint_t hop = FIX_HOP, n, i, err = 0;
+  uint_t hop = FIX_HOP, n, i, err = 0, nbeats = aubio_sections_get_beats (s);
   aubio_tempo_t *t = new_aubio_tempo ("default", 4096, hop, FIX_SR);
   fvec_t *in = new_fvec (hop), *tout = new_fvec (1);
   fvec_t *out = new_fvec (AUBIO_SECTIONS_NOUT);
@@ -67,7 +67,8 @@ run (const fvec_t *x, aubio_sections_t *s, fmat_t *outs, fvec_t *beats)
     if (check_out (out)) err = 1;
     if (outs) for (i = 0; i < AUBIO_SECTIONS_NOUT; i++)
       outs->data[n][i] = out->data[i];
-    if (beats) beats->data[n] = tout->data[0];
+    if (beats) beats->data[n] = aubio_sections_get_beats (s) != nbeats;
+    nbeats = aubio_sections_get_beats (s);
   }
   del_aubio_tempo (t);
   del_fvec (in);

@@ -24,7 +24,7 @@ def drop() -> Samples:
     x = 0.5 * np.exp(-tb / 0.05) * np.sin(2 * np.pi * 55 * tb) + 0.08 * noise * np.exp(-th / 0.015)
     x += 0.2 * np.sin(2 * np.pi * 55 * t) * (1 - np.exp(-tb / 0.1))
     pad = 0.1 * (np.sin(2 * np.pi * 220 * t) + np.sin(2 * np.pi * 277.2 * t) + np.sin(2 * np.pi * 329.6 * t))
-    x = np.where(t < QUIET * BEAT, x, np.where(t < LOUD * BEAT, pad, 2 * x))
+    x = np.where(t < QUIET * BEAT, x, np.where(t < LOUD * BEAT, pad, 3 * x))
     return x.astype(aubio.float_type)
 
 
