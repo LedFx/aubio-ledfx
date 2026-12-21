@@ -174,24 +174,44 @@ void del_aubio_pvoc(aubio_pvoc_t *pv) {
   AUBIO_FREE(pv);
 }
 
+/* A new block with a sample that is not finite, or farther from 0 than this,
+ * is read as silence. Audio is within -1 to 1, and even scaled to 32 bit
+ * integers it stays below; a driver or a bad cast can give infinities, NaN
+ * or 1e30. One such value would stay in the running means, peaks and
+ * recursive filters computed from the spectra: tempo gave no beats at all
+ * after it, and drums and onset no hits. */
+#define AUBIO_PVOC_INPUT_MAX ((smpl_t)1e10)
+
+static uint_t aubio_pvoc_is_valid (const smpl_t *x, uint_t length)
+{
+  uint_t i, bad = 0;
+  /* also true of NaN */
+  for (i = 0; i < length; i++) bad |= !(ABS (x[i]) <= AUBIO_PVOC_INPUT_MAX);
+  return !bad;
+}
+
 static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new)
 {
   /* some convenience pointers */
   smpl_t * data = pv->data->data;
   smpl_t * dataold = pv->dataold->data;
   smpl_t * datanew = new->data;
+  uint_t i, valid = aubio_pvoc_is_valid (datanew, pv->hop_s);
 #ifndef HAVE_MEMCPY_HACKS
-  uint_t i;
   for (i = 0; i < pv->end; i++)
     data[i] = dataold[i];
   for (i = 0; i < pv->hop_s; i++)
-    data[pv->end + i] = datanew[i];
+    data[pv->end + i] = valid ? datanew[i] : 0;
   for (i = 0; i < pv->end; i++)
     dataold[i] = data[i + pv->hop_s];
 #else
   memcpy(data, dataold, pv->end_datasize);
   data += pv->end;
-  memcpy(data, datanew, pv->hop_datasize);
+  if (valid) {
+    memcpy(data, datanew, pv->hop_datasize);
+  } else {
+    for (i = 0; i < pv->hop_s; i++) data[i] = 0;
+  }
   data -= pv->end;
   data += pv->hop_s;
   memcpy(dataold, data, pv->end_datasize);

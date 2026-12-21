@@ -27,9 +27,53 @@ int test_hop_above_half_window (void)
   return 0;
 }
 
+int test_invalid_input (void);
+
+// a block with one sample that is not finite, or is huge, gives the spectra
+// that a block of zeros gives, in that frame and in the ones after it; a
+// sample at the limit is kept
+int test_invalid_input (void)
+{
+  const smpl_t bad[] = { (smpl_t)NAN, (smpl_t)INFINITY, (smpl_t)-INFINITY,
+    (smpl_t)1e30, (smpl_t)-3e38, (smpl_t)1.01e10 };
+  uint_t win_s = 1024, hop_s = 256, n_bad = sizeof (bad) / sizeof (bad[0]);
+  uint_t b, i, n, err = 0;
+  for (b = 0; b <= n_bad; b++) {
+    aubio_pvoc_t *pv = new_aubio_pvoc (win_s, hop_s);
+    aubio_pvoc_t *ref = new_aubio_pvoc (win_s, hop_s);
+    fvec_t *in = new_fvec (hop_s), *zeros = new_fvec (hop_s);
+    cvec_t *g = new_cvec (win_s), *h = new_cvec (win_s);
+    uint_t differ = 0;
+    if (!pv || !ref || !in || !zeros || !g || !h) return 1;
+    for (n = 0; n < 12; n++) {
+      for (i = 0; i < hop_s; i++)
+        in->data[i] = (smpl_t)(((i * 7 + n * 13) % 17) / 8.5 - 1.);
+      if (n == 5) in->data[100] = b < n_bad ? bad[b] : (smpl_t)1e9;
+      aubio_pvoc_do (pv, in, g);
+      aubio_pvoc_do (ref, n == 5 ? zeros : in, h);
+      for (i = 0; i < g->length; i++)
+        if (g->norm[i] != h->norm[i] || g->phas[i] != h->phas[i]) differ++;
+    }
+    // 1e9 is large but valid: it must not be dropped
+    if ((b < n_bad) == (differ != 0)) {
+      PRINT_ERR ("invalid input %d: %d bins differ from a silent block\n",
+          b, differ);
+      err = 1;
+    }
+    del_aubio_pvoc (pv);
+    del_aubio_pvoc (ref);
+    del_fvec (in);
+    del_fvec (zeros);
+    del_cvec (g);
+    del_cvec (h);
+  }
+  return err;
+}
+
 int main (void)
 {
   if (test_hop_above_half_window ()) return 1;
+  if (test_invalid_input ()) return 1;
 
   uint_t n = 6; // compute n times
   uint_t win_s = 32; // window size

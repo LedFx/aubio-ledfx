@@ -62,6 +62,9 @@ void del_aubio_pvoc(aubio_pvoc_t *pv);
   this signal window, the Fourier transform is computed and returned in
   fftgrain as two vectors, magnitude and phase.
 
+  If any new sample is NaN, infinite or beyond 1e10 in magnitude, all hop_s
+  new samples are read as 0.
+
   \param pv phase vocoder object as returned by new_aubio_pvoc
   \param in new input signal (hop_s long)
   \param fftgrain output spectral frame
