@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.0.0](https://github.com/LedFx/aubio-ledfx/compare/v0.6.0...v1.0.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove file input and output, effects and synthesis ([#155](https://github.com/LedFx/aubio-ledfx/issues/155))
+
+### Features
+
+* add notefinder, a multi-note pitch-class tracker after ColorChord ([#159](https://github.com/LedFx/aubio-ledfx/issues/159)) ([a437573](https://github.com/LedFx/aubio-ledfx/commit/a437573ef49fd4a091129dbe0b22d1e6ed53203e))
+* publish Linux armv7l wheels for 32-bit Raspberry Pi OS ([#163](https://github.com/LedFx/aubio-ledfx/issues/163)) ([4131816](https://github.com/LedFx/aubio-ledfx/commit/4131816f6b5949cd3722c8dfbe8627db4da2d772))
+* remove file input and output, effects and synthesis ([#155](https://github.com/LedFx/aubio-ledfx/issues/155)) ([9ef31f8](https://github.com/LedFx/aubio-ledfx/commit/9ef31f818170f215eaec119647f4797c77a46148))
+* **sections:** add an opt-in provisional drop start ([#173](https://github.com/LedFx/aubio-ledfx/issues/173)) ([bdbc615](https://github.com/LedFx/aubio-ledfx/commit/bdbc6150d25bcb535b97a50326a72dcc2e5a93f8))
+* **tempo:** add "beatnn", a learned beat activation for the beat tracker (opt-in) ([#149](https://github.com/LedFx/aubio-ledfx/issues/149)) ([f8756b6](https://github.com/LedFx/aubio-ledfx/commit/f8756b646b3b62d212ddf3d098a50b6bce1c5700))
+
+
+### Bug Fixes
+
+* **onset:** don't let one loud spike hide the onsets after it ([#176](https://github.com/LedFx/aubio-ledfx/issues/176)) ([6ab8d73](https://github.com/LedFx/aubio-ledfx/commit/6ab8d73675e2d3072b2dcaeb173401130ae1efb1))
+* **python:** read biquad coefficients at the build's precision ([#162](https://github.com/LedFx/aubio-ledfx/issues/162)) ([3f3ba13](https://github.com/LedFx/aubio-ledfx/commit/3f3ba1381d3d55cdd8803167805dc93cf3bbed57))
+* **sections:** leave silence out of the analysis, and retrain ([#170](https://github.com/LedFx/aubio-ledfx/issues/170)) ([0657bcf](https://github.com/LedFx/aubio-ledfx/commit/0657bcfa126db3b80dd01c50146deeb85d6b2277))
+* **sections:** recover from samples that are not finite ([#171](https://github.com/LedFx/aubio-ledfx/issues/171)) ([6ec2947](https://github.com/LedFx/aubio-ledfx/commit/6ec29477d6e467731d19458094c5ceea9cc8b940))
+* **tempo:** recover from infinite or huge input ([#172](https://github.com/LedFx/aubio-ledfx/issues/172)) ([1acdc7d](https://github.com/LedFx/aubio-ledfx/commit/1acdc7d159a4d414ae9151e5709c72a964d28706))
+
+
+### Performance Improvements
+
+* **pitch:** let the compiler vectorise pyinfft's Viterbi inner loop ([#161](https://github.com/LedFx/aubio-ledfx/issues/161)) ([a1beee1](https://github.com/LedFx/aubio-ledfx/commit/a1beee15998d6e91c2f920a6d2df9e5848a39ad7))
+
 ## [0.6.0](https://github.com/LedFx/aubio-ledfx/compare/v0.5.1...v0.6.0) (2026-12-19)
 
 

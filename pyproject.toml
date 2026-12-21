@@ -10,7 +10,7 @@ build-backend = "mesonpy"
 
 [project]
 name = "aubio-ledfx"
-version = "0.6.0"
+version = "1.0.0"
 description = "A collection of tools for music analysis"
 readme = "python/README.md"
 license = {text = "GNU/GPL version 3"}
