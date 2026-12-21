@@ -10,6 +10,7 @@ import aubio
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import SR, F32, F64, Bools, Track, load_split  # noqa: E402,F401
+from inputs import lin_inputs  # noqa: E402
 SETTINGS = {'30k': (30000, 500, 4096), '44k': (44100, 512, 4096), '30kpe': (30000, 500, 4096)}
 REAL = ['maestro', 'musicnet', 'guitarset', 'rwcpop']
 
@@ -52,6 +53,11 @@ def cvec_iter(S: F32) -> Iterator[aubio.cvec]:
         yield c
 
 # ---------------------------------------------------------------- methods
+def net_inputs(S: F32, setting: str, kind: str) -> F32:
+    """a network's inputs per hop from the FFT magnitudes: the note finder's bands and level, or the linear bins"""
+    sr, _, win = SETTINGS[setting]
+    return lin_inputs(S, sr, win) if kind == 'lin' else nf_features(S, setting)
+
 def run_notefinder(S: F32, setting: str, params: Mapping[str, object], acts: F32 | None = None) -> F32:
     sr, hop, win = SETTINGS[setting]
     nf = aubio.notefinder(win, sr)

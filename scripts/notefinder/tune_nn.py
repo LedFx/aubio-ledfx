@@ -3,14 +3,13 @@ import sys, os, json, itertools, time, numpy as np, torch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import RAW as DATA_RAW, FEAT as DATA_FEAT, WORK as DATA_WORK  # noqa: E402,F401
 from harness import *
-from model import Net
+from model import load
 torch.set_num_threads(1)
 ck_path, setting, w, W, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 variant = sys.argv[6] if len(sys.argv) > 6 else ''  # '-pe': LedFx's pre-emphasis before the FFT
 wide = os.environ.get('WIDE') == '1'
 sr, hop, win = SETTINGS[setting]
-ck = torch.load(ck_path, weights_only=False); c = ck['cfg']
-net = Net(c['kind'], c['ctx'], c['hidden'], c['gru'], ck['state']['mu'].numpy(), ck['state']['sd'].numpy()); net.load_state_dict(ck['state']); net.eval()
+net, c = load(ck_path)
 D = os.path.join(DATA_WORK, 'tune')
 mm = np.load(f'{D}/spec-{setting}{variant}.npy', mmap_mode='r'); L = np.load(f'{D}/lab-{setting}.npz')
 NBINS = win // 2 + 1
@@ -27,7 +26,7 @@ THR = [0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]; LAGS = list(range(0, 11))
 C = {}
 for ds, (a, n), y, ex in data:
     S = np.zeros((n, NBINS), np.float32); S[:, :mm.shape[1]] = mm[a:a+n]
-    X = nf_features(S, setting)
+    X = net_inputs(S, setting, c['input'])
     with torch.no_grad(): A = torch.sigmoid(net(torch.from_numpy(X)[None]))[0].numpy()
     for ci, cf in [(-1, None)] * (w == 0) + list(enumerate(mine)):
         sc = A if cf is None else run_notefinder(S, setting, cf, acts=A)

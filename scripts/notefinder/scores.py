@@ -13,11 +13,10 @@ tracks, _ = load_split(ds, split)
 res: dict[str, list[npt.NDArray[np.float16]]] = {m: [] for m in methods}
 Y: list[npt.NDArray[np.uint8]] = []; EX: list[Bools] = []; names: list[str] = []
 import torch
-from model import Net
-net: Net | None = None
+from model import Net, load
+net: Net | None = None; kind = 'bands'
 if any(m.startswith('nnraw') or m.startswith('nfnn') for m in methods):
-    ck = torch.load(os.environ['NN_CK'], weights_only=False); c = ck['cfg']
-    net = Net(c['kind'], c['ctx'], c['hidden'], c['gru'], ck['state']['mu'].numpy(), ck['state']['sd'].numpy()); net.load_state_dict(ck['state']); net.eval()
+    net, c = load(os.environ['NN_CK']); kind = c['input']
 nn_cfg = json.loads(os.environ.get('NN_TRACK', '{}'))
 for tr in tracks:
     x, n = track_audio(tr, setting); y, ex = labels(tr, n, setting); S = spectra(x, n, setting)
@@ -32,7 +31,7 @@ for tr in tracks:
         elif m == 'nfdsp': v = run_notefinder(S, setting, nf_cfg)
         elif m in ('nnraw', 'nfnn'):
             if A is None and net is not None:
-                X = nf_features(S, setting)
+                X = net_inputs(S, setting, kind)
                 with torch.no_grad(): A = torch.sigmoid(net(torch.from_numpy(X)[None]))[0].numpy()
             if A is None: raise SystemExit('set NN_CK')
             v = A if m == 'nnraw' else run_notefinder(S, setting, nn_cfg, acts=A)

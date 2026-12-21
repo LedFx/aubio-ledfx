@@ -10,16 +10,20 @@ The steps, each a script here:
    (RWC_DIR: the RWC Popular excerpts and chord labels of the chroma
    evaluation), prep_babyslakh.py: 44.1 kHz mono splits with note lists, in
    $NOTEFINDER_DATA/data.
-3. extract.py SET SPLIT SETTING: the network's inputs (the note finder's 168
-   bands and level, from aubio itself) and labels per hop.
-4. train.py OUTDIR CONFIGS: the networks; tune_nn.py and tune_dsp.py (on
+3. extract.py SET SPLIT SETTING: the network's inputs (inputs.py's linear
+   bins, and the note finder's 168 bands) and labels per hop; prep_slakh.py
+   DIR: the same for Slakh2100, which is for training only.
+4. train_nn.py OUTDIR CONFIGS: the networks; tune_nn.py and tune_dsp.py (on
    specs.py's validation spectra) choose the tracker parameters; all on
    validation.
-5. export_model.py CHECKPOINT HEADER: src/notes/notefinder_nn_weights.h, with its provenance;
+5. export_nn.py CHECKPOINT HEADER: src/notes/notefinder_nn_weights.h, with its provenance;
    parity.py checks aubio's C network against PyTorch.
 6. scores.py, then summarise.py METHOD OUT.json --test (thresholds and lags
    chosen on validation, test scored once with track bootstrap CIs);
-   table.py, paired.py and low_notes.py print the results.
+   table.py, paired.py and low_notes.py print the results. Those test
+   splits were read for the first network, on the bands: later ones are
+   compared on validation, and once on prep_fresh.py's recordings
+   (fresh_scores.py).
 """
 import io
 import json
