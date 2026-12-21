@@ -1,15 +1,15 @@
-"""Export the aubio.sections classifier to C, with its parity fixture (2026-12-19).
+"""Export the aubio.sections classifier to C, with its parity fixture (2026-12-21).
 
 usage: export_model.py MODELDIR [--flag ON,OFF,HOLD] [--check]
 
-Reads MODELDIR/lgb.txt, MODELDIR/gru.npz and MODELDIR/riser.json
-(train.py) and writes
+Reads MODELDIR/gru.npz and MODELDIR/riser.json (train.py), and
+MODELDIR/lgb.txt if the model has boosted trees, and writes
 
-- src/tempo/sections_model.h: the trees, the class GRUs, the riser GRU and
+- src/tempo/sections_model.h: the trees (if any), the class GRUs, the riser GRU and
   the constants of the post-processing, with a note on where the weights
   come from;
 - tests/src/tempo/sections-fixture.h: a short synthetic signal's expected
-  outputs, computed here from the trained model (LightGBM and a numpy GRU)
+  outputs, computed here from the trained model (numpy GRUs, and LightGBM)
   on the features aubio.sections measures for that signal. The C test
   (tests/src/tempo/test-sections.c) runs the same signal through the C
   classifier and compares.
@@ -47,9 +47,9 @@ DROP_GAP, DROP_NEED, DROP_LOOKBACK = 16, 4, 32
 GENERATOR = "scripts/sections/export_model.py"
 
 PROVENANCE = """\
-  Provenance (2026-12-19)
+  Provenance (2026-12-21)
 
-  - Trained on 554 EDM tracks of the Raveform dataset (Kim et al.,
+  - Trained on 553 EDM tracks of the Raveform dataset (Kim et al.,
     TISMIR; annotations CC BY 4.0): audio from YouTube, used locally for
     training only and never distributed, with Raveform's section labels
     (buildup, drop, breakdown; anything else is "other"). The 105
@@ -58,15 +58,23 @@ PROVENANCE = """\
   - Each track is trained on twice: from its start, and after 60 to 180 s
     of the end of another track with no reset, as a live stream runs one
     track into the next.
-  - Direct training on those labels: no teacher model, no other weights.
+  - Distilled from an offline teacher (scripts/sections/teacher.py): a
+    bidirectional GRU over whole tracks, on these features and on the
+    log power of 24 bands per beat, trained on the same 553 tracks. Its
+    out-of-fold probabilities are half the loss on those tracks, beside
+    the labels; its probabilities are the only labels on 13,231 unlabelled
+    electronic tracks, each heard after the end of another: 11,198 from
+    the Free Music Archive and 2,033 from MTG-Jamendo, each under its own
+    licence (Creative Commons for all but 15: CC0, public domain, Sampling
+    Plus, Art Libre; most non-commercial), used locally for training only
+    and never distributed. The teacher's own weights are not shipped.
   - Features: aubio.sections itself (src/tempo/sections.c), at 30 kHz with
     a 1024-point window, a hop of 500 and aubio.tempo("default", 4096,
     500, 30000), through scripts/sections/features.py.
-  - Model: scripts/sections/train.py, LightGBM 200 rounds of 15 leaves per
-    class and three GRUs of 64 units (seeds 0, 1, 2), averaged; the riser
-    is a separate GRU of 32 units on a ramp over the 32 beats before each
-    labelled drop start, its knee (0.44) chosen on cross-validation and
-    validation together.
+  - Model: scripts/sections/train.py, eight GRUs of 64 units (seeds 0 to
+    7), averaged, no trees; the riser is a separate GRU of 32 units on a
+    ramp over the 32 beats before each labelled drop start, its knee
+    chosen on cross-validation and validation together.
   - This file: scripts/sections/export_model.py. Do not edit it by hand.
   - LedFx is non-commercial; its owner approved non-commercial training
     data for it (2026-12-19).
@@ -80,7 +88,7 @@ class Booster(tr.Booster, Protocol):
 
 
 class Model(NamedTuple):
-    bst: Booster
+    bst: Booster | None
     grus: list[Net]
     riser: Net | None
     names: list[str]
@@ -88,10 +96,12 @@ class Model(NamedTuple):
 
 
 def load(modeldir: str) -> Model:
-    """the boosted trees, the class GRUs, the riser GRU (or None), the feature
-    names and the riser's knee"""
-    import lightgbm as lgb
-    bst: Booster = lgb.Booster(model_file=os.path.join(modeldir, "lgb.txt"))
+    """the boosted trees (or None), the class GRUs, the riser GRU (or None),
+    the feature names and the riser's knee"""
+    bst: Booster | None = None
+    if os.path.exists(os.path.join(modeldir, "lgb.txt")):
+        import lightgbm as lgb
+        bst = lgb.Booster(model_file=os.path.join(modeldir, "lgb.txt"))
     z = np.load(os.path.join(modeldir, "gru.npz"))
     names = [str(s) for s in z["names"]]
     grus: list[Net] = []
@@ -134,8 +144,9 @@ def riser_raw(r: Net | None, F: npt.ArrayLike) -> F64:
     return 1.0 / (1.0 + np.exp(-gru_logits(r, F)[:, 0]))
 
 
-def raw_probs(bst: Booster, grus: Sequence[Net], F: npt.ArrayLike) -> F64:
-    return 0.5 * (lgb_probs(bst, F) + np.mean([gru_probs(g, F) for g in grus], 0))
+def raw_probs(bst: Booster | None, grus: Sequence[Net], F: npt.ArrayLike) -> F64:
+    g = np.mean([gru_probs(g, F) for g in grus], 0)
+    return g if bst is None else 0.5 * (lgb_probs(bst, F) + g)
 
 
 def riser_map(v: float, knee: float) -> float:
@@ -199,9 +210,11 @@ def gru_tables(prefix: str, nf: int, H: int, nout: int, idx: str = "") -> list[s
 
 
 def write_model(m: Model, flag: tuple[float, float, int], path: str) -> int:
-    nclass = m.bst.dump_model()["num_class"]
-    assert nclass == 4, f"a sections model has 4 classes, not {nclass}"
-    f = tr.flatten(m.bst)
+    f = None
+    if m.bst is not None:
+        nclass = m.bst.dump_model()["num_class"]
+        assert nclass == 4, f"a sections model has 4 classes, not {nclass}"
+        f = tr.flatten(m.bst)
     nf = len(m.names)
     assert m.names == fe.feature_names(), "feature order differs from aubio.sections"
     for g in m.grus[1:]:
@@ -214,17 +227,19 @@ def write_model(m: Model, flag: tuple[float, float, int], path: str) -> int:
     guard = "AUBIO_SECTIONS_MODEL_H"
     s = ch.begin(GENERATOR, "The aubio.sections classifier and its post-processing.", PROVENANCE, guard)
     defs: dict[str, object] = dict(
-        SECTIONS_NFEAT=nf, SECTIONS_LGB_NTREES=len(f.roots), SECTIONS_LGB_NNODES=len(f.feat),
-        SECTIONS_LGB_NLEAVES=len(f.leaf), SECTIONS_GRU_N=len(m.grus), SECTIONS_GRU_H=H, SECTIONS_RISER_H=RH,
+        SECTIONS_NFEAT=nf, SECTIONS_LGB_NTREES=0 if f is None else len(f.roots),
+        SECTIONS_LGB_NNODES=0 if f is None else len(f.feat), SECTIONS_LGB_NLEAVES=0 if f is None else len(f.leaf),
+        SECTIONS_GRU_N=len(m.grus), SECTIONS_GRU_H=H, SECTIONS_RISER_H=RH,
         SECTIONS_RISER_KNEE=float(m.knee), SECTIONS_SMOOTH=SMOOTH, SECTIONS_DECMAX=DECMAX,
         SECTIONS_W_OTHER=W[0], SECTIONS_W_BUILDUP=W[1], SECTIONS_W_DROP=W[2], SECTIONS_W_BREAKDOWN=W[3],
         SECTIONS_FLAG_ON=flag[0], SECTIONS_FLAG_OFF=flag[1], SECTIONS_FLAG_HOLD=int(flag[2]),
         SECTIONS_DROP_GAP=DROP_GAP, SECTIONS_DROP_NEED=DROP_NEED, SECTIONS_DROP_LOOKBACK=DROP_LOOKBACK)
     s += [ch.define(k, v) for k, v in defs.items()]
     s += ["", ch.names_comment(m.names), ""]
-    s.append("/* boosted trees: tree t adds to class t % 4; a node index n >= 0 is a")
-    s.append("   split (x[feat] <= thr goes left), n < 0 the leaf ~n */")
-    s += tr.arrays("sections_lgb", f)
+    if f is not None:
+        s.append("/* boosted trees: tree t adds to class t % 4; a node index n >= 0 is a")
+        s.append("   split (x[feat] <= thr goes left), n < 0 the leaf ~n */")
+        s += tr.arrays("sections_lgb", f)
     s.append("/* GRU input scaling, shared by all of them: (x - mu) * isd */")
     s.append(ch.carr("sections_mu", "float", m.grus[0]["mu"]))
     s.append(ch.carr("sections_isd", "float", (1.0 / m.grus[0]["sd"]).astype(np.float32)))
@@ -234,8 +249,9 @@ def write_model(m: Model, flag: tuple[float, float, int], path: str) -> int:
         rows = [np.asarray(g[tn], np.float32).ravel() for g in m.grus]
         assert rows[0].size == size
         s.append(ch.carr2(f"sections_gru_{cn}", rows))
-    nbytes = len(f.roots) * 2 + len(f.feat) * (1 + 4 + 2 + 2) + len(f.leaf) * 4 + 2 * nf * 4 + \
-        len(m.grus) * 4 * sum(p[2] for p in parts)
+    nbytes = 2 * nf * 4 + len(m.grus) * 4 * sum(p[2] for p in parts)
+    if f is not None:
+        nbytes += len(f.roots) * 2 + len(f.feat) * (1 + 4 + 2 + 2) + len(f.leaf) * 4
     if m.riser is not None:
         s.append("/* the riser GRU: one output, through a sigmoid */")
         rparts = gru_parts(RH, nf, 1)
@@ -245,7 +261,8 @@ def write_model(m: Model, flag: tuple[float, float, int], path: str) -> int:
             s.append(ch.carr(f"sections_rgru_{cn}", "float", v, per_line=6))
         nbytes += 4 * sum(p[2] for p in rparts)
     s.append(ch.tables_comment())
-    s.append(tr.trees_table("sections_lgb", "sections_lgb", f, 4))
+    if f is not None:
+        s.append(tr.trees_table("sections_lgb", "sections_lgb", f, 4))
     s.append(ch.table("aubio_nn_scale_t", "sections_scale", nf, "sections_mu", "sections_isd"))
     rows = [gru_tables("sections_gru", nf, H, 4, f"[{k}]") for k in range(len(m.grus))]
     s.append(ch.tables("aubio_nn_dense_t", "sections_gru_in", [[r[0]] for r in rows]))
@@ -321,7 +338,7 @@ if __name__ == "__main__":
     m = load(modeldir)
     nbytes = write_model(m, flag, os.path.join(ROOT, "src", "tempo", "sections_model.h"))
     print("model: %d trees, %d GRUs of %d, a riser GRU of %d, %d features, %d bytes of weights"
-          % (m.bst.num_trees(), len(m.grus), m.grus[0]["inp.weight"].shape[0],
+          % (0 if m.bst is None else m.bst.num_trees(), len(m.grus), m.grus[0]["inp.weight"].shape[0],
              0 if m.riser is None else m.riser["inp.weight"].shape[0], len(m.names), nbytes))
     tb, F, O, P = write_fixture(m, flag, os.path.join(ROOT, "tests", "src", "tempo", "sections-fixture.h"))
     print("fixture: %d beats" % len(tb))
