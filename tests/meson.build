@@ -17,6 +17,7 @@ test_sources = files(
   # Shared network layers
   'src/nn/test-nn.c',
   # Notes tests
+  'src/notes/test-notefinder.c',
   'src/notes/test-notes.c',
   # Onset tests
   'src/onset/test-drums.c',

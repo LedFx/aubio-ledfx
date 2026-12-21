@@ -17,6 +17,7 @@ default_skip_objects = [
     'fft',
     'pvoc',
     'drums',
+    'notefinder',
     'sections',
     'filter',
     'filterbank',

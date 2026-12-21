@@ -197,6 +197,7 @@ extern "C"
 #include "tempo/tempo.h"
 #include "tempo/sections.h"
 #include "notes/notes.h"
+#include "notes/notefinder.h"
 #include "utils/parameter.h"
 #include "utils/log.h"
 

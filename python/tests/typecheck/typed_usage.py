@@ -38,6 +38,9 @@ class Hop:
         self.breakdown = 0
         self.drop_start = False
         self.section = 0
+        self.pitch_classes: list[float] = []
+        self.notes_held: list[tuple[float, float, int]] = []
+        self.frontend = ""
 
 
 class Analysis:
@@ -53,6 +56,8 @@ class Analysis:
         self.specdesc = aubio.specdesc("hfc", WIN)
         self.drums = aubio.drums(WIN, HOP, SR)
         self.sections = aubio.sections(WIN, HOP, SR)
+        self.pvoc_notes = aubio.pvoc(4096, HOP)
+        self.notefinder = aubio.notefinder(4096, SR)
 
     def __call__(self, samples: NDArray[np.float32]) -> Hop:
         hop = Hop()
@@ -103,6 +108,21 @@ class Analysis:
         hop.breakdown = self.sections.get_breakdown()
         hop.drop_start = self.sections.get_drop_start()
         hop.section = self.sections.get_section()
+
+        strengths = self.notefinder(self.pvoc_notes(samples))
+        assert_type(strengths, NDArray[np.float32])
+        hop.pitch_classes = [float(v) for v in strengths]
+        positions = self.notefinder.get_positions()
+        amplitudes = self.notefinder.get_amplitudes()
+        ids = self.notefinder.get_ids()
+        hop.notes_held = [
+            (float(p), float(a), int(i))
+            for p, a, i in zip(positions, amplitudes, ids)
+            if i > 0
+        ]
+        assert_type(self.notefinder.get_count(), int)
+        assert len(hop.notes_held) == self.notefinder.get_count()
+        hop.frontend = self.notefinder.get_frontend()
         return hop
 
 

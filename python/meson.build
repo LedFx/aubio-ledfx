@@ -57,6 +57,7 @@ pyaubio_sources = files(
   'ext/aubioproxy.c',
   'ext/py-cvec.c',
   'ext/py-drums.c',
+  'ext/py-notefinder.c',
   'ext/py-fft.c',
   'ext/py-filter.c',
   'ext/py-filterbank.c',
