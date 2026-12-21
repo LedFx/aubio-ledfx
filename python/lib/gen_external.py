@@ -1,4 +1,5 @@
 import sys
+import re
 import os
 import subprocess
 import glob
@@ -222,7 +223,7 @@ def generate_lib_from_c_declarations(cpp_objects, c_declarations):
                 # print "found", shortname, "in", fn
                 if 'typedef struct ' in fn:
                     lib[shortname]['struct'].append(fn)
-                elif '_do' in fn:
+                elif re.search(r'_do(_|$)', func_name):
                     lib[shortname]['do'].append(fn)
                 elif '_rdo' in fn:
                     lib[shortname]['rdo'].append(fn)

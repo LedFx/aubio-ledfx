@@ -38,6 +38,7 @@ aubio_sources += files(
   'spectral/specdesc.c',
   'spectral/statistics.c',
   'spectral/tss.c',
+  'tempo/beatnn.c',
   'tempo/beattracking.c',
   'tempo/sections.c',
   'tempo/tempo.c',

@@ -20,6 +20,14 @@ class Dense(NamedTuple):
     b: F32
 
 
+class Conv(NamedTuple):
+    """a causal dilated convolution (PyTorch nn.Conv1d padded on the left);
+    w is nout x ksize x nin, the oldest step first, as in src/nn/nn.h"""
+    w: F32
+    b: F32
+    dilation: int
+
+
 class Gru(NamedTuple):
     """one GRU layer (PyTorch nn.GRU, its _l0 weights)"""
     wih: F32
@@ -33,6 +41,11 @@ def dense(state: Mapping[str, F32], name: str) -> Dense:
     return Dense(state[f"{name}.weight"], state[f"{name}.bias"])
 
 
+def conv(state: Mapping[str, F32], name: str, dilation: int) -> Conv:
+    """the nn.Conv1d called name in a PyTorch state dict (nout x nin x ksize)"""
+    return Conv(state[f"{name}.weight"].transpose(0, 2, 1), state[f"{name}.bias"], dilation)
+
+
 def gru(state: Mapping[str, F32], name: str) -> Gru:
     """the first layer of the nn.GRU called name in a PyTorch state dict"""
     return Gru(*(state[f"{name}.{k}_l0"] for k in ("weight_ih", "weight_hh", "bias_ih", "bias_hh")))
@@ -41,6 +54,17 @@ def gru(state: Mapping[str, F32], name: str) -> Gru:
 def sigmoid(x: F32) -> F32:
     f32 = np.float32
     return f32(1) / (f32(1) + np.exp(-x))
+
+
+def conv_run(c: Conv, X: F32) -> F32:
+    """a causal convolution over the rows of X, zeros before the first"""
+    ksize = c.w.shape[1]
+    past = (ksize - 1) * c.dilation
+    Z = np.concatenate([np.zeros((past, X.shape[1]), np.float32), X])
+    y = np.tile(c.b, (len(X), 1))
+    for k in range(ksize):
+        y = y + Z[k * c.dilation:k * c.dilation + len(X)] @ c.w[:, k].T
+    return y.astype(np.float32)
 
 
 def gru_step(g: Gru, x: F32, h: F32) -> F32:
