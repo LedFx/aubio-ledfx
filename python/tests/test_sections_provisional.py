@@ -1,0 +1,133 @@
+"""aubio.sections' provisional drop start through the binding: opt-in, its
+states, silence and reset. tests/src/tempo/test-sections-provisional.c checks
+it against its reference."""
+
+import numpy as np
+import numpy.typing as npt
+import pytest
+
+import aubio
+
+SR, HOP, WIN = 30000, 500, 1024
+BEAT = 60 / 126
+QUIET, LOUD = 48, 80       # beats: a pad alone from QUIET, the loud part from LOUD
+Samples = npt.NDArray[np.floating]
+
+
+@pytest.fixture(scope="module")
+def drop() -> Samples:
+    """kick, hats and bass for 48 beats, a pad for 32, then the first part
+    again, louder"""
+    t = np.arange(int(110 * BEAT * SR)) / SR
+    tb, th = np.mod(t, BEAT), np.mod(t + BEAT / 2, BEAT)
+    noise = np.random.default_rng(0).uniform(-1, 1, len(t))
+    x = 0.5 * np.exp(-tb / 0.05) * np.sin(2 * np.pi * 55 * tb) + 0.08 * noise * np.exp(-th / 0.015)
+    x += 0.2 * np.sin(2 * np.pi * 55 * t) * (1 - np.exp(-tb / 0.1))
+    pad = 0.1 * (np.sin(2 * np.pi * 220 * t) + np.sin(2 * np.pi * 277.2 * t) + np.sin(2 * np.pi * 329.6 * t))
+    x = np.where(t < QUIET * BEAT, x, np.where(t < LOUD * BEAT, pad, 2 * x))
+    return x.astype(aubio.float_type)
+
+
+def run(x: Samples, s: aubio.sections, lead: Samples | None = None) -> tuple[Samples, list[int], Samples]:
+    """the outputs, the provisional state and its probability on each hop of
+    x, for a new tempo object; s first hears lead"""
+    t = aubio.tempo("default", 4096, HOP, SR)
+    if lead is not None:
+        for i in range(0, len(lead) - HOP + 1, HOP):
+            s(lead[i:i + HOP], t)
+    outs: list[Samples] = []
+    states: list[int] = []
+    probs: list[float] = []
+    for i in range(0, len(x) - HOP + 1, HOP):
+        t(x[i:i + HOP])
+        outs.append(np.array(s(x[i:i + HOP], t)))
+        states.append(s.get_provisional_drop_start())
+        probs.append(s.get_provisional_probability())
+    return np.array(outs), states, np.array(probs)
+
+
+def listening() -> aubio.sections:
+    s = aubio.sections(WIN, HOP, SR)
+    s.set_provisional(True)
+    return s
+
+
+def changes(states: list[int]) -> list[tuple[int, int]]:
+    return [(n, v) for n, v in enumerate(states) if v != aubio.sections.PROVISIONAL_NONE]
+
+
+def test_off_by_default(drop: Samples) -> None:
+    s = aubio.sections(WIN, HOP, SR)
+    assert s.get_provisional() is False
+    _, states, probs = run(drop, s)
+    assert not any(states) and not probs.any()
+
+
+def test_constants() -> None:
+    c = aubio.sections
+    assert [c.PROVISIONAL_NONE, c.PROVISIONAL_STARTED, c.PROVISIONAL_CONFIRMED, c.PROVISIONAL_WITHDRAWN] == [0, 1, 2, 3]
+
+
+def test_early_then_confirmed(drop: Samples) -> None:
+    """it comes within 0.2 s of the drop, before the drop start, which
+    confirms it; the outputs are those without it, to the bit"""
+    plain, _, _ = run(drop, aubio.sections(WIN, HOP, SR))
+    outs, states, probs = run(drop, listening())
+    np.testing.assert_array_equal(outs, plain)
+    (first, a), (second, b) = changes(states)
+    assert (a, b) == (aubio.sections.PROVISIONAL_STARTED, aubio.sections.PROVISIONAL_CONFIRMED)
+    assert 0 <= first * HOP / SR - LOUD * BEAT < 0.2
+    assert np.flatnonzero(outs[:, aubio.sections.DROP_START]).tolist() == [second]
+    assert np.all((probs >= 0) & (probs <= 1)) and probs[first] == probs[:first + 1].max()
+
+
+def test_withdrawn_when_the_music_stops(drop: Samples) -> None:
+    _, states, _ = run(drop, listening())
+    first = changes(states)[0][0]
+    x = drop.copy()
+    x[(first + 1) * HOP:] = 0
+    _, states, probs = run(x, listening())
+    (n, a), (m, b) = changes(states)
+    assert (n, a, b) == (first, aubio.sections.PROVISIONAL_STARTED, aubio.sections.PROVISIONAL_WITHDRAWN)
+    assert (m - n) * HOP / SR < 2
+    assert not probs[m:].any()
+
+
+@pytest.mark.parametrize("level", [0.0, 1e-4])
+def test_a_quiet_lead_in_changes_nothing(drop: Samples, level: float) -> None:
+    lead = (level * np.random.default_rng(1).standard_normal(SR // 10)).astype(aubio.float_type)
+    a = run(drop, listening())
+    b = run(drop, listening(), lead)
+    assert a[1] == b[1]
+    np.testing.assert_array_equal(a[2], b[2])
+
+
+def test_silence_reports_nothing() -> None:
+    _, states, probs = run(np.zeros(10 * SR, aubio.float_type), listening())
+    assert not any(states) and not probs.any()
+
+
+def test_reset(drop: Samples) -> None:
+    """a reset forgets one that waits, and leaves it listening"""
+    s = listening()
+    a = run(drop, s)
+    s.reset()
+    assert s.get_provisional() and s.get_provisional_drop_start() == 0
+    first = changes(a[1])[0][0]
+    assert changes(run(drop[:(first + 1) * HOP], s)[1]) == [(first, 1)]
+    s.reset()
+    b = run(drop, s)
+    assert a[1] == b[1]
+    np.testing.assert_array_equal(a[2], b[2])
+
+
+def test_turned_off_while_it_waits(drop: Samples) -> None:
+    s = listening()
+    first = changes(run(drop, s)[1])[0][0]
+    s.reset()
+    run(drop[:(first + 1) * HOP], s)
+    assert s.get_provisional_drop_start() == aubio.sections.PROVISIONAL_STARTED
+    s.set_provisional(False)
+    assert s.get_provisional_drop_start() == 0 and s.get_provisional_probability() == 0
+    s.set_provisional(True)
+    assert s.get_provisional()
