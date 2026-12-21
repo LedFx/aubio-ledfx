@@ -34,14 +34,7 @@ jobs:
             pkg-config \
             git \
             ninja-build \
-            libfftw3-dev \
-            libsndfile1-dev \
-            libsamplerate0-dev \
-            libjack-dev \
-            libavcodec-dev \
-            libavformat-dev \
-            libswresample-dev \
-            librubberband-dev
+            libfftw3-dev
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -80,7 +73,7 @@ jobs:
 
           echo ""
           echo "=== System Libraries ==="
-          pkg-config --list-all | grep -E "fftw3|sndfile|samplerate|jack|libav|rubberband" || true
+          pkg-config --list-all | grep -E "fftw3" || true
 
           echo ""
           echo "=== Python Packages ==="

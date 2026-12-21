@@ -108,8 +108,8 @@
 
   \endcode
 
-  Several examples of C programs are available in the \p examples/ and \p tests/src
-  directories of the source tree.
+  Several examples of C programs are available in the \p tests/src directory of
+  the source tree.
 
   Some examples:
   - @ref spectral/test-fft.c
@@ -176,7 +176,6 @@ extern "C"
 #include "fmat.h"
 #include "musicutils.h"
 #include "vecutils.h"
-#include "temporal/resampler.h"
 #include "temporal/filter.h"
 #include "temporal/biquad.h"
 #include "temporal/a_weighting.h"
@@ -198,23 +197,11 @@ extern "C"
 #include "tempo/tempo.h"
 #include "tempo/sections.h"
 #include "notes/notes.h"
-#include "io/source.h"
-#include "io/sink.h"
-#include "synth/sampler.h"
-#include "synth/wavetable.h"
 #include "utils/parameter.h"
 #include "utils/log.h"
 
 #if AUBIO_UNSTABLE
 #include "mathutils.h"
-#include "io/source_sndfile.h"
-#include "io/source_apple_audio.h"
-#include "io/source_avcodec.h"
-#include "io/source_wavread.h"
-#include "io/sink_sndfile.h"
-#include "io/sink_apple_audio.h"
-#include "io/sink_wavwrite.h"
-#include "io/audio_unit.h"
 #include "onset/peakpicker.h"
 #include "pitch/pitchmcomb.h"
 #include "pitch/pitchyin.h"
@@ -225,8 +212,6 @@ extern "C"
 #include "pitch/pitchspecacf.h"
 #include "pitch/pitchpyinfft.h"
 #include "tempo/beattracking.h"
-#include "effects/pitchshift.h"
-#include "effects/timestretch.h"
 #include "utils/scale.h"
 #include "utils/hist.h"
 #endif

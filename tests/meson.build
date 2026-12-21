@@ -1,22 +1,5 @@
 # Tests build file
 
-# Generate test sound file
-test_sound_target = '44100Hz_44100f_sine441_stereo.wav'
-
-python3 = find_program('python3', 'python')
-
-test_sound_gen = custom_target('generate_test_sound',
-  output: test_sound_target,
-  command: [
-    python3,
-    files('create_tests_source.py'),
-    '@OUTPUT@'
-  ],
-)
-
-# Get the path to the generated test sound
-test_sound_path = meson.current_build_dir() / test_sound_target
-
 # Include directories
 tests_inc = include_directories('.', '../src')
 
@@ -31,14 +14,8 @@ test_sources = files(
   'src/test-mathutils-window.c',
   'src/test-vecutils.c',
   'src/test-null-alloc.c',
-  # Effects tests
-  'src/effects/test-pitchshift.c',
-  'src/effects/test-timestretch.c',
-  # I/O tests
-  'src/io/test-sink.c',
-  'src/io/test-sink_wavwrite.c',
-  'src/io/test-source.c',
-  'src/io/test-source_wavread.c',
+  # Shared network layers
+  'src/nn/test-nn.c',
   # Notes tests
   'src/notes/test-notes.c',
   # Onset tests
@@ -56,6 +33,7 @@ test_sources = files(
   'src/pitch/test-pitchyinfft.c',
   'src/pitch/test-pitchpyinfft.c',
   'src/pitch/test-pitchpyinfft-triangle.c',
+  'src/pitch/test-pitchpyinfft-bandmax.c',
   # Spectral tests
   'src/spectral/test-awhitening.c',
   'src/spectral/test-dct.c',
@@ -71,9 +49,6 @@ test_sources = files(
   'src/spectral/test-phasevoc-norm.c',
   'src/spectral/test-specdesc.c',
   'src/spectral/test-tss.c',
-  # Synth tests
-  'src/synth/test-sampler.c',
-  'src/synth/test-wavetable.c',
   # Tempo tests
   'src/tempo/test-beattracking.c',
   'src/tempo/test-tempo-advance.c',
@@ -93,40 +68,12 @@ test_sources = files(
   'src/temporal/test-biquad.c',
   'src/temporal/test-c_weighting.c',
   'src/temporal/test-filter.c',
-  'src/temporal/test-resampler.c',
   # Utils tests
   'src/utils/test-hist.c',
   'src/utils/test-log.c',
   'src/utils/test-parameter.c',
   'src/utils/test-scale.c',
 )
-
-# Optional tests based on enabled features
-if conf_data.has('HAVE_SNDFILE')
-  test_sources += files(
-    'src/io/test-sink_sndfile.c',
-    'src/io/test-source_sndfile.c',
-  )
-endif
-
-if conf_data.has('HAVE_LIBAV')
-  test_sources += files('src/io/test-source_avcodec.c')
-endif
-
-if conf_data.has('HAVE_VORBISENC')
-  test_sources += files('src/io/test-sink_vorbis.c')
-endif
-
-if conf_data.has('HAVE_FLAC')
-  test_sources += files('src/io/test-sink_flac.c')
-endif
-
-if host_system == 'darwin' and conf_data.has('HAVE_SOURCE_APPLE_AUDIO')
-  test_sources += files(
-    'src/io/test-sink_apple_audio.c',
-    'src/io/test-source_apple_audio.c',
-  )
-endif
 
 # Build and register each test
 foreach test_src : test_sources
@@ -142,15 +89,13 @@ foreach test_src : test_sources
     c_args: [
       '-DHAVE_CONFIG_H=1',
       '-DAUBIO_UNSTABLE_API=1',
-      '-DAUBIO_TESTS_SOURCE=' + test_sound_path,
     ],
     install: false,
   )
 
-  # Test depends on the generated sound file. fft-sizes sweeps every FFT
-  # size: 64-86 s under valgrind (sanitizers.yml, --timeout-multiplier=4) on
+  # fft-sizes sweeps every FFT size: 64-86 s under valgrind (sanitizers.yml, --timeout-multiplier=4) on
   # a fast runner, 116-120 s on a slow one, against 4 x 30 s; it gets 4 x
   # 75 s there, and 75 s anywhere else.
-  test(test_name, test_exe, depends: test_sound_gen,
+  test(test_name, test_exe,
     timeout: test_name == 'fft-sizes' ? 75 : 30)
 endforeach

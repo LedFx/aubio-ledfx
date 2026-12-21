@@ -33,13 +33,13 @@ Configuration
 ::
 
     # Setup with options
-    $ meson setup builddir --buildtype=release -Dexamples=true -Dtests=true
+    $ meson setup builddir --buildtype=release -Dtests=true
 
     # Reconfigure existing build
     $ meson setup --reconfigure builddir
 
     # Change options
-    $ meson configure builddir -Dexamples=true
+    $ meson configure builddir -Dtests=true
 
     # View current configuration
     $ meson configure builddir
@@ -111,24 +111,15 @@ Aubio-Specific Options
     -Ddouble=true              # Use double precision (default: false)
 
     # Components
-    -Dexamples=true            # Build example programs (default: false)
     -Dtests=true               # Build test suite (default: false)
 
     # Dependencies (auto|enabled|disabled)
-    -Dfftw3=enabled            # FFTW3 single precision
-    -Dfftw3f=enabled           # FFTW3 double precision
-    -Dsndfile=enabled          # libsndfile
-    -Dsamplerate=enabled       # libsamplerate
-    -Djack=enabled             # JACK
-    -Davcodec=enabled          # FFmpeg/libav
-    -Dvorbis=enabled           # Vorbis
-    -Dflac=enabled             # FLAC
-    -Drubberband=enabled       # Rubberband
+    -Dfftw3=enabled            # FFTW3 (double precision builds)
+    -Dfftw3f=enabled           # FFTW3 single precision
 
     # Platform-specific
     -Dintelipp=enabled         # Intel IPP (Windows/Linux)
     -Daccelerate=enabled       # Accelerate framework (macOS)
-    -Dapple-audio=enabled      # Apple Audio (macOS)
 
 Platform-Specific Builds
 ------------------------
@@ -163,7 +154,7 @@ Linux
 ::
 
     # Install dependencies first (Debian/Ubuntu)
-    $ sudo apt install libfftw3-dev libsndfile1-dev
+    $ sudo apt install libfftw3-dev
 
     # Build
     $ meson setup builddir --buildtype=release
@@ -251,7 +242,7 @@ Basic CI Script
     set -e
 
     # Setup
-    meson setup builddir --buildtype=release --werror -Dexamples=true -Dtests=true
+    meson setup builddir --buildtype=release --werror -Dtests=true
 
     # Build
     meson compile -C builddir
@@ -365,11 +356,8 @@ Release Build with All Features
 ::
 
     $ meson setup builddir --buildtype=release \
-        -Dexamples=true \
         -Dtests=true \
-        -Dfftw3=enabled \
-        -Dsndfile=enabled \
-        -Dsamplerate=enabled
+        -Dfftw3f=enabled
     $ meson compile -C builddir
 
 Development Build

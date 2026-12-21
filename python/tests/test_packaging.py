@@ -49,5 +49,5 @@ def test_extension_module_is_installed():
 def test_type_stubs_are_installed():
     """PEP 561: py.typed and the stubs, beside the modules they describe"""
     files = installed_files()
-    for name in ("py.typed", "__init__.pyi", "_aubio.pyi", "midiconv.pyi", "slicing.pyi"):
+    for name in ("py.typed", "__init__.pyi", "_aubio.pyi", "midiconv.pyi"):
         assert "aubio/" + name in files, name

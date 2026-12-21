@@ -1,5 +1,6 @@
 #include <aubio.h>
 #include "utils_tests.h"
+#include "test_signal.h"
 
 #define S(x) ((smpl_t)(x))
 
@@ -222,10 +223,11 @@ test_parameters (void)
   return 0;
 }
 
-int main (int argc, char **argv)
+// normalise the 24 mel bands of the test signal (test_signal.h)
+static int test_on_signal (void)
 {
-  uint_t samplerate = 0, win_s = 1024, hop_s = 512, n_filters = 24, read = 0, j;
-  aubio_source_t *source = NULL;
+  uint_t samplerate = TEST_SIGNAL_SAMPLERATE, hop_s = 512, win_s = 2 * hop_s;
+  uint_t n_filters = 24, read = 0, pos = 0, j;
   aubio_pvoc_t *pv = NULL;
   aubio_filterbank_t *fb = NULL;
   aubio_pcen_t *pcen = NULL;
@@ -233,34 +235,10 @@ int main (int argc, char **argv)
   cvec_t *fftgrain = NULL;
   int err = 0;
 
-  if (argc < 2) {
-    PRINT_MSG ("no arguments given, running the built-in tests\n");
-    err = test_parameters ();
-    if (!err) err = test_no_startup_transient ();
-    if (!err) err = test_in_place_and_bad_input ();
-    // librosa defaults, log compression, no bias
-    if (!err) err = compare_with_reference (0.98, 2., 0.5, 1.e-6);
-    if (!err) err = compare_with_reference (0.8, 10., 0.25, 1.e-6);
-    if (!err) err = compare_with_reference (0.98, 2., 0., 1.e-6);
-    if (!err) err = compare_with_reference (0.5, 0., 0.5, 1.e-3);
-    if (!err) err = run_on_default_source (main);
-    PRINT_MSG ("usage: %s <input_path> [samplerate] [hop_size]\n", argv[0]);
-    aubio_cleanup ();
-    return err;
-  }
-
-  // example: normalise the 24 mel bands of a sound file
-  if (argc >= 3) samplerate = atoi (argv[2]);
-  if (argc >= 4) hop_s = atoi (argv[3]);
-  win_s = 2 * hop_s;
-
   in = new_fvec (hop_s);
   fftgrain = new_cvec (win_s);
   bands = new_fvec (n_filters);
   if (!in || !fftgrain || !bands) { err = 1; goto failure; }
-  source = new_aubio_source (argv[1], samplerate, hop_s);
-  if (!source) { err = 1; goto failure; }
-  if (samplerate == 0) samplerate = aubio_source_get_samplerate (source);
   pv = new_aubio_pvoc (win_s, hop_s);
   fb = new_aubio_filterbank (n_filters, win_s);
   pcen = new_aubio_pcen (n_filters, hop_s, samplerate);
@@ -268,7 +246,7 @@ int main (int argc, char **argv)
   aubio_filterbank_set_mel_coeffs (fb, S(samplerate), 20., S(samplerate / 2.));
 
   do {
-    aubio_source_do (source, in, &read);
+    test_signal_do (in, &pos, &read);
     // librosa's defaults expect samples in [-2^31, 2^31[
     for (j = 0; j < hop_s; j++) in->data[j] *= S(2147483648.);
     aubio_pvoc_do (pv, in, fftgrain);
@@ -284,9 +262,25 @@ failure:
   if (pcen) del_aubio_pcen (pcen);
   if (fb) del_aubio_filterbank (fb);
   if (pv) del_aubio_pvoc (pv);
-  if (source) del_aubio_source (source);
   if (in) del_fvec (in);
   if (fftgrain) del_cvec (fftgrain);
   if (bands) del_fvec (bands);
+  return err;
+}
+
+int main (void)
+{
+  int err = 0;
+  PRINT_MSG ("running the built-in tests\n");
+  err = test_parameters ();
+  if (!err) err = test_no_startup_transient ();
+  if (!err) err = test_in_place_and_bad_input ();
+  // librosa defaults, log compression, no bias
+  if (!err) err = compare_with_reference (0.98, 2., 0.5, 1.e-6);
+  if (!err) err = compare_with_reference (0.8, 10., 0.25, 1.e-6);
+  if (!err) err = compare_with_reference (0.98, 2., 0., 1.e-6);
+  if (!err) err = compare_with_reference (0.5, 0., 0.5, 1.e-3);
+  if (!err) err = test_on_signal ();
+  aubio_cleanup ();
   return err;
 }

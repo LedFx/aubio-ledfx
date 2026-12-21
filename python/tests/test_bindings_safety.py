@@ -31,7 +31,6 @@ FAILING_CONSTRUCTORS = {
     "pitch(samplerate=-1)": lambda: aubio.pitch("default", 1024, 512, -1),
     "specdesc(buf_size=-1)": lambda: aubio.specdesc("default", -1),
     "notes(hop_size=-1)": lambda: aubio.notes("default", 1024, -1, 44100),
-    "source(hop_size=-1)": lambda: aubio.source("missing.wav", 0, -1),
 }
 
 
@@ -89,11 +88,6 @@ UNINITIALISED_CALLS = {
     "notes": ["obj(aubio.fvec(512))", "obj.get_silence()"],
     "specdesc": ["obj(aubio.cvec(1024))"],
     "mfcc": ["obj(aubio.cvec(1024))"],
-    "source": ["obj()", "obj.do_multi()", "obj.get_channels()",
-               "obj.seek(0)", "obj.close()", "next(iter(obj))"],
-    "sink": ["obj(aubio.fvec(512), 512)",
-             "obj.do_multi(np.zeros((1, 512), dtype=aubio.float_type), 512)",
-             "obj.close()"],
 }
 
 UNINITIALISED_SCRIPT = """
@@ -157,6 +151,22 @@ def preemphasis():
     # LedFx's pre-emphasis biquad
     f.set_biquad(0.8268, -1.6536, 0.8268, -1.6536, 0.6536)
     return f
+
+
+def test_set_biquad_coefficients() -> None:
+    """set_biquad's coefficients reach the filter at the build's precision:
+    in double-precision builds it read them as doubles into long doubles,
+    and the filter gave NaN, even on silence."""
+    f = aubio.digital_filter(3)
+    # y[n] = x[n] / 2 + x[n - 1] / 4 + x[n - 2] / 8 + y[n - 1] / 2
+    f.set_biquad(0.5, 0.25, 0.125, -0.5, 0.0)
+    impulse = np.zeros(8, dtype=FLOAT)
+    impulse[0] = 1.0
+    want = [0.5, 0.5, 0.375, 0.1875, 0.09375, 0.046875, 0.0234375, 0.01171875]
+    np.testing.assert_array_equal(f(impulse), np.array(want, dtype=FLOAT))
+    silent = aubio.digital_filter(3)
+    silent.set_biquad(0.5, 0.25, 0.125, -0.5, 0.0)
+    np.testing.assert_array_equal(silent(np.zeros(8, dtype=FLOAT)), np.zeros(8, dtype=FLOAT))
 
 
 @pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])

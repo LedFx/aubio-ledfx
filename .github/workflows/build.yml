@@ -18,9 +18,8 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
-  # Weekly on main: GitHub evicts caches unused for 7 days, and pull requests
-  # restore main's, so this keeps the vcpkg binary caches warm. It also
-  # catches runner image and dependency changes before a release does.
+  # Weekly on main: catches runner image and dependency changes before a
+  # release does.
   schedule:
     - cron: "17 4 * * 1"
 
@@ -36,24 +35,23 @@ jobs:
   # Decides what a run builds, here rather than with paths filters: a workflow
   # skipped by a filter never reports, so the required "CI passed" check would
   # wait forever, and skipped jobs count as passed. Also checks that the tag,
-  # pyproject.toml, meson.build, VERSION and vcpkg.json agree on the version.
+  # pyproject.toml, meson.build and VERSION agree on the version.
   #
   # Tags, the weekly run and manual runs build everything. A pull request, and
   # a push to main, builds what its changed files can affect:
   # - prose, docs, other workflows, bot config: lint only;
-  # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table, its
-  #   vcpkg triplets or its platform-only sources: that platform's wheels;
+  # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table or
+  #   its platform-only sources: that platform's wheels;
   # - Python bindings and tests: every Linux and Windows wheel (the tests run
   #   inside each wheel build, against that platform's backends);
   # - the C library, its tests, meson.build: the C tests and every Linux and
   #   Windows wheel (meson.build is one file for every platform);
-  # - vcpkg.json and vcpkg-ports (the dependencies): every wheel, macOS too;
   # - this workflow, or anything not classified here: everything, macOS only
   #   for this workflow.
   # macOS wheels build on a pull request or main push only for those
   # macOS-specific changes, the sources whose results depend on the FFT and
   # vector backend (fft.c, dct, filterbank.c, mathutils.c) and their tests,
-  # the dependencies and this workflow. GitHub's macOS
+  # and this workflow. GitHub's macOS
   # runners are scarce: in December 2026 nearly every red run was a macOS job
   # cancelled before any runner took it, never a macOS test failure. Before a
   # release PR is merged, a manual run on main (workflow_dispatch: every
@@ -90,9 +88,8 @@ jobs:
             uv.lock
             meson.build
             VERSION
-            vcpkg.json
           sparse-checkout-cone-mode: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - id: wheels
@@ -108,7 +105,6 @@ jobs:
             pyproject.toml
             uv.lock
             meson.build
-            vcpkg.json
           simple-version-files: |
             VERSION
       # VERSION also holds the libtool ABI numbers meson.build builds with; a
@@ -154,12 +150,11 @@ jobs:
             exit 1
           fi
           meson=$(sed -nE "s/^  version: '([^']+)'.*/\1/p" meson.build)
-          vcpkg=$(python3 -c "import json; print(json.load(open('vcpkg.json'))['version-string'])")
           # shellcheck disable=SC1091
           file=$(. ./VERSION && echo "$AUBIO_MAJOR_VERSION.$AUBIO_MINOR_VERSION.$AUBIO_PATCH_VERSION$AUBIO_VERSION_STATUS")
-          for other in "$meson" "$vcpkg" "$file"; do
+          for other in "$meson" "$file"; do
             if [[ "$other" != "$version" ]]; then
-              echo "::error::Version mismatch: pyproject.toml $version, meson.build $meson, vcpkg.json $vcpkg, VERSION $file"
+              echo "::error::Version mismatch: pyproject.toml $version, meson.build $meson, VERSION $file"
               exit 1
             fi
           done
@@ -204,11 +199,12 @@ jobs:
               case "$f" in
                 "") ;;
                 .github/workflows/build.yml) build_all; macos=true ;;
+                # the type-check baseline and its wrapper: the lint job runs pyrefly
+                pyrefly_errors.json|tools/pyrefly_check.py) ;;
                 # linted, nothing to build
                 .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
                   |.release-please-manifest.json|.pre-commit-config.yaml|.gitignore|python/demos/*) ;;
-                src/io/audio_unit.[ch]|src/io/*_apple_audio.[ch]|tests/src/io/test-*_apple_audio.c) macos=true ;;
                 # Sources whose code or results differ with the FFT and vector
                 # backend (Accelerate on macOS), and their tests: macOS too.
                 # #137's FFT tests passed on Linux and Windows and failed on
@@ -217,7 +213,6 @@ jobs:
                   |tests/src/spectral/test-fft*.c|tests/src/spectral/test-dct*.c) build_all; macos=true ;;
                 python/tests/test_fft.py|python/tests/test_dct.py|python/tests/test_filterbank.py) build_wheels; macos=true ;;
                 src/utils/windll.c) windows=true ;;
-                vcpkg-triplets/*-linux-*.cmake) linux=true ;;
                 pyproject.toml)
                   # Only the [tool.cibuildwheel.<platform>] tables that changed,
                   # unless anything else that builds did.
@@ -234,6 +229,7 @@ jobs:
               d = copy.deepcopy(d)
               tool = d.get("tool", {})
               tool.pop("ruff", None)  # lint config
+              tool.pop("pyrefly", None)  # type-check config: the lint job runs pyrefly
               cibw = tool.get("cibuildwheel", {})
               return {p: cibw.pop(p, None) for p in ("linux", "windows", "macos")}, d
           old, old_rest = split(sys.argv[1])
@@ -254,8 +250,7 @@ jobs:
                     esac
                   done
                   ;;
-                vcpkg.json|vcpkg-ports/*) build_wheels; macos=true ;;
-                python/*|vcpkg-triplets/*|MANIFEST.in) build_wheels ;;
+                python/*|MANIFEST.in) build_wheels ;;
                 *) build_all ;; # the C library, its tests, meson.build, anything new
               esac
             done <<< "$files"
@@ -274,11 +269,16 @@ jobs:
           fi
 
           # Every wheel job; the plan keeps those of the selected platforms.
-          # On a mid-stack PR Linux means x86_64 only.
+          # On a mid-stack PR Linux means x86_64 only. No PR builds armv7l:
+          # under QEMU, numpy compiled from source for each CPython, it takes
+          # about 90 minutes. A push to main builds it with the other Linux
+          # wheels, and the weekly, manual and tag runs always do; to check a
+          # PR's armv7l wheels, run this workflow by hand on its branch.
           wheels=$(jq -c --argjson linux "$linux" --argjson windows "$windows" --argjson macos "$macos" \
-            --arg midstack "${above:-0}" '
+            --arg midstack "${above:-0}" --arg event "$EVENT" '
             map(select(
-              (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64"))
+              (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64")
+                and ($event != "pull_request" or .arch != "armv7l"))
               or (.platform == "windows" and $windows)
               or (.platform == "macos" and $macos)))' <<< "$(jq -c '.include' <<< "$WHEEL_MATRIX")"
           )
@@ -299,6 +299,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # The pyrefly hook runs from the locked typing group with uv run.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
           prek-version: "v0.6.0"
@@ -306,7 +310,7 @@ jobs:
       - name: Shared publication wiring contracts
         run: python3 ci/test_shared_release.py
 
-  # The C library and its own test programs, against system libraries.
+  # The C library and its own test programs.
   c-tests:
     name: C tests (${{ matrix.name }})
     needs: [plan, lint]
@@ -329,15 +333,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install system libraries
+      - name: Install FFTW (the fftw3f build)
+        if: contains(matrix.setup, 'fftw3f')
         run: |
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends \
-            libsndfile1-dev libsamplerate0-dev libfftw3-dev \
-            libavcodec-dev libavformat-dev libswresample-dev libavutil-dev
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+          sudo apt-get install -y -q --no-install-recommends libfftw3-dev
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build and test
@@ -354,13 +357,13 @@ jobs:
   # The type stubs (python/lib/aubio/*.pyi) against the extension built from
   # this tree: mypy's stubtest fails on any class, method or constant that
   # one of them has and the other lacks, so the stubs cannot drift from the C
-  # code (python/stubtest-allowlist.txt lists the known exceptions). Then the
-  # typed example with mypy --strict, against the installed package, and with
-  # pyrefly, LedFx's checker (which reads [tool.mypy], so the stubs in
-  # python/lib). pre-commit runs mypy on the stubs and the example without a
-  # build.
+  # code (python/stubtest-allowlist.txt lists the known exceptions). pyrefly
+  # has no equivalent, so mypy stays in the typing group for stubtest alone.
+  # Then the typed example with pyrefly ([tool.pyrefly]) against the installed
+  # package. The lint job's pyrefly hook checks the whole project, stubs
+  # included, against the baseline, without a build.
   typing:
-    name: Typing (stubtest, mypy, pyrefly)
+    name: Typing (stubtest, pyrefly)
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ubuntu-latest
@@ -369,7 +372,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build and install the extension
@@ -383,11 +386,44 @@ jobs:
       - name: Check the stubs and the typed example
         working-directory: ${{ runner.temp }}
         run: |
-          # From outside the checkout, so that both read the installed package
-          # and not python/lib.
+          # From outside the checkout, so that stubtest reads the installed
+          # package and not python/lib.
           "$VENV/bin/python" -m mypy.stubtest aubio --allowlist "$GITHUB_WORKSPACE/python/stubtest-allowlist.txt"
-          "$VENV/bin/python" -m mypy --strict "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
-          "$VENV/bin/pyrefly" check --python-interpreter-path "$VENV/bin/python" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
+          # [tool.pyrefly] puts python/lib on the search path; one given on the
+          # command line comes before it, so aubio is the installed package.
+          site=$("$VENV/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["platlib"])')
+          "$VENV/bin/python" "$GITHUB_WORKSPACE/tools/pyrefly_check.py" --search-path "$site" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
+
+  # The Python tests against a double-precision build (-Ddouble=true), which
+  # no wheel ships and the C tests' double job builds without Python. smpl_t
+  # and lsmp_t change size there, so a binding that parses an argument into
+  # the wrong one fails only here: set_biquad gave NaN (2026-12-20).
+  python-double:
+    name: Python tests (double precision)
+    needs: [plan, lint]
+    if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Build and install the extension in double precision
+        run: |
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          venv="$RUNNER_TEMP/venv"
+          UV_PROJECT_ENVIRONMENT="$venv" uv sync -q --frozen --python 3.12 --no-install-project --only-group typing
+          uv pip install -q --python "$venv/bin/python" --no-build-isolation -Csetup-args=-Ddouble=true .
+          echo "VENV=$venv" >> "$GITHUB_ENV"
+      - name: Run the Python tests
+        # From python/tests, so that aubio is the installed package, not
+        # python/lib.
+        working-directory: python/tests
+        run: '"$VENV/bin/python" -m pytest -q'
 
   build-sdist:
     name: Build source distribution
@@ -399,7 +435,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - run: uv build --sdist --python 3.12
@@ -413,7 +449,8 @@ jobs:
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    # armv7l builds under QEMU, numpy from source included.
+    timeout-minutes: ${{ matrix.arch == 'armv7l' && 240 || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -423,83 +460,26 @@ jobs:
         with:
           persist-credentials: false
 
-      # vcpkg at the commit vcpkg.json pins (builtin-baseline), not the
-      # runner image's copy, so every platform builds the same port versions.
-      # Its binary cache keeps one archive per package, keyed by the package's
-      # ABI hash: a warm run only unpacks archives, and a vcpkg.json change
-      # rebuilds just the packages it affects. On Linux the dependencies are
-      # built inside the manylinux container, which sees the host at /host.
-      - name: Set up vcpkg
-        shell: bash
-        run: |
-          baseline=$(sed -n 's/.*"builtin-baseline": *"\([0-9a-f]\{40\}\)".*/\1/p' vcpkg.json)
-          mkdir -p "$RUNNER_TEMP/vcpkg-cache"
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            echo "VCPKG_BINARY_SOURCES=clear;files,/host$RUNNER_TEMP/vcpkg-cache,readwrite" >> "$GITHUB_ENV"
-            exit 0 # the container clones vcpkg itself (pyproject.toml before-all)
-          fi
-          git clone --quiet --filter=tree:0 --no-checkout https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
-          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$baseline"
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            cmd //c "$RUNNER_TEMP\\vcpkg\\bootstrap-vcpkg.bat" -disableMetrics
-          else
-            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
-          fi
-          {
-            echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg"
-            echo "VCPKG_BINARY_SOURCES=clear;files,$RUNNER_TEMP/vcpkg-cache,readwrite"
-          } >> "$GITHUB_ENV"
-
-      - name: Cache vcpkg binary packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/vcpkg-cache
-          key: vcpkg-bin-${{ matrix.runner }}-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-triplets/*.cmake', 'vcpkg-ports/**') }}
-          restore-keys: |
-            vcpkg-bin-${{ matrix.runner }}-${{ matrix.arch }}-
-          lookup-only: ${{ github.ref_type == 'tag' }} # zizmor: ignore[cache-poisoning] release builds never restore
-
-      # Windows: meson finds the vcpkg DLLs through vcpkg's own pkgconf (the
-      # pkg-config on the image's PATH is Strawberry Perl's, which meson
-      # rejects), and delvewheel bundles msvcp140.dll from this Visual Studio,
-      # the toolset vcpkg builds rubberband and sleef with.
-      - name: Windows build environment
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $prefix = "$env:GITHUB_WORKSPACE\vcpkg_installed\x64-windows-release"
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $crt = Get-ChildItem "$vs\VC\Redist\MSVC" -Recurse -Filter msvcp140.dll |
-            Where-Object { $_.FullName -match '\\x64\\Microsoft\.VC\d+\.CRT\\' } |
-            Sort-Object { $_.VersionInfo.FileVersionRaw } | Select-Object -Last 1
-          if (-not $crt) { throw "No x64 msvcp140.dll in $vs\VC\Redist\MSVC" }
-          Write-Output "Bundling $($crt.FullName) ($($crt.VersionInfo.FileVersionRaw))"
-          @(
-            "PKG_CONFIG=$prefix\tools\pkgconf\pkgconf.exe"
-            "PKG_CONFIG_PATH=$prefix\lib\pkgconfig"
-            "CMAKE_PREFIX_PATH=$prefix"
-            "MSVC_CRT_DIR=$($crt.DirectoryName)"
-          ) | Add-Content $env:GITHUB_ENV
-
-      # macOS: build the vcpkg dependencies with the wheel's deployment target,
-      # with static release-only triplets.
-      - name: Install vcpkg dependencies (macOS)
+      # macOS: the deployment target each wheel is built for
+      # ([[tool.release-ci.targets]] in pyproject.toml).
+      - name: macOS deployment target
         if: runner.os == 'macOS'
         env:
-          TRIPLET: ${{ matrix.triplet }}
           DEPLOYMENT_TARGET: ${{ matrix.macosx_deployment_target }}
-        run: |
-          brew install nasm
-          export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
-          "$VCPKG_ROOT/vcpkg" install --triplet="$TRIPLET"
-          {
-            echo "MACOSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET"
-            echo "CMAKE_PREFIX_PATH=$GITHUB_WORKSPACE/vcpkg_installed/$TRIPLET"
-            echo "PKG_CONFIG_PATH=$GITHUB_WORKSPACE/vcpkg_installed/$TRIPLET/lib/pkgconfig:$GITHUB_WORKSPACE/vcpkg_installed/$TRIPLET/share/pkgconfig"
-          } >> "$GITHUB_ENV"
+        run: echo "MACOSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET" >> "$GITHUB_ENV"
+
+      # armv7l: GitHub's arm64 runners cannot run 32-bit Arm code (the
+      # manylinux armv7l image fails with "exec format error"), so it builds
+      # in emulation. numpy has no armv7l wheel and compiles from source in
+      # the container for each CPython, which is most of the job's time.
+      - name: QEMU (armv7l)
+        if: matrix.arch == 'armv7l'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm
 
       # Everything else is in pyproject.toml [tool.cibuildwheel].
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build and test wheels
@@ -523,7 +503,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [plan, lint, c-tests, typing, build-sdist, build-wheels]
+    needs: [plan, lint, c-tests, typing, python-double, build-sdist, build-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -538,12 +518,13 @@ jobs:
           C_RESULT: ${{ needs.c-tests.result }}
           SDIST_RESULT: ${{ needs.build-sdist.result }}
           TYPING_RESULT: ${{ needs.typing.result }}
+          PYTHON_DOUBLE_RESULT: ${{ needs.python-double.result }}
           WHEELS_RESULT: ${{ needs.build-wheels.result }}
         run: |
           echo "Results: $RESULTS"
           if [[ "$VERSION_ONLY" != "true" ]]; then
             if [[ "$C_TESTS" == true && "$C_RESULT" == skipped ]] ||
-               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped ) ]]; then
+               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped || "$PYTHON_DOUBLE_RESULT" == skipped ) ]]; then
               echo "::error::a planned build job was skipped outside a version-only change"
               exit 1
             fi

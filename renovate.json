@@ -4,21 +4,6 @@
     "github>LedFx/renovate-config"
   ],
   "forkProcessing": "enabled",
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "vcpkg.json builtin-baseline is the commit of a vcpkg release tag, and the $vcpkg-release comment field beside it names that tag. Renovate has no vcpkg manager, so this reads both and offers newer releases, updating the tag and the commit together.",
-      "managerFilePatterns": [
-        "/^vcpkg\\.json$/"
-      ],
-      "matchStrings": [
-        "\"\\$vcpkg-release\":\\s*\"(?<currentValue>[^\"]+)\",\\s*\"builtin-baseline\":\\s*\"(?<currentDigest>[0-9a-f]{40})\""
-      ],
-      "depNameTemplate": "microsoft/vcpkg",
-      "datasourceTemplate": "github-tags",
-      "versioningTemplate": "regex:^(?<major>\\d{4})\\.(?<minor>\\d{2})\\.(?<patch>\\d{2})$"
-    }
-  ],
   "packageRules": [
     {
       "description": "Wheels are built for exactly these CPython versions (pyproject.toml [tool.cibuildwheel]); a new cibuildwheel major can change the default build set and manylinux images, so a person checks the wheel matrix.",
@@ -29,17 +14,6 @@
         "major"
       ],
       "automerge": false
-    },
-    {
-      "description": "vcpkg.json builtin-baseline pins every native dependency in the wheels (FFmpeg, libsndfile, rubberband...), so moving it changes what ships. A person reviews it, and checks whether the overlay ports in vcpkg-ports/ can be deleted (see its README). The release-age wait is off: a new vcpkg release is reviewed by hand anyway.",
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchDepNames": [
-        "microsoft/vcpkg"
-      ],
-      "automerge": false,
-      "minimumReleaseAge": null
     }
   ]
 }

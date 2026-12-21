@@ -9,9 +9,9 @@ class aubiomodule_test_case(TestCase):
         import aubio
 
     def test_version(self):
-        """ test aubio.version """
+        """ test aubio.version is a release version, whatever its major """
         import aubio
-        self.assertEqual('0', aubio.version[0])
+        self.assertRegex(aubio.version, r'^\d+\.\d+\.\d+')
 
 if __name__ == '__main__':
     from unittest import main

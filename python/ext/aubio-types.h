@@ -153,7 +153,3 @@ extern PyTypeObject Py_drumsType;
 extern const PyAubio_TypeConstant Py_drums_constants[];
 extern PyTypeObject Py_sectionsType;
 extern const PyAubio_TypeConstant Py_sections_constants[];
-
-extern PyTypeObject Py_sourceType;
-
-extern PyTypeObject Py_sinkType;

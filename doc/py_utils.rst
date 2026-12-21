@@ -41,13 +41,6 @@ Frequency conversion
 .. autofunction:: bintofreq
 .. autofunction:: freqtobin
 
-Audio file slicing
-..................
-
-.. slicing.py
-
-.. autofunction:: slice_source_at_stamps
-
 Windowing
 .........
 

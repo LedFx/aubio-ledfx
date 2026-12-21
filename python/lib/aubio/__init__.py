@@ -27,7 +27,6 @@ from ._aubio import __version__ as version
 from ._aubio import float_type
 from ._aubio import *
 from .midiconv import *
-from .slicing import *
 
 
 class fvec(numpy.ndarray):
@@ -62,7 +61,7 @@ class fvec(numpy.ndarray):
     In the Python world, `fvec` is simply a subclass of
     :class:`numpy.ndarray`. In practice, any 1-dimensional `numpy.ndarray` of
     `dtype` :data:`float_type` may be passed to methods accepting
-    `fvec` as parameter. For instance, `sink()` or `pvoc()`.
+    `fvec` as parameter. For instance, `pvoc()` or `onset()`.
 
     See Also
     --------

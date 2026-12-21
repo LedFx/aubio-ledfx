@@ -9,7 +9,6 @@ python/lib/aubio/_aubio.*.so
 .coverage
 
 # ignore compiled examples
-RE:examples/[a-z]*
 
 # ignore compiled test programs
 RE:tests/src/test-[a-z_-]*$
@@ -55,7 +54,5 @@ aubio.egg-info
 # Meson build artifacts
 builddir/
 builddir_*/
-vcpkg_installed/
 _codeql_detected_source_root
 .vscode/settings.json
-tmp_aubio_*

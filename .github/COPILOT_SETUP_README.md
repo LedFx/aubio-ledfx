@@ -13,12 +13,8 @@ The `copilot-setup-steps.yml` file is a GitHub Actions workflow that can be used
 - **Build systems**: ninja-build (used by Meson)
 - **Build utilities**: pkg-config, git
 - **Development libraries**:
-  - libfftw3-dev (FFT library)
-  - libsndfile1-dev (audio file I/O)
-  - libsamplerate0-dev (sample rate conversion)
-  - libjack-dev (JACK audio)
-  - libavcodec-dev, libavformat-dev, libswresample-dev (FFmpeg)
-  - librubberband-dev (pitch shifting/time stretching)
+  - libfftw3-dev (the optional FFTW FFT backend; aubio needs no other library
+    since 1.0 dropped file input and output)
 
 ### 2. Python Build Environment
 - **Python 3.11**: Set up via actions/setup-python
@@ -49,10 +45,8 @@ Sets up environment variables:
 
 **Removed vcpkg**: The setup now uses system-provided dependencies instead of building them from source with vcpkg. This simplifies the setup and makes it faster, as Ubuntu's package repository provides all necessary libraries.
 
-**System Dependencies**: All C/C++ dependencies are now installed via apt-get:
-- Audio codecs and formats via libavcodec-dev, libavformat-dev
-- Rubberband for pitch/time manipulation via librubberband-dev
-- No need to build these from source
+**System Dependencies**: the one optional C library, FFTW, is installed via
+apt-get.
 ### 6. Verification
 - Displays versions of all installed tools
 - Lists available system libraries via pkg-config
@@ -143,14 +137,13 @@ This setup workflow is designed for **Ubuntu Linux** environments (ubuntu-latest
 
 For local development on other platforms:
 - **macOS**: Use Homebrew for system packages (`brew install` instead of `apt-get`)
-- **Windows**: Use vcpkg or system package managers, MSVC or MinGW-w64 for compilation
+- **Windows**: MSVC or MinGW-w64 for compilation
 
 See the main README.md for platform-specific instructions.
 
 ## Related Files
 
 - **`.github/copilot-instructions.md`**: Custom instructions for Copilot's behavior
-- **`vcpkg.json`**: Declares C/C++ dependencies
 - **`pyproject.toml`**: Python package configuration
 - **`meson.build`**: Main build system configuration
 - **`meson_options.txt`**: Build options and feature toggles
@@ -172,10 +165,10 @@ If dependencies are missing after setup:
 ```bash
 # Manually install system packages
 sudo apt-get update
-sudo apt-get install -y libfftw3-dev libsndfile1-dev libsamplerate0-dev
+sudo apt-get install -y libfftw3-dev
 
 # Verify packages are available
-pkg-config --list-all | grep -E "fftw3|sndfile|samplerate"
+pkg-config --list-all | grep -E "fftw3"
 ```
 
 ## References

@@ -37,11 +37,12 @@ enum {
   PY_SECTIONS_INTENSITY,
   PY_SECTIONS_BREAKDOWN_FLAG,
   PY_SECTIONS_DROP_START,
+  PY_SECTIONS_RISER,
   PY_SECTIONS_NOUT
 };
 
-#if AUBIO_SECTIONS_NOUT != 7
-#error "py-sections.c names 7 sections outputs: update its table"
+#if AUBIO_SECTIONS_NOUT != 8
+#error "py-sections.c names 8 sections outputs: update its table"
 #endif
 
 const PyAubio_TypeConstant Py_sections_constants[] = {
@@ -52,6 +53,7 @@ const PyAubio_TypeConstant Py_sections_constants[] = {
   {"INTENSITY", PY_SECTIONS_INTENSITY},
   {"BREAKDOWN_FLAG", PY_SECTIONS_BREAKDOWN_FLAG},
   {"DROP_START", PY_SECTIONS_DROP_START},
+  {"RISER", PY_SECTIONS_RISER},
   {"NOUT", AUBIO_SECTIONS_NOUT},
   {"NFEAT", AUBIO_SECTIONS_NFEAT},
   {NULL, 0} // sentinel
@@ -287,6 +289,15 @@ Py_sections_get_drop_start (Py_sections * self, PyObject * Py_UNUSED(unused))
 }
 
 static PyObject *
+Py_sections_get_riser (Py_sections * self, PyObject * Py_UNUSED(unused))
+{
+  if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
+    return NULL;
+  }
+  return PyFloat_FromDouble (aubio_sections_get_riser (self->o));
+}
+
+static PyObject *
 Py_sections_reset (Py_sections * self, PyObject * Py_UNUSED(unused))
 {
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
@@ -315,6 +326,9 @@ static PyMethodDef Py_sections_methods[] = {
     "0, from 0 (breakdown) to 1 (drop)."},
   {"get_breakdown", (PyCFunction) Py_sections_get_breakdown, METH_NOARGS,
     "get_breakdown()\n\n1 while in a breakdown, 0 otherwise."},
+  {"get_riser", (PyCFunction) Py_sections_get_riser, METH_NOARGS,
+    "get_riser()\n\nThe tension before a drop, from 0 to 1: it passes 0.5\n"
+    "when a drop is likely within the next 32 beats (output[sections.RISER])."},
   {"get_beats", (PyCFunction) Py_sections_get_beats, METH_NOARGS,
     "get_beats()\n\nThe number of beats analysed since creation or the\n"
     "last reset."},
@@ -323,7 +337,7 @@ static PyMethodDef Py_sections_methods[] = {
     "classifier (all 0 before the first beat)."},
   {"do_features", (PyCFunction) Py_sections_do_features, METH_VARARGS,
     "do_features(features)\n\nClassify one beat from its 144 features\n"
-    "instead of measuring them, and return the 7 outputs of a call."},
+    "instead of measuring them, and return the 8 outputs of a call."},
   {"reset", (PyCFunction) Py_sections_reset, METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
   {"get_probability", (PyCFunction) Py_sections_get_probability,

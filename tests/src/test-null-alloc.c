@@ -189,33 +189,6 @@ int test_notes(void) {
   return 0;
 }
 
-/* Test I/O constructors */
-int test_io(void) {
-  aubio_sink_wavwrite_t *sw = new_aubio_sink_wavwrite("/tmp/test.wav", 44100);
-  TEST("new_aubio_sink_wavwrite", sw != NULL);
-  del_aubio_sink_wavwrite(sw);
-
-  aubio_source_wavread_t *sr;
-  EXPECT_LOGGED(sr = new_aubio_source_wavread("/nonexistent/aubio-null-alloc.wav", 44100, 256));
-  TEST("new_aubio_source_wavread on a missing file returns NULL", sr == NULL);
-  if (sr) del_aubio_source_wavread(sr);
-
-  return 0;
-}
-
-/* Test synthesis constructors */
-int test_synthesis(void) {
-  aubio_sampler_t *s = new_aubio_sampler(44100, 256);
-  TEST("new_aubio_sampler", s != NULL);
-  del_aubio_sampler(s);
-
-  aubio_wavetable_t *w = new_aubio_wavetable(44100, 256);
-  TEST("new_aubio_wavetable", w != NULL);
-  del_aubio_wavetable(w);
-
-  return 0;
-}
-
 /* Test utility constructors */
 int test_utils(void) {
   aubio_hist_t *h = new_aubio_hist(0.0, 1.0, 10);
@@ -232,16 +205,6 @@ int test_utils(void) {
 
   return 0;
 }
-
-#ifdef HAVE_SAMPLERATE
-/* Test resampler if available */
-int test_resampler(void) {
-  aubio_resampler_t *r = new_aubio_resampler(0.5, 0);
-  TEST("new_aubio_resampler", r != NULL);
-  del_aubio_resampler(r);
-  return 0;
-}
-#endif
 
 /* Test invalid parameters are rejected */
 int test_invalid_params(void) {
@@ -274,12 +237,7 @@ int main(void) {
   if (test_pitch()) return 1;
   if (test_onset_tempo()) return 1;
   if (test_notes()) return 1;
-  if (test_io()) return 1;
-  if (test_synthesis()) return 1;
   if (test_utils()) return 1;
-#ifdef HAVE_SAMPLERATE
-  if (test_resampler()) return 1;
-#endif
   if (test_invalid_params()) return 1;
 
   fprintf(stdout, "\n=== Summary ===\n");

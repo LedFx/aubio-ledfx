@@ -35,12 +35,9 @@ gen_wrapper_sources = custom_target('generate_python_wrappers',
     'gen-onset.c',
     'gen-pcen.c',
     'gen-pitch.c',
-    'gen-pitchshift.c',
-    'gen-sampler.c',
     'gen-specdesc.c',
     'gen-tempo.c',
     'gen-tss.c',
-    'gen-wavetable.c',
   ],
   # smpl_t arguments are parsed as float or double to match the library
   command: [
@@ -66,8 +63,6 @@ pyaubio_sources = files(
   'ext/py-musicutils.c',
   'ext/py-phasevoc.c',
   'ext/py-sections.c',
-  'ext/py-sink.c',
-  'ext/py-source.c',
   'ext/ufuncs.c',
 )
 
@@ -103,30 +98,6 @@ if cc.get_id() == 'msvc'
   pyaubio_c_args += ['/utf-8']
 endif
 
-# Platform-specific args and dependencies
-if host_system == 'darwin'
-  pyaubio_link_args = [
-    '-framework', 'CoreFoundation',
-    '-framework', 'AudioToolbox',
-  ]
-elif host_system == 'linux'
-  # On Linux, when linking C++ static libraries (rubberband) and pthread-using
-  # libraries (FFmpeg) into a shared Python extension, we must add these as
-  # dependencies (not just link flags) to ensure proper link order
-  thread_dep = dependency('threads', required: true)
-  dependencies += [thread_dep]
-
-  # Add C++ standard library as a dependency
-  # Use the C compiler to find libstdc++ (no need for C++ compiler in project)
-  c_compiler = meson.get_compiler('c')
-  cpp_stdlib = c_compiler.find_library('stdc++', required: true)
-  dependencies += [cpp_stdlib]
-
-  pyaubio_link_args = []
-else
-  pyaubio_link_args = []
-endif
-
 # Build Python extension module
 # For portable wheels, always link against the static library
 # This bundles all aubio code into the Python extension
@@ -140,7 +111,6 @@ py.extension_module('_aubio',
   include_directories: [pyaubio_inc, numpy_inc, config_inc],
   dependencies: pyaubio_deps,
   c_args: pyaubio_c_args,
-  link_args: pyaubio_link_args,
   link_with: pyaubio_link_with,
   install: true,
   # Meson tags an extension module 'runtime', like the shared libaubio; this
@@ -156,13 +126,9 @@ py.install_sources(
   'lib/aubio/__init__.py',
   'lib/aubio/__init__.pyi',
   'lib/aubio/_aubio.pyi',
-  'lib/aubio/cmd.py',
-  'lib/aubio/cut.py',
   'lib/aubio/midiconv.py',
   'lib/aubio/midiconv.pyi',
   'lib/aubio/py.typed',
-  'lib/aubio/slicing.py',
-  'lib/aubio/slicing.pyi',
   subdir: 'aubio',
   pure: false,
 )

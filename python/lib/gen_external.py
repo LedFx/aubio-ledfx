@@ -25,7 +25,6 @@ default_skip_objects = [
     'parameter',
     'scale',
     'beattracking',
-    'resampler',
     'peakpicker',
     'pitchfcomb',
     'pitchmcomb',
@@ -35,20 +34,7 @@ default_skip_objects = [
     'pitchyinfft',
     'pitchyinfast',
     'pitchpyinfft',
-    'sink',
-    'sink_apple_audio',
-    'sink_sndfile',
-    'sink_wavwrite',
-    #'mfcc',
-    'source',
-    'source_apple_audio',
-    'source_sndfile',
-    'source_avcodec',
-    'source_wavread',
-    #'sampler',
-    'audio_unit',
     'spectral_whitening',
-    'timestretch', # TODO fix parsing of uint_t *read in _do
 ]
 
 
