@@ -30,10 +30,11 @@ int main (void)
 // that hides them. SPIKE: the input is 20 dB louder for that frame only, and
 // the peaks come back once the picker has forgotten it. The others are not
 // lone spikes, and must keep the running maximum up: PAD, the input stays
-// loud after the peak; STOP, it was loud before; OFF, no recovery is set.
+// loud after the peak; PAD_ENDS, for 40 frames only; STOP, it was loud before;
+// OFF, no recovery is set.
 static int test_spike_recovery (void)
 {
-  enum { SPIKE, PAD, STOP, OFF, N_CASES };
+  enum { SPIKE, PAD, PAD_ENDS, STOP, OFF, N_CASES };
   const uint_t hold = 30, settle = 3, gap = 12, spike = 40, n = 160;
   uint_t c, i, err = 0;
   fvec_t *in = new_fvec (1), *out = new_fvec (1);
@@ -44,14 +45,16 @@ static int test_spike_recovery (void)
     if (!p) return 1;
     aubio_peakpicker_set_threshold (p, (smpl_t).3);
     if (aubio_peakpicker_set_low_latency (p, 1, 2, 6, (smpl_t).998)) return 1;
-    // a peak must be over before the frames after it can tell anything
-    if (!aubio_peakpicker_set_spike_recovery (p, 3, 3, gap)) return 1;
     if (aubio_peakpicker_set_spike_recovery (p, c == OFF ? 0 : hold, settle,
           gap)) return 1;
+    // a peak must be over before the frames after it can tell anything: this
+    // is refused, and changes nothing
+    if (!aubio_peakpicker_set_spike_recovery (p, 3, 3, gap)) return 1;
     for (i = 0; i < n; i++) {
       smpl_t level = (smpl_t).01;
       in->data[0] = i == spike ? (smpl_t)10. : (smpl_t)(i % 8 == 4);
-      if (i == spike || (c == PAD && i > spike) || (c == STOP && i < spike))
+      if (i == spike || (c == PAD && i > spike) || (c == STOP && i < spike)
+          || (c == PAD_ENDS && i > spike && i <= spike + 40))
         level = 1.;
       aubio_peakpicker_do_level (p, in, level, out);
       if (out->data[0] == 0) continue;

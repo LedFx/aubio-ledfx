@@ -38,17 +38,17 @@ extern "C" {
 
 /** let the low-latency picker forget a lone spike
 
-  \param p peak picker, in low-latency mode
+  \param p peak picker
   \param hold frames without anything near the running maximum after which
   the peak that set it may be a lone spike, 0 to never forget one
   \param settle frames after a peak that still hold some of it, less than
   hold
   \param gap frames before a peak that may belong to its attack
 
-  \return 0 if successful, non-zero otherwise
+  \return 0 if successful, non-zero otherwise, and then nothing has changed
 
   See aubio_peakpicker_forget_spike in peakpicker.c. Off until this is
-  called, and after each call of aubio_peakpicker_set_low_latency().
+  called. It only acts in low-latency mode, and may be set before it.
 
 */
 uint_t aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p,

@@ -415,8 +415,10 @@ int test_after_pop(void)
 {
   const uint_t win_size = 1024, hop_size = 500, samplerate = 30000;
   const uint_t period = 24, n_bursts = 40, pop = 20 * 24 + 9;
+  // the last one also gets a block that the phase vocoder reads as silence,
+  // 0.4 s before the pop: its huge level must not pass for loud music
   const char_t *methods[] = { "default", "hfc", "complex", "specdiff", "kl",
-    "mkl", "specflux" };
+    "mkl", "specflux", "hfc" };
   uint_t i, j, m, err = 0;
   fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
   if (!in || !out) return 1;
@@ -433,6 +435,8 @@ int test_after_pop(void)
         if (i == pop) g = .3;
         in->data[j] = (smpl_t)(g * utils_lcg_noise(&seed));
       }
+      if (i == pop - 24 && m == sizeof(methods) / sizeof(methods[0]) - 1)
+        in->data[0] = (smpl_t)1e11;
       aubio_onset_do(o, in, out);
       if (out->data[0] == 0 || i < period) continue;
       if (i % period > 1) {

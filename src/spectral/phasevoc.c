@@ -41,6 +41,7 @@ struct _aubio_pvoc_t {
   smpl_t scale;       /** scaling factor for synthesis */
   uint_t end_datasize;  /** size of memory to end */
   uint_t hop_datasize;  /** size of memory to hop_s */
+  uint_t valid;       /** the last block was used, not read as silence */
 };
 
 
@@ -190,6 +191,11 @@ static uint_t aubio_pvoc_is_valid (const smpl_t *x, uint_t length)
   return !bad;
 }
 
+uint_t aubio_pvoc_input_was_valid (const aubio_pvoc_t *pv)
+{
+  return pv->valid;
+}
+
 static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new)
 {
   /* some convenience pointers */
@@ -197,6 +203,7 @@ static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new)
   smpl_t * dataold = pv->dataold->data;
   smpl_t * datanew = new->data;
   uint_t i, valid = aubio_pvoc_is_valid (datanew, pv->hop_s);
+  pv->valid = valid;
 #ifndef HAVE_MEMCPY_HACKS
   for (i = 0; i < pv->end; i++)
     data[i] = dataold[i];

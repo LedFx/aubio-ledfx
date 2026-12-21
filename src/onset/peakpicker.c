@@ -130,7 +130,7 @@ struct _aubio_peakpicker_t
  *  - no value has come within 1 / AUBIO_PEAKPICKER_SPIKE_RATIO of the running
  *    maximum for p->hold frames, and
  *  - the input was AUBIO_PEAKPICKER_SPIKE_LEVEL (a power, 10 dB) louder at the
- *    peak than before it and than in the frames since.
+ *    peak than before it and than in those frames.
  *
  * The running maximum is then the largest value since. The first alone also
  * holds for the attack of a pad, whose descriptor falls while the sound goes
@@ -173,8 +173,12 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
     p->unmatched = 0;
     return;
   }
-  if (p->unmatched < p->hold) p->unmatched++;
-  if (p->unmatched == p->hold) {
+  /* a spike may last some frames, so that its end is still in the first of
+   * these checks. After as long again it was no spike: a pad must not turn
+   * into one when it ends */
+  if (p->unmatched >= 2 * p->hold) return;
+  p->unmatched++;
+  if (p->unmatched >= p->hold) {
     smpl_t limit = p->peak_level / AUBIO_PEAKPICKER_SPIKE_LEVEL, after;
     n = p->hold - p->settle;
     after = aubio_peakpicker_max (p->levels, newest + 1 - n, n);
@@ -303,7 +307,6 @@ aubio_peakpicker_set_low_latency (aubio_peakpicker_t * p, uint_t enable,
     uint_t pre_max, uint_t pre_avg, smpl_t decay)
 {
   fvec_t *history;
-  p->hold = 0;
   if (!enable) {
     p->low_latency = 0;
     return AUBIO_OK;
@@ -330,8 +333,10 @@ aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
     uint_t settle, uint_t gap)
 {
   fvec_t *recent, *levels;
-  p->hold = 0;
-  if (!hold) return AUBIO_OK;
+  if (!hold) {
+    p->hold = 0;
+    return AUBIO_OK;
+  }
   if (settle >= hold || settle > gap + hold) return AUBIO_FAIL;
   recent = new_fvec (hold);
   levels = new_fvec (gap + hold + 1);
