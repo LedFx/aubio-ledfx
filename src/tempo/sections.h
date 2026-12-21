@@ -51,7 +51,8 @@
   aubio_sections_set_silence()) are left out, so silence or a quiet lead-in
   before a track, or a pause between two, leaves the outputs as the music
   before it left them. The first beat after a reset or after a second of
-  silence is only part of a beat, and is not analysed.
+  silence is only part of a beat, and is not analysed. A hop with a sample
+  that is not finite, or beyond 1e10 in size, is read as silence too.
 
   Outputs, updated on each beat and held between them:
 

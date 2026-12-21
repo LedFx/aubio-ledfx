@@ -264,6 +264,55 @@ test_signals (uint_t win, uint_t hop, uint_t sr)
   return err;
 }
 
+// two hops of samples that are not finite, or too large for the spectrum,
+// leave the outputs valid and are forgotten: 5 s later they are those of the
+// same signal without them (the tempo object hears the signal itself)
+static int
+test_broken_hops (void)
+{
+  const double bad[4] = { INFINITY, -INFINITY, NAN, 1e30 };
+  uint_t hop = FIX_HOP, at = 12 * FIX_SR / FIX_HOP, n, i, j, err = 0;
+  fvec_t *x = new_fvec (FIX_SR * FIX_SECONDS), *in = new_fvec (hop);
+  fvec_t *broken = new_fvec (hop), *tout = new_fvec (1);
+  fvec_t *oa = new_fvec (AUBIO_SECTIONS_NOUT);
+  fvec_t *ob = new_fvec (AUBIO_SECTIONS_NOUT);
+  fixture_signal (x);
+  for (j = 0; j < 4; j++) {
+    aubio_tempo_t *t = new_aubio_tempo ("default", 4096, hop, FIX_SR);
+    aubio_sections_t *a = new_aubio_sections (1024, hop, FIX_SR);
+    aubio_sections_t *b = new_aubio_sections (1024, hop, FIX_SR);
+    double maxdiff = 0.;
+    for (i = 0; i < hop; i++) broken->data[i] = (smpl_t)bad[j];
+    for (n = 0; (n + 1) * hop <= x->length; n++) {
+      for (i = 0; i < hop; i++) in->data[i] = x->data[n * hop + i];
+      aubio_tempo_do (t, in, tout);
+      aubio_sections_do (a, in, t, oa);
+      aubio_sections_do (b, n == at || n == at + 1 ? broken : in, t, ob);
+      if (check_out (ob)) err = 1;
+      if (n < at + 5 * FIX_SR / FIX_HOP) continue;
+      for (i = 0; i < 4; i++) {
+        double d = fabs ((double)oa->data[i] - (double)ob->data[i]);
+        if (d > maxdiff) maxdiff = d;
+      }
+    }
+    if (err || maxdiff > 0.05) {
+      PRINT_MSG ("hops of %f: outputs %s, %.3f off 5 s later\n", bad[j],
+          err ? "not valid" : "valid", maxdiff);
+      err = 1;
+    }
+    del_aubio_tempo (t);
+    del_aubio_sections (a);
+    del_aubio_sections (b);
+  }
+  del_fvec (x);
+  del_fvec (in);
+  del_fvec (broken);
+  del_fvec (tout);
+  del_fvec (oa);
+  del_fvec (ob);
+  return err;
+}
+
 int main (void)
 {
   int err = 0;
@@ -279,6 +328,7 @@ int main (void)
   err |= test_signals (1024, 500, 30000);
   err |= test_signals (2048, 512, 44100);
   err |= test_signals (512, 256, 16000);
+  err |= test_broken_hops ();
 
   // invalid parameters are refused
   EXPECT_LOGGED (if (new_aubio_sections (1000, hop, sr)) return 1);
