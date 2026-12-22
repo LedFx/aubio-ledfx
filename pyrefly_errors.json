@@ -477,13 +477,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "python/lib/gen_external.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `y` is unknown",
-      "severity": "error"
-    },
-    {
       "column": 33,
       "path": "python/lib/gen_external.py",
       "name": "implicit-any-parameter",

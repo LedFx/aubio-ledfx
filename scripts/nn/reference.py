@@ -70,8 +70,8 @@ def conv_run(c: Conv, X: F32) -> F32:
 def gru_step(g: Gru, x: F32, h: F32) -> F32:
     """one step of a GRU: its new state from the input x and the state h"""
     H = len(h)
-    gi = g.wih @ x + g.bih
-    gh = g.whh @ h + g.bhh
+    gi = (g.wih @ x + g.bih).astype(np.float32)
+    gh = (g.whh @ h + g.bhh).astype(np.float32)
     r = sigmoid(gi[:H] + gh[:H])
     u = sigmoid(gi[H:2 * H] + gh[H:2 * H])
     n = np.tanh(gi[2 * H:] + r * gh[2 * H:])
