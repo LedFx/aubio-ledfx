@@ -100,7 +100,7 @@ def test_do_kick_output():
 def test_do_kick_keeps_the_onsets():
     """the first 6 values of do_kick are a call's, bit for bit"""
     x, _, _ = kick_and_bass()
-    x = x + 0.05 * np.random.default_rng(1).standard_normal(len(x)).astype(aubio.float_type)
+    x = (x + 0.05 * np.random.default_rng(1).standard_normal(len(x))).astype(aubio.float_type)
     pv1, pv2 = aubio.pvoc(WIN, HOP), aubio.pvoc(WIN, HOP)
     d1, d2 = aubio.drums(WIN, HOP, SR), aubio.drums(WIN, HOP, SR)
     for i in range(0, len(x) - HOP + 1, HOP):
