@@ -38,6 +38,12 @@
   once per 80 ms (50 ms for the hi-hat). Nothing looks ahead: a hit is
   reported on the frame that shows it.
 
+  The snare's function is a ratio, about 1 in any steady sound, so a snare
+  hit also needs a rattle flux of over 2.8 times its recent mean, on its
+  frame or in the 0.5 s before it. Hiss and hum, at whatever level, have
+  almost none; the threshold factor does not change that. In a dense mix, such as
+  loud guitars, a snare may not stand out that far, and is then missed.
+
   These are band onsets, not a drum transcription. On E-GMD's solo drum
   kits (6 excerpts of 30 s, 2026-12-18) the classes reached an onset
   F-measure of 0.77 (kick), 0.48 (snare: it also fires on toms, rim shots
@@ -102,7 +108,8 @@ void aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out);
 
   \param o object, as returned by new_aubio_drums()
   \param sensitivity factor on each class's \c alpha, between 0.25 and 4;
-  above 1 fewer hits, below 1 more (default 1)
+  above 1 fewer hits, below 1 more (default 1). What keeps the snare quiet
+  in steady noise is not scaled
 
   \return 0 on success, non-zero if \p sensitivity is out of range
 

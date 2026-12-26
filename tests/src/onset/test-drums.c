@@ -60,6 +60,85 @@ test_thresholds (uint_t win, uint_t hop, uint_t sr)
       && counts[0] > counts[2]);
 }
 
+// 10 s of steady white noise, then 8 soft snares over it, one every 0.6 s: a
+// 200 Hz body and a noise rattle, both decaying, with peaks 20 and 12 dB over
+// the noise's level (RMS). Counts the snare hits in the noise and the snares
+// found: a hit in the 50 ms after the stroke
+static void
+snares_in_noise (uint_t win, uint_t hop, uint_t sr, double level,
+    smpl_t factor, uint_t *noise_hits, uint_t *found)
+{
+  const double two_pi = 6.283185307179586;
+  double g = pow (10., level / 20.);
+  uint_t n, i, seed = 3, strokes = 8, last = strokes;
+  fvec_t *in = new_fvec (hop), *out = new_fvec (6);
+  cvec_t *spec = new_cvec (win);
+  aubio_pvoc_t *pv = new_aubio_pvoc (win, hop);
+  aubio_drums_t *o = new_aubio_drums (win, hop, sr);
+  aubio_drums_set_threshold (o, factor);
+  *noise_hits = *found = 0;
+  for (n = 0; n + hop <= 15 * sr; n += hop) {
+    double end = (double)(n + hop) / sr;
+    for (i = 0; i < hop; i++) {
+      double t = (double)(n + i) / sr, tb = fmod (t - 10., 0.6);
+      // uniform noise in -1..1 has an RMS of 1 / sqrt (3)
+      double s = sqrt (3.) * utils_lcg_noise (&seed);
+      if (t >= 10. && t < 10. + 0.6 * strokes)
+        s += 10. * exp (-tb / 0.05) * sin (two_pi * 200. * tb)
+          + 4. * exp (-tb / 0.04) * utils_lcg_noise (&seed);
+      in->data[i] = (smpl_t)(g * s);
+    }
+    aubio_pvoc_do (pv, in, spec);
+    aubio_drums_do (o, spec, out);
+    if (!(out->data[1] > 0)) continue;
+    if (end <= 10.) {
+      (*noise_hits)++;
+    } else {
+      uint_t k = (uint_t)((end - 10.) / 0.6);
+      if (k < strokes && k != last && end - 10. - 0.6 * k <= 0.05) {
+        (*found)++;
+        last = k;
+      }
+    }
+  }
+  del_aubio_drums (o);
+  del_aubio_pvoc (pv);
+  del_cvec (spec);
+  del_fvec (in);
+  del_fvec (out);
+}
+
+// steady noise has no snares, however loud it is, at any rate and with any
+// threshold factor, and a snare played over it is found
+static int
+test_steady_noise (void)
+{
+  const uint_t setups[4][3] = {   // window, hop, rate
+    { 1024, 500, 30000 }, { 1024, 250, 30000 }, { 1024, 512, 44100 },
+    { 2048, 800, 48000 } };
+  const double levels[3] = { -35., -65., -95. };
+  uint_t s, l, hits, found;
+  int err = 0;
+  for (s = 0; s < 4; s++) {
+    for (l = 0; l < 3; l++) {
+      snares_in_noise (setups[s][0], setups[s][1], setups[s][2], levels[l],
+          1., &hits, &found);
+      PRINT_MSG ("%d Hz, hop %d, noise at %.0f dBFS: %d snares in 10 s, %d of"
+          " 8 snares over it found\n", setups[s][2], setups[s][1], levels[l],
+          hits, found);
+      // a few may come as the noise starts; it had 61 or more before the
+      // snare needed a rattle that stands out
+      if (hits > 4) err = 1;
+      if (found < 7) err = 1;
+    }
+  }
+  snares_in_noise (1024, 500, 30000, -65., 0.5, &hits, &found);
+  PRINT_MSG ("threshold factor 0.5: %d snares in the noise, %d of 8 found\n",
+      hits, found);
+  if (hits > 4 || found < 7) err = 1;
+  return err;
+}
+
 int main (void)
 {
   uint_t win = 1024, hop = 500, sr = 30000, n, i, seed = 1;
@@ -117,6 +196,7 @@ int main (void)
 
   // on white noise, a higher threshold gives no more hits
   err |= test_thresholds (win, hop, sr);
+  err |= test_steady_noise ();
   // a low rate: the hi-hat band is above Nyquist, still a valid object
   o = new_aubio_drums (win, hop, 8000);
   if (!o) err = 1;
