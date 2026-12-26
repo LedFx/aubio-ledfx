@@ -6,6 +6,7 @@
 
 static int test_low_latency (void);
 static int test_spike_recovery (void);
+static int test_louder_before (void);
 
 int main (void)
 {
@@ -23,7 +24,8 @@ int main (void)
   del_aubio_peakpicker(o);
   del_fvec(out);
   del_fvec(in);
-  return test_low_latency () || test_spike_recovery ();
+  return test_low_latency () || test_spike_recovery ()
+    || test_louder_before ();
 }
 
 // A peak of 1 every 8 frames, each below a third of a peak of 10 at frame 40
@@ -46,10 +48,10 @@ static int test_spike_recovery (void)
     aubio_peakpicker_set_threshold (p, (smpl_t).3);
     if (aubio_peakpicker_set_low_latency (p, 1, 2, 6, (smpl_t).998)) return 1;
     if (aubio_peakpicker_set_spike_recovery (p, c == OFF ? 0 : hold, settle,
-          gap)) return 1;
+          gap, 0)) return 1;
     // a peak must be over before the frames after it can tell anything: this
     // is refused, and changes nothing
-    if (!aubio_peakpicker_set_spike_recovery (p, 3, 3, gap)) return 1;
+    if (!aubio_peakpicker_set_spike_recovery (p, 3, 3, gap, 0)) return 1;
     for (i = 0; i < n; i++) {
       smpl_t level = (smpl_t).01;
       in->data[0] = i == spike ? (smpl_t)10. : (smpl_t)(i % 8 == 4);
@@ -66,6 +68,67 @@ static int test_spike_recovery (void)
         "after, %d later\n", c, before, early, hold, late);
     if (before != 5 || early != 0) err = 1;
     if (late != (c == SPIKE ? 11 : 0)) err = 1;
+    del_aubio_peakpicker (p);
+  }
+  del_fvec (in);
+  del_fvec (out);
+  return err;
+}
+
+// A peak every 8 frames, of 10 up to frame 99 in an input with a level of 1,
+// then of 1 in a quieter one. They come back once it has been more than 15 dB
+// quieter for 60 frames. ACCENTS: a frame in 48 is as loud as before, as the
+// first beat of a bar, so they stay hidden. TWICE: it gets 20 dB quieter again
+// at frame 110, with peaks of .1, and the 60 frames count from there too.
+// POP: a lone spike in the first of those frames, forgotten after another 30.
+// TAIL: a lone spike with a tail, in quiet music. The peak of the tail is
+// forgotten with the spike, and must not come back from the last 60 frames.
+static int test_louder_before (void)
+{
+  enum { DROP_12, DROP_18, DROP_40, ACCENTS, TWICE, POP, TAIL, N_CASES };
+  const uint_t hold = 30, settle = 3, gap = 12, forget = 60, drop = 100;
+  const double quiet[N_CASES] = { .063, .0158, 1e-4, 1e-3, 1e-2, 1e-3,
+    1e-4 };
+  // the first peak found after the drop, 0 for none
+  const uint_t expected[N_CASES] = { 0, 164, 164, 0, 172, 196, 164 };
+  uint_t c, i, err = 0;
+  fvec_t *in = new_fvec (1), *out = new_fvec (1);
+  if (!in || !out) return 1;
+  for (c = 0; c < N_CASES; c++) {
+    uint_t first = 0, missed = 0;
+    aubio_peakpicker_t *p = new_aubio_peakpicker ();
+    if (!p) return 1;
+    aubio_peakpicker_set_threshold (p, (smpl_t).3);
+    if (aubio_peakpicker_set_low_latency (p, 1, 2, 6, (smpl_t).998)) return 1;
+    if (aubio_peakpicker_set_spike_recovery (p, hold, settle, gap, forget))
+      return 1;
+    // refused, as above: the first of these frames still hold the louder music
+    if (!aubio_peakpicker_set_spike_recovery (p, hold, settle, gap, settle))
+      return 1;
+    for (i = 0; i < 260; i++) {
+      double level = i < drop ? 1. : quiet[c], peak = i < drop ? 10. : 1.;
+      if (c == ACCENTS && i % 48 == 0) level = 1.;
+      if (c == TWICE && i >= 110) {
+        level = 1e-4;
+        peak = .1;
+      }
+      if (c == POP && i == 108) {
+        level = .015;
+        peak = 5.;
+      }
+      if (c == TAIL) {
+        level = i == drop ? 1. : i > drop && i < 112 ? 1e-2 : 1e-4;
+        peak = i == drop ? 100. : i == 108 ? 10. : 1.;
+      }
+      in->data[0] = (smpl_t)(i % 8 == 4 ? peak : 0.);
+      aubio_peakpicker_do_level (p, in, (smpl_t)level, out);
+      if (i < 112 || i % 8 != 4) continue;
+      if (out->data[0] == 0) missed += first != 0;
+      else if (!first) first = i;
+    }
+    PRINT_MSG ("louder before, case %d: first peak at frame %d, expected %d, "
+        "%d missed after it\n", c, first, expected[c], missed);
+    if (first != expected[c] || missed) err = 1;
     del_aubio_peakpicker (p);
   }
   del_fvec (in);

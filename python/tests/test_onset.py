@@ -221,6 +221,14 @@ class aubio_onset_after_pop(TestCase):
                 got = self.found(method, self.bursts(pop))
                 assert len(got) >= 11, (method, pop, got)
 
+    def test_onsets_come_back_after_louder_music(self) -> None:
+        """a drop of 30 or 40 dB used to hide them for many seconds"""
+        for method in ['default', 'hfc']:
+            for drop in (20, 30, 40):
+                x = self.bursts(0)
+                x[:9 * 12000] *= 10 ** (drop / 20.)
+                assert_equal(len(self.found(method, x)), 12, (method, drop))
+
 
 class aubio_onset_digital_silence(TestCase):
     """ the silence gate tested only the hop where the peak picker confirms

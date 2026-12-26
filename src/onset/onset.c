@@ -379,7 +379,7 @@ uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
   uint_t pre_avg = (uint_t)floor (0.1 * frames_per_s + .5);
   /* the running maximum halves in 5 s */
   smpl_t decay = (smpl_t)pow (0.5, 1. / (5. * frames_per_s));
-  uint_t hold = 0, settle = 0, gap = 0;
+  uint_t hold = 0, settle = 0, gap = 0, forget = 0;
   if (pre_max < 1) pre_max = 1;
   if (pre_avg < pre_max) pre_avg = pre_max;
   enable = enable ? 1 : 0;
@@ -392,9 +392,21 @@ uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
     hold = (uint_t)floor (0.5 * frames_per_s + .5);
     gap = (uint_t)floor (0.2 * frames_per_s + .5);
     if (hold < settle + 2) hold = settle + 2;
+    /* hfc forgets louder music after a second: 0.7 s adds 1.1 false reports a
+     * minute on strummed guitar, and with 1.5 s 31 % of the onsets are found
+     * 1 to 2 s after a drop, not 55 %. After a song that ends in noise, the
+     * noise then sets the threshold. With a window of 1024 or more hfc still
+     * reports none of it, but the others do: in brown noise complex went from
+     * 12 to 66 reports a minute, mkl from 17 to 92 and specflux from 8 to 36,
+     * and phase, specdiff and kl fired in white and pink noise too. */
+    if (strcmp (o->method, "hfc") == 0 || strcmp (o->method, "default") == 0) {
+      forget = (uint_t)floor (frames_per_s + .5);
+      if (forget < settle + 2) forget = settle + 2;
+    }
   }
   /* the recovery first: if either fails, the picker keeps its mode */
-  if (aubio_peakpicker_set_spike_recovery (o->pp, hold, settle, gap)
+  if (aubio_peakpicker_set_spike_recovery (o->pp, hold, settle, gap,
+        forget)
       || aubio_peakpicker_set_low_latency (o->pp, enable, pre_max, pre_avg,
         decay)) {
     return AUBIO_FAIL;

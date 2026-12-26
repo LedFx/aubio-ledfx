@@ -330,7 +330,9 @@ smpl_t aubio_onset_get_threshold(const aubio_onset_t * o);
   the frame of the peak itself. A lone spike, 10 dB louder than the sound
   before and after it, is dropped from the running maximum after half a
   second, so that a pop does not hide the onsets after it (not with
-  superflux).
+  superflux). With `hfc`, the default method, louder music is dropped from it
+  too, once the sound has been 15 dB quieter for a second, so that the onsets
+  come back in music that gets quieter.
 
   Switching the mode sets the threshold and the delay to the defaults of
   the method for that mode: call it before aubio_onset_set_threshold() and
