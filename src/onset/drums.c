@@ -349,6 +349,9 @@ drums_detect (aubio_drums_t *o, const cvec_t *fftgrain, smpl_t *out)
     smpl_t m = mean[DRUMS_NFUNC + i];
     smpl_t thr = (smpl_t)drums_delta[i]
       + (smpl_t)drums_alpha[i] * o->sensitivity * m;
+    /* a snare may cross the threshold a frame before it has moved the rattle
+     * enough, and is then a hit on that later frame: with the test on the
+     * crossing alone, 0.5 points fewer were found in the MDB Drums mixes */
     uint_t over = odf[i] > thr
       && (i != 1 || drums_rattle_moves (o));
     uint_t hit = o->filled > 0 && over && !o->over[i]
