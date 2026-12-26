@@ -222,6 +222,51 @@ class aubio_onset_after_pop(TestCase):
                 assert len(got) >= 11, (method, pop, got)
 
 
+class aubio_onset_after_drop(TestCase):
+    """music that gets 15 to 40 dB quieter at once used to lose its onsets for
+    up to 20 s: the low-latency picker still measured them against the louder
+    ones before (LedFx/LedFx#3402)"""
+
+    seconds, drop_at, period = 14, 6, .25
+
+    def bursts(self, samplerate: int, gain_db: float,
+               floor: float = 1e-4) -> npt.NDArray[np.floating]:
+        """a decaying noise burst every 0.25 s, gain_db louder from drop_at
+        on, over a floor that stays as it is"""
+        rng = np.random.RandomState(1)
+        t = np.arange(self.seconds * samplerate) / samplerate
+        gain = np.where(t < self.drop_at, 1., 10 ** (gain_db / 20.))
+        x = .5 * gain * np.exp(-(t % self.period) / .01) + floor
+        return (x * rng.uniform(-1, 1, len(t))).astype(float_type)
+
+    def onsets(self, method: str, samplerate: int, hop: int,
+               x: npt.NDArray[np.floating]) -> npt.NDArray[np.floating]:
+        """the times of the hops with an onset, from their start"""
+        o = onset(method, 1024, hop, samplerate)
+        return np.array([i * hop / samplerate for i in range(len(x) // hop)
+                         if o(x[i * hop:(i + 1) * hop])[0] > 0])
+
+    def test_onsets_come_back(self) -> None:
+        for samplerate, hop in [(30000, 500), (44100, 735), (48000, 800)]:
+            for method in ['default', 'complex', 'mkl', 'specflux']:
+                for drop in [-15, -18, -20, -25, -30, -40]:
+                    x = self.bursts(samplerate, drop, 1e-5)
+                    at = self.onsets(method, samplerate, hop, x)
+                    within = 2.5 if drop < -30 else 1.5
+                    late = [s for s in np.arange(self.drop_at + within,
+                                                 self.seconds, self.period)
+                            if not np.any((at > s - hop / samplerate)
+                                          & (at < s + .05))]
+                    assert_equal(late, [], (samplerate, method, drop))
+
+    def test_noise_after_music_has_no_onsets(self) -> None:
+        for method in ['default', 'complex', 'mkl', 'specflux']:
+            for floor in [1e-2, 1e-3]:
+                x = self.bursts(30000, -200, floor)
+                at = self.onsets(method, 30000, 500, x)
+                assert_equal(at[at > self.drop_at + .1], [], (method, floor))
+
+
 class aubio_onset_digital_silence(TestCase):
     """ the silence gate tested only the hop where the peak picker confirms
     the peak, some hops after the hit: hits followed by digital silence were

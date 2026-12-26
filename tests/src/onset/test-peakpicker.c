@@ -31,10 +31,16 @@ int main (void)
 // the peaks come back once the picker has forgotten it. The others are not
 // lone spikes, and must keep the running maximum up: PAD, the input stays
 // loud after the peak; PAD_ENDS, for 40 frames only; STOP, it was loud before;
-// OFF, no recovery is set.
+// OFF, no recovery is set. With a drop decay, the running maximum falls once
+// the input has got quieter, and the peaks come back later: DROP, as STOP;
+// DROP_PAD, as PAD_ENDS. Not while it stays loud: LOUD, as PAD; nor in digital
+// silence: DROP_SILENT.
 static int test_spike_recovery (void)
 {
-  enum { SPIKE, PAD, PAD_ENDS, STOP, OFF, N_CASES };
+  enum { SPIKE, PAD, PAD_ENDS, STOP, OFF, DROP, DROP_PAD, LOUD, DROP_SILENT,
+    N_CASES };
+  // peaks from frame spike + hold on
+  const uint_t late_expected[N_CASES] = { 11, 0, 0, 0, 0, 5, 4, 0, 0 };
   const uint_t hold = 30, settle = 3, gap = 12, spike = 40, n = 160;
   uint_t c, i, err = 0;
   fvec_t *in = new_fvec (1), *out = new_fvec (1);
@@ -46,16 +52,23 @@ static int test_spike_recovery (void)
     aubio_peakpicker_set_threshold (p, (smpl_t).3);
     if (aubio_peakpicker_set_low_latency (p, 1, 2, 6, (smpl_t).998)) return 1;
     if (aubio_peakpicker_set_spike_recovery (p, c == OFF ? 0 : hold, settle,
-          gap)) return 1;
+          gap, (smpl_t)(c >= DROP ? .95 : 1.))) return 1;
     // a peak must be over before the frames after it can tell anything: this
     // is refused, and changes nothing
-    if (!aubio_peakpicker_set_spike_recovery (p, 3, 3, gap)) return 1;
+    if (!aubio_peakpicker_set_spike_recovery (p, 3, 3, gap, 1.)) return 1;
+    // and so is a decay that is not in ]0, 1]
+    if (!aubio_peakpicker_set_spike_recovery (p, hold, settle, gap, 0.)
+        || !aubio_peakpicker_set_spike_recovery (p, hold, settle, gap, 2.))
+      return 1;
     for (i = 0; i < n; i++) {
       smpl_t level = (smpl_t).01;
       in->data[0] = i == spike ? (smpl_t)10. : (smpl_t)(i % 8 == 4);
-      if (i == spike || (c == PAD && i > spike) || (c == STOP && i < spike)
-          || (c == PAD_ENDS && i > spike && i <= spike + 40))
+      if (i == spike || ((c == PAD || c == LOUD) && i > spike)
+          || ((c == STOP || c == DROP || c == DROP_SILENT) && i < spike)
+          || ((c == PAD_ENDS || c == DROP_PAD) && i > spike
+            && i <= spike + 40))
         level = 1.;
+      else if (c == DROP_SILENT) level = 0.;
       aubio_peakpicker_do_level (p, in, level, out);
       if (out->data[0] == 0) continue;
       if (i < spike) before++;
@@ -65,7 +78,7 @@ static int test_spike_recovery (void)
     PRINT_MSG ("spike recovery, case %d: %d peaks before, %d in the %d frames "
         "after, %d later\n", c, before, early, hold, late);
     if (before != 5 || early != 0) err = 1;
-    if (late != (c == SPIKE ? 11 : 0)) err = 1;
+    if (late != late_expected[c]) err = 1;
     del_aubio_peakpicker (p);
   }
   del_fvec (in);
