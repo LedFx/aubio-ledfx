@@ -40,11 +40,12 @@
 
   The snare's function is a ratio, about 1 in any steady sound, so a snare
   hit also needs a rattle flux that varied more, over the last 0.75 s, than
-  that of steady noise does. Hiss and hum, at whatever level, have almost no
-  snares; the threshold factor does not change that. After a song it goes
-  quiet within a second. A hum of 50 Hz still has some: 3 to 4 a minute at
-  30 kHz, 35 to 65 at 44.1 and 48 kHz, at 60 frames a second. A snare that
-  hardly rises out of loud hiss, or of a wall of guitars, can be missed.
+  that of steady noise does. Hiss, at whatever level, has almost no snares,
+  nor has a hum with weak harmonics; the threshold factor does not change
+  that. A mains buzz, whose harmonics rise out of the hiss at 2 to 6 kHz,
+  still has hundreds a minute, and hiss has a few in the 0.8 s after a louder
+  sound, a clap or the end of a song. A snare that hardly rises out of loud
+  hiss, or of a wall of guitars, can be missed.
 
   These are band onsets, not a drum transcription. On E-GMD's solo drum
   kits (6 excerpts of 30 s, 2026-12-18) the classes reached an onset

@@ -54,16 +54,18 @@ static const double drums_gap[DRUMS_NCLASS] = { 0.08, 0.08, 0.05 };
    crosses its threshold whatever its level. A snare hit also needs a rattle
    flux that is not steady: over the last DRUMS_STEADY_S its standard
    deviation is over DRUMS_STEADY_SPREAD / sqrt (bins) times its mean. In
-   noise it is 3.0 to 3.4 / sqrt (bins) on average, whatever the rate, hop and
-   window, and over 4.5 so rarely that 8 of 450 minutes of noise had a snare
-   once it had started (10 setups, 22 to 48 kHz, 60 to 120 frames a second,
-   windows of 512 to 2048). A 50 Hz hum with hiss beats against the frames:
-   3 to 4 snares a minute at 30 kHz and hop 500, 35 to 65 at 44.1 and 48 kHz
-   with 60 frames a second (549 to 592 without the test). Dense rock varies
-   more than noise: on 22 mixes of MDB Drums the test costs a song at most 3
-   points of the snares found, but for one that goes from 90 to 67 %.
-   DRUMS_STEADY_S is also how long noise has snares after a song
-   (2026-12-27). */
+   white, pink and brown noise it is 2.9 to 3.4 / sqrt (bins) on average (22
+   to 96 kHz, 60 and 120 frames a second, windows of 512 to 4096), and 8 of
+   450 minutes of noise had a snare once it had started. What still has false
+   snares:
+   - noise, for DRUMS_STEADY_S after any louder sound, a clap or a song;
+   - a mains buzz, whose harmonics rise out of the hiss in the rattle band and
+     beat against the frames: 504 to 600 a minute for a 50 Hz sawtooth with
+     hiss 20 dB below it and a 1024-point window, as without the test.
+   Of the snares in 22 mixes of MDB Drums it leaves 72.6 of 73.2 % found at
+   30000 Hz, hop 500, window 1024, where one song loses over 3 points (90 to
+   67 %), and 78.8 of 79.9 % at 44100, 512, 1024, where four do (the worst 90
+   to 43 %) (2026-12-27). */
 #define DRUMS_STEADY_S 0.75
 #define DRUMS_STEADY_SPREAD 4.5
 #define DRUMS_NORM_EPS ((smpl_t)1e-3)
