@@ -212,7 +212,10 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
  * On the full mixes among 365 annotated clips, hfc finds 55 and 53 % of the
  * onsets 1 to 2 s after a drop of 20 and 30 dB, against 4 and 0 % before and
  * 61 % without a drop. The onset F-measure is the same (0.682), with 0.9 more
- * false reports a minute on strummed guitar. 12 and 18 dB do about as well. */
+ * false reports a minute on strummed guitar. 12 and 18 dB do about as well.
+ * The price is singing without a band: on 45 clips not used before, false
+ * reports went from 36.6 to 44.3 a minute, half of the added ones 30 dB or
+ * more below the loud parts, as quiet sounds in a pause are heard too. */
 #define AUBIO_PEAKPICKER_FORGET_LEVEL ((smpl_t)31.6)
 
 static void
