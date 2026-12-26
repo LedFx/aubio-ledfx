@@ -57,10 +57,13 @@ static const double drums_gap[DRUMS_NCLASS] = { 0.08, 0.08, 0.05 };
    noise it is 3.0 to 3.4 / sqrt (bins) on average, whatever the rate, hop and
    window, and over 4.5 so rarely that 8 of 450 minutes of noise had a snare
    once it had started (10 setups, 22 to 48 kHz, 60 to 120 frames a second,
-   windows of 512 to 2048). Dense rock varies more than that: on 22 mixes of
-   MDB Drums the test costs a song at most 3 points of the snares found, but
-   for one that goes from 90 to 67 %. DRUMS_STEADY_S is also how long noise
-   has snares after a song (2026-12-27). */
+   windows of 512 to 2048). A 50 Hz hum with hiss beats against the frames:
+   3 to 4 snares a minute at 30 kHz and hop 500, 35 to 65 at 44.1 and 48 kHz
+   with 60 frames a second (549 to 592 without the test). Dense rock varies
+   more than noise: on 22 mixes of MDB Drums the test costs a song at most 3
+   points of the snares found, but for one that goes from 90 to 67 %.
+   DRUMS_STEADY_S is also how long noise has snares after a song
+   (2026-12-27). */
 #define DRUMS_STEADY_S 0.75
 #define DRUMS_STEADY_SPREAD 4.5
 #define DRUMS_NORM_EPS ((smpl_t)1e-3)
