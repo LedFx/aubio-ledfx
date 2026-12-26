@@ -86,12 +86,17 @@ struct _aubio_peakpicker_t
   uint_t hold;
   uint_t settle;
   uint_t gap;
+        /** factor applied to the running maximum at each frame while the sound
+         * is much quieter than at the peak that set it [1, as it was] */
+  smpl_t drop_decay;
         /** the last hold inputs, and the power of the last gap + hold + 1
          * frames, the newest last */
   fvec_t *recent;
   fvec_t *levels;
-        /** frames since a value came near the running maximum */
+        /** frames since a value came near the running maximum, and frames for
+         * which the input has been much quieter than at its peak */
   uint_t unmatched;
+  uint_t quiet;
         /** the power at the peak that set the running maximum, and before it */
   smpl_t peak_level;
   smpl_t before_level;
@@ -139,7 +144,13 @@ struct _aubio_peakpicker_t
  * hit of a song that stops, where the noise floor would set the threshold.
  * The constants were chosen on 137 annotated clips. On 160 others hfc found
  * 99 % of its onsets after pops 10 to 30 dB above the music, against 0 to 5 %
- * before, and the onset F-measure changed by -0.0003 (phase) to +0.013. */
+ * before, and the onset F-measure changed by -0.0003 (phase) to +0.013.
+ *
+ * Music that gets as much quieter at once is not told from a song that stops,
+ * so its peak is not forgotten. But once it has been so for 2 * p->hold frames
+ * the running maximum decays by p->drop_decay too, until a value comes near
+ * it: with the half-life of 5 s alone, a drop of 30 dB hid the onsets for
+ * 11 s. Digital silence says nothing about the music, and is left out. */
 #define AUBIO_PEAKPICKER_SPIKE_RATIO 3
 #define AUBIO_PEAKPICKER_SPIKE_LEVEL ((smpl_t)10.)
 
@@ -157,6 +168,7 @@ static void
 aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
 {
   uint_t n, newest;
+  smpl_t limit, after;
   if (!p->hold) return;
   fvec_push (p->recent, x);
   fvec_push (p->levels, level);
@@ -176,17 +188,23 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
   /* a spike may last some frames, so that its end is still in the first of
    * these checks. After as long again it was no spike: a pad must not turn
    * into one when it ends */
-  if (p->unmatched >= 2 * p->hold) return;
-  p->unmatched++;
-  if (p->unmatched >= p->hold) {
-    smpl_t limit = p->peak_level / AUBIO_PEAKPICKER_SPIKE_LEVEL, after;
-    n = p->hold - p->settle;
-    after = aubio_peakpicker_max (p->levels, newest + 1 - n, n);
-    if (after < limit && p->before_level < limit) {
-      p->running_max = aubio_peakpicker_max (p->recent, p->settle, n);
-      p->unmatched = 0;
-      p->peak_level = after;
-    }
+  if (p->unmatched <= 2 * p->hold) p->unmatched++;
+  if (p->unmatched < p->hold) return;
+  limit = p->peak_level / AUBIO_PEAKPICKER_SPIKE_LEVEL;
+  n = p->hold - p->settle;
+  after = aubio_peakpicker_max (p->levels, newest + 1 - n, n);
+  if (after >= limit) {
+    p->quiet = 0;
+    return;
+  }
+  /* the n frames of after come before the first that counts */
+  if (p->quiet <= p->hold) p->quiet++;
+  if (p->unmatched > 2 * p->hold) {
+    if (p->quiet > p->hold && level > 0.) p->running_max *= p->drop_decay;
+  } else if (p->before_level < limit) {
+    p->running_max = aubio_peakpicker_max (p->recent, p->settle, n);
+    p->unmatched = 0;
+    p->peak_level = after;
   }
 }
 
@@ -330,7 +348,7 @@ aubio_peakpicker_set_low_latency (aubio_peakpicker_t * p, uint_t enable,
 
 uint_t
 aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
-    uint_t settle, uint_t gap)
+    uint_t settle, uint_t gap, smpl_t drop_decay)
 {
   fvec_t *recent, *levels;
   if (!hold) {
@@ -338,6 +356,7 @@ aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
     return AUBIO_OK;
   }
   if (settle >= hold || settle > gap + hold) return AUBIO_FAIL;
+  if (!(drop_decay > 0.) || drop_decay > 1.) return AUBIO_FAIL;
   recent = new_fvec (hold);
   levels = new_fvec (gap + hold + 1);
   if (!recent || !levels) {
@@ -352,7 +371,9 @@ aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
   p->hold = hold;
   p->settle = settle;
   p->gap = gap;
+  p->drop_decay = drop_decay;
   p->unmatched = 0;
+  p->quiet = 0;
   p->peak_level = 0.;
   p->before_level = 0.;
   return AUBIO_OK;

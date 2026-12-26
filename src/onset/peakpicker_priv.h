@@ -21,7 +21,8 @@
 /** \file
 
   Private: what aubio_onset_t tells the low-latency peak picker about the
-  sound, so that a lone spike does not hold its threshold up. Not installed
+  sound, so that neither a lone spike nor music that has got much quieter
+  since holds its threshold up. Not installed
   (see src/meson.build).
 
 */
@@ -44,6 +45,9 @@ extern "C" {
   \param settle frames after a peak that still hold some of it, less than
   hold
   \param gap frames before a peak that may belong to its attack
+  \param drop_decay factor in ]0, 1] applied to the running maximum at each
+  frame, on top of its decay, once the sound has been much quieter than at
+  the peak that set it for 2 * hold frames, 1 for none
 
   \return 0 if successful, non-zero otherwise, and then nothing has changed
 
@@ -52,7 +56,7 @@ extern "C" {
 
 */
 uint_t aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p,
-    uint_t hold, uint_t settle, uint_t gap);
+    uint_t hold, uint_t settle, uint_t gap, smpl_t drop_decay);
 
 /** aubio_peakpicker_do, with the power of the input this frame is from */
 void aubio_peakpicker_do_level (aubio_peakpicker_t * p, fvec_t * in,

@@ -371,6 +371,16 @@ smpl_t aubio_onset_get_delay_ms(const aubio_onset_t * o) {
   return aubio_onset_get_delay_s (o) * 1000;
 }
 
+/* whether the method's descriptor moves little in steady noise, so that a
+ * running maximum near its level there brings next to no onsets */
+static uint_t aubio_onset_is_even_in_noise (const char_t *method)
+{
+  return strcmp (method, "default") == 0 || strcmp (method, "hfc") == 0
+    || strcmp (method, "complex") == 0
+    || strcmp (method, "complexdomain") == 0
+    || strcmp (method, "mkl") == 0 || strcmp (method, "specflux") == 0;
+}
+
 uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
   /* librosa.onset.onset_detect's windows: the peak must top the frames of
    * the last 30 ms, and the mean is taken over the last 100 ms */
@@ -380,6 +390,7 @@ uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
   /* the running maximum halves in 5 s */
   smpl_t decay = (smpl_t)pow (0.5, 1. / (5. * frames_per_s));
   uint_t hold = 0, settle = 0, gap = 0;
+  smpl_t drop_decay = 1.;
   if (pre_max < 1) pre_max = 1;
   if (pre_avg < pre_max) pre_avg = pre_max;
   enable = enable ? 1 : 0;
@@ -392,9 +403,15 @@ uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
     hold = (uint_t)floor (0.5 * frames_per_s + .5);
     gap = (uint_t)floor (0.2 * frames_per_s + .5);
     if (hold < settle + 2) hold = settle + 2;
+    /* a second after the sound has got much quieter, the running maximum
+     * halves in 0.25 s. Not with the others: phase, specdiff and kl then
+     * reported up to 190 onsets a minute in the noise after a song. */
+    if (aubio_onset_is_even_in_noise (o->method))
+      drop_decay = (smpl_t)pow (0.5, 1. / (0.25 * frames_per_s));
   }
   /* the recovery first: if either fails, the picker keeps its mode */
-  if (aubio_peakpicker_set_spike_recovery (o->pp, hold, settle, gap)
+  if (aubio_peakpicker_set_spike_recovery (o->pp, hold, settle, gap,
+        drop_decay)
       || aubio_peakpicker_set_low_latency (o->pp, enable, pre_max, pre_avg,
         decay)) {
     return AUBIO_FAIL;
