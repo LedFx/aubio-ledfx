@@ -52,16 +52,17 @@ static const double drums_gap[DRUMS_NCLASS] = { 0.08, 0.08, 0.05 };
 #define DRUMS_MEAN_S 0.4
 /* the snare's function is a ratio to its own recent mean, so steady noise
    crosses its threshold whatever its level. A snare hit also needs a rattle
-   flux that stands out, on its frame or in the DRUMS_RATTLE_S before it: over
-   DRUMS_RATTLE_PEAK times the mean. In steady noise the largest flux of
-   that time stays below it: 0.1 to 4 snares a minute, 314 to 600 without
-   the test, at 22 to 48 kHz and 60 to 120 frames a second (up to 16 with a
-   512-point window, whose band has few bins). The 0.5 s, a little more than
-   the mean's, keep ghost notes: on 58 performances of E-GMD the recall of the
-   softest quarter of the snares fell from 42.1 to 40.7 %, to 39.0 % with the
-   mean's 0.4 s (2026-12-27). */
-#define DRUMS_RATTLE_S 0.5
-#define DRUMS_RATTLE_PEAK 2.8
+   flux that is not steady: over the last DRUMS_STEADY_S its standard
+   deviation is over DRUMS_STEADY_SPREAD / sqrt (bins) times its mean. In
+   noise it is 3.0 to 3.4 / sqrt (bins) on average, whatever the rate, hop and
+   window, and over 4.5 so rarely that 8 of 450 minutes of noise had a snare
+   once it had started (10 setups, 22 to 48 kHz, 60 to 120 frames a second,
+   windows of 512 to 2048). Dense rock varies more than that: on 22 mixes of
+   MDB Drums the test costs a song at most 3 points of the snares found, but
+   for one that goes from 90 to 67 %. DRUMS_STEADY_S is also how long noise
+   has snares after a song (2026-12-27). */
+#define DRUMS_STEADY_S 0.75
+#define DRUMS_STEADY_SPREAD 4.5
 #define DRUMS_NORM_EPS ((smpl_t)1e-3)
 
 /* kick or bass: the features of a kick hit, each frame's own measures kept
@@ -111,8 +112,8 @@ struct _aubio_drums_t {
   fvec_t *hist[DRUMS_NFUNC + DRUMS_NCLASS];
   double sum[DRUMS_NFUNC + DRUMS_NCLASS];
   uint_t pos, filled;
-  fvec_t *rattle;          /* the snare rattle's flux, DRUMS_RATTLE_S of it */
-  uint_t rattle_pos;
+  fvec_t *rattle;          /* the snare rattle's flux, DRUMS_STEADY_S of it */
+  uint_t rattle_pos, rattle_filled;
   uint_t over[DRUMS_NCLASS];    /* over the threshold on the last frame */
   uint_t since[DRUMS_NCLASS];   /* frames since the last hit */
   uint_t gap[DRUMS_NCLASS];     /* minimum frames between hits */
@@ -178,8 +179,8 @@ new_aubio_drums (uint_t buf_size, uint_t hop_size, uint_t samplerate)
     o->hist[i] = new_fvec (o->nmean);
     if (!o->hist[i]) goto beach;
   }
-  o->rattle = new_fvec (MAX (1,
-        (uint_t)floor (DRUMS_RATTLE_S * samplerate / hop_size + .5)));
+  o->rattle = new_fvec (MAX (2,
+        (uint_t)floor (DRUMS_STEADY_S * samplerate / hop_size + .5)));
   if (!o->rattle) goto beach;
   for (i = 0; i < DRUMS_NFUNC; i++) {
     double df = (double)samplerate / buf_size;
@@ -236,6 +237,7 @@ aubio_drums_reset (aubio_drums_t *o)
   o->filled = 0;
   fvec_zeros (o->rattle);
   o->rattle_pos = 0;
+  o->rattle_filled = 0;
   for (i = 0; i < DRUMS_NCLASS; i++) {
     o->over[i] = 0;
     o->since[i] = UINT_MAX / 2;
@@ -295,13 +297,20 @@ drums_mean (const aubio_drums_t *o, uint_t i)
   return o->filled ? (smpl_t)(o->sum[i] / o->filled) : (smpl_t)0.;
 }
 
-/* whether the rattle's flux stands out from its mean, on this frame or on one
-   of the DRUMS_RATTLE_S before it */
+/* whether the rattle's flux, this frame's included, varies more than that of
+   steady noise */
 static uint_t
-drums_rattle_moves (const aubio_drums_t *o, smpl_t flux, smpl_t mean)
+drums_rattle_moves (const aubio_drums_t *o)
 {
-  smpl_t peak = fvec_max (o->rattle);
-  return MAX (flux, peak) > (smpl_t)DRUMS_RATTLE_PEAK * mean;
+  double s = 0., s2 = 0., c = DRUMS_STEADY_SPREAD;
+  uint_t j, n = o->rattle_filled, bins = o->hi[2] - o->lo[2];
+  for (j = 0; j < n; j++) {
+    double v = (double)o->rattle->data[j];
+    s += v;
+    s2 += v * v;
+  }
+  /* variance > c^2 / bins * mean^2, times n^2 */
+  return n * s2 - s * s > c * c / bins * s * s;
 }
 
 /* the onsets of one frame: the 6 values of aubio_drums_do() in out */
@@ -329,13 +338,16 @@ drums_detect (aubio_drums_t *o, const cvec_t *fftgrain, smpl_t *out)
   odf[1] = DRUMS_SQRT ((flux[1] / (mean[1] + DRUMS_NORM_EPS))
       * (flux[2] / (mean[2] + DRUMS_NORM_EPS)));
   odf[2] = flux[3];
+  o->rattle->data[o->rattle_pos] = flux[2];
+  o->rattle_pos = (o->rattle_pos + 1) % o->rattle->length;
+  if (o->rattle_filled < o->rattle->length) o->rattle_filled++;
   for (i = 0; i < DRUMS_NCLASS; i++) {
     /* the threshold from the mean of the frames before this one */
     smpl_t m = mean[DRUMS_NFUNC + i];
     smpl_t thr = (smpl_t)drums_delta[i]
       + (smpl_t)drums_alpha[i] * o->sensitivity * m;
     uint_t over = odf[i] > thr
-      && (i != 1 || drums_rattle_moves (o, flux[2], mean[2]));
+      && (i != 1 || drums_rattle_moves (o));
     uint_t hit = o->filled > 0 && over && !o->over[i]
       && o->since[i] >= o->gap[i];
     if (o->since[i] < UINT_MAX / 2) o->since[i]++;
@@ -348,8 +360,6 @@ drums_detect (aubio_drums_t *o, const cvec_t *fftgrain, smpl_t *out)
     out[3 + i] = odf[i] / (m + DRUMS_NORM_EPS);
     o->over[i] = over;
   }
-  o->rattle->data[o->rattle_pos] = flux[2];
-  o->rattle_pos = (o->rattle_pos + 1) % o->rattle->length;
   /* push this frame into the means */
   for (i = 0; i < DRUMS_NFUNC + DRUMS_NCLASS; i++) {
     smpl_t v = i < DRUMS_NFUNC ? flux[i] : odf[i - DRUMS_NFUNC];

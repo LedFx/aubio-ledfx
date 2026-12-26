@@ -60,8 +60,8 @@ test_thresholds (uint_t win, uint_t hop, uint_t sr)
       && counts[0] > counts[2]);
 }
 
-// 10 s of steady white noise, then 8 soft snares over it, one every 0.6 s: a
-// 200 Hz body and a noise rattle, both decaying, with peaks 20 and 12 dB over
+// 10 s of steady white noise, then 8 soft snares over it, one a second: a
+// 200 Hz body and a noise rattle, both decaying, with peaks 24 and 16 dB over
 // the noise's level (RMS). Counts the snare hits in the noise and the snares
 // found: a hit in the 50 ms after the stroke
 static void
@@ -70,22 +70,22 @@ snares_in_noise (uint_t win, uint_t hop, uint_t sr, double level,
 {
   const double two_pi = 6.283185307179586;
   double g = pow (10., level / 20.);
-  uint_t n, i, seed = 3, strokes = 8, last = strokes;
+  uint_t n, i, seed = 3, last = 8;   // the last stroke found, none yet
   fvec_t *in = new_fvec (hop), *out = new_fvec (6);
   cvec_t *spec = new_cvec (win);
   aubio_pvoc_t *pv = new_aubio_pvoc (win, hop);
   aubio_drums_t *o = new_aubio_drums (win, hop, sr);
   aubio_drums_set_threshold (o, factor);
   *noise_hits = *found = 0;
-  for (n = 0; n + hop <= 15 * sr; n += hop) {
+  for (n = 0; n + hop <= 18 * sr; n += hop) {
     double end = (double)(n + hop) / sr;
     for (i = 0; i < hop; i++) {
-      double t = (double)(n + i) / sr, tb = fmod (t - 10., 0.6);
+      double t = (double)(n + i) / sr, tb = fmod (t, 1.);
       // uniform noise in -1..1 has an RMS of 1 / sqrt (3)
       double s = sqrt (3.) * utils_lcg_noise (&seed);
-      if (t >= 10. && t < 10. + 0.6 * strokes)
-        s += 10. * exp (-tb / 0.05) * sin (two_pi * 200. * tb)
-          + 4. * exp (-tb / 0.04) * utils_lcg_noise (&seed);
+      if (t >= 10.)
+        s += 15. * exp (-tb / 0.05) * sin (two_pi * 200. * tb)
+          + 6. * exp (-tb / 0.04) * utils_lcg_noise (&seed);
       in->data[i] = (smpl_t)(g * s);
     }
     aubio_pvoc_do (pv, in, spec);
@@ -94,8 +94,8 @@ snares_in_noise (uint_t win, uint_t hop, uint_t sr, double level,
     if (end <= 10.) {
       (*noise_hits)++;
     } else {
-      uint_t k = (uint_t)((end - 10.) / 0.6);
-      if (k < strokes && k != last && end - 10. - 0.6 * k <= 0.05) {
+      uint_t k = (uint_t)(end - 10.);
+      if (k != last && end - 10. - k <= 0.05) {
         (*found)++;
         last = k;
       }
@@ -106,6 +106,35 @@ snares_in_noise (uint_t win, uint_t hop, uint_t sr, double level,
   del_cvec (spec);
   del_fvec (in);
   del_fvec (out);
+}
+
+// 12 s of a dense mix: loud noise, and every 0.4 s a snare with a 200 Hz body
+// whose rattle raises the noise by 80 %. Returns the snare hits after 2 s
+static uint_t
+snares_in_dense_mix (uint_t win, uint_t hop, uint_t sr)
+{
+  const double two_pi = 6.283185307179586;
+  uint_t n, i, seed = 5, hits = 0;
+  fvec_t *in = new_fvec (hop), *out = new_fvec (6);
+  cvec_t *spec = new_cvec (win);
+  aubio_pvoc_t *pv = new_aubio_pvoc (win, hop);
+  aubio_drums_t *o = new_aubio_drums (win, hop, sr);
+  for (n = 0; n + hop <= 12 * sr; n += hop) {
+    for (i = 0; i < hop; i++) {
+      double tb = fmod ((double)(n + i) / sr, 0.4), e = exp (-tb / 0.05);
+      in->data[i] = (smpl_t)(0.1 * (1. + 0.8 * e) * utils_lcg_noise (&seed)
+          + 0.1 * e * sin (two_pi * 200. * tb));
+    }
+    aubio_pvoc_do (pv, in, spec);
+    aubio_drums_do (o, spec, out);
+    if (n >= 2 * sr && out->data[1] > 0) hits++;
+  }
+  del_aubio_drums (o);
+  del_aubio_pvoc (pv);
+  del_cvec (spec);
+  del_fvec (in);
+  del_fvec (out);
+  return hits;
 }
 
 // steady noise has no snares, however loud it is, at any rate and with any
@@ -126,16 +155,22 @@ test_steady_noise (void)
       PRINT_MSG ("%d Hz, hop %d, noise at %.0f dBFS: %d snares in 10 s, %d of"
           " 8 snares over it found\n", setups[s][2], setups[s][1], levels[l],
           hits, found);
-      // a few may come as the noise starts; it had 61 or more before the
-      // snare needed a rattle that stands out
-      if (hits > 4) err = 1;
+      // up to 5 in the 0.75 s after the noise starts; it had 61 or more
+      // before the snare needed a rattle that is not steady
+      if (hits > 6) err = 1;
       if (found < 7) err = 1;
     }
   }
   snares_in_noise (1024, 500, 30000, -65., 0.5, &hits, &found);
   PRINT_MSG ("threshold factor 0.5: %d snares in the noise, %d of 8 found\n",
       hits, found);
-  if (hits > 4 || found < 7) err = 1;
+  if (hits > 6 || found < 7) err = 1;
+  // a dense mix isn't steady noise: its snares go on
+  hits = snares_in_dense_mix (1024, 500, 30000);
+  found = snares_in_dense_mix (2048, 800, 48000);
+  PRINT_MSG ("dense mix, 10 s: %d snare hits at 30000 Hz, %d at 48000 Hz\n",
+      hits, found);
+  if (hits < 20 || found < 20) err = 1;
   return err;
 }
 

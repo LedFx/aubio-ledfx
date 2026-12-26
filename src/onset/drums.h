@@ -39,10 +39,11 @@
   reported on the frame that shows it.
 
   The snare's function is a ratio, about 1 in any steady sound, so a snare
-  hit also needs a rattle flux of over 2.8 times its recent mean, on its
-  frame or in the 0.5 s before it. Hiss and hum, at whatever level, have
-  almost none; the threshold factor does not change that. In a dense mix, such as
-  loud guitars, a snare may not stand out that far, and is then missed.
+  hit also needs a rattle flux that varied more, over the last 0.75 s, than
+  that of steady noise does. Hiss and hum, at whatever level, have almost no
+  snares; the threshold factor does not change that. It goes quiet within a
+  second after a song. A snare that hardly rises out of loud hiss, or of a
+  wall of guitars, can be missed.
 
   These are band onsets, not a drum transcription. On E-GMD's solo drum
   kits (6 excerpts of 30 s, 2026-12-18) the classes reached an onset
