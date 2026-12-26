@@ -458,7 +458,7 @@ int test_after_pop(void)
 
 // Noise bursts four times a second, that get 20 to 40 dB quieter after 6 s:
 // they are found again from 1.1 s later on, at any rate. The running maximum
-// stayed at the louder ones, and hid them for 3 to 20 s (LedFx/LedFx#3402).
+// stayed at the louder ones, and hid them for up to 16 s (LedFx/LedFx#3402).
 // With silent, only the noise floor goes on, which must not be reported.
 int test_after_louder_music(void)
 {

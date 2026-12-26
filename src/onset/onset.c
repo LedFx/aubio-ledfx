@@ -395,10 +395,10 @@ uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
     /* hfc forgets louder music after a second: 0.7 s adds 1.1 false reports a
      * minute on strummed guitar, and with 1.5 s 31 % of the onsets are found
      * 1 to 2 s after a drop, not 55 %. After a song that ends in noise, the
-     * noise then sets the threshold. At 30000 Hz and hop 500 hfc still reports
-     * none of it, but the others do: in brown noise complex went from 12 to 66
-     * reports a minute, mkl from 17 to 92 and specflux from 8 to 36, and phase,
-     * specdiff and kl fired in white and pink noise too. */
+     * noise then sets the threshold. With a window of 1024 or more hfc still
+     * reports none of it, but the others do: in brown noise complex went from
+     * 12 to 66 reports a minute, mkl from 17 to 92 and specflux from 8 to 36,
+     * and phase, specdiff and kl fired in white and pink noise too. */
     if (strcmp (o->method, "hfc") == 0 || strcmp (o->method, "default") == 0) {
       forget = (uint_t)floor (frames_per_s + .5);
       if (forget < settle + 2) forget = settle + 2;

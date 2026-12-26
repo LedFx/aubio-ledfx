@@ -202,17 +202,19 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
 
 /* Louder music before. When the music gets much quieter at once, the running
  * maximum still stands for the louder part, and with a half-life of 5 s it hid
- * the onsets for 3 s after a drop of 20 dB and 11 s after one of 30 dB. So once
- * every one of the last p->forget frames was AUBIO_PEAKPICKER_FORGET_LEVEL (a
- * power, 15 dB) quieter than the loudest since this was last done, the picker
- * goes on as if it had heard only those: the running maximum falls to their
- * largest value, and never rises, as a lone spike among them may have been
- * forgotten already. As long as one frame in them comes near the loudest, as
- * with an accent in every bar, nothing changes.
+ * the onsets for seconds, longer after a larger drop. So once every one of the
+ * last p->forget frames was AUBIO_PEAKPICKER_FORGET_LEVEL (a power, 15 dB)
+ * quieter than the loudest since this was last done, the picker goes on as if
+ * it had heard only those: the running maximum falls to their largest value,
+ * and never rises, as a lone spike among them may have been
+ * forgotten already. As long as one frame in them comes near the loudest,
+ * nothing changes; in a longer bar with one loud part, the beats after it are
+ * found sooner.
  * On the full mixes among 365 annotated clips, hfc finds 55 and 53 % of the
  * onsets 1 to 2 s after a drop of 20 and 30 dB, against 4 and 0 % before and
- * 61 % without a drop. The onset F-measure is the same (0.682), with 0.9 more
- * false reports a minute on strummed guitar. 12 and 18 dB do about as well.
+ * 61 % without a drop. On all clips the onset F-measure is the same (0.682),
+ * with 0.9 more false reports a minute on strummed guitar. 18 dB does about as
+ * well; 12 dB reports a little more on pads and in singing.
  * The price is singing without a band: on 45 clips not used before, false
  * reports went from 36.6 to 44.3 a minute, half of the added ones 30 dB or
  * more below the loud parts, as quiet sounds in a pause are heard too. */

@@ -222,7 +222,7 @@ class aubio_onset_after_pop(TestCase):
                 assert len(got) >= 11, (method, pop, got)
 
     def test_onsets_come_back_after_louder_music(self) -> None:
-        """a drop of 20 to 40 dB used to hide them for 3 to 20 s"""
+        """a drop of 30 or 40 dB used to hide them for many seconds"""
         for method in ['default', 'hfc']:
             for drop in (20, 30, 40):
                 x = self.bursts(0)
