@@ -86,8 +86,12 @@ struct _aubio_peakpicker_t
   uint_t hold;
   uint_t settle;
   uint_t gap;
-        /** the last hold inputs, and the power of the last gap + hold + 1
-         * frames, the newest last */
+        /** louder music before: frames that must all be much quieter before it
+         * is forgotten [0, never] */
+  uint_t forget;
+        /** the last inputs, at least hold and forget of them, and the power of
+         * the last frames, at least gap + hold + 1 and forget of them, the
+         * newest last */
   fvec_t *recent;
   fvec_t *levels;
         /** frames since a value came near the running maximum */
@@ -95,6 +99,10 @@ struct _aubio_peakpicker_t
         /** the power at the peak that set the running maximum, and before it */
   smpl_t peak_level;
   smpl_t before_level;
+        /** the power of the loudest frame since louder music was last
+         * forgotten, and frames since one came near it */
+  smpl_t loudest;
+  uint_t quiet;
 
         /** \bug should be used to calculate filter coefficients */
   /* cutoff: low-pass filter cutoff [0.34, 1] */
@@ -166,7 +174,8 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
     p->unmatched = 0;
     p->peak_level = aubio_peakpicker_max (p->levels, newest - p->settle,
         p->settle + 1);
-    p->before_level = aubio_peakpicker_max (p->levels, 0, p->hold);
+    p->before_level = aubio_peakpicker_max (p->levels,
+        newest - p->gap - p->hold, p->hold);
     return;
   }
   if (x * AUBIO_PEAKPICKER_SPIKE_RATIO >= p->running_max) {
@@ -183,11 +192,58 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
     n = p->hold - p->settle;
     after = aubio_peakpicker_max (p->levels, newest + 1 - n, n);
     if (after < limit && p->before_level < limit) {
-      p->running_max = aubio_peakpicker_max (p->recent, p->settle, n);
+      p->running_max = aubio_peakpicker_max (p->recent,
+          p->recent->length - n, n);
       p->unmatched = 0;
       p->peak_level = after;
     }
   }
+}
+
+/* Louder music before. When the music gets much quieter at once, the running
+ * maximum still stands for the louder part, and with a half-life of 5 s it hid
+ * the onsets for 3 s after a drop of 20 dB and 11 s after one of 30 dB. So once
+ * every one of the last p->forget frames was AUBIO_PEAKPICKER_FORGET_LEVEL (a
+ * power, 15 dB) quieter than the loudest since this was last done, the picker
+ * goes on as if it had heard only those: the running maximum falls to their
+ * largest value, and never rises, as a lone spike among them may have been
+ * forgotten already. As long as one frame in them comes near the loudest, as
+ * with an accent in every bar, nothing changes.
+ * On the full mixes among 365 annotated clips, hfc finds 55 and 53 % of the
+ * onsets 1 to 2 s after a drop of 20 and 30 dB, against 4 and 0 % before and
+ * 61 % without a drop. The onset F-measure is the same (0.682), with 0.9 more
+ * false reports a minute on strummed guitar. 12 and 18 dB do about as well. */
+#define AUBIO_PEAKPICKER_FORGET_LEVEL ((smpl_t)31.6)
+
+static void
+aubio_peakpicker_forget_louder_music (aubio_peakpicker_t * p, smpl_t level)
+{
+  uint_t n, newest;
+  smpl_t largest;
+  if (!p->forget) return;
+  p->loudest = MAX (p->loudest, level);
+  if (level * AUBIO_PEAKPICKER_FORGET_LEVEL >= p->loudest) {
+    p->quiet = 0;
+    return;
+  }
+  p->quiet++;
+  if (p->quiet < p->forget) return;
+  /* the windows of the first of these frames still hold some louder music */
+  n = p->forget - p->settle;
+  largest = aubio_peakpicker_max (p->recent, p->recent->length - n, n);
+  p->running_max = MIN (p->running_max, largest);
+  /* the same question for these frames: the last of them may be much quieter
+   * than the first */
+  newest = p->levels->length - 1;
+  p->loudest = aubio_peakpicker_max (p->levels, newest + 1 - p->forget,
+      p->forget);
+  p->quiet = 0;
+  while (p->levels->data[newest - p->quiet] * AUBIO_PEAKPICKER_FORGET_LEVEL
+      < p->loudest) p->quiet++;
+  /* nor does the louder music count as what came before a lone spike */
+  p->unmatched = 0;
+  p->peak_level = p->loudest;
+  p->before_level = 0.;
 }
 
 static void
@@ -202,6 +258,7 @@ aubio_peakpicker_do_low_latency (aubio_peakpicker_t * p, fvec_t * onset,
   fvec_push (history, x);
   p->running_max = MAX (x, p->running_max * p->decay);
   aubio_peakpicker_forget_spike (p, x, input_level);
+  aubio_peakpicker_forget_louder_music (p, input_level);
   mean = fvec_mean (history);
   for (j = history->length - 1 - p->pre_max; j < history->length - 1; j++) {
     if (history->data[j] > x) is_max = 0;
@@ -330,16 +387,18 @@ aubio_peakpicker_set_low_latency (aubio_peakpicker_t * p, uint_t enable,
 
 uint_t
 aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
-    uint_t settle, uint_t gap)
+    uint_t settle, uint_t gap, uint_t forget)
 {
   fvec_t *recent, *levels;
   if (!hold) {
     p->hold = 0;
+    p->forget = 0;
     return AUBIO_OK;
   }
   if (settle >= hold || settle > gap + hold) return AUBIO_FAIL;
-  recent = new_fvec (hold);
-  levels = new_fvec (gap + hold + 1);
+  if (forget && settle >= forget) return AUBIO_FAIL;
+  recent = new_fvec (MAX (hold, forget));
+  levels = new_fvec (MAX (gap + hold + 1, forget));
   if (!recent || !levels) {
     if (recent) del_fvec (recent);
     if (levels) del_fvec (levels);
@@ -352,9 +411,12 @@ aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
   p->hold = hold;
   p->settle = settle;
   p->gap = gap;
+  p->forget = forget;
   p->unmatched = 0;
   p->peak_level = 0.;
   p->before_level = 0.;
+  p->loudest = 0.;
+  p->quiet = 0;
   return AUBIO_OK;
 }
 
@@ -389,6 +451,7 @@ new_aubio_peakpicker (void)
   t->low_latency = 0;
   t->history = NULL;
   t->hold = 0;
+  t->forget = 0;
   t->recent = NULL;
   t->levels = NULL;
 

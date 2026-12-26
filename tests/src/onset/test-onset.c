@@ -12,6 +12,7 @@ int test_low_latency_defaults(void);
 int test_digital_silence(void);
 int test_quiet_start(void);
 int test_after_pop(void);
+int test_after_louder_music(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
     smpl_t *hops_late);
 
@@ -100,6 +101,7 @@ int test_wrong_params(void)
   if (test_digital_silence()) return 1;
   if (test_quiet_start()) return 1;
   if (test_after_pop()) return 1;
+  if (test_after_louder_music()) return 1;
 
   return test_on_signal();
 }
@@ -451,5 +453,58 @@ int test_after_pop(void)
   }
   del_fvec(in);
   del_fvec(out);
+  return err;
+}
+
+// Noise bursts four times a second, that get 20 to 40 dB quieter after 6 s:
+// they are found again from 1.1 s later on, at any rate. The running maximum
+// stayed at the louder ones, and hid them for 3 to 20 s (LedFx/LedFx#3402).
+// With silent, only the noise floor goes on, which must not be reported.
+int test_after_louder_music(void)
+{
+  const char_t *methods[] = { "default", "hfc" };
+  const struct { uint_t samplerate, hop_size, win_size; } rates[] = {
+    { 30000, 500, 1024 }, { 30000, 250, 1024 }, { 30000, 1000, 1024 },
+    { 44100, 735, 1024 }, { 48000, 800, 1024 }, { 44100, 512, 2048 } };
+  const double drops[] = { 20., 30., 40. }, period = .25, drop_at = 6.;
+  uint_t r, m, d, i, j, silent, err = 0;
+  for (r = 0; r < sizeof(rates) / sizeof(rates[0]); r++) {
+    const uint_t samplerate = rates[r].samplerate, hop_size = rates[r].hop_size;
+    fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+    if (!in || !out) return 1;
+    for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++)
+    for (d = 0; d < sizeof(drops) / sizeof(drops[0]); d++)
+    for (silent = 0; silent < 2; silent++) {
+      aubio_onset_t *o = new_aubio_onset(methods[m], rates[r].win_size,
+          hop_size, samplerate);
+      uint_t seed = 1, found = 0, last = 0;
+      if (!o) return 1;
+      for (i = 0; i < 12 * samplerate / hop_size; i++) {
+        double end = (double)((i + 1) * hop_size) / samplerate;
+        uint_t burst;
+        for (j = 0; j < hop_size; j++) {
+          double t = (double)(i * hop_size + j) / samplerate;
+          double g = .5 * exp(-fmod(t, period) / .01);
+          if (t >= drop_at) g *= silent ? 0. : pow(10., -drops[d] / 20.);
+          g += silent ? pow(10., -(drops[d] + 20.) / 20.) : 1e-5;
+          in->data[j] = (smpl_t)(g * utils_lcg_noise(&seed));
+        }
+        aubio_onset_do(o, in, out);
+        if (out->data[0] == 0 || end < drop_at + 1.1) continue;
+        burst = (uint_t)(end / period);
+        if (silent || burst != last) found++;
+        last = burst;
+      }
+      if (found != (silent ? 0 : 19)) {
+        PRINT_ERR("%s, %d Hz, hop %d: %d onsets from 1.1 s after %s of %.0f dB, "
+            "expected %d\n", methods[m], samplerate, hop_size, found,
+            silent ? "music, in noise" : "a drop", drops[d], silent ? 0 : 19);
+        err = 1;
+      }
+      del_aubio_onset(o);
+    }
+    del_fvec(in);
+    del_fvec(out);
+  }
   return err;
 }
