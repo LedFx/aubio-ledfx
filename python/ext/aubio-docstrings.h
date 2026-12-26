@@ -40,6 +40,11 @@
     "1024-point window at 30 kHz. :meth:`set_threshold` scales the three\n"\
     "thresholds (0.25 to 4, default 1).\n"\
     "\n"\
+    "A snare also needs its upper band to vary more than steady noise\n"\
+    "does, which :meth:`set_threshold` does not scale. Hiss has almost no\n"\
+    "snares, nor has a hum with weak harmonics; a mains buzz with strong\n"\
+    "ones still has many, and hiss a few in the 0.8 s after a louder sound.\n"\
+    "\n"\
     ":meth:`do_kick` takes the hop's samples as well as its spectrum and\n"\
     "returns 8 values: the 6 above, then the probability that the kick\n"\
     "hit of :meth:`get_kick_delay` hops ago was a kick drum and not a bass\n"\
