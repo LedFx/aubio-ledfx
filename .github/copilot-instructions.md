@@ -111,6 +111,16 @@ pip install -e . --no-build-isolation
 pytest python/tests/
 ```
 
+### Running the Checks
+
+```bash
+mise run check   # every check of CI's Lint job: ruff, Pyrefly, actionlint, zizmor, ...
+mise run fix     # repairs what can be repaired
+```
+
+The README's "Checks and tests" has the commands for uv alone. The checks are in
+`hk.pkl`, their tools in `mise.toml`.
+
 ### Debugging Build Issues
 
 **Check Meson logs**: `builddir/meson-logs/meson-log.txt` shows dependency detection
@@ -274,7 +284,8 @@ See `/SECURITY/README.md` for comprehensive security documentation overview.
 
 - **Python versions**: `build = ["cp311-*", ..., "cp314t-*", "cp315-*", "cp315t-*"]` in `pyproject.toml` (ARMv7 skips cp315 and cp315t)
 - **Architecture changes**: Update `[[tool.release-ci.targets]]` in `pyproject.toml`
-- **Testing changes**: Disabled in CI (tests are `|| true`) - fix tests before enabling
+- **Tests**: a failing test fails the wheel build, and with it `CI passed`
+- **Tools**: uv comes from mise in every job (`mise.toml`, `mise.lock`), Python from uv
 
 ## External References
 
@@ -285,5 +296,4 @@ See `/SECURITY/README.md` for comprehensive security documentation overview.
 ## Questions to Clarify
 
 If you encounter unclear areas, consider:
-- Are tests fully working? (Currently allowed to fail in CI)
 - Should Windows build shared library with proper exports?

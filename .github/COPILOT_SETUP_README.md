@@ -17,7 +17,7 @@ The `copilot-setup-steps.yml` file is a GitHub Actions workflow that can be used
     since 1.0 dropped file input and output)
 
 ### 2. Python Build Environment
-- **Python 3.11**: Set up via actions/setup-python
+- **Python 3.15**: from uv, in a virtual environment whose programs come first on `PATH`
 - **Meson**: >=1.9.0 (primary build system)
 - **meson-python**: PEP 517 build backend for Python packages
 - **ninja**: Build tool (also installed as Python package)
@@ -28,7 +28,8 @@ The `copilot-setup-steps.yml` file is a GitHub Actions workflow that can be used
 - **pytest**: Python test runner
 - **pytest-cov**: Code coverage for tests
 - **build**: Python package build tool
-- **uv**: Modern, fast Python package manager
+- **uv, hk and the tools it runs** (actionlint, zizmor, ...): from [mise](https://mise.jdx.dev),
+  in the versions that `mise.toml` names
 
 ### 4. Security Testing Tools
 - **libasan6**: AddressSanitizer runtime library
@@ -61,7 +62,7 @@ The `copilot-setup-steps.yml` file is a standard GitHub Actions workflow that ca
 2. Referenced as a reusable workflow
 3. Used as a template for setting up development environments
 
-The workflow has a single job called "setup" that runs on ubuntu-latest and executes 8 steps to configure the environment.
+The workflow has a single job called "copilot-setup-steps" that runs on ubuntu-latest and executes 9 steps to configure the environment.
 
 ## Usage Examples
 
@@ -96,6 +97,12 @@ uv build --wheel
 pip wheel . --no-deps
 ```
 
+### Run the Checks
+```bash
+# What CI's Lint job runs
+mise run check
+```
+
 ### Run Tests
 ```bash
 # C tests
@@ -127,6 +134,9 @@ To add a new tool to the setup:
 
 For Python dependencies:
 - Add to the pip install command in the "Install Python build tools" or "Install Python testing and development tools" step
+
+For uv, hk and the tools it runs:
+- Edit `mise.toml`, then run `mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64,windows-x64`
 
 For system packages:
 - Add to the apt-get install command in the "Install system build tools and dependencies" step

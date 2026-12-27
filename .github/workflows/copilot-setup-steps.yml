@@ -36,10 +36,17 @@ jobs:
             ninja-build \
             libfftw3-dev
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          python-version: '3.15'
+          version: 2026.12.7
+          cache: false
+
+      - name: Set up Python
+        run: |
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          uv venv --seed --python 3.15 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Install Python build tools
         run: |
@@ -48,7 +55,7 @@ jobs:
 
       - name: Install Python testing and development tools
         run: |
-          pip install pytest pytest-cov build uv
+          pip install pytest pytest-cov build
 
       - name: Install sanitizer tools for security testing
         run: |
@@ -77,7 +84,9 @@ jobs:
 
           echo ""
           echo "=== Python Packages ==="
-          pip list | grep -E "meson|numpy|pytest|uv"
+          pip list | grep -E "meson|numpy|pytest"
+          uv --version
+          hk --version
 
           echo ""
           echo "=== Environment Setup Complete ==="
@@ -86,4 +95,5 @@ jobs:
           echo "  - Build with tests: meson setup builddir -Dtests=true && meson compile -C builddir"
           echo "  - Build with sanitizers: meson setup builddir -Db_sanitize=address,undefined -Dtests=true"
           echo "  - Build Python wheel: uv build --wheel (or pip wheel .)"
+          echo "  - Check every file: mise run check"
           echo "  - Run tests: meson test -C builddir (C) or pytest python/tests/ (Python)"
