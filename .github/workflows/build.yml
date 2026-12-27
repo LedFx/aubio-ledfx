@@ -90,10 +90,14 @@ jobs:
             uv.lock
             meson.build
             VERSION
+            mise.toml
+            mise.lock
           sparse-checkout-cone-mode: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - id: wheels
         uses: LedFx/release-ci/actions/plan@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
       # A release-please PR bumps the version in five files plus the changelog
@@ -344,9 +348,11 @@ jobs:
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libfftw3-dev
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - name: Build and test
         env:
           SETUP: ${{ matrix.setup }}
@@ -376,9 +382,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - name: Build and install the extension
         run: |
           # Outside the checkout: meson refuses numpy's headers inside the
@@ -412,9 +420,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - name: Build and install the extension in double precision
         run: |
           # Outside the checkout: meson refuses numpy's headers inside the
@@ -439,9 +449,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - run: uv build --sdist --python 3.12
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -485,9 +497,11 @@ jobs:
           platforms: arm
 
       # Everything else is in pyproject.toml [tool.cibuildwheel].
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          enable-cache: false
+          version: 2026.12.7
+          install_args: uv
+          cache: false
       - name: Build and test wheels
         shell: bash
         env:
