@@ -235,6 +235,7 @@ beach:
 void
 del_aubio_filter (aubio_filter_t * f)
 {
+  if (!f) return;
   del_lvec (f->a);
   del_lvec (f->b);
   del_lvec (f->x);

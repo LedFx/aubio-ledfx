@@ -102,3 +102,31 @@ foreach test_src : test_sources
   test(test_name, test_exe,
     timeout: test_name == 'fft-sizes' ? 75 : 30)
 endforeach
+
+# alloc-failures makes every allocation of the constructors fail in turn. The
+# linker sends the static library's calls to malloc and its kin to the test,
+# which only GNU ld and lld can do: other platforms skip it.
+wrap_args = []
+foreach name : ['malloc', 'calloc', 'free']
+  wrap_args += '-Wl,--wrap=' + name
+endforeach
+foreach prefix : ['fftw_', 'fftwf_']
+  foreach name : ['malloc', 'free', 'plan_dft_r2c_1d', 'plan_dft_c2r_1d',
+      'plan_r2r_1d', 'destroy_plan']
+    wrap_args += '-Wl,--wrap=' + prefix + name
+  endforeach
+endforeach
+if host_system == 'linux' and cc.has_multi_link_arguments(wrap_args)
+  test('alloc-failures',
+    executable('test-alloc-failures',
+      'src/test-alloc-failures.c',
+      include_directories: [tests_inc, config_inc, aubio_inc],
+      dependencies: dependencies,
+      link_with: libaubio_static,
+      c_args: aubio_public_c_args + ['-DHAVE_CONFIG_H=1'],
+      link_args: wrap_args,
+      install: false,
+    ),
+    # 27 s under valgrind, and 95 s on a busy machine
+    timeout: 60)
+endif

@@ -1,8 +1,8 @@
 /* Test file for NULL pointer allocation fixes (Issue #433)
  *
- * This test validates that all constructors properly handle allocation failures
- * by testing with small, valid parameters to ensure NULL checks don't break
- * normal operation.
+ * This test makes objects with small, valid parameters and enough memory, to
+ * ensure the NULL checks don't break normal operation. test-alloc-failures.c is
+ * the one that runs out of memory.
  */
 
 #define AUBIO_UNSTABLE 1

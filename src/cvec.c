@@ -46,6 +46,7 @@ cvec_t * new_cvec(uint_t length) {
 }
 
 void del_cvec(cvec_t *s) {
+  if (!s) return;
   AUBIO_FREE(s->norm);
   AUBIO_FREE(s->phas);
   AUBIO_FREE(s);
