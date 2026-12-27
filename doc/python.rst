@@ -64,4 +64,31 @@ see :ref:`py-named-outputs` for the getters that replace indices such as
 ``out[6]``. CI checks the stubs against the built extension with mypy's
 stubtest, and code that uses them with pyrefly.
 
+Threads
+-------
+
+Different objects can be used by different threads at the same time. On
+ordinary Python the GIL still lets only one of them compute at a time: the
+objects keep it during a call.
+
+The wheels for free-threaded Python (3.14t and 3.15t, added in aubio-ledfx
+1.1) leave the GIL off, so threads compute at the same time, each with its
+own objects.
+
+An object keeps state between calls: a :class:`tempo` its beat history, a
+:class:`pvoc` its last window. Threads that share one do not crash, as its
+calls run one after another, but their blocks mix into one stream and the
+results are of no use. Give each thread its own objects, or keep the calls in
+order with a lock.
+
+An object reuses its output arrays (``a = o(x); b = o(y)`` gives ``a is b``),
+so another thread's call overwrites the values you are reading. With a shared
+object, copy them (``out.copy()``) inside your lock before you hand them on.
+The same holds for the ``norm`` and ``phas`` of a returned :class:`cvec`.
+
+For the arrays you pass or get back, and for :func:`min_removal`,
+:func:`shift` and :func:`ishift`, which change their argument in place,
+numpy's rule holds: do not write to an array in one thread while another uses
+it, and do not resize it.
+
 .. _numpy: https://www.numpy.org
