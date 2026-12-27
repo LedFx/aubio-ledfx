@@ -1033,6 +1033,11 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
   } else if ((sint_t)samplerate < 1) {
     AUBIO_ERR("tempo: samplerate (%d) can not be < 1\n", samplerate);
     goto beach;
+  } else if (6. * samplerate / hop_size > INT_MAX) {
+    // the longest vectors below hold 6 s of hops
+    AUBIO_ERR("tempo: samplerate (%d) is too high for hop size %d\n",
+        samplerate, hop_size);
+    goto beach;
   }
 
   o->blockpos = 0;

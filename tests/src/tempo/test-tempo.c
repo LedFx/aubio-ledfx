@@ -94,6 +94,10 @@ int test_wrong_params(void)
   // test null samplerate fails
   EXPECT_LOGGED(if (new_aubio_tempo("default", win_size, hop_size, 0)) return 1);
 
+  // test 6 s of more hops than a vector holds, then than a uint_t holds
+  EXPECT_LOGGED(if (new_aubio_tempo("default", 32, 1, 357913942)) return 1);
+  EXPECT_LOGGED(if (new_aubio_tempo("default", 32, 1, 722546000)) return 1);
+
   // test short sizes workaround
   t = new_aubio_tempo("default", 2048, 2048, 500);
   if (!t) return 1;
