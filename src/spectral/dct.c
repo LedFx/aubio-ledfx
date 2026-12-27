@@ -167,6 +167,7 @@ beach:
 }
 
 void del_aubio_dct(aubio_dct_t *s) {
+  if (!s) return;
   if (s->dct && s->del_dct) s->del_dct (s->dct);
   AUBIO_FREE (s);
 }

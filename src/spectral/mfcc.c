@@ -84,11 +84,14 @@ new_aubio_mfcc (uint_t win_s, uint_t n_filters, uint_t n_coefs,
   if (!mfcc->fb)
     goto failure;
 
-  if (n_filters == 40)
-    aubio_filterbank_set_mel_coeffs_slaney (mfcc->fb, (smpl_t)samplerate);
-  else
-    aubio_filterbank_set_mel_coeffs(mfcc->fb, (smpl_t)samplerate,
-        0, (smpl_t)samplerate / 2);
+  if (n_filters == 40) {
+    if (aubio_filterbank_set_mel_coeffs_slaney (mfcc->fb, (smpl_t)samplerate))
+      goto failure;
+  } else {
+    if (aubio_filterbank_set_mel_coeffs(mfcc->fb, (smpl_t)samplerate,
+        0, (smpl_t)samplerate / 2))
+      goto failure;
+  }
 
   /* allocating buffers */
   mfcc->in_dct = new_fvec (n_filters);
@@ -111,6 +114,7 @@ failure:
 void
 del_aubio_mfcc (aubio_mfcc_t * mf)
 {
+  if (!mf) return;
   if (mf->fb)
     del_aubio_filterbank (mf->fb);
   if (mf->in_dct)

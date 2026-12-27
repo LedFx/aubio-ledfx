@@ -36,6 +36,8 @@ struct _aubio_dct_ooura_t {
   smpl_t scalers[5];
 };
 
+void del_aubio_dct_ooura (aubio_dct_ooura_t *s);
+
 aubio_dct_ooura_t * new_aubio_dct_ooura (uint_t size) {
   aubio_dct_ooura_t * s = AUBIO_NEW(aubio_dct_ooura_t);
 
@@ -52,6 +54,9 @@ aubio_dct_ooura_t * new_aubio_dct_ooura (uint_t size) {
   s->w = AUBIO_ARRAY(smpl_t, s->size * 5 / 4);
   // size is a power of two: 2 + sqrt(size/2) entries are enough
   s->ip = AUBIO_ARRAY(int, 3 + s->size / 4);
+  if (!s->input || !s->w || !s->ip) {
+    goto beach;
+  }
   s->ip[0] = 0;
   s->scalers[0] = (smpl_t)(2. * sqrt(1./(4.*s->size)));
   s->scalers[1] = (smpl_t)(2. * sqrt(1./(2.*s->size)));
@@ -60,7 +65,7 @@ aubio_dct_ooura_t * new_aubio_dct_ooura (uint_t size) {
   s->scalers[4] = (smpl_t)(2. / s->size);
   return s;
 beach:
-  AUBIO_FREE(s);
+  del_aubio_dct_ooura(s);
   return NULL;
 }
 

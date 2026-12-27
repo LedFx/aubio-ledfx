@@ -54,6 +54,9 @@ aubio_dct_plain_t * new_aubio_dct_plain (uint_t size) {
 
   s->dct_coeffs = new_fmat (size, size);
   s->idct_coeffs = new_fmat (size, size);
+  if (!s->dct_coeffs || !s->idct_coeffs) {
+    goto failure;
+  }
 
   /* compute DCT type-II transformation matrix
      dct_coeffs[j][i] = cos ( j * (i+.5) * PI / n_filters )

@@ -41,6 +41,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   uint_t fn;                    /* filter counter */
   uint_t bin;                   /* bin counter */
   uint_t n_bands;               /* number of triangles freqs defines */
+  uint_t retval = AUBIO_OK;
 
   smpl_t lower, center, upper, freq;
   smpl_t riseInc, downInc;
@@ -98,6 +99,12 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
 
   /* lookup table of each bin frequency in hz */
   fft_freqs = new_fvec (win_s);
+
+  if (!lower_freqs || !upper_freqs || !center_freqs || !triangle_heights
+      || !fft_freqs) {
+    retval = AUBIO_FAIL;
+    goto beach;
+  }
 
   /* fill up the lower/center/upper */
   for (fn = 0; fn < n_bands; fn++) {
@@ -160,6 +167,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
     }
   }
 
+beach:
   /* destroy temporarly allocated vectors */
   del_fvec (lower_freqs);
   del_fvec (upper_freqs);
@@ -168,7 +176,7 @@ aubio_filterbank_set_triangle_bands (aubio_filterbank_t * fb,
   del_fvec (triangle_heights);
   del_fvec (fft_freqs);
 
-  return AUBIO_OK;
+  return retval;
 }
 
 uint_t
@@ -197,6 +205,9 @@ aubio_filterbank_set_mel_coeffs_slaney (aubio_filterbank_t * fb,
   }
 
   freqs = new_fvec (n_filters + 2);
+  if (!freqs) {
+    return AUBIO_FAIL;
+  }
 
   /* first step: fill all the linear filter frequencies */
   for (fn = 0; fn < linearFilters; fn++) {
@@ -273,6 +284,9 @@ aubio_filterbank_set_mel_coeffs (aubio_filterbank_t * fb, smpl_t samplerate,
   end = aubio_hztomel(end);
 
   freqs = new_fvec(n_bands + 2);
+  if (!freqs) {
+    return AUBIO_FAIL;
+  }
   step = (end - start) / (smpl_t)(n_bands + 1);
 
   for (m = 0; m < n_bands + 2; m++)
@@ -322,6 +336,9 @@ aubio_filterbank_set_mel_coeffs_htk (aubio_filterbank_t * fb, smpl_t samplerate,
   end = aubio_filterbank_hztomel_htk(fmax);
 
   freqs = new_fvec (n_bands + 2);
+  if (!freqs) {
+    return AUBIO_FAIL;
+  }
   step = (end - start) / (double)(n_bands + 1);
 
   for (m = 0; m < n_bands + 2; m++)

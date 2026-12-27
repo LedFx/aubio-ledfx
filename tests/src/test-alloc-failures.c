@@ -157,8 +157,10 @@ WRAP(destroy_plan) (FFTW(plan) plan)
  * own allocations are counted. */
 static smpl_t noise_data[WIN * 4], out_data[WIN * 4];
 static smpl_t norm_data[WIN / 2 + 1], phas_data[WIN / 2 + 1];
+static smpl_t norm2_data[WIN / 2 + 1], phas2_data[WIN / 2 + 1];
 static fvec_t out;
 static cvec_t grain = { WIN / 2 + 1, norm_data, phas_data };
+static cvec_t grain2 = { WIN / 2 + 1, norm2_data, phas2_data };
 static double sum; /* of all the outputs of the case */
 static int skip_set = 0; /* leave out the setter of a TRY_SET */
 
@@ -267,6 +269,70 @@ TRY (c_weighting, aubio_filter_t, new_aubio_filter_c_weighting (RATE), FILTER,
 TRY (biquad, aubio_filter_t, new_aubio_filter_biquad (.2, .3, .2, -.6, .2),
     FILTER, del_aubio_filter)
 
+TRY (fft, aubio_fft_t, new_aubio_fft (WIN),
+    RUN (2, WIN, aubio_fft_do (o, noise (WIN), &grain2);
+      aubio_fft_rdo (o, &grain2, &out)),
+    del_aubio_fft)
+/* pffft has no fft of this size, ooura does */
+TRY (fft_small, aubio_fft_t, new_aubio_fft (16),
+    RUN (2, 16, aubio_fft_do_complex (o, noise (16), &out)), del_aubio_fft)
+TRY (dct, aubio_dct_t, new_aubio_dct (32),
+    RUN (2, 32, aubio_dct_do (o, noise (32), &out));
+    RUN (2, 32, aubio_dct_rdo (o, noise (32), &out)), del_aubio_dct)
+/* a size that only the plain dct and FFTW can do */
+TRY (dct_plain, aubio_dct_t, new_aubio_dct (13),
+    RUN (2, 13, aubio_dct_do (o, noise (13), &out));
+    RUN (2, 13, aubio_dct_rdo (o, noise (13), &out)), del_aubio_dct)
+TRY (pvoc, aubio_pvoc_t, new_aubio_pvoc (WIN, HOP),
+    RUN (4, HOP, aubio_pvoc_do (o, noise (HOP), &grain2);
+      aubio_pvoc_rdo (o, &grain2, &out)),
+    del_aubio_pvoc)
+TRY (filterbank, aubio_filterbank_t, new_aubio_filterbank (20, WIN),
+    aubio_filterbank_set_power (o, 2.);
+    fmat_ones (aubio_filterbank_get_coeffs (o));
+    RUN (2, 20, aubio_filterbank_do (o, &grain, &out)), del_aubio_filterbank)
+TRY (mfcc, aubio_mfcc_t, new_aubio_mfcc (WIN, 40, 13, RATE),
+    RUN (2, 13, aubio_mfcc_do (o, &grain, &out)), del_aubio_mfcc)
+TRY (mfcc_32, aubio_mfcc_t, new_aubio_mfcc (WIN, 32, 13, RATE),
+    RUN (2, 13, aubio_mfcc_do (o, &grain, &out)), del_aubio_mfcc)
+TRY (specdesc, aubio_specdesc_t, new_aubio_specdesc (mode, WIN),
+    RUN (5, 1, aubio_specdesc_do (o, &grain, &out)), del_aubio_specdesc)
+TRY (whitening, aubio_spectral_whitening_t,
+    new_aubio_spectral_whitening (WIN, HOP, RATE),
+    cvec_copy (&grain, &grain2);
+    RUN (2, 1, aubio_spectral_whitening_do (o, &grain2);
+      sum += grain2.norm[1]),
+    del_aubio_spectral_whitening)
+TRY (pcen, aubio_pcen_t, new_aubio_pcen (20, HOP, RATE),
+    RUN (2, 20, aubio_pcen_do (o, noise (20), &out)), del_aubio_pcen)
+TRY (chroma, aubio_chroma_t, new_aubio_chroma (WIN, RATE),
+    RUN (2, 12, aubio_chroma_do (o, &grain, &out)), del_aubio_chroma)
+static cvec_t steady = { WIN / 2 + 1, out_data, out_data + WIN };
+TRY (tss, aubio_tss_t, new_aubio_tss (WIN, HOP),
+    RUN (3, 1, aubio_tss_do (o, &grain, &grain2, &steady);
+      sum += grain2.norm[1] + steady.norm[1]),
+    del_aubio_tss)
+
+#define BANDS(n) RUN (2, n, aubio_filterbank_do (o, &grain, &out))
+TRY_SET (set_mel_coeffs, aubio_filterbank_t, new_aubio_filterbank (20, WIN),
+    aubio_filterbank_set_mel_coeffs (o, RATE, 0., RATE / 2), BANDS (20),
+    del_aubio_filterbank)
+TRY_SET (set_mel_coeffs_htk, aubio_filterbank_t,
+    new_aubio_filterbank (20, WIN),
+    aubio_filterbank_set_mel_coeffs_htk (o, RATE, 0., RATE / 2), BANDS (20),
+    del_aubio_filterbank)
+TRY_SET (set_mel_coeffs_slaney, aubio_filterbank_t,
+    new_aubio_filterbank (40, WIN),
+    aubio_filterbank_set_mel_coeffs_slaney (o, RATE), BANDS (40),
+    del_aubio_filterbank)
+TRY_SET (mfcc_set_mel_coeffs, aubio_mfcc_t,
+    new_aubio_mfcc (WIN, 20, 13, RATE),
+    aubio_mfcc_set_mel_coeffs (o, 100., RATE / 4),
+    RUN (2, 13, aubio_mfcc_do (o, &grain, &out)), del_aubio_mfcc)
+TRY_SET (specdesc_set_samplerate, aubio_specdesc_t,
+    new_aubio_specdesc ("superflux", WIN),
+    aubio_specdesc_set_samplerate (o, RATE),
+    RUN (5, 1, aubio_specdesc_do (o, &grain, &out)), del_aubio_specdesc)
 
 /* As free does, the destructors take NULL. They get it from the destructor of
  * an object that was only half made. */
@@ -282,6 +348,16 @@ try_delete_null (const char_t *mode)
   del_aubio_scale (NULL);
   del_aubio_parameter (NULL);
   del_aubio_filter (NULL);
+  del_aubio_fft (NULL);
+  del_aubio_dct (NULL);
+  del_aubio_pvoc (NULL);
+  del_aubio_filterbank (NULL);
+  del_aubio_mfcc (NULL);
+  del_aubio_specdesc (NULL);
+  del_aubio_spectral_whitening (NULL);
+  del_aubio_pcen (NULL);
+  del_aubio_chroma (NULL);
+  del_aubio_tss (NULL);
   return 1;
 }
 
@@ -300,6 +376,16 @@ static const case_t cases[] = {
   MODE (window, "hanningz"),
   CASE (hist), CASE (scale), CASE (parameter),
   CASE (filter), CASE (a_weighting), CASE (c_weighting), CASE (biquad),
+  CASE (fft), CASE (fft_small), CASE (dct), CASE (dct_plain), CASE (pvoc),
+  CASE (filterbank), CASE (mfcc), CASE (mfcc_32),
+  MODE (specdesc, "energy"), MODE (specdesc, "complex"),
+  MODE (specdesc, "phase"), MODE (specdesc, "wphase"),
+  MODE (specdesc, "specdiff"), MODE (specdesc, "kl"),
+  MODE (specdesc, "superflux"), MODE (specdesc, "centroid"),
+  CASE (whitening), CASE (pcen), CASE (chroma), CASE (tss),
+  CASE (set_mel_coeffs), CASE (set_mel_coeffs_htk),
+  CASE (set_mel_coeffs_slaney), CASE (mfcc_set_mel_coeffs),
+  CASE (specdesc_set_samplerate),
 };
 
 #define N_CASES (sizeof (cases) / sizeof (cases[0]))

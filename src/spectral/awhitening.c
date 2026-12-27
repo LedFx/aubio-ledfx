@@ -70,6 +70,9 @@ new_aubio_spectral_whitening (uint_t buf_size, uint_t hop_size, uint_t samplerat
     goto beach;
   }
   o->peak_values = new_fvec (buf_size / 2 + 1);
+  if (!o->peak_values) {
+    goto beach;
+  }
   o->buf_size = buf_size;
   o->hop_size = hop_size;
   o->samplerate = samplerate;
@@ -120,6 +123,7 @@ aubio_spectral_whitening_reset (aubio_spectral_whitening_t * o)
 void
 del_aubio_spectral_whitening (aubio_spectral_whitening_t * o)
 {
+  if (!o) return;
   del_fvec (o->peak_values);
   AUBIO_FREE (o);
 }
