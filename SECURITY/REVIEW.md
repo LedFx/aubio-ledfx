@@ -24,8 +24,16 @@
 
 This document records all security vulnerabilities discovered and fixed in aubio-ledfx through comprehensive security reviews. All findings have been addressed, and the codebase has been validated with CodeQL (0 alerts) and sanitizers (45/45 tests passing).
 
-**Total Vulnerabilities Fixed**: 4 HIGH severity, 1 MEDIUM severity
-**Status**: ✅ All fixed and validated
+**Total Vulnerabilities Fixed**: 4 HIGH severity, 1 MEDIUM severity, 3 LOW severity
+**Status**: ✅ All of these are fixed. The three LOW ones, found in December 2026,
+are fixed after 1.1.0; no file and no audio input leads to them:
+- `aubio_notefinder_set_tuning` (1.0.0 and 1.1.0): when memory ran out in it and
+  the object was used on, it read past the end of its weights
+- `new_aubio_sections` (0.6.0 to 1.1.0): with a samplerate over about 113 million
+  times the hop size, `aubio_sections_do` wrote past the end of its ring of hops
+- `new_aubio_dct` (0.4.7 to 1.1.0, with Ooura's dct): with a size of 2^30,
+  `aubio_dct_do` would have written past the end of its table; found by reading
+
 **Code Coverage**: 60+ source files reviewed (~15,000 lines)
 
 ---
