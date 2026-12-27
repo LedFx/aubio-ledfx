@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.0](https://github.com/LedFx/aubio-ledfx/compare/v1.0.0...v1.1.0) (2026-12-27)
+
+
+### Features
+
+* support free-threaded Python 3.14 and 3.15 ([#184](https://github.com/LedFx/aubio-ledfx/issues/184)) ([1b23f97](https://github.com/LedFx/aubio-ledfx/commit/1b23f97765b95be8de20c95b4819e12b85e791d1))
+
+
+### Bug Fixes
+
+* **onset:** find the onsets again when the music gets much quieter ([#181](https://github.com/LedFx/aubio-ledfx/issues/181)) ([0ebf709](https://github.com/LedFx/aubio-ledfx/commit/0ebf7097090870ae58d49f652e9010f7280e3b5f))
+* **onset:** stop drums from hearing snares in steady hiss ([#180](https://github.com/LedFx/aubio-ledfx/issues/180)) ([238d7f2](https://github.com/LedFx/aubio-ledfx/commit/238d7f210497641b4f7502f93d68fea41da37f16))
+* **python:** free the buffer of aubio.window ([#184](https://github.com/LedFx/aubio-ledfx/issues/184)) ([1b23f97](https://github.com/LedFx/aubio-ledfx/commit/1b23f97765b95be8de20c95b4819e12b85e791d1))
+* **python:** keep the arrays of a call alive until the call ends ([#184](https://github.com/LedFx/aubio-ledfx/issues/184)) ([1b23f97](https://github.com/LedFx/aubio-ledfx/commit/1b23f97765b95be8de20c95b4819e12b85e791d1))
+* **python:** keep the input of min_removal, shift and ishift alive as long as their result ([#184](https://github.com/LedFx/aubio-ledfx/issues/184)) ([1b23f97](https://github.com/LedFx/aubio-ledfx/commit/1b23f97765b95be8de20c95b4819e12b85e791d1))
+* refuse a dct input or output of the wrong length instead of reading past its end ([#184](https://github.com/LedFx/aubio-ledfx/issues/184)) ([1b23f97](https://github.com/LedFx/aubio-ledfx/commit/1b23f97765b95be8de20c95b4819e12b85e791d1))
+* **sections:** keep the song sections as they were trained ([#183](https://github.com/LedFx/aubio-ledfx/issues/183)) ([3dbe02e](https://github.com/LedFx/aubio-ledfx/commit/3dbe02e68a2880378afe720f152cc6521b21ca46))
+
 ## [1.0.0](https://github.com/LedFx/aubio-ledfx/compare/v0.6.0...v1.0.0) (2026-12-21)
 
 
