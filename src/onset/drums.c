@@ -104,7 +104,8 @@ typedef struct {
   double lpmax, pkpos, rise;      /* 150 Hz low-passed envelope */
   double hpe;                     /* energy above 3 kHz */
   double odfrel[DRUMS_NCLASS];    /* onset functions against their mean */
-  smpl_t hit[DRUMS_NCLASS];       /* hits of this frame (aubio_drums_do) */
+  smpl_t hit[DRUMS_NCLASS];       /* hits of this frame (aubio_drums_do), the
+                                     snare's untested, as in training */
 } drums_kick_frame_t;
 
 struct _aubio_drums_t {
@@ -551,7 +552,7 @@ drums_kick_frame (aubio_drums_t *o, const cvec_t *g, const fvec_t *in,
     double v = (double)det[3 + i];
     double mu = o->odf_filled ? o->odf_sum[i] / o->odf_filled : 0.;
     fr->odfrel[i] = log1p (v / (mu + 1e-4));
-    fr->hit[i] = det[i];
+    fr->hit[i] = i == 1 ? (smpl_t)o->untested : det[i];
     if (o->odf_filled == o->nodf) o->odf_sum[i] -= o->odf_hist[i]->data[o->odf_pos];
     o->odf_hist[i]->data[o->odf_pos] = det[3 + i];
     o->odf_sum[i] += det[3 + i];

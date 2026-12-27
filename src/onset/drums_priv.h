@@ -20,8 +20,8 @@
 
 /** \file
 
-  Private: the snare hits aubio_sections_t was trained on. Not installed
-  (see src/meson.build).
+  Private: the snare hits the classifiers were trained on. Not installed (see
+  src/meson.build).
 
 */
 
@@ -40,7 +40,8 @@ extern "C" {
   steady noise does. The classifier of aubio_sections_t was trained on the
   hits without that test, and reads them here.
 
-  \return 1 if the snare's function rose through its threshold, 0 if not
+  \return 1 if the snare's function rose through its threshold, 80 ms or more
+  after it last did, 0 if not
 
 */
 uint_t aubio_drums_get_untested_snare (const aubio_drums_t *o);
