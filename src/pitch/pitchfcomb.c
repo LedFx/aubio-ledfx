@@ -63,10 +63,11 @@ new_aubio_pitchfcomb (uint_t bufsize, uint_t hopsize)
   p->fftOut = new_cvec (bufsize);
   p->fftLastPhase = new_fvec (bufsize);
   p->win = new_aubio_window ("hanning", bufsize);
+  if (!p->winput || !p->fftOut || !p->fftLastPhase || !p->win) goto beach;
   return p;
 
 beach:
-  AUBIO_FREE(p);
+  del_aubio_pitchfcomb (p);
   return NULL;
 }
 
@@ -139,6 +140,7 @@ aubio_pitchfcomb_do (aubio_pitchfcomb_t * p, const fvec_t * input, fvec_t * outp
 void
 del_aubio_pitchfcomb (aubio_pitchfcomb_t * p)
 {
+  if (!p) return;
   del_cvec (p->fftOut);
   del_fvec (p->fftLastPhase);
   del_fvec (p->win);

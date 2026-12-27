@@ -306,6 +306,7 @@ beach:
 void
 del_aubio_pitchpyinfft (aubio_pitchpyinfft_t * o)
 {
+  if (!o) return;
   if (o->fft) del_aubio_fft (o->fft);
   if (o->win) del_fvec (o->win);
   if (o->winput) del_fvec (o->winput);

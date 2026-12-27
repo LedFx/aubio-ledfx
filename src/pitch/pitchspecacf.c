@@ -53,12 +53,13 @@ new_aubio_pitchspecacf (uint_t bufsize)
   p->fftout = new_fvec (bufsize);
   p->sqrmag = new_fvec (bufsize);
   p->acf = new_fvec (bufsize / 2 + 1);
+  if (!p->win || !p->winput || !p->fftout || !p->sqrmag || !p->acf) goto beach;
   p->tol = 1.;
   p->confidence = 0.;
   return p;
 
 beach:
-  AUBIO_FREE(p);
+  del_aubio_pitchspecacf (p);
   return NULL;
 }
 
@@ -100,6 +101,7 @@ aubio_pitchspecacf_do (aubio_pitchspecacf_t * p, const fvec_t * input, fvec_t * 
 void
 del_aubio_pitchspecacf (aubio_pitchspecacf_t * p)
 {
+  if (!p) return;
   del_fvec (p->win);
   del_fvec (p->winput);
   del_aubio_fft (p->fft);

@@ -408,16 +408,20 @@ new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
   p->scratch2 = new_fvec (p->win_post + p->win_pre + 1);
   /* array of spectral peaks */
   p->peaks = AUBIO_ARRAY (aubio_spectralpeak_t, spec_size);
+  /* array of pointers to spectral candidates */
+  p->candidates = AUBIO_ARRAY (aubio_spectralcandidate_t *, p->ncand);
+  if (!p->newmag || !p->scratch || !p->theta || !p->scratch2 || !p->peaks
+      || !p->candidates) goto beach;
   for (i = 0; i < spec_size; i++) {
     p->peaks[i].bin = 0.;
     p->peaks[i].ebin = 0.;
     p->peaks[i].mag = 0.;
   }
-  /* array of pointers to spectral candidates */
-  p->candidates = AUBIO_ARRAY (aubio_spectralcandidate_t *, p->ncand);
   for (i = 0; i < p->ncand; i++) {
     p->candidates[i] = AUBIO_NEW (aubio_spectralcandidate_t);
+    if (!p->candidates[i]) goto beach;
     p->candidates[i]->ecomb = AUBIO_ARRAY (smpl_t, spec_size);
+    if (!p->candidates[i]->ecomb) goto beach;
     for (j = 0; j < spec_size; j++) {
       p->candidates[i]->ecomb[j] = 0.;
     }
@@ -426,6 +430,10 @@ new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
     p->candidates[i]->len = 0.;
   }
   return p;
+
+beach:
+  del_aubio_pitchmcomb (p);
+  return NULL;
 }
 
 
@@ -433,13 +441,14 @@ void
 del_aubio_pitchmcomb (aubio_pitchmcomb_t * p)
 {
   uint_t i;
+  if (!p) return;
   del_fvec (p->newmag);
   del_fvec (p->scratch);
   del_fvec (p->theta);
   del_fvec (p->scratch2);
   AUBIO_FREE (p->peaks);
-  for (i = 0; i < p->ncand; i++) {
-    AUBIO_FREE (p->candidates[i]->ecomb);
+  for (i = 0; p->candidates && i < p->ncand; i++) {
+    if (p->candidates[i]) AUBIO_FREE (p->candidates[i]->ecomb);
     AUBIO_FREE (p->candidates[i]);
   }
   AUBIO_FREE (p->candidates);

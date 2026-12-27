@@ -216,10 +216,12 @@ new_aubio_pitchyinfft (uint_t samplerate, uint_t bufsize)
   p->win = new_aubio_window ("hanningz", bufsize);
   p->sqrraw = new_fvec (bufsize);
   p->yinraw = new_fvec (bufsize / 2 + 1);
-  if (!p->win || !p->sqrraw || !p->yinraw) goto beach;
+  if (!p->winput || !p->fftout || !p->sqrmag || !p->yinfft || !p->win
+      || !p->sqrraw || !p->yinraw) goto beach;
   p->wacf = new_aubio_pitchyinfft_window_acf (p->win);
   if (!p->wacf) goto beach;
   p->weight = new_fvec (bufsize / 2 + 1);
+  if (!p->weight) goto beach;
   for (i = 0; i < p->weight->length; i++) {
     freq = (double) i / bufsize * samplerate;
     // find the table segment [j - 1, j] holding freq, staying in the table
@@ -337,6 +339,7 @@ aubio_pitchyinfft_do (aubio_pitchyinfft_t * p, const fvec_t * input, fvec_t * ou
 void
 del_aubio_pitchyinfft (aubio_pitchyinfft_t * p)
 {
+  if (!p) return;
   // new_aubio_pitchyinfft calls this on failure, with some members NULL
   if (p->win) del_fvec (p->win);
   if (p->fft) del_aubio_fft (p->fft);

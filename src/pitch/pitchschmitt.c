@@ -46,6 +46,10 @@ new_aubio_pitchschmitt (uint_t size)
   p->blockSize = size;
   p->schmittBuffer = AUBIO_ARRAY (signed short int, p->blockSize);
   p->buf = AUBIO_ARRAY (signed short int, p->blockSize);
+  if (!p->schmittBuffer || !p->buf) {
+    del_aubio_pitchschmitt (p);
+    return NULL;
+  }
   p->schmittPointer = p->schmittBuffer;
   return p;
 }
@@ -120,6 +124,7 @@ aubio_schmittS16LE (aubio_pitchschmitt_t * p, uint_t nframes,
 void
 del_aubio_pitchschmitt (aubio_pitchschmitt_t * p)
 {
+  if (!p) return;
   AUBIO_FREE (p->schmittBuffer);
   AUBIO_FREE (p->buf);
   AUBIO_FREE (p);

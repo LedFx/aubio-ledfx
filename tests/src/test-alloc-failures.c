@@ -334,6 +334,30 @@ TRY_SET (specdesc_set_samplerate, aubio_specdesc_t,
     aubio_specdesc_set_samplerate (o, RATE),
     RUN (5, 1, aubio_specdesc_do (o, &grain, &out)), del_aubio_specdesc)
 
+TRY (pitch, aubio_pitch_t, new_aubio_pitch (mode, WIN, HOP, RATE),
+    RUN (4, 1, aubio_pitch_do (o, noise (HOP), &out);
+      sum += aubio_pitch_get_confidence (o)),
+    del_aubio_pitch)
+#define PITCH(name, create, length) \
+TRY (name, aubio_##name##_t, create, \
+    RUN (3, 2, aubio_##name##_do (o, noise (length), &out)), \
+    del_aubio_##name)
+PITCH (pitchyin, new_aubio_pitchyin (WIN), WIN)
+PITCH (pitchyinfast, new_aubio_pitchyinfast (WIN), WIN)
+PITCH (pitchyinfft, new_aubio_pitchyinfft (RATE, WIN), WIN)
+PITCH (pitchpyinfft, new_aubio_pitchpyinfft (RATE, WIN, HOP), WIN)
+PITCH (pitchschmitt, new_aubio_pitchschmitt (WIN), WIN)
+PITCH (pitchspecacf, new_aubio_pitchspecacf (WIN), WIN)
+PITCH (pitchfcomb, new_aubio_pitchfcomb (WIN, HOP), HOP)
+TRY (pitchmcomb, aubio_pitchmcomb_t, new_aubio_pitchmcomb (WIN, HOP),
+    RUN (3, 1, aubio_pitchmcomb_do (o, &grain, &out)), del_aubio_pitchmcomb)
+TRY_SET (pitchpyinfft_set_lag, aubio_pitchpyinfft_t,
+    new_aubio_pitchpyinfft (RATE, WIN, HOP),
+    aubio_pitchpyinfft_set_lag (o, 3),
+    RUN (5, 1, aubio_pitchpyinfft_do (o, noise (WIN), &out);
+      sum += aubio_pitchpyinfft_get_confidence (o)),
+    del_aubio_pitchpyinfft)
+
 /* As free does, the destructors take NULL. They get it from the destructor of
  * an object that was only half made. */
 static int
@@ -358,6 +382,15 @@ try_delete_null (const char_t *mode)
   del_aubio_pcen (NULL);
   del_aubio_chroma (NULL);
   del_aubio_tss (NULL);
+  del_aubio_pitch (NULL);
+  del_aubio_pitchyin (NULL);
+  del_aubio_pitchyinfast (NULL);
+  del_aubio_pitchyinfft (NULL);
+  del_aubio_pitchpyinfft (NULL);
+  del_aubio_pitchschmitt (NULL);
+  del_aubio_pitchspecacf (NULL);
+  del_aubio_pitchfcomb (NULL);
+  del_aubio_pitchmcomb (NULL);
   return 1;
 }
 
@@ -386,6 +419,13 @@ static const case_t cases[] = {
   CASE (set_mel_coeffs), CASE (set_mel_coeffs_htk),
   CASE (set_mel_coeffs_slaney), CASE (mfcc_set_mel_coeffs),
   CASE (specdesc_set_samplerate),
+  CASE (pitchyin), CASE (pitchyinfast), CASE (pitchyinfft),
+  CASE (pitchpyinfft), CASE (pitchschmitt), CASE (pitchspecacf),
+  CASE (pitchfcomb), CASE (pitchmcomb),
+  MODE (pitch, "yin"), MODE (pitch, "yinfast"), MODE (pitch, "yinfft"),
+  MODE (pitch, "pyinfft"), MODE (pitch, "schmitt"), MODE (pitch, "specacf"),
+  MODE (pitch, "fcomb"), MODE (pitch, "mcomb"),
+  CASE (pitchpyinfft_set_lag),
 };
 
 #define N_CASES (sizeof (cases) / sizeof (cases[0]))
