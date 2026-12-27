@@ -455,6 +455,12 @@ initaubio (void)
     return m;
   }
 
+#ifdef Py_GIL_DISABLED
+  // aubio has no shared state but FFTW's planner, which has a lock, and the log
+  // functions, set below once. The objects are locked: see aubio-types.h.
+  PyUnstable_Module_SetGIL (m, Py_MOD_GIL_NOT_USED);
+#endif
+
   err = _import_array ();
   if (err != 0) {
     fprintf (stderr,

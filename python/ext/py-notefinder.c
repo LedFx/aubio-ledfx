@@ -342,7 +342,45 @@ static PyMemberDef Py_notefinder_members[] = {
 };
 
 #define PY_NF_M(name, flags, doc) \
-  {#name, (PyCFunction) Py_notefinder_##name, flags, doc}
+  {#name, (PyCFunction) Py_notefinder_##name##_locked, flags, doc}
+
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_do_activations)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_count)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_positions)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_amplitudes)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_slow_amplitudes)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_ids)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_activations)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_spectrum)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_folded)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_level)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_frontend)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_frontend)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_range)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_fmin)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_fmax)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_tuning)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_tuning)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_threshold)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_threshold)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_release)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_release)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_attack)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_attack)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_smoothing)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_smoothing)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_blur)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_blur)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_contrast)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_contrast)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_exponent)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_exponent)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_jump)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_jump)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_silence)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_silence)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_reset)
+PYAUBIO_LOCKED_CALL (Py_notefinder, Py_notefinder_do)
 
 static PyMethodDef Py_notefinder_methods[] = {
   PY_NF_M (do_activations, METH_VARARGS,
@@ -437,7 +475,7 @@ PyTypeObject Py_notefinderType = {
   .tp_name = "aubio.notefinder",
   .tp_basicsize = sizeof (Py_notefinder),
   .tp_dealloc = (destructor) Py_notefinder_del,
-  .tp_call = (ternaryfunc) Py_notefinder_do,
+  .tp_call = (ternaryfunc) Py_notefinder_do_locked,
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_notefinder_doc,
   .tp_methods = Py_notefinder_methods,

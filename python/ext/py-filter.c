@@ -284,14 +284,20 @@ static PyMemberDef Py_filter_members[] = {
   {0}                        /* Sentinel */
 };
 
+PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_set_c_weighting)
+PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_set_a_weighting)
+PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_set_biquad)
+PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_reset)
+PYAUBIO_LOCKED_CALL (Py_filter, Py_filter_do)
+
 static PyMethodDef Py_filter_methods[] = {
-  {"set_c_weighting", (PyCFunction) Py_filter_set_c_weighting, METH_VARARGS,
+  {"set_c_weighting", (PyCFunction) Py_filter_set_c_weighting_locked, METH_VARARGS,
       Py_filter_set_c_weighting_doc},
-  {"set_a_weighting", (PyCFunction) Py_filter_set_a_weighting, METH_VARARGS,
+  {"set_a_weighting", (PyCFunction) Py_filter_set_a_weighting_locked, METH_VARARGS,
       Py_filter_set_a_weighting_doc},
-  {"set_biquad", (PyCFunction) Py_filter_set_biquad, METH_VARARGS,
+  {"set_biquad", (PyCFunction) Py_filter_set_biquad_locked, METH_VARARGS,
       Py_filter_set_biquad_doc},
-  {"reset", (PyCFunction) Py_filter_reset, METH_NOARGS,
+  {"reset", (PyCFunction) Py_filter_reset_locked, METH_NOARGS,
       Py_filter_reset_doc},
   {0}
 };
@@ -301,7 +307,7 @@ PyTypeObject Py_filterType = {
   .tp_name = "aubio.digital_filter",
   .tp_basicsize = sizeof (Py_filter),
   .tp_dealloc = (destructor) Py_filter_del,
-  .tp_call = (ternaryfunc)Py_filter_do,
+  .tp_call = (ternaryfunc) Py_filter_do_locked,
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_filter_doc,
   .tp_methods = Py_filter_methods,

@@ -394,41 +394,59 @@ static PyMemberDef Py_sections_members[] = {
   {0} // sentinel
 };
 
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_section)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_intensity)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_breakdown)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_riser)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_beats)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_features)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_do_features)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_set_silence)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_silence)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_set_provisional)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_provisional)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_provisional_drop_start)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_provisional_probability)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_reset)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_probability)
+PYAUBIO_LOCKED_METHOD (Py_sections, Py_sections_get_drop_start)
+PYAUBIO_LOCKED_CALL (Py_sections, Py_sections_do)
+
 static PyMethodDef Py_sections_methods[] = {
-  {"get_section", (PyCFunction) Py_sections_get_section, METH_NOARGS,
+  {"get_section", (PyCFunction) Py_sections_get_section_locked, METH_NOARGS,
     "get_section()\n\nThe section at the last beat: 0 other, 1 buildup,\n"
     "2 drop, 3 breakdown (0 before the first beat)."},
-  {"get_intensity", (PyCFunction) Py_sections_get_intensity, METH_NOARGS,
+  {"get_intensity", (PyCFunction) Py_sections_get_intensity_locked, METH_NOARGS,
     "get_intensity()\n\nThe class probabilities weighted 0.4, 0.6, 1 and\n"
     "0, from 0 (breakdown) to 1 (drop)."},
-  {"get_breakdown", (PyCFunction) Py_sections_get_breakdown, METH_NOARGS,
+  {"get_breakdown", (PyCFunction) Py_sections_get_breakdown_locked, METH_NOARGS,
     "get_breakdown()\n\n1 while in a breakdown, 0 otherwise."},
-  {"get_riser", (PyCFunction) Py_sections_get_riser, METH_NOARGS,
+  {"get_riser", (PyCFunction) Py_sections_get_riser_locked, METH_NOARGS,
     "get_riser()\n\nThe tension before a drop, from 0 to 1: it passes 0.5\n"
     "when a drop is likely within the next 32 beats (output[sections.RISER])."},
-  {"get_beats", (PyCFunction) Py_sections_get_beats, METH_NOARGS,
+  {"get_beats", (PyCFunction) Py_sections_get_beats_locked, METH_NOARGS,
     "get_beats()\n\nThe number of beats analysed since creation or the\n"
     "last reset."},
-  {"get_features", (PyCFunction) Py_sections_get_features, METH_NOARGS,
+  {"get_features", (PyCFunction) Py_sections_get_features_locked, METH_NOARGS,
     "get_features()\n\nThe 144 features of the last beat, as given to the\n"
     "classifier (all 0 before the first beat)."},
-  {"do_features", (PyCFunction) Py_sections_do_features, METH_VARARGS,
+  {"do_features", (PyCFunction) Py_sections_do_features_locked, METH_VARARGS,
     "do_features(features)\n\nClassify one beat from its 144 features\n"
     "instead of measuring them, and return the 8 outputs of a call."},
-  {"set_silence", (PyCFunction) Py_sections_set_silence, METH_VARARGS,
+  {"set_silence", (PyCFunction) Py_sections_set_silence_locked, METH_VARARGS,
     "set_silence(silence)\n\nSet the silence threshold in dB (at most 0,\n"
     "-70 by default): quieter hops are left out of the analysis."},
-  {"get_silence", (PyCFunction) Py_sections_get_silence, METH_NOARGS,
+  {"get_silence", (PyCFunction) Py_sections_get_silence_locked, METH_NOARGS,
     "get_silence()\n\nThe silence threshold, in dB."},
-  {"set_provisional", (PyCFunction) Py_sections_set_provisional,
+  {"set_provisional", (PyCFunction) Py_sections_set_provisional_locked,
     METH_VARARGS,
     "set_provisional(enable)\n\n"
     "Listen for provisional drop starts (off by default): see\n"
     "get_provisional_drop_start(). The outputs of a call stay the same."},
-  {"get_provisional", (PyCFunction) Py_sections_get_provisional, METH_NOARGS,
+  {"get_provisional", (PyCFunction) Py_sections_get_provisional_locked, METH_NOARGS,
     "get_provisional()\n\nWhether it listens for provisional drop starts."},
   {"get_provisional_drop_start",
-    (PyCFunction) Py_sections_get_provisional_drop_start, METH_NOARGS,
+    (PyCFunction) Py_sections_get_provisional_drop_start_locked, METH_NOARGS,
     "get_provisional_drop_start()\n\n"
     "An early signal, on the last hop: PROVISIONAL_STARTED when a drop may\n"
     "just have started, a second or so before get_drop_start() can say so.\n"
@@ -436,17 +454,17 @@ static PyMethodDef Py_sections_methods[] = {
     "confirms it, or PROVISIONAL_WITHDRAWN when none came; PROVISIONAL_NONE\n"
     "otherwise. More than half of the drop starts have no provisional one."},
   {"get_provisional_probability",
-    (PyCFunction) Py_sections_get_provisional_probability, METH_NOARGS,
+    (PyCFunction) Py_sections_get_provisional_probability_locked, METH_NOARGS,
     "get_provisional_probability()\n\n"
     "The probability behind it on the last hop, 0 where no drop could follow."},
-  {"reset", (PyCFunction) Py_sections_reset, METH_NOARGS,
+  {"reset", (PyCFunction) Py_sections_reset_locked, METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
-  {"get_probability", (PyCFunction) Py_sections_get_probability,
+  {"get_probability", (PyCFunction) Py_sections_get_probability_locked,
     METH_VARARGS,
     "get_probability(section)\n\n"
     "The probability of section (sections.OTHER, BUILDUP, DROP or\n"
     "BREAKDOWN) from the last call or do_features(): its output[section]."},
-  {"get_drop_start", (PyCFunction) Py_sections_get_drop_start, METH_NOARGS,
+  {"get_drop_start", (PyCFunction) Py_sections_get_drop_start_locked, METH_NOARGS,
     "get_drop_start()\n\n"
     "Whether a drop started on the last hop: its\n"
     "output[sections.DROP_START] is 1."},
@@ -458,7 +476,7 @@ PyTypeObject Py_sectionsType = {
   .tp_name = "aubio.sections",
   .tp_basicsize = sizeof (Py_sections),
   .tp_dealloc = (destructor) Py_sections_del,
-  .tp_call = (ternaryfunc) Py_sections_do,
+  .tp_call = (ternaryfunc) Py_sections_do_locked,
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_sections_doc,
   .tp_methods = Py_sections_methods,

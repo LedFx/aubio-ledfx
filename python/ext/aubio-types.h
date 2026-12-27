@@ -90,6 +90,55 @@ PyAubio_StrDup (const char_t *s)
   return copy;
 }
 
+// Free-threaded Python (3.13t and later) runs two calls on one object at once.
+// An object keeps its input views, its output array and aubio's own state in
+// its struct, so the entry points in the type tables hold a critical section on
+// the object and on the first argument: a cvec can be given other arrays
+// (cvec.norm = ...) while a call reads them. With the GIL these do nothing.
+#ifndef Py_BEGIN_CRITICAL_SECTION2 // before Python 3.13
+#define Py_BEGIN_CRITICAL_SECTION(op) {
+#define Py_END_CRITICAL_SECTION() }
+#define Py_BEGIN_CRITICAL_SECTION2(a, b) { (void) (b);
+#define Py_END_CRITICAL_SECTION2() }
+#endif
+
+static inline PyObject *
+PyAubio_FirstArgument (PyObject *self, PyObject *args)
+{
+  if (args != NULL && PyTuple_Check (args) && PyTuple_GET_SIZE (args) > 0) {
+    return PyTuple_GET_ITEM (args, 0);
+  }
+  return self;
+}
+
+// name_locked: a METH_VARARGS or METH_NOARGS method
+#define PYAUBIO_LOCKED_METHOD(type, name) \
+static PyObject * \
+name##_locked (PyObject *self, PyObject *args) \
+{ \
+  PyObject *result; \
+  PyObject *other = PyAubio_FirstArgument (self, args); \
+  (void) other; \
+  Py_BEGIN_CRITICAL_SECTION2 (self, other); \
+  result = name ((type *) self, args); \
+  Py_END_CRITICAL_SECTION2 (); \
+  return result; \
+}
+
+// name_locked: a tp_call
+#define PYAUBIO_LOCKED_CALL(type, name) \
+static PyObject * \
+name##_locked (PyObject *self, PyObject *args, PyObject *kwds) \
+{ \
+  PyObject *result; \
+  PyObject *other = PyAubio_FirstArgument (self, args); \
+  (void) other; \
+  Py_BEGIN_CRITICAL_SECTION2 (self, other); \
+  result = name ((type *) self, args, kwds); \
+  Py_END_CRITICAL_SECTION2 (); \
+  return result; \
+}
+
 PyObject * new_py_fvec(uint_t length);
 PyObject * new_py_cvec(uint_t length);
 PyObject * new_py_fmat(uint_t height, uint_t length);

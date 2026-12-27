@@ -371,8 +371,27 @@ static PyMemberDef Py_drums_members[] = {
   {0} // sentinel
 };
 
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_do_kick)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_set_kick_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_delay)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_features)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_kick_probability)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_set_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_reset)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_snare)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_hat)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_flux)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_snare_flux)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_hat_flux)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_probability)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_filtered_kick)
+PYAUBIO_LOCKED_CALL (Py_drums, Py_drums_do)
+
 static PyMethodDef Py_drums_methods[] = {
-  {"do_kick", (PyCFunction) Py_drums_do_kick, METH_VARARGS,
+  {"do_kick", (PyCFunction) Py_drums_do_kick_locked, METH_VARARGS,
     "do_kick(spectrum, samples)\n\n"
     "Analyse one hop from its spectrum (a cvec of buf_size // 2 + 1 bins)\n"
     "and its hop_size samples, and return 8 values: the 6 of a call, then,\n"
@@ -383,69 +402,69 @@ static PyMethodDef Py_drums_methods[] = {
     "get_kick_delay() hops after the hit (2 hops: 33 ms at a hop of 500\n"
     "at 30 kHz, 23 ms at 512 at 44.1 kHz). Use either this or a call on\n"
     "one object, not both."},
-  {"set_kick_threshold", (PyCFunction) Py_drums_set_kick_threshold,
+  {"set_kick_threshold", (PyCFunction) Py_drums_set_kick_threshold_locked,
     METH_VARARGS,
     "set_kick_threshold(threshold)\n\n"
     "The probability a kick hit needs to pass as a filtered kick, 0 to 1\n"
     "(default 0.3)."},
-  {"get_kick_threshold", (PyCFunction) Py_drums_get_kick_threshold,
+  {"get_kick_threshold", (PyCFunction) Py_drums_get_kick_threshold_locked,
     METH_NOARGS,
     "get_kick_threshold()\n\nThe kick threshold of do_kick()."},
-  {"get_kick_delay", (PyCFunction) Py_drums_get_kick_delay, METH_NOARGS,
+  {"get_kick_delay", (PyCFunction) Py_drums_get_kick_delay_locked, METH_NOARGS,
     "get_kick_delay()\n\n"
     "Hops between a kick hit and its probability in do_kick() (2);\n"
     "times hop_size / samplerate for seconds."},
-  {"get_kick_features", (PyCFunction) Py_drums_get_kick_features,
+  {"get_kick_features", (PyCFunction) Py_drums_get_kick_features_locked,
     METH_NOARGS,
     "get_kick_features()\n\n"
     "The 183 features of the last kick hit do_kick() classified, as given\n"
     "to the classifier: the hit's own 114, then the 69 template features\n"
     "of the second stage (all 0 before the first hit)."},
-  {"kick_probability", (PyCFunction) Py_drums_kick_probability,
+  {"kick_probability", (PyCFunction) Py_drums_kick_probability_locked,
     METH_VARARGS,
     "kick_probability(features)\n\n"
     "Classify one kick hit from its 183 features (as get_kick_features()\n"
     "gives them, template features included) instead of measuring them."},
-  {"set_threshold", (PyCFunction) Py_drums_set_threshold, METH_VARARGS,
+  {"set_threshold", (PyCFunction) Py_drums_set_threshold_locked, METH_VARARGS,
     "set_threshold(sensitivity)\n\n"
     "Scale the three onset thresholds, 0.25 to 4 (default 1): above 1\n"
     "fewer hits, below 1 more."},
-  {"get_threshold", (PyCFunction) Py_drums_get_threshold, METH_NOARGS,
+  {"get_threshold", (PyCFunction) Py_drums_get_threshold_locked, METH_NOARGS,
     "get_threshold()\n\nThe threshold factor."},
-  {"reset", (PyCFunction) Py_drums_reset, METH_NOARGS,
+  {"reset", (PyCFunction) Py_drums_reset_locked, METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
-  {"get_kick", (PyCFunction) Py_drums_get_kick, METH_NOARGS,
+  {"get_kick", (PyCFunction) Py_drums_get_kick_locked, METH_NOARGS,
     "get_kick()\n\n"
     "The kick hit of the last hop (a call or do_kick()): its strength, at\n"
     "least 1, or 0 for none. The same as its output[drums.KICK]."},
-  {"get_snare", (PyCFunction) Py_drums_get_snare, METH_NOARGS,
+  {"get_snare", (PyCFunction) Py_drums_get_snare_locked, METH_NOARGS,
     "get_snare()\n\n"
     "The snare hit of the last hop: its strength, at least 1, or 0 for\n"
     "none (output[drums.SNARE])."},
-  {"get_hat", (PyCFunction) Py_drums_get_hat, METH_NOARGS,
+  {"get_hat", (PyCFunction) Py_drums_get_hat_locked, METH_NOARGS,
     "get_hat()\n\n"
     "The hi-hat hit of the last hop: its strength, at least 1, or 0 for\n"
     "none (output[drums.HAT])."},
-  {"get_kick_flux", (PyCFunction) Py_drums_get_kick_flux, METH_NOARGS,
+  {"get_kick_flux", (PyCFunction) Py_drums_get_kick_flux_locked, METH_NOARGS,
     "get_kick_flux()\n\n"
     "The kick band's onset function on the last hop over its recent mean,\n"
     "about 1 when nothing changes (output[drums.KICK_FLUX])."},
-  {"get_snare_flux", (PyCFunction) Py_drums_get_snare_flux, METH_NOARGS,
+  {"get_snare_flux", (PyCFunction) Py_drums_get_snare_flux_locked, METH_NOARGS,
     "get_snare_flux()\n\n"
     "The snare bands' onset function on the last hop over its recent\n"
     "mean (output[drums.SNARE_FLUX])."},
-  {"get_hat_flux", (PyCFunction) Py_drums_get_hat_flux, METH_NOARGS,
+  {"get_hat_flux", (PyCFunction) Py_drums_get_hat_flux_locked, METH_NOARGS,
     "get_hat_flux()\n\n"
     "The hi-hat band's onset function on the last hop over its recent\n"
     "mean (output[drums.HAT_FLUX])."},
-  {"get_kick_probability", (PyCFunction) Py_drums_get_kick_probability,
+  {"get_kick_probability", (PyCFunction) Py_drums_get_kick_probability_locked,
     METH_NOARGS,
     "get_kick_probability()\n\n"
     "From the last do_kick(): the probability that the kick hit of\n"
     "get_kick_delay() hops ago was a kick drum and not a bass note (0 if\n"
     "that hop had none; 0 before the first do_kick())\n"
     "(output[drums.KICK_PROBABILITY])."},
-  {"get_filtered_kick", (PyCFunction) Py_drums_get_filtered_kick,
+  {"get_filtered_kick", (PyCFunction) Py_drums_get_filtered_kick_locked,
     METH_NOARGS,
     "get_filtered_kick()\n\n"
     "From the last do_kick(): the strength of the kick hit of\n"
@@ -459,7 +478,7 @@ PyTypeObject Py_drumsType = {
   .tp_name = "aubio.drums",
   .tp_basicsize = sizeof (Py_drums),
   .tp_dealloc = (destructor) Py_drums_del,
-  .tp_call = (ternaryfunc) Py_drums_do,
+  .tp_call = (ternaryfunc) Py_drums_do_locked,
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_drums_doc,
   .tp_methods = Py_drums_methods,

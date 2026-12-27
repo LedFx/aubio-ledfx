@@ -251,11 +251,35 @@ static PyMethodDef Py_cvec_methods[] = {
   {0}
 };
 
+// the arrays are swapped here while a call on another thread may read them
+#define PY_CVEC_LOCKED(name) \
+static PyObject * \
+Py_cvec_get_##name##_locked (PyObject *self, void *closure) \
+{ \
+  PyObject *result; \
+  Py_BEGIN_CRITICAL_SECTION (self); \
+  result = Py_cvec_get_##name ((Py_cvec *) self, closure); \
+  Py_END_CRITICAL_SECTION (); \
+  return result; \
+} \
+static int \
+Py_cvec_set_##name##_locked (PyObject *self, PyObject *input, void *closure) \
+{ \
+  int result; \
+  Py_BEGIN_CRITICAL_SECTION (self); \
+  result = Py_cvec_set_##name ((Py_cvec *) self, input, closure); \
+  Py_END_CRITICAL_SECTION (); \
+  return result; \
+}
+
+PY_CVEC_LOCKED (norm)
+PY_CVEC_LOCKED (phas)
+
 static PyGetSetDef Py_cvec_getseters[] = {
-  {"norm", (getter)Py_cvec_get_norm, (setter)Py_cvec_set_norm,
+  {"norm", Py_cvec_get_norm_locked, Py_cvec_set_norm_locked,
       "numpy.ndarray: Vector of shape `(length,)` containing the magnitude.",
       NULL},
-  {"phas", (getter)Py_cvec_get_phas, (setter)Py_cvec_set_phas,
+  {"phas", Py_cvec_get_phas_locked, Py_cvec_set_phas_locked,
       "numpy.ndarray: Vector of shape `(length,)` containing the phase.",
       NULL},
   {0} /* sentinel */
