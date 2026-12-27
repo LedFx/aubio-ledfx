@@ -7,8 +7,9 @@ import subprocess
 import sys
 import sysconfig
 import threading
+import warnings
 from collections.abc import Callable
-from typing import NamedTuple
+from typing import NamedTuple, TextIO
 
 import numpy as np
 import numpy.typing as npt
@@ -679,3 +680,54 @@ def test_new_without_init_from_another_thread() -> None:
                             assert not last
 
             in_threads(work, 2)
+
+
+# more triangles than the 28 these define: aubio warns, and computes them
+FEW_BANDS = np.linspace(0, 8000, 30).astype(FLOAT)
+
+
+@pytest.mark.skipif(
+    not sysconfig.get_config_var("Py_GIL_DISABLED"),
+    reason="with the GIL, the warning comes while aubio is still working",
+)
+def test_warning_comes_after_the_call() -> None:
+    expected_bank = aubio.filterbank(40, WIN)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        expected_bank.set_triangle_bands(FEW_BANDS, SR)
+    expected = expected_bank.get_coeffs()
+    filterbank = aubio.filterbank(40, WIN)
+    seen: list[FVec] = []
+
+    def show(
+        message: Warning | str,
+        category: type[Warning],
+        filename: str,
+        lineno: int,
+        file: TextIO | None = None,
+        line: str | None = None,
+    ) -> None:
+        seen.append(filterbank.get_coeffs())
+        other = threading.Thread(
+            target=lambda: seen.append(filterbank.get_coeffs())
+        )
+        other.start()
+        other.join()
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("always")
+        warnings.showwarning = show
+        filterbank.set_triangle_bands(FEW_BANDS, SR)
+    assert len(seen) == 2
+    for coeffs in seen:
+        assert np.array_equal(coeffs, expected)
+
+
+def test_warning_as_error() -> None:
+    filterbank = aubio.filterbank(40, WIN)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        with pytest.raises(ValueError, match="too many filters"):
+            filterbank.set_triangle_bands(FEW_BANDS, SR)
+    filterbank.set_mel_coeffs_slaney(SR)
+    assert filterbank(a_spectrum()).shape == (40,)

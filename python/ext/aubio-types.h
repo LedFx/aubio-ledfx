@@ -99,13 +99,41 @@ PyAubio_StrDup (const char_t *s)
 // A critical section is suspended when its thread detaches: to wait for
 // another lock, while numpy copies a large array, or to run Python code. So a
 // call keeps its views of the arrays in locals, with references to them, and
-// the call into aubio must not detach.
+// the call into aubio must not detach: it runs no Python.
 #ifndef Py_BEGIN_CRITICAL_SECTION // before Python 3.13
 #define Py_BEGIN_CRITICAL_SECTION(op) {
 #define Py_END_CRITICAL_SECTION() }
 #endif
 
 #ifdef Py_GIL_DISABLED
+
+// aubio gives a warning in the middle of a call into it, and PyErr_WarnEx
+// runs Python code, which suspends the section. So the wrappers open a
+// PyAubio_Call around the section: the warnings are kept in it (see
+// aubiomodule.c) and given once the call is over.
+typedef struct PyAubio_Warning PyAubio_Warning;
+
+typedef struct PyAubio_Call
+{
+  struct PyAubio_Call *outer;
+  PyAubio_Warning *first;
+  PyAubio_Warning **last;
+} PyAubio_Call;
+
+extern void PyAubio_BeginCall (PyAubio_Call *call);
+// gives the call's warnings. -1 if the call had not failed and a warning
+// became an exception, which is then set.
+extern int PyAubio_EndCall (PyAubio_Call *call, int failed);
+
+// the setters raise what aubio reports as a ValueError, warnings too
+static inline void
+PyAubio_RaiseAsValueError (void)
+{
+  PyObject *type, *value, *traceback;
+  PyErr_Fetch (&type, &value, &traceback);
+  Py_XDECREF (type);
+  PyErr_Restore (Py_NewRef (PyExc_ValueError), value, traceback);
+}
 
 #define PYAUBIO_LOCKED(name) name##_locked
 
@@ -114,10 +142,33 @@ PyAubio_StrDup (const char_t *s)
 static PyObject * \
 name##_locked (PyObject *self, PyObject *args) \
 { \
-  PyObject *result; \
+  PyObject * result; \
+  PyAubio_Call call; \
+  PyAubio_BeginCall (&call); \
   Py_BEGIN_CRITICAL_SECTION (self); \
   result = name ((type *) self, args); \
   Py_END_CRITICAL_SECTION (); \
+  if (PyAubio_EndCall (&call, result == NULL) < 0) { \
+    Py_CLEAR (result); \
+  } \
+  return result; \
+}
+
+// a setter, which turns any exception of its own into a ValueError
+#define PYAUBIO_LOCKED_SETTER(type, name) \
+static PyObject * \
+name##_locked (PyObject *self, PyObject *args) \
+{ \
+  PyObject * result; \
+  PyAubio_Call call; \
+  PyAubio_BeginCall (&call); \
+  Py_BEGIN_CRITICAL_SECTION (self); \
+  result = name ((type *) self, args); \
+  Py_END_CRITICAL_SECTION (); \
+  if (PyAubio_EndCall (&call, result == NULL) < 0) { \
+    Py_CLEAR (result); \
+    PyAubio_RaiseAsValueError (); \
+  } \
   return result; \
 }
 
@@ -126,10 +177,15 @@ name##_locked (PyObject *self, PyObject *args) \
 static PyObject * \
 name##_locked (PyObject *self, PyObject *args, PyObject *kwds) \
 { \
-  PyObject *result; \
+  PyObject * result; \
+  PyAubio_Call call; \
+  PyAubio_BeginCall (&call); \
   Py_BEGIN_CRITICAL_SECTION (self); \
   result = name ((type *) self, args, kwds); \
   Py_END_CRITICAL_SECTION (); \
+  if (PyAubio_EndCall (&call, result == NULL) < 0) { \
+    Py_CLEAR (result); \
+  } \
   return result; \
 }
 
@@ -139,9 +195,14 @@ static int \
 name##_locked (PyObject *self, PyObject *args, PyObject *kwds) \
 { \
   int result; \
+  PyAubio_Call call; \
+  PyAubio_BeginCall (&call); \
   Py_BEGIN_CRITICAL_SECTION (self); \
   result = name ((type *) self, args, kwds); \
   Py_END_CRITICAL_SECTION (); \
+  if (PyAubio_EndCall (&call, result < 0) < 0) { \
+    result = -1; \
+  } \
   return result; \
 }
 
@@ -149,6 +210,7 @@ name##_locked (PyObject *self, PyObject *args, PyObject *kwds) \
 
 #define PYAUBIO_LOCKED(name) name
 #define PYAUBIO_LOCKED_METHOD(type, name)
+#define PYAUBIO_LOCKED_SETTER(type, name)
 #define PYAUBIO_LOCKED_CALL(type, name)
 #define PYAUBIO_LOCKED_INIT(type, name)
 

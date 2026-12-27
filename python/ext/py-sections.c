@@ -418,13 +418,18 @@ Py_sections_do_locked (PyObject *self, PyObject *args, PyObject *kwds)
 {
   PyObject *result;
   PyObject *tempo = self;
+  PyAubio_Call call;
   if (PyTuple_GET_SIZE (args) > 1
       && PyObject_TypeCheck (PyTuple_GET_ITEM (args, 1), &Py_tempoType)) {
     tempo = PyTuple_GET_ITEM (args, 1);
   }
+  PyAubio_BeginCall (&call);
   Py_BEGIN_CRITICAL_SECTION2 (self, tempo);
   result = Py_sections_do ((Py_sections *) self, args, kwds);
   Py_END_CRITICAL_SECTION2 ();
+  if (PyAubio_EndCall (&call, result == NULL) < 0) {
+    Py_CLEAR (result);
+  }
   return result;
 }
 #endif

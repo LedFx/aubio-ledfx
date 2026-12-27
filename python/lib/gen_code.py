@@ -719,11 +719,15 @@ Pyaubio_{shortname}_{name} (Py_{shortname} *self, PyObject *Py_UNUSED(unused))
     def gen_locked(self):
         # the wrappers that lock the object on free-threaded Python: see
         # PYAUBIO_LOCKED in aubio-types.h
-        methods = ["Py" + get_name(m) for kind in ('set', 'get', 'rdo')
+        setters = ["Py" + get_name(m) for m in self.prototypes['set']]
+        methods = ["Py" + get_name(m) for kind in ('get', 'rdo')
                 for m in self.prototypes[kind]]
         methods += ["Pyaubio_%s_%s" % (self.shortname, getter[0])
                 for getter in objoutputgetters.get(self.shortname, [])]
         out = "".join("""
+PYAUBIO_LOCKED_SETTER (Py_{0}, {1})""".format(self.shortname, m)
+                for m in setters)
+        out += "".join("""
 PYAUBIO_LOCKED_METHOD (Py_{0}, {1})""".format(self.shortname, m)
                 for m in methods)
         return out + """

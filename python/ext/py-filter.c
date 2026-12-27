@@ -289,9 +289,9 @@ static PyMemberDef Py_filter_members[] = {
   {0}                        /* Sentinel */
 };
 
-PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_set_c_weighting)
-PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_set_a_weighting)
-PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_set_biquad)
+PYAUBIO_LOCKED_SETTER (Py_filter, Py_filter_set_c_weighting)
+PYAUBIO_LOCKED_SETTER (Py_filter, Py_filter_set_a_weighting)
+PYAUBIO_LOCKED_SETTER (Py_filter, Py_filter_set_biquad)
 PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_reset)
 PYAUBIO_LOCKED_CALL (Py_filter, Py_filter_do)
 PYAUBIO_LOCKED_INIT (Py_filter, Py_filter_init)

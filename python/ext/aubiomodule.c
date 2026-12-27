@@ -398,6 +398,80 @@ static struct PyModuleDef moduledef = {
 };
 #endif
 
+#ifdef Py_GIL_DISABLED
+#ifdef _MSC_VER
+#define PYAUBIO_THREAD_LOCAL __declspec(thread)
+#else
+#define PYAUBIO_THREAD_LOCAL __thread
+#endif
+
+struct PyAubio_Warning
+{
+  PyAubio_Warning *next;
+  char text[512];
+};
+
+// the innermost wrapped call this thread is in, or NULL
+static PYAUBIO_THREAD_LOCAL PyAubio_Call *current_call = NULL;
+
+void
+PyAubio_BeginCall (PyAubio_Call *call)
+{
+  call->outer = current_call;
+  call->first = NULL;
+  call->last = &call->first;
+  current_call = call;
+}
+
+static void
+PyAubio_KeepWarning (PyAubio_Call *call, const char *text)
+{
+  PyAubio_Warning *warning =
+    (PyAubio_Warning *) PyMem_Malloc (sizeof (PyAubio_Warning));
+  if (warning == NULL) {
+    // out of memory: the warning is lost
+    return;
+  }
+  warning->next = NULL;
+  strcpy (warning->text, text);
+  *call->last = warning;
+  call->last = &warning->next;
+}
+
+int
+PyAubio_EndCall (PyAubio_Call *call, int failed)
+{
+  PyAubio_Warning *warning = call->first;
+  PyObject *error = NULL;
+  int result = 0;
+
+  // first: the warnings run Python code, which can make calls of its own
+  current_call = call->outer;
+  if (warning == NULL) {
+    return 0;
+  }
+  if (failed) {
+    error = PyErr_GetRaisedException ();
+  }
+  while (warning != NULL) {
+    PyAubio_Warning *next = warning->next;
+    // after one became an exception, the rest are dropped
+    if (result == 0
+        && PyErr_WarnEx (PyExc_UserWarning, warning->text, 1) < 0) {
+      result = -1;
+    }
+    PyMem_Free (warning);
+    warning = next;
+  }
+  if (failed) {
+    // the call's own error stays, in place of any a warning became
+    PyErr_SetRaisedException (error);
+    return 0;
+  }
+  return result;
+}
+#endif
+
 void
 aubio_log_function(int level, const char *message, void *Py_UNUSED(data))
 {
@@ -414,6 +488,12 @@ aubio_log_function(int level, const char *message, void *Py_UNUSED(data))
   if (level == AUBIO_LOG_ERR) {
     PyErr_Format(PyExc_RuntimeError, "%s", text);
   } else {
+#ifdef Py_GIL_DISABLED
+    if (current_call != NULL) {
+      PyAubio_KeepWarning (current_call, text);
+      return;
+    }
+#endif
     PyErr_WarnEx(PyExc_UserWarning, text, 1);
   }
 }
