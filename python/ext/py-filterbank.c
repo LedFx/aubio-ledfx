@@ -614,27 +614,32 @@ PYAUBIO_LOCKED_METHOD (Py_filterbank, Py_filterbank_get_power)
 PYAUBIO_LOCKED_METHOD (Py_filterbank, Py_filterbank_set_norm)
 PYAUBIO_LOCKED_METHOD (Py_filterbank, Py_filterbank_get_norm)
 PYAUBIO_LOCKED_CALL (Py_filterbank, Py_filterbank_do)
+PYAUBIO_LOCKED_INIT (Py_filterbank, Py_filterbank_init)
 
 static PyMethodDef Py_filterbank_methods[] = {
-  {"set_triangle_bands", (PyCFunction) Py_filterbank_set_triangle_bands_locked,
+  {"set_triangle_bands",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_triangle_bands),
     METH_VARARGS, Py_filterbank_set_triangle_bands_doc},
-  {"set_mel_coeffs_slaney", (PyCFunction) Py_filterbank_set_mel_coeffs_slaney_locked,
+  {"set_mel_coeffs_slaney",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_mel_coeffs_slaney),
     METH_VARARGS, Py_filterbank_set_mel_coeffs_slaney_doc},
-  {"set_mel_coeffs", (PyCFunction) Py_filterbank_set_mel_coeffs_locked,
+  {"set_mel_coeffs",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_mel_coeffs),
     METH_VARARGS, Py_filterbank_set_mel_coeffs_doc},
-  {"set_mel_coeffs_htk", (PyCFunction) Py_filterbank_set_mel_coeffs_htk_locked,
+  {"set_mel_coeffs_htk",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_mel_coeffs_htk),
     METH_VARARGS, Py_filterbank_set_mel_coeffs_htk_doc},
-  {"get_coeffs", (PyCFunction) Py_filterbank_get_coeffs_locked,
+  {"get_coeffs", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_get_coeffs),
     METH_NOARGS, Py_filterbank_get_coeffs_doc},
-  {"set_coeffs", (PyCFunction) Py_filterbank_set_coeffs_locked,
+  {"set_coeffs", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_coeffs),
     METH_VARARGS, Py_filterbank_set_coeffs_doc},
-  {"set_power", (PyCFunction) Py_filterbank_set_power_locked,
+  {"set_power", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_power),
     METH_VARARGS, Py_filterbank_set_power_doc},
-  {"get_power", (PyCFunction) Py_filterbank_get_power_locked,
+  {"get_power", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_get_power),
     METH_NOARGS, Py_filterbank_get_power_doc},
-  {"set_norm", (PyCFunction) Py_filterbank_set_norm_locked,
+  {"set_norm", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_norm),
     METH_VARARGS, Py_filterbank_set_norm_doc},
-  {"get_norm", (PyCFunction) Py_filterbank_get_norm_locked,
+  {"get_norm", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_get_norm),
     METH_NOARGS, Py_filterbank_get_norm_doc},
   {0}
 };
@@ -644,11 +649,11 @@ PyTypeObject Py_filterbankType = {
   .tp_name = "aubio.filterbank",
   .tp_basicsize = sizeof (Py_filterbank),
   .tp_dealloc = (destructor) Py_filterbank_del,
-  .tp_call = (ternaryfunc) Py_filterbank_do_locked,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_filterbank_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_filterbank_doc,
   .tp_methods = Py_filterbank_methods,
   .tp_members = Py_filterbank_members,
-  .tp_init = (initproc) Py_filterbank_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_filterbank_init),
   .tp_new = Py_filterbank_new,
 };

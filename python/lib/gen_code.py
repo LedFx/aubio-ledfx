@@ -717,8 +717,8 @@ Pyaubio_{shortname}_{name} (Py_{shortname} *self, PyObject *Py_UNUSED(unused))
         return out
 
     def gen_locked(self):
-        # the entry points hold the object's lock on free-threaded Python:
-        # see PYAUBIO_LOCKED_METHOD in aubio-types.h
+        # the wrappers that lock the object on free-threaded Python: see
+        # PYAUBIO_LOCKED in aubio-types.h
         methods = ["Py" + get_name(m) for kind in ('set', 'get', 'rdo')
                 for m in self.prototypes[kind]]
         methods += ["Pyaubio_%s_%s" % (self.shortname, getter[0])
@@ -728,6 +728,7 @@ PYAUBIO_LOCKED_METHOD (Py_{0}, {1})""".format(self.shortname, m)
                 for m in methods)
         return out + """
 PYAUBIO_LOCKED_CALL (Py_{0}, Pyaubio_{0}_do)
+PYAUBIO_LOCKED_INIT (Py_{0}, Py_{0}_init)
 """.format(self.shortname)
 
     def gen_methodef(self):
@@ -737,23 +738,23 @@ static PyMethodDef Py_{shortname}_methods[] = {{""".format(**self.__dict__)
             name = get_name(m)
             shortname = name.replace('aubio_%s_' % self.shortname, '')
             out += """
-  {{"{shortname}", (PyCFunction) Py{name}_locked,
+  {{"{shortname}", (PyCFunction) PYAUBIO_LOCKED (Py{name}),
     METH_VARARGS, ""}},""".format(name = name, shortname = shortname)
         for m in self.prototypes['get']:
             name = get_name(m)
             shortname = name.replace('aubio_%s_' % self.shortname, '')
             out += """
-  {{"{shortname}", (PyCFunction) Py{name}_locked,
+  {{"{shortname}", (PyCFunction) PYAUBIO_LOCKED (Py{name}),
     METH_NOARGS, ""}},""".format(name = name, shortname = shortname)
         for m in self.prototypes['rdo']:
             name = get_name(m)
             shortname = name.replace('aubio_%s_' % self.shortname, '')
             out += """
-  {{"{shortname}", (PyCFunction) Py{name}_locked,
+  {{"{shortname}", (PyCFunction) PYAUBIO_LOCKED (Py{name}),
     METH_VARARGS, ""}},""".format(name = name, shortname = shortname)
         for name, _, _, doc in objoutputgetters.get(self.shortname, []):
             out += """
-  {{"{name}", (PyCFunction) Pyaubio_{shortname}_{name}_locked,
+  {{"{name}", (PyCFunction) PYAUBIO_LOCKED (Pyaubio_{shortname}_{name}),
     METH_NOARGS, "{doc}"}},""".format(name = name, doc = doc,
                     shortname = self.shortname)
         out += """
@@ -769,12 +770,12 @@ PyTypeObject Py_{shortname}Type = {{
   .tp_name = "aubio.{shortname}",
   .tp_basicsize = sizeof (Py_{shortname}),
   .tp_dealloc = (destructor) Py_{shortname}_del,
-  .tp_call = (ternaryfunc) Pyaubio_{shortname}_do_locked,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Pyaubio_{shortname}_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_{shortname}_doc,
   .tp_methods = Py_{shortname}_methods,
   .tp_members = Py_{shortname}_members,
-  .tp_init = (initproc) Py_{shortname}_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_{shortname}_init),
   .tp_new = Py_{shortname}_new,
 }};
 """.format(**self.__dict__)

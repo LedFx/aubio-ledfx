@@ -185,9 +185,10 @@ Py_fft_rdo(Py_fft * self, PyObject * args)
 
 PYAUBIO_LOCKED_METHOD (Py_fft, Py_fft_rdo)
 PYAUBIO_LOCKED_CALL (Py_fft, Py_fft_do)
+PYAUBIO_LOCKED_INIT (Py_fft, Py_fft_init)
 
 static PyMethodDef Py_fft_methods[] = {
-  {"rdo", (PyCFunction) Py_fft_rdo_locked, METH_VARARGS,
+  {"rdo", (PyCFunction) PYAUBIO_LOCKED (Py_fft_rdo), METH_VARARGS,
     "synthesis of spectral grain"},
   {0}
 };
@@ -197,11 +198,11 @@ PyTypeObject Py_fftType = {
   .tp_name = "aubio.fft",
   .tp_basicsize = sizeof (Py_fft),
   .tp_dealloc = (destructor) Py_fft_del,
-  .tp_call = (ternaryfunc) Py_fft_do_locked,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_fft_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_fft_doc,
   .tp_methods = Py_fft_methods,
   .tp_members = Py_fft_members,
-  .tp_init = (initproc) Py_fft_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_fft_init),
   .tp_new = Py_fft_new,
 };

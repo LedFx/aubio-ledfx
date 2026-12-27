@@ -259,9 +259,10 @@ Pyaubio_pvoc_set_window (Py_pvoc *self, PyObject *args)
 PYAUBIO_LOCKED_METHOD (Py_pvoc, Py_pvoc_rdo)
 PYAUBIO_LOCKED_METHOD (Py_pvoc, Pyaubio_pvoc_set_window)
 PYAUBIO_LOCKED_CALL (Py_pvoc, Py_pvoc_do)
+PYAUBIO_LOCKED_INIT (Py_pvoc, Py_pvoc_init)
 
 static PyMethodDef Py_pvoc_methods[] = {
-  {"rdo", (PyCFunction) Py_pvoc_rdo_locked, METH_VARARGS,
+  {"rdo", (PyCFunction) PYAUBIO_LOCKED (Py_pvoc_rdo), METH_VARARGS,
     "rdo(fftgrain)\n"
     "\n"
     "Read a new spectral grain and resynthesise the next `hop_s`\n"
@@ -284,7 +285,9 @@ static PyMethodDef Py_pvoc_methods[] = {
     ">>> out.shape\n"
     "(512,)\n"
     ""},
-  {"set_window", (PyCFunction) Pyaubio_pvoc_set_window_locked, METH_VARARGS,
+  {"set_window",
+    (PyCFunction) PYAUBIO_LOCKED (Pyaubio_pvoc_set_window),
+    METH_VARARGS,
     "set_window(window_type)\n"
     "\n"
     "Set window function\n"
@@ -311,11 +314,11 @@ PyTypeObject Py_pvocType = {
   .tp_name = "aubio.pvoc",
   .tp_basicsize = sizeof (Py_pvoc),
   .tp_dealloc = (destructor) Py_pvoc_del,
-  .tp_call = (ternaryfunc) Py_pvoc_do_locked,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_pvoc_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_pvoc_doc,
   .tp_methods = Py_pvoc_methods,
   .tp_members = Py_pvoc_members,
-  .tp_init = (initproc) Py_pvoc_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_pvoc_init),
   .tp_new = Py_pvoc_new,
 };

@@ -353,7 +353,8 @@ static PyMemberDef Py_notefinder_members[] = {
 };
 
 #define PY_NF_M(name, flags, doc) \
-  {#name, (PyCFunction) Py_notefinder_##name##_locked, flags, doc}
+  {#name, (PyCFunction) PYAUBIO_LOCKED (Py_notefinder_##name), flags, \
+    doc}
 
 PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_do_activations)
 PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_count)
@@ -392,6 +393,7 @@ PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_silence)
 PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_silence)
 PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_reset)
 PYAUBIO_LOCKED_CALL (Py_notefinder, Py_notefinder_do)
+PYAUBIO_LOCKED_INIT (Py_notefinder, Py_notefinder_init)
 
 static PyMethodDef Py_notefinder_methods[] = {
   PY_NF_M (do_activations, METH_VARARGS,
@@ -486,11 +488,11 @@ PyTypeObject Py_notefinderType = {
   .tp_name = "aubio.notefinder",
   .tp_basicsize = sizeof (Py_notefinder),
   .tp_dealloc = (destructor) Py_notefinder_del,
-  .tp_call = (ternaryfunc) Py_notefinder_do_locked,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_notefinder_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_notefinder_doc,
   .tp_methods = Py_notefinder_methods,
   .tp_members = Py_notefinder_members,
-  .tp_init = (initproc) Py_notefinder_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_notefinder_init),
   .tp_new = Py_notefinder_new,
 };
