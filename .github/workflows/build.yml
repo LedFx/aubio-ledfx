@@ -449,8 +449,10 @@ jobs:
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ${{ matrix.runner }}
-    # armv7l builds under QEMU, numpy from source included.
-    timeout-minutes: ${{ matrix.arch == 'armv7l' && 240 || 60 }}
+    # armv7l builds under QEMU, numpy from source included. With 5 CPythons the
+    # job took 195 minutes (2026-12-27); with 4, before the tests ran in
+    # parallel, from 127 to 214.
+    timeout-minutes: ${{ matrix.arch == 'armv7l' && 300 || 60 }}
     strategy:
       fail-fast: false
       matrix:

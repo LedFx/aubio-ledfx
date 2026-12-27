@@ -93,9 +93,9 @@ manylinux-armv7l-image = "manylinux_2_31"
 # up to 3.14.
 #
 # The tests run in parallel here. Under QEMU the suite takes 17 minutes for
-# each CPython in one process, numpy's build 28 more, and the job's limit is
-# 240 minutes; the runner has 4 cores. test-requires and test-command replace
-# the global ones.
+# each CPython in one process and 10 in parallel, numpy's build 26 to 28 more,
+# and the job's limit is 300 minutes; the runner has 4 cores. test-requires
+# and test-command replace the global ones.
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
