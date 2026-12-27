@@ -20,6 +20,7 @@
 
 #define AUBIO_UNSTABLE 1
 #include "aubio.h"
+#include "tempo/beatnn.h"
 #include "utils_tests.h"
 #include <limits.h>
 #include <sys/types.h>
@@ -358,6 +359,56 @@ TRY_SET (pitchpyinfft_set_lag, aubio_pitchpyinfft_t,
       sum += aubio_pitchpyinfft_get_confidence (o)),
     del_aubio_pitchpyinfft)
 
+TRY (peakpicker, aubio_peakpicker_t, new_aubio_peakpicker (),
+    RUN (9, 1, aubio_peakpicker_do (o, noise (1), &out);
+      add (aubio_peakpicker_get_thresholded_input (o))),
+    del_aubio_peakpicker)
+TRY (onset, aubio_onset_t, new_aubio_onset (mode, WIN, HOP, RATE),
+    RUN (9, 1, aubio_onset_do (o, noise (HOP), &out);
+      sum += aubio_onset_get_descriptor (o)),
+    del_aubio_onset)
+TRY_SET (onset_set_low_latency, aubio_onset_t,
+    new_aubio_onset ("energy", WIN, HOP, RATE),
+    aubio_onset_set_low_latency (o, 1),
+    RUN (9, 1, aubio_onset_do (o, noise (HOP), &out);
+      sum += fabs (aubio_onset_get_thresholded_descriptor (o))),
+    del_aubio_onset)
+TRY (drums, aubio_drums_t, new_aubio_drums (WIN, HOP, RATE),
+    RUN (9, AUBIO_DRUMS_KICK_NOUT,
+      aubio_drums_do_kick (o, &grain, noise (HOP), &out)),
+    del_aubio_drums)
+
+/* more hops than one step of the beat tracker */
+TRY (tempo, aubio_tempo_t, new_aubio_tempo (mode, WIN, HOP, RATE),
+    RUN (199, 1, aubio_tempo_do (o, noise (HOP), &out);
+      sum += aubio_tempo_get_bpm (o) + aubio_tempo_get_confidence (o)),
+    del_aubio_tempo)
+TRY_SET (tempo_set_fast_response, aubio_tempo_t,
+    new_aubio_tempo ("default", WIN, HOP, RATE),
+    aubio_tempo_set_fast_response (o, 0),
+    RUN (199, 1, aubio_tempo_do (o, noise (HOP), &out);
+      sum += aubio_tempo_get_bpm (o) + aubio_tempo_get_confidence (o)),
+    del_aubio_tempo)
+TRY (beatnn, aubio_beatnn_t, new_aubio_beatnn (HOP, RATE),
+    RUN (3, 1, aubio_beatnn_do (o, noise (HOP));
+      sum += aubio_beatnn_get_beat (o)),
+    del_aubio_beatnn)
+TRY (beattracking, aubio_beattracking_t,
+    new_aubio_beattracking (WIN, HOP, RATE),
+    RUN (3, WIN / 4, aubio_beattracking_do (o, noise (WIN), &out)),
+    del_aubio_beattracking)
+static aubio_tempo_t *still; /* only its getters are called */
+TRY (sections, aubio_sections_t, new_aubio_sections (WIN, HOP, RATE),
+    RUN (9, AUBIO_SECTIONS_NOUT,
+      aubio_sections_do (o, noise (HOP), still, &out)),
+    del_aubio_sections)
+
+TRY (notes, aubio_notes_t, new_aubio_notes (mode, WIN, HOP, RATE),
+    RUN (20, 3, make_input (3); aubio_notes_do (o, noise (HOP), &out)),
+    del_aubio_notes)
+TRY (notefinder, aubio_notefinder_t, new_aubio_notefinder (WIN, RATE),
+    RUN (3, 12, aubio_notefinder_do (o, &grain, &out)), del_aubio_notefinder)
+
 /* As free does, the destructors take NULL. They get it from the destructor of
  * an object that was only half made. */
 static int
@@ -391,6 +442,15 @@ try_delete_null (const char_t *mode)
   del_aubio_pitchspecacf (NULL);
   del_aubio_pitchfcomb (NULL);
   del_aubio_pitchmcomb (NULL);
+  del_aubio_peakpicker (NULL);
+  del_aubio_onset (NULL);
+  del_aubio_drums (NULL);
+  del_aubio_beattracking (NULL);
+  del_aubio_beatnn (NULL);
+  del_aubio_tempo (NULL);
+  del_aubio_sections (NULL);
+  del_aubio_notes (NULL);
+  del_aubio_notefinder (NULL);
   return 1;
 }
 
@@ -426,6 +486,11 @@ static const case_t cases[] = {
   MODE (pitch, "pyinfft"), MODE (pitch, "schmitt"), MODE (pitch, "specacf"),
   MODE (pitch, "fcomb"), MODE (pitch, "mcomb"),
   CASE (pitchpyinfft_set_lag),
+  CASE (peakpicker), CASE (onset), MODE (onset, "complex"),
+  MODE (onset, "superflux"), CASE (drums),
+  CASE (beattracking), CASE (beatnn), CASE (tempo), MODE (tempo, "beatnn"),
+  CASE (sections), CASE (notes), CASE (notefinder),
+  CASE (onset_set_low_latency), CASE (tempo_set_fast_response),
 };
 
 #define N_CASES (sizeof (cases) / sizeof (cases[0]))
@@ -520,7 +585,10 @@ main (void)
 {
   uint_t i, failed = 0;
   aubio_log_set_function (ignore_log, NULL);
+  still = new_aubio_tempo ("default", WIN, HOP, RATE);
+  if (!still) return 1;
   for (i = 0; i < N_CASES; i++) failed += check_in_child (&cases[i]);
+  del_aubio_tempo (still);
   PRINT_MSG ("%d of %d cases failed\n", failed, (uint_t)N_CASES);
   return failed != 0;
 }

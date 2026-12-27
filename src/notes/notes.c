@@ -297,6 +297,7 @@ void aubio_notes_do (aubio_notes_t *o, const fvec_t * input, fvec_t * notes)
 }
 
 void del_aubio_notes (aubio_notes_t *o) {
+  if (!o) return;
   if (o->note_buffer) del_fvec(o->note_buffer);
   if (o->note_buffer2) del_fvec(o->note_buffer2);
   if (o->pitch_output) del_fvec(o->pitch_output);

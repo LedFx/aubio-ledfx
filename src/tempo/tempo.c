@@ -1045,6 +1045,10 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
   o->fftgrain = new_cvec(buf_size);
   o->pv       = new_aubio_pvoc(buf_size, hop_size);
   o->pp       = new_aubio_peakpicker();
+  if (!o->pp) {
+    AUBIO_ERR("tempo: failed creating tempo object\n");
+    goto beach;
+  }
   aubio_peakpicker_set_threshold (o->pp, o->threshold);
   if ( strcmp(tempo_mode, "default") == 0 ) {
     strncpy(specdesc_func, "specflux", PATH_MAX - 1);
@@ -1236,6 +1240,7 @@ uint_t aubio_tempo_set_tatum_signature (aubio_tempo_t *o, uint_t signature) {
 
 void del_aubio_tempo (aubio_tempo_t *o)
 {
+  if (!o) return;
   if (o->od)
     del_aubio_specdesc(o->od);
   if (o->bt)

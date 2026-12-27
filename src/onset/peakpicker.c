@@ -476,12 +476,19 @@ new_aubio_peakpicker (void)
   t->biquad = new_aubio_filter_biquad (0.15998789, 0.31997577, 0.15998789,
       0.23484048, 0);
 
+  if (!t->scratch || !t->onset_keep || !t->onset_proc || !t->onset_peek
+      || !t->thresholded || !t->biquad) {
+    del_aubio_peakpicker (t);
+    return NULL;
+  }
+
   return t;
 }
 
 void
 del_aubio_peakpicker (aubio_peakpicker_t * p)
 {
+  if (!p) return;
   del_aubio_filter (p->biquad);
   del_fvec (p->onset_keep);
   del_fvec (p->onset_proc);
