@@ -108,6 +108,20 @@ test-command = "python -c \"import aubio; print('aubio version:', aubio.version)
 # MinGW gcc.
 config-settings = { "setup-args" = "--vsenv" }
 
+[tool.uv]
+# `uv sync` and `uv run` build the module again when one of these changed.
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "meson.build" },
+    { file = "meson_options.txt" },
+    { file = "VERSION" },
+    { file = "src/**/*" },
+    { file = "python/meson.build" },
+    { file = "python/ext/*" },
+    { file = "python/lib/*.py" },
+    { file = "python/lib/aubio/*" },
+]
+
 [tool.meson-python.args]
 # The wheel installs only the Python package: the extension module, which links
 # libaubio statically (python/meson.build), and its Python sources. Without
@@ -127,7 +141,9 @@ select = ["E9", "F63", "F7", "F82"]
 
 [dependency-groups]
 wheel-build = ["cibuildwheel==4.3.5"]
-# Type checking. pyrefly ([tool.pyrefly]) runs from this group in pre-commit
+# hk's ruff step (hk.pkl) runs this one, from uv.lock.
+dev = ["ruff==0.17.6"]
+# Type checking. pyrefly ([tool.pyrefly]) runs from this group in hk
 # and in CI. CI's Typing job (build.yml) also builds the extension (meson,
 # meson-python, ninja) and checks the type stubs against it with stubtest,
 # which is why mypy is here: stubtest ships with mypy, and nothing else runs
@@ -149,7 +165,7 @@ preset = "strict"
 # Match CI so diagnostics do not depend on the contributor's OS.
 python-platform = "linux"
 # Run via tools/pyrefly_check.py in the locked Python 3.12 typing environment
-# (pre-commit, CI's lint job). Existing errors are baselined; new errors must
+# (hk, CI's lint job). Existing errors are baselined; new errors must
 # be fixed.
 project-includes = [
     "python/lib",
