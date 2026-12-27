@@ -6,10 +6,12 @@ byte-swapped or read-only: they are copied when needed. Arrays aubio writes
 into must be the caller's own contiguous, writeable buffer, or the call
 fails instead of writing somewhere else."""
 
+import weakref
+
 import numpy as np
 from numpy.testing import TestCase, assert_equal
-from aubio import (cvec, filterbank, float_type, min_removal, pitch, shift,
-                   zero_crossing_rate)
+from aubio import (cvec, filterbank, float_type, ishift, min_removal, pitch,
+                   shift, zero_crossing_rate)
 
 
 def alternating(n):
@@ -70,7 +72,7 @@ class aubio_strided_inputs(TestCase):
 
 
 class aubio_in_place(TestCase):
-    """ min_removal and shift write into their argument """
+    """ min_removal, shift and ishift write into their argument """
 
     def test_writes_into_the_array(self):
         x = np.arange(8, dtype=float_type) + 1.
@@ -94,6 +96,33 @@ class aubio_in_place(TestCase):
         with self.assertRaises(ValueError):
             min_removal(x[::2])
         assert_equal(x, np.ones(16))
+
+    def test_result_keeps_the_array_alive(self):
+        # the result shares the array's memory: it used to point at freed
+        # memory once the array was gone, as in min_removal(np.ones(1024))
+        for in_place, expected in ((min_removal, [0, 1, 2, 3, 4]),
+                                   (shift, [4, 5, 1, 2, 3]),
+                                   (ishift, [3, 4, 5, 1, 2])):
+            with self.subTest(in_place.__name__):
+                x = np.arange(1, 6, dtype=float_type)
+                alive = weakref.ref(x)
+                result = in_place(x)
+                self.assertTrue(np.shares_memory(result, x))
+                del x
+                self.assertIsNotNone(alive())
+                assert_equal(result, expected)
+                del result
+                self.assertIsNone(alive())
+
+    def test_result_is_an_array_of_its_own(self):
+        # a plain array, whose flags are not those of the argument
+        x = np.arange(8, dtype=float_type).view(np.recarray)
+        for in_place in (min_removal, shift, ishift):
+            with self.subTest(in_place.__name__):
+                result = in_place(x)
+                self.assertIs(type(result), np.ndarray)
+                result.flags.writeable = False
+                self.assertTrue(x.flags.writeable)
 
 
 class aubio_cvec_arrays(TestCase):

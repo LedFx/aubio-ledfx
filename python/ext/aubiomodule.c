@@ -180,7 +180,7 @@ static char Py_min_removal_doc[] = ""
 "\n"
 "Remove the minimum value of a vector to each of its element.\n"
 "\n"
-"Modifies the input vector in-place and returns a reference to it.\n"
+"Modifies the input vector in-place and returns a view of it.\n"
 "\n"
 "Parameters\n"
 "----------\n"
@@ -355,10 +355,8 @@ Py_min_removal(PyObject * Py_UNUSED(self), PyObject * args)
   // since this function does not return, we could return None
   //Py_RETURN_NONE;
   // however it is convenient to return the modified vector
-  return (PyObject *) PyAubio_CFvecToArray(&vec);
-  // or even without converting it back to an array
-  //Py_INCREF(vec);
-  //return (PyObject *)vec;
+  // a view of the array, not of vec's data alone: it keeps the array alive
+  return PyArray_View((PyArrayObject *) input, NULL, &PyArray_Type);
 }
 
 static PyMethodDef aubio_methods[] = {

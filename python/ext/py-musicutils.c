@@ -162,8 +162,8 @@ Py_aubio_shift(PyObject *Py_UNUSED(self), PyObject *args)
 
   fvec_shift(&vec);
 
-  //Py_RETURN_NONE;
-  return (PyObject *) PyAubio_CFvecToArray(&vec);
+  // a view of the array, not of vec's data alone: it keeps the array alive
+  return PyArray_View((PyArrayObject *) input, NULL, &PyArray_Type);
 }
 
 PyObject *
@@ -186,8 +186,8 @@ Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args)
 
   fvec_ishift(&vec);
 
-  //Py_RETURN_NONE;
-  return (PyObject *) PyAubio_CFvecToArray(&vec);
+  // a view of the array, not of vec's data alone: it keeps the array alive
+  return PyArray_View((PyArrayObject *) input, NULL, &PyArray_Type);
 }
 
 PyObject*
