@@ -49,6 +49,11 @@ aubio_dct_ooura_t * new_aubio_dct_ooura (uint_t size) {
         size);
     goto beach;
   }
+  // the size of w below, size * 5 / 4, is worked out in a uint_t
+  if (size > UINT_MAX / 5) {
+    AUBIO_ERR("dct_ooura: size %d is too large\n", size);
+    goto beach;
+  }
   s->size = size;
   s->input = new_fvec(s->size);
   s->w = AUBIO_ARRAY(smpl_t, s->size * 5 / 4);

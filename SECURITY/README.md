@@ -297,11 +297,14 @@ There is no static analysis of the C code yet.
   0.6.0 to 1.1.0, a samplerate over about 113 million times the hop size
   wrapped the size of its ring of hops around, and aubio_sections_do wrote past
   its end
+- **new_aubio_dct**: Heap buffer overflow (LOW) - ✅ Fixed after 1.1.0. From
+  0.4.7 to 1.1.0, in builds with Ooura's dct, a size of 2^30 wrapped the size
+  of its table around. Found by reading, not by running it
 - **Issue #421**: Buffer over-reads (HIGH) - ✅ Fixed
 - **PR #318**: Spectral rolloff OOB (HIGH) - ✅ Fixed
 - **fvec_quadratic_peak_mag**: Bounds check (LOW) - ✅ Fixed
 
-**Total**: 6 vulnerabilities fixed. This list says what was found, not that
+**Total**: 7 vulnerabilities fixed. This list says what was found, not that
 nothing is left.
 
 For the first two, `tests/src/test-alloc-failures.c` makes every allocation of
