@@ -271,7 +271,7 @@ jobs:
           # Every wheel job; the plan keeps those of the selected platforms.
           # On a mid-stack PR Linux means x86_64 only. No PR builds armv7l:
           # under QEMU, numpy compiled from source for each CPython, it takes
-          # about 90 minutes. A push to main builds it with the other Linux
+          # hours. A push to main builds it with the other Linux
           # wheels, and the weekly, manual and tag runs always do; to check a
           # PR's armv7l wheels, run this workflow by hand on its branch.
           wheels=$(jq -c --argjson linux "$linux" --argjson windows "$windows" --argjson macos "$macos" \

@@ -36,6 +36,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
     "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
 ]
 requires-python = ">=3.11"
@@ -52,13 +53,15 @@ Upstream = "https://github.com/aubio/aubio"
 
 [tool.cibuildwheel]
 # CPython 3.11-3.15 (3.15 from its release candidates: the ABI is final at
-# rc1, so these wheels work on 3.15.0). Free-threaded builds (cp3XXt) are
-# not selected by these patterns: the extension still needs the GIL.
-build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*"]
+# rc1, so these wheels work on 3.15.0). The free-threaded builds (cp314t,
+# cp315t) get wheels of their own: the extension uses no stable ABI. 3.13t is
+# not built: free-threading was experimental there, and cibuildwheel no longer
+# builds it.
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp314t-*", "cp315-*", "cp315t-*"]
 before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
 # Skip 32-bit x86 and musllinux wheels. 32-bit Arm (armv7l) is built: see the
-# override below for why it has no CPython 3.15 wheel.
-skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l"]
+# override below for why it has no CPython 3.15 or 3.15t wheel.
+skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l", "cp315t-manylinux_armv7l"]
 
 # Test the wheels - ensure they're portable by verifying imports work
 test-requires = ["pytest", "numpy>=1.26.4"]
@@ -86,11 +89,18 @@ manylinux-armv7l-image = "manylinux_2_31"
 # (/project is the checkout in the container). The wheel built
 # against it loads under any later numpy 2.x (numpy's ABI is forward
 # compatible). No numpy release both supports CPython 3.15 (2.5.2 and later)
-# and builds with GCC 9, hence no cp315 armv7l wheel; LedFx supports up to
-# 3.14.
+# and builds with GCC 9, hence no cp315 or cp315t armv7l wheel; LedFx supports
+# up to 3.14.
+#
+# The tests run in parallel here. Under QEMU the suite takes 17 minutes for
+# each CPython in one process, numpy's build 28 more, and the job's limit is
+# 240 minutes; the runner has 4 cores. test-requires and test-command replace
+# the global ones.
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
+test-requires = ["pytest", "pytest-xdist", "numpy>=1.26.4"]
+test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest -n auto --dist loadfile {project}/python/tests"
 
 [tool.cibuildwheel.windows]
 # Build with MSVC, like CPython. Without --vsenv meson takes the first C
