@@ -22,6 +22,7 @@
 #include "fvec.h"
 #include "cvec.h"
 #include "onset/drums.h"
+#include "onset/drums_priv.h"
 #include "nn/nn.h"
 #include "onset/drums_kick_model.h"
 
@@ -121,6 +122,9 @@ struct _aubio_drums_t {
   uint_t rattle_pos, rattle_filled;
   uint_t over[DRUMS_NCLASS];    /* over the threshold on the last frame */
   uint_t since[DRUMS_NCLASS];   /* frames since the last hit */
+  /* the snare without the test for steady noise, see drums_priv.h: its hit on
+     the last frame, and the same state as above */
+  uint_t untested, untested_over, untested_since;
   uint_t gap[DRUMS_NCLASS];     /* minimum frames between hits */
   smpl_t sensitivity;
   /* kick or bass */
@@ -247,6 +251,9 @@ aubio_drums_reset (aubio_drums_t *o)
     o->over[i] = 0;
     o->since[i] = UINT_MAX / 2;
   }
+  o->untested = 0;
+  o->untested_over = 0;
+  o->untested_since = UINT_MAX / 2;
   for (i = 0; i < DRUMS_NCLASS; i++) {
     fvec_zeros (o->odf_hist[i]);
     o->odf_sum[i] = 0.;
@@ -358,6 +365,13 @@ drums_detect (aubio_drums_t *o, const cvec_t *fftgrain, smpl_t *out)
       && (i != 1 || drums_rattle_moves (o));
     uint_t hit = o->filled > 0 && over && !o->over[i]
       && o->since[i] >= o->gap[i];
+    if (i == 1) {
+      o->untested = o->filled > 0 && odf[i] > thr && !o->untested_over
+        && o->untested_since >= o->gap[i];
+      o->untested_over = odf[i] > thr;
+      if (o->untested) o->untested_since = 0;
+      else if (o->untested_since < UINT_MAX / 2) o->untested_since++;
+    }
     if (o->since[i] < UINT_MAX / 2) o->since[i]++;
     if (hit) {
       out[i] = thr > 0 ? MAX (odf[i] / thr, (smpl_t)1.) : (smpl_t)1.;
@@ -393,6 +407,12 @@ aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out)
     return;
   }
   drums_detect (o, fftgrain, out->data);
+}
+
+uint_t
+aubio_drums_get_untested_snare (const aubio_drums_t *o)
+{
+  return o->untested;
 }
 
 /* ---- kick or bass */

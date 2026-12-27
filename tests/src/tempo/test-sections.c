@@ -314,6 +314,44 @@ test_broken_hops (void)
   return err;
 }
 
+// the classifier was trained on the snares drums heard in steady noise too:
+// aubio_drums_do() leaves them out, and the snare series must not
+static int
+test_snares_as_trained (void)
+{
+  uint_t hop = FIX_HOP, n, i, seed = 5, err = 0;
+  fvec_t *x = new_fvec (FIX_SR * FIX_SECONDS), *in = new_fvec (hop);
+  fvec_t *hiss = new_fvec (hop), *tout = new_fvec (1);
+  fvec_t *out = new_fvec (AUBIO_SECTIONS_NOUT);
+  fvec_t *feat = new_fvec (AUBIO_SECTIONS_NFEAT);
+  aubio_tempo_t *t = new_aubio_tempo ("default", 4096, hop, FIX_SR);
+  aubio_sections_t *s = new_aubio_sections (1024, hop, FIX_SR);
+  fixture_signal (x);
+  for (n = 0; (n + 1) * hop <= x->length; n++) {
+    for (i = 0; i < hop; i++) {
+      in->data[i] = x->data[n * hop + i];
+      hiss->data[i] = (smpl_t)(0.1 * utils_lcg_noise (&seed));
+    }
+    aubio_tempo_do (t, in, tout);   // the beats of the fixture, over hiss
+    aubio_sections_do (s, hiss, t, out);
+  }
+  aubio_sections_get_features (s, feat);
+  // the snares a beat, averaged over 16 beats: the second of the last series'
+  // 8 features, before the 5 that end them. 3.4, and 0 with the reported ones
+  PRINT_MSG ("hiss: %.1f snares a beat\n",
+      feat->data[AUBIO_SECTIONS_NFEAT - 12]);
+  if (!(feat->data[AUBIO_SECTIONS_NFEAT - 12] > 2.)) err = 1;
+  del_aubio_tempo (t);
+  del_aubio_sections (s);
+  del_fvec (x);
+  del_fvec (in);
+  del_fvec (hiss);
+  del_fvec (tout);
+  del_fvec (out);
+  del_fvec (feat);
+  return err;
+}
+
 int main (void)
 {
   int err = 0;
@@ -326,6 +364,7 @@ int main (void)
   err |= test_fixture ();
   err |= test_tempo_untouched ();
   err |= test_reset ();
+  err |= test_snares_as_trained ();
   err |= test_signals (1024, 500, 30000);
   err |= test_signals (2048, 512, 44100);
   err |= test_signals (512, 256, 16000);
