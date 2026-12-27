@@ -279,10 +279,6 @@ commit and adds what only this repository needs.
 
 This repository includes automated environment setup for GitHub Copilot Coding Agent. The `.github/workflows/copilot-setup-steps.yml` file ensures that Copilot has all necessary build tools, dependencies, and testing infrastructure pre-installed. For details, see [`.github/COPILOT_SETUP_README.md`](.github/COPILOT_SETUP_README.md).
 
-For optimization and modernization priorities, see:
-- [**OPTIMIZATION_SUMMARY.md**](OPTIMIZATION_SUMMARY.md) - Quick reference guide
-- [**OPTIMIZATION_ROADMAP.md**](OPTIMIZATION_ROADMAP.md) - Detailed implementation roadmap
-
 ### Verified production publication
 
 Production keeps `build.yml` and environment `pypi`, with the SHA-pinned
