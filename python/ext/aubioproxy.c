@@ -35,8 +35,14 @@ PyAubio_AddTypeConstants (PyTypeObject *type,
 PyObject *
 PyAubio_CFvecToArray (fvec_t * self)
 {
-  npy_intp dims[] = { self->length, 1 };
-  return PyArray_SimpleNewFromData (1, dims, AUBIO_NPY_SMPL, self->data);
+  // copied: an array over self->data would neither free it nor keep it alive
+  PyObject *array = new_py_fvec (self->length);
+  if (array == NULL) {
+    return NULL;
+  }
+  memcpy (PyArray_DATA ((PyArrayObject *) array), self->data,
+      self->length * sizeof (smpl_t));
+  return array;
 }
 
 /* Checks that input is a non-empty 1-D array of smpl_t. Layout (strides,

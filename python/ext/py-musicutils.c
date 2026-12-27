@@ -6,6 +6,7 @@ Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args)
   const char_t *wintype = NULL;
   uint_t winlen = 0;
   fvec_t *window = NULL;
+  PyObject *array;
 
   if (!PyArg_ParseTuple (args, "|sI", &wintype, &winlen)) {
     return NULL;
@@ -17,7 +18,9 @@ Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args)
     return NULL;
   }
 
-  return (PyObject *) PyAubio_CFvecToArray(window);
+  array = PyAubio_CFvecToArray(window);
+  del_fvec(window);
+  return array;
 }
 
 PyObject *
