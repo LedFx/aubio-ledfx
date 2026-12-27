@@ -408,6 +408,14 @@ TRY (notes, aubio_notes_t, new_aubio_notes (mode, WIN, HOP, RATE),
     del_aubio_notes)
 TRY (notefinder, aubio_notefinder_t, new_aubio_notefinder (WIN, RATE),
     RUN (3, 12, aubio_notefinder_do (o, &grain, &out)), del_aubio_notefinder)
+/* at this rate the bands take many bins, more or fewer with the tuning */
+TRY_SET (notefinder_set_tuning, aubio_notefinder_t,
+    new_aubio_notefinder (WIN, RATE / 8),
+    aubio_notefinder_set_tuning (o, 400.),
+    RUN (3, 12, aubio_notefinder_do (o, &grain, &out));
+    aubio_notefinder_get_spectrum (o, output (AUBIO_NOTEFINDER_NBANDS));
+    add (&out);
+    sum += aubio_notefinder_get_tuning (o), del_aubio_notefinder)
 
 /* As free does, the destructors take NULL. They get it from the destructor of
  * an object that was only half made. */
@@ -491,6 +499,7 @@ static const case_t cases[] = {
   CASE (beattracking), CASE (beatnn), CASE (tempo), MODE (tempo, "beatnn"),
   CASE (sections), CASE (notes), CASE (notefinder),
   CASE (onset_set_low_latency), CASE (tempo_set_fast_response),
+  CASE (notefinder_set_tuning),
 };
 
 #define N_CASES (sizeof (cases) / sizeof (cases[0]))

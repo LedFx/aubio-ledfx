@@ -93,9 +93,11 @@ nf_band_freq (const aubio_notefinder_t *o, double k)
 /* the band weights: a triangle one band wide on each side of the band's
    centre, in log frequency, over the FFT bins under it, summing to 1; a
    band with fewer than two bins under its triangle takes the power at its
-   centre, interpolated between the two nearest bins */
-static uint_t
-nf_weights (aubio_notefinder_t *o)
+   centre, interpolated between the two nearest bins. Returns new weights, and
+   where each band's are in start, len and off, or NULL without memory */
+static smpl_t *
+nf_weights (const aubio_notefinder_t *o, uint_t *start, uint_t *len,
+    uint_t *off, uint_t *n_weights)
 {
   uint_t k, j, nbins = o->buf_size / 2 + 1, total = 0;
   double df = (double)o->samplerate / (double)o->buf_size;
@@ -109,52 +111,51 @@ nf_weights (aubio_notefinder_t *o)
     uint_t j1 = (uint_t)ceil (fh / df) - 1;
     interp[k] = 0;
     if (fc / df + 1 >= (double)(nbins - 1)) {
-      o->wstart[k] = 0;
-      o->wlen[k] = 0;
+      start[k] = 0;
+      len[k] = 0;
     } else if (j1 >= j0 + 1) {
       if (j1 > nbins - 1) j1 = nbins - 1;
-      o->wstart[k] = j0;
-      o->wlen[k] = j1 - j0 + 1;
+      start[k] = j0;
+      len[k] = j1 - j0 + 1;
     } else {
-      o->wstart[k] = (uint_t)floor (fc / df);
-      o->wlen[k] = 2;
+      start[k] = (uint_t)floor (fc / df);
+      len[k] = 2;
       interp[k] = 1;
     }
-    o->woff[k] = total;
-    total += o->wlen[k];
+    off[k] = total;
+    total += len[k];
   }
   w = AUBIO_ARRAY (smpl_t, total > 0 ? total : 1);
-  if (!w) return AUBIO_FAIL;
-  if (o->w) AUBIO_FREE (o->w);
-  o->w = w;
-  o->wtotal = total;
+  if (!w) return NULL;
+  *n_weights = total;
   for (k = 0; k < NB; k++) {
     double fc = nf_band_freq (o, k), sum = 0.;
-    smpl_t *wk = o->w + o->woff[k];
-    if (o->wlen[k] == 0) continue;
+    smpl_t *wk = w + off[k];
+    if (len[k] == 0) continue;
     if (interp[k]) {
-      double t = fc / df - (double)o->wstart[k];
+      double t = fc / df - (double)start[k];
       wk[0] = (smpl_t)(1. - t);
       wk[1] = (smpl_t)t;
       continue;
     }
-    for (j = 0; j < o->wlen[k]; j++) {
-      double f = (double)(o->wstart[k] + j) * df;
+    for (j = 0; j < len[k]; j++) {
+      double f = (double)(start[k] + j) * df;
       double v = f > 0 ? 1. - fabs (BPO * log2 (f / fc)) : 0.;
       wk[j] = (smpl_t)(v > 0 ? v : 0);
       sum += wk[j];
     }
-    if (sum > 0) for (j = 0; j < o->wlen[k]; j++) wk[j] /= (smpl_t)sum;
+    if (sum > 0) for (j = 0; j < len[k]; j++) wk[j] /= (smpl_t)sum;
   }
-  return AUBIO_OK;
+  return w;
 }
 
 /* the linear bins' weights: a triangle one step wide on each side of the
    bin's centre over the FFT bins under it, summing to 1. The step is
    NFNN_DLIN Hz at A4 = 440 Hz and follows the tuning, so that the network
    finds a note where it learned it (scripts/notefinder/inputs.py) */
-static uint_t
-nf_lin_weights (aubio_notefinder_t *o)
+static smpl_t *
+nf_lin_weights (const aubio_notefinder_t *o, uint_t *start, uint_t *len,
+    uint_t *off)
 {
   uint_t j, i, nbins = o->buf_size / 2 + 1, total = 0;
   double df = (double)o->samplerate / (double)o->buf_size;
@@ -163,25 +164,54 @@ nf_lin_weights (aubio_notefinder_t *o)
   for (j = 0; j < NLIN; j++) {
     double lo = ceil (j * step / df), hi = floor ((j + 2) * step / df);
     if (hi > nbins - 1) hi = nbins - 1;
-    o->lstart[j] = hi >= lo ? (uint_t)lo : 0;
-    o->llen[j] = hi >= lo ? (uint_t)(hi - lo) + 1 : 0;
-    o->loff[j] = total;
-    total += o->llen[j];
+    start[j] = hi >= lo ? (uint_t)lo : 0;
+    len[j] = hi >= lo ? (uint_t)(hi - lo) + 1 : 0;
+    off[j] = total;
+    total += len[j];
   }
   w = AUBIO_ARRAY (smpl_t, total > 0 ? total : 1);
-  if (!w) return AUBIO_FAIL;
-  if (o->lw) AUBIO_FREE (o->lw);
-  o->lw = w;
+  if (!w) return NULL;
   for (j = 0; j < NLIN; j++) {
     double sum = 0.;
-    smpl_t *wj = o->lw + o->loff[j];
-    for (i = 0; i < o->llen[j]; i++) {
-      double v = 1. - fabs ((o->lstart[j] + i) * df / step - (j + 1));
+    smpl_t *wj = w + off[j];
+    for (i = 0; i < len[j]; i++) {
+      double v = 1. - fabs ((start[j] + i) * df / step - (j + 1));
       wj[i] = (smpl_t)(v > 0 ? v : 0);
       sum += wj[i];
     }
-    if (sum > 0) for (i = 0; i < o->llen[j]; i++) wj[i] /= (smpl_t)sum;
+    if (sum > 0) for (i = 0; i < len[j]; i++) wj[i] /= (smpl_t)sum;
   }
+  return w;
+}
+
+/* the weights of both front ends for a tuning. Without the memory for both,
+   the old weights, their places and the old tuning all stay */
+static uint_t
+nf_tune (aubio_notefinder_t *o, smpl_t a4)
+{
+  uint_t wstart[NB], wlen[NB], woff[NB], wtotal = 0;
+  uint_t lstart[NLIN], llen[NLIN], loff[NLIN];
+  smpl_t *w, *lw, old = o->a4;
+  o->a4 = a4;
+  w = nf_weights (o, wstart, wlen, woff, &wtotal);
+  lw = nf_lin_weights (o, lstart, llen, loff);
+  if (!w || !lw) {
+    if (w) AUBIO_FREE (w);
+    if (lw) AUBIO_FREE (lw);
+    o->a4 = old;
+    return AUBIO_FAIL;
+  }
+  if (o->w) AUBIO_FREE (o->w);
+  if (o->lw) AUBIO_FREE (o->lw);
+  o->w = w;
+  o->lw = lw;
+  o->wtotal = wtotal;
+  memcpy (o->wstart, wstart, sizeof (wstart));
+  memcpy (o->wlen, wlen, sizeof (wlen));
+  memcpy (o->woff, woff, sizeof (woff));
+  memcpy (o->lstart, lstart, sizeof (lstart));
+  memcpy (o->llen, llen, sizeof (llen));
+  memcpy (o->loff, loff, sizeof (loff));
   return AUBIO_OK;
 }
 
@@ -237,7 +267,6 @@ new_aubio_notefinder (uint_t buf_size, uint_t samplerate)
   if (!o) return NULL;
   o->buf_size = buf_size;
   o->samplerate = samplerate;
-  o->a4 = 440.;
   o->fmin = 100.;
   o->fmax = MIN ((smpl_t)1500., (smpl_t)samplerate / 2);
   if (o->fmax <= o->fmin) o->fmin = o->fmax / 2;
@@ -249,7 +278,7 @@ new_aubio_notefinder (uint_t buf_size, uint_t samplerate)
   o->slow = (smpl_t)0.1;
   nf_frontend_defaults (o, FRONTEND_NN);
   o->pnorm = (smpl_t)(1. / ((double)buf_size * buf_size / 16.));
-  if (nf_weights (o) != AUBIO_OK || nf_lin_weights (o) != AUBIO_OK) {
+  if (nf_tune (o, 440.) != AUBIO_OK) {
     del_aubio_notefinder (o);
     return NULL;
   }
@@ -720,17 +749,11 @@ smpl_t aubio_notefinder_get_fmax (const aubio_notefinder_t *o)
 uint_t
 aubio_notefinder_set_tuning (aubio_notefinder_t *o, smpl_t a4)
 {
-  smpl_t old = o->a4;
   if (!(a4 >= 400) || !(a4 <= 480)) {
     AUBIO_ERR ("notefinder: tuning %f Hz is not between 400 and 480\n", a4);
     return AUBIO_FAIL;
   }
-  o->a4 = a4;
-  if (nf_lin_weights (o) != AUBIO_OK || nf_weights (o) != AUBIO_OK) {
-    o->a4 = old;
-    nf_lin_weights (o);
-    return AUBIO_FAIL;
-  }
+  if (nf_tune (o, a4) != AUBIO_OK) return AUBIO_FAIL;
   nf_range_bands (o);
   return AUBIO_OK;
 }

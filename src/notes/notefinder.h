@@ -250,7 +250,8 @@ smpl_t aubio_notefinder_get_fmax (const aubio_notefinder_t *o);
 /** set the tuning: the frequency of A4, between 400 and 480 Hz
   (default 440); both front ends follow it
 
-  \return 0 on success, non-zero if \p a4 is out of range
+  \return 0 on success, non-zero if \p a4 is out of range or there is no
+  memory for the new weights; the tuning is then as it was
 
 */
 uint_t aubio_notefinder_set_tuning (aubio_notefinder_t *o, smpl_t a4);
