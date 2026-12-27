@@ -80,6 +80,11 @@ aubio_notes_t * new_aubio_notes (const char_t * method,
     AUBIO_ERR("notes: can not use NULL for notes detection method\n");
     goto fail;
   }
+  // the pitch window below is four times as long
+  if (buf_size > UINT_MAX / 4) {
+    AUBIO_ERR("notes: buffer size %d is too large\n", buf_size);
+    goto fail;
+  }
 
   o->onset_buf_size = buf_size;
   o->pitch_buf_size = buf_size * 4;
