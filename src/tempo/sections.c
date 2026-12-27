@@ -25,6 +25,7 @@
 #include "spectral/phasevoc.h"
 #include "spectral/spectral_priv.h"
 #include "onset/drums.h"
+#include "onset/drums_priv.h"
 #include "tempo/tempo.h"
 #include "tempo/sections.h"
 #include "nn/nn.h"
@@ -394,7 +395,8 @@ sections_hop (aubio_sections_t *o, const fvec_t *input)
   h[H_ODH] = sections_odf (o->drums_out->data[5]);
   h[H_LOW] = (smpl_t)(.5 * (h[0] + h[1]));
   h[H_KICK] = o->drums_out->data[0] > 0 ? 1. : 0.;
-  h[H_SNARE] = o->drums_out->data[1] > 0 ? 1. : 0.;
+  /* the snares the classifier was trained on, those of steady noise too */
+  h[H_SNARE] = aubio_drums_get_untested_snare (o->drums) ? 1. : 0.;
   h[H_HAT] = o->drums_out->data[2] > 0 ? 1. : 0.;
   o->pos = (o->pos + 1) % o->cap;
   if (o->since_beat < o->cap) o->since_beat++;

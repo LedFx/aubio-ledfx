@@ -32,9 +32,10 @@
 
   It reads the hop's samples itself, for a magnitude spectrum, the levels
   of 9 bands (20 Hz to 15 kHz), the spectral centroid and flatness, and the
-  kick, snare and hi-hat onsets of ::aubio_drums_t. Over each beat it takes
-  the means of those, the kick's pulse against the beat and how many hits
-  fell on and off it. Each of the 21 series is then followed over the last
+  kick, snare and hi-hat onsets of ::aubio_drums_t (the snare's without its
+  test for steady noise, as in training). Over each beat it takes the means
+  of those, the kick's pulse against the beat and how many hits fell on and
+  off it. Each of the 21 series is then followed over the last
   beats, as level-invariant changes (144 numbers a beat, with the tempo), so
   the same music reads the same at any volume.
 
