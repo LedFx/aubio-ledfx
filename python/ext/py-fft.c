@@ -71,7 +71,8 @@ Py_fft_init (Py_fft * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwd
   o = new_aubio_fft (self->win_s);
   if (o == NULL) {
     // PyErr_Format(PyExc_RuntimeError, ...) was set above by new_ which called
-    // AUBIO_ERR when failing
+    // AUBIO_ERR when failing, unless there was no memory
+    if (PyErr_Occurred () == NULL) PyErr_NoMemory ();
     return -1;
   }
 
