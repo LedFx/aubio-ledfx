@@ -7,6 +7,7 @@ import subprocess
 import sys
 import sysconfig
 import threading
+import time
 import warnings
 from collections.abc import Callable
 from typing import NamedTuple, TextIO
@@ -62,9 +63,9 @@ def test_import_leaves_the_gil_as_it_was_built() -> None:
         "import sys, aubio\n"
         "print(getattr(sys, '_is_gil_enabled', lambda: True)())"
     )
-    # -W error: CPython warns when a module makes it enable the GIL
+    # CPython gives a RuntimeWarning when a module makes it enable the GIL
     run = subprocess.run(
-        [sys.executable, "-W", "error", "-c", code],
+        [sys.executable, "-W", "error::RuntimeWarning", "-c", code],
         env=env,
         capture_output=True,
         text=True,
@@ -671,6 +672,8 @@ def test_new_without_init_from_another_thread() -> None:
                 # one more round after __init__ has returned
                 last = False
                 while not last:
+                    # without this, one core spends its time in this loop
+                    time.sleep(0)
                     last = done.is_set()
                     for call in fresh.calls:
                         try:
