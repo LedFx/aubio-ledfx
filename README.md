@@ -153,7 +153,7 @@ pip install uv
 uv build --wheel
 
 # Install the wheel
-pip install dist/aubio-*.whl
+pip install dist/aubio_ledfx-*.whl
 ```
 
 ### Build Options
@@ -161,7 +161,6 @@ pip install dist/aubio-*.whl
 Common build options (use with `meson setup -Doption=value builddir`):
 
 - `-Dtests=true/false` - Build test suite (default: false)
-- `-Ddocs=true/false` - Build documentation (default: false)
 - `-Ddouble=true/false` - Compile in double precision (default: false)
 
 Example:

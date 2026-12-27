@@ -5,11 +5,13 @@
 > **Audience**: Project Managers, Security Teams, Stakeholders
 > **Purpose**: Track overall security posture and improvements
 
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (`sanitizers.yml`), and there is no static analysis yet.
+
 ## Status at a Glance
 
 | Metric | Value | Status |
 |--------|-------|--------|
-| **CodeQL Alerts** | 0 | ✅ Clean |
+| **Static Analysis** | None yet | ⚠️ Open |
 | **Sanitizer Tests** | 45/45 passing | ✅ 100% |
 | **Vulnerabilities Fixed** | 5 (4 HIGH, 1 MED) | ✅ All fixed |
 | **Compiler Hardening** | Enabled | ✅ Active |
@@ -371,9 +373,9 @@ From `FUTURE_ACTIONS.md`:
 
 This work complements existing security measures:
 
-1. **CodeQL Analysis** (already in place)
-   - Now passing with 0 alerts
-   - Workflow permissions properly configured
+1. **Sanitizer Workflow** (`sanitizers.yml`)
+   - ASan with UBSan, UBSan alone, and Valgrind
+   - Runs when C code or its build files change
 
 2. **Existing Code Quality**
    - No unsafe string functions (strcpy, sprintf, gets)
@@ -390,9 +392,9 @@ This work complements existing security measures:
 Security is now integrated throughout:
 
 ```
-Development → Linting → Building → Testing → Review → CI/CD
-    ↓           ↓         ↓         ↓         ↓       ↓
- Assertions  Warnings  Hardening  ASAN/UBSAN CodeQL  Sanitizers
+Development → Linting → Building → Testing → CI/CD
+    ↓           ↓         ↓         ↓          ↓
+ Assertions  Warnings  Hardening  ASAN/UBSAN  Sanitizers, Valgrind
 ```
 
 ---
@@ -428,7 +430,6 @@ Development → Linting → Building → Testing → Review → CI/CD
 
 **Weekly:**
 - Monitor sanitizer CI results
-- Review any new CodeQL alerts
 
 **Monthly:**
 - Review security documentation for updates

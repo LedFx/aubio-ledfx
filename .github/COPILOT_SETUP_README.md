@@ -1,6 +1,6 @@
 # Copilot Setup Steps Documentation
 
-This document explains the `.github/copilot-setup-steps.yml` file and how it provides a development environment setup for aubio-ledfx.
+This document explains the `.github/workflows/copilot-setup-steps.yml` file and how it provides a development environment setup for aubio-ledfx.
 
 ## Overview
 
@@ -125,8 +125,8 @@ pytest python/tests/
 
 To add a new tool to the setup:
 
-1. Edit `.github/copilot-setup-steps.yml`
-2. Add a new step in the `jobs.setup.steps` section
+1. Edit `.github/workflows/copilot-setup-steps.yml`
+2. Add a new step in the `jobs.copilot-setup-steps.steps` section
 3. Test the workflow by running it manually
 4. Update this documentation
 
