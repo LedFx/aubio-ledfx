@@ -93,17 +93,9 @@ void del_aubio_dct_plain (aubio_dct_plain_t *s) {
 }
 
 void aubio_dct_plain_do(aubio_dct_plain_t *s, const fvec_t *input, fvec_t *output) {
-  if (input->length != output->length || input->length != s->size) {
-    AUBIO_WRN("dct_plain: using input length %d, but output length = %d and size = %d\n",
-        input->length, output->length, s->size);
-  }
   fmat_vecmul(s->dct_coeffs, input, output);
 }
 
 void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input, fvec_t *output) {
-  if (input->length != output->length || input->length != s->size) {
-    AUBIO_WRN("dct_plain: using input length %d, but output length = %d and size = %d\n",
-        input->length, output->length, s->size);
-  }
   fmat_vecmul(s->idct_coeffs, input, output);
 }
