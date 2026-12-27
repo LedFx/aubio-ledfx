@@ -13,9 +13,7 @@ typedef struct
   aubio_notefinder_t *o;
   uint_t buf_size;
   uint_t samplerate;
-  cvec_t c_spec;
   PyObject *out;
-  fvec_t c_out;
 } Py_notefinder;
 
 const PyAubio_TypeConstant Py_notefinder_constants[] = {
@@ -55,16 +53,25 @@ static int
 Py_notefinder_init (Py_notefinder * self, PyObject * Py_UNUSED(args),
     PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_notefinder (self->buf_size, self->samplerate);
-  if (self->o == NULL) {
+  aubio_notefinder_t *o;
+  PyObject *out;
+
+  o = new_aubio_notefinder (self->buf_size, self->samplerate);
+  if (o == NULL) {
     if (PyErr_Occurred () == NULL)
       PyErr_Format (PyExc_RuntimeError, "failed creating notefinder");
     return -1;
   }
-  self->out = new_py_fvec (12);
-  if (self->out == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  out = new_py_fvec (12);
+  if (out == NULL) {
+    Py_XDECREF (out);
+    del_aubio_notefinder (o);
     return -1;
   }
+  self->out = out;
+  self->o = o;
   return 0;
 }
 
@@ -78,16 +85,19 @@ Py_notefinder_del (Py_notefinder * self)
   Py_TYPE (self)->tp_free ((PyObject *) self);
 }
 
+// the spectrum, checked against buf_size: release *arrays once it is used
 static int
-Py_notefinder_spectrum (Py_notefinder * self, PyObject * py_spec)
+Py_notefinder_spectrum (Py_notefinder * self, PyObject * py_spec,
+    cvec_t * spec, PyAubio_CvecArrays * arrays)
 {
-  if (!PyAubio_PyCvecToCCvec (py_spec, &(self->c_spec))) {
+  if (!PyAubio_PyCvecToCCvec (py_spec, spec, arrays)) {
     return 0;
   }
-  if (self->c_spec.length != self->buf_size / 2 + 1) {
+  if (spec->length != self->buf_size / 2 + 1) {
     PyErr_Format (PyExc_ValueError,
         "input size of notefinder should be %d, not %d",
-        self->buf_size / 2 + 1, self->c_spec.length);
+        self->buf_size / 2 + 1, spec->length);
+    PyAubio_ReleaseCvec (arrays);
     return 0;
   }
   return 1;
@@ -98,6 +108,9 @@ Py_notefinder_do (Py_notefinder * self, PyObject * args,
     PyObject * Py_UNUSED(kwds))
 {
   PyObject *py_spec;
+  cvec_t c_spec;
+  fvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -105,13 +118,15 @@ Py_notefinder_do (Py_notefinder * self, PyObject * args,
   if (!PyArg_ParseTuple (args, "O", &py_spec)) {
     return NULL;
   }
-  if (!Py_notefinder_spectrum (self, py_spec)) {
+  if (!Py_notefinder_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec (self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
-  aubio_notefinder_do (self->o, &(self->c_spec), &(self->c_out));
+  aubio_notefinder_do (self->o, &c_spec, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred () != NULL) {
     return NULL;
   }
@@ -123,7 +138,9 @@ static PyObject *
 Py_notefinder_do_activations (Py_notefinder * self, PyObject * args)
 {
   PyObject *py_spec, *py_act, *owner;
-  fvec_t act;
+  cvec_t c_spec;
+  fvec_t act, c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -131,25 +148,28 @@ Py_notefinder_do_activations (Py_notefinder * self, PyObject * args)
   if (!PyArg_ParseTuple (args, "OO", &py_spec, &py_act)) {
     return NULL;
   }
-  if (!Py_notefinder_spectrum (self, py_spec)) {
+  if (!Py_notefinder_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
   if (!PyAubio_ArrayToCFvecIn (py_act, &act, &owner)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   if (act.length != 12) {
     PyErr_Format (PyExc_ValueError,
         "notefinder.do_activations expects 12 activations, not %d",
         act.length);
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec (self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  aubio_notefinder_do_activations (self->o, &(self->c_spec), &act,
-      &(self->c_out));
+  aubio_notefinder_do_activations (self->o, &c_spec, &act, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   Py_DECREF (owner);
   if (PyErr_Occurred () != NULL) {
     return NULL;
@@ -342,7 +362,47 @@ static PyMemberDef Py_notefinder_members[] = {
 };
 
 #define PY_NF_M(name, flags, doc) \
-  {#name, (PyCFunction) Py_notefinder_##name, flags, doc}
+  {#name, (PyCFunction) PYAUBIO_LOCKED (Py_notefinder_##name), flags, \
+    doc}
+
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_do_activations)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_count)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_positions)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_amplitudes)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_slow_amplitudes)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_ids)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_activations)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_spectrum)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_folded)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_level)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_frontend)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_frontend)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_range)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_fmin)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_fmax)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_tuning)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_tuning)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_threshold)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_threshold)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_release)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_release)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_attack)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_attack)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_smoothing)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_smoothing)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_blur)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_blur)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_contrast)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_contrast)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_exponent)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_exponent)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_jump)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_jump)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_set_silence)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_get_silence)
+PYAUBIO_LOCKED_METHOD (Py_notefinder, Py_notefinder_reset)
+PYAUBIO_LOCKED_CALL (Py_notefinder, Py_notefinder_do)
+PYAUBIO_LOCKED_INIT (Py_notefinder, Py_notefinder_init)
 
 static PyMethodDef Py_notefinder_methods[] = {
   PY_NF_M (do_activations, METH_VARARGS,
@@ -437,11 +497,11 @@ PyTypeObject Py_notefinderType = {
   .tp_name = "aubio.notefinder",
   .tp_basicsize = sizeof (Py_notefinder),
   .tp_dealloc = (destructor) Py_notefinder_del,
-  .tp_call = (ternaryfunc) Py_notefinder_do,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_notefinder_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_notefinder_doc,
   .tp_methods = Py_notefinder_methods,
   .tp_members = Py_notefinder_members,
-  .tp_init = (initproc) Py_notefinder_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_notefinder_init),
   .tp_new = Py_notefinder_new,
 };

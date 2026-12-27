@@ -55,7 +55,7 @@ The Python package uses **meson-python** (PEP 517 backend) instead of setuptools
 
 ## CI/CD (`.github/workflows/build.yml`)
 
-**cibuildwheel** builds wheels for cp311-cp315 on all platforms:
+**cibuildwheel** builds wheels for cp311-cp315, cp314t and cp315t on all platforms (ARMv7: no cp315 or cp315t):
 
 ```yaml
 matrix:
@@ -272,7 +272,7 @@ See `/SECURITY/README.md` for comprehensive security documentation overview.
 
 ## When Editing CI
 
-- **Python versions**: `build = ["cp311-*", "cp312-*", ...]` in `pyproject.toml`
+- **Python versions**: `build = ["cp311-*", ..., "cp314t-*", "cp315-*", "cp315t-*"]` in `pyproject.toml` (ARMv7 skips cp315 and cp315t)
 - **Architecture changes**: Update `[[tool.release-ci.targets]]` in `pyproject.toml`
 - **Testing changes**: Disabled in CI (tests are `|| true`) - fix tests before enabling
 

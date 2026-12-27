@@ -5,9 +5,7 @@ typedef struct
   PyObject_HEAD
   aubio_filter_t * o;
   uint_t order;
-  fvec_t vec;
   PyObject *out;
-  fvec_t c_out;
 } Py_filter;
 
 static char Py_filter_doc[] = ""
@@ -108,10 +106,12 @@ Py_filter_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_filter_init (Py_filter * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_filter (self->order);
-  if (self->o == NULL) {
+  aubio_filter_t *o = new_aubio_filter (self->order);
+  // a failed second __init__ keeps the object other calls may be using
+  if (o == NULL) {
     return -1;
   }
+  self->o = o;
   self->out = NULL;
   return 0;
 }
@@ -128,7 +128,8 @@ Py_filter_del (Py_filter * self)
 static PyObject *
 Py_filter_do(Py_filter * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
-  PyObject *input, *owner;
+  PyObject *input, *owner, *out, *old = NULL;
+  fvec_t vec, c_out;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -142,34 +143,40 @@ Py_filter_do(Py_filter * self, PyObject * args, PyObject * Py_UNUSED(kwds))
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn(input, &(self->vec), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn(input, &vec, &owner)) {
     return NULL;
   }
 
   // the output array is made on the first call, and made again when the
   // input length changes: the filter memory carries over either way
   if (self->out == NULL
-      || PyArray_SIZE ((PyArrayObject *)self->out) != (npy_intp)self->vec.length) {
-    Py_XDECREF(self->out);
-    self->out = new_py_fvec(self->vec.length);
-    if (self->out == NULL) {
+      || PyArray_SIZE ((PyArrayObject *)self->out) != (npy_intp)vec.length) {
+    out = new_py_fvec(vec.length);
+    if (out == NULL) {
       Py_DECREF(owner);
       return NULL;
     }
+    old = self->out;
+    self->out = out;
   }
+  // this call writes into and returns this array, even if another call gives
+  // the filter a new one before it ends
+  out = Py_NewRef (self->out);
+  Py_XDECREF (old);
 
-  if (!PyAubio_ArrayToCFvec(self->out, &(self->c_out)) ) {
+  if (!PyAubio_ArrayToCFvec(out, &c_out) ) {
     Py_DECREF(owner);
+    Py_DECREF(out);
     return NULL;
   }
   // compute the function
-  aubio_filter_do_outplace (self->o, &(self->vec), &(self->c_out));
+  aubio_filter_do_outplace (self->o, &vec, &c_out);
   Py_DECREF(owner);
   if (PyErr_Occurred() != NULL) {
+    Py_DECREF(out);
     return NULL;
   }
-  Py_INCREF(self->out);
-  return self->out;
+  return out;
 }
 
 static PyObject *
@@ -284,14 +291,27 @@ static PyMemberDef Py_filter_members[] = {
   {0}                        /* Sentinel */
 };
 
+PYAUBIO_LOCKED_SETTER (Py_filter, Py_filter_set_c_weighting)
+PYAUBIO_LOCKED_SETTER (Py_filter, Py_filter_set_a_weighting)
+PYAUBIO_LOCKED_SETTER (Py_filter, Py_filter_set_biquad)
+PYAUBIO_LOCKED_METHOD (Py_filter, Py_filter_reset)
+PYAUBIO_LOCKED_CALL (Py_filter, Py_filter_do)
+PYAUBIO_LOCKED_INIT (Py_filter, Py_filter_init)
+
 static PyMethodDef Py_filter_methods[] = {
-  {"set_c_weighting", (PyCFunction) Py_filter_set_c_weighting, METH_VARARGS,
+  {"set_c_weighting",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filter_set_c_weighting),
+    METH_VARARGS,
       Py_filter_set_c_weighting_doc},
-  {"set_a_weighting", (PyCFunction) Py_filter_set_a_weighting, METH_VARARGS,
+  {"set_a_weighting",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filter_set_a_weighting),
+    METH_VARARGS,
       Py_filter_set_a_weighting_doc},
-  {"set_biquad", (PyCFunction) Py_filter_set_biquad, METH_VARARGS,
+  {"set_biquad",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filter_set_biquad),
+    METH_VARARGS,
       Py_filter_set_biquad_doc},
-  {"reset", (PyCFunction) Py_filter_reset, METH_NOARGS,
+  {"reset", (PyCFunction) PYAUBIO_LOCKED (Py_filter_reset), METH_NOARGS,
       Py_filter_reset_doc},
   {0}
 };
@@ -301,11 +321,11 @@ PyTypeObject Py_filterType = {
   .tp_name = "aubio.digital_filter",
   .tp_basicsize = sizeof (Py_filter),
   .tp_dealloc = (destructor) Py_filter_del,
-  .tp_call = (ternaryfunc)Py_filter_do,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_filter_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_filter_doc,
   .tp_methods = Py_filter_methods,
   .tp_members = Py_filter_members,
-  .tp_init = (initproc) Py_filter_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_filter_init),
   .tp_new = Py_filter_new,
 };

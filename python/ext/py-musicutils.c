@@ -6,6 +6,7 @@ Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args)
   const char_t *wintype = NULL;
   uint_t winlen = 0;
   fvec_t *window = NULL;
+  PyObject *array;
 
   if (!PyArg_ParseTuple (args, "|sI", &wintype, &winlen)) {
     return NULL;
@@ -17,7 +18,9 @@ Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args)
     return NULL;
   }
 
-  return (PyObject *) PyAubio_CFvecToArray(window);
+  array = PyAubio_CFvecToArray(window);
+  del_fvec(window);
+  return array;
 }
 
 PyObject *
@@ -162,8 +165,8 @@ Py_aubio_shift(PyObject *Py_UNUSED(self), PyObject *args)
 
   fvec_shift(&vec);
 
-  //Py_RETURN_NONE;
-  return (PyObject *) PyAubio_CFvecToArray(&vec);
+  // a view of the array, not of vec's data alone: it keeps the array alive
+  return PyArray_View((PyArrayObject *) input, NULL, &PyArray_Type);
 }
 
 PyObject *
@@ -186,8 +189,8 @@ Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args)
 
   fvec_ishift(&vec);
 
-  //Py_RETURN_NONE;
-  return (PyObject *) PyAubio_CFvecToArray(&vec);
+  // a view of the array, not of vec's data alone: it keeps the array alive
+  return PyArray_View((PyArrayObject *) input, NULL, &PyArray_Type);
 }
 
 PyObject*

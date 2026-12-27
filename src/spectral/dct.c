@@ -73,6 +73,7 @@ extern void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input, fvec_
 extern void del_aubio_dct_plain (aubio_dct_plain_t *s);
 
 struct _aubio_dct_t {
+  uint_t size;
   void *dct;
   aubio_dct_do_t dct_do;
   aubio_dct_rdo_t dct_rdo;
@@ -85,6 +86,7 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
   if (!s) {
     return NULL;
   }
+  s->size = size;
 #if defined(HAVE_ACCELERATE)
   // vDSP supports sizes = f * 2 ** n, where n >= 4 and f in [1, 3, 5, 15]
   // see https://developer.apple.com/documentation/accelerate/1449930-vdsp_dct_createsetup
@@ -169,10 +171,23 @@ void del_aubio_dct(aubio_dct_t *s) {
   AUBIO_FREE (s);
 }
 
+// the implementations read and write size values, whatever the vectors hold
+static uint_t aubio_dct_check_lengths(const aubio_dct_t *s,
+    const fvec_t *input, const fvec_t *output) {
+  if (input->length != s->size || output->length != s->size) {
+    AUBIO_ERR("dct: expected an input and an output of %d, got %d and %d\n",
+        s->size, input->length, output->length);
+    return AUBIO_FAIL;
+  }
+  return AUBIO_OK;
+}
+
 void aubio_dct_do(aubio_dct_t *s, const fvec_t *input, fvec_t *output) {
+  if (aubio_dct_check_lengths (s, input, output)) return;
   s->dct_do ((void *)s->dct, input, output);
 }
 
 void aubio_dct_rdo(aubio_dct_t *s, const fvec_t *input, fvec_t *output) {
+  if (aubio_dct_check_lengths (s, input, output)) return;
   s->dct_rdo ((void *)s->dct, input, output);
 }

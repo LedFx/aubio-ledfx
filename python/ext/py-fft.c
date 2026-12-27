@@ -25,9 +25,6 @@ typedef struct
   PyObject_HEAD
   aubio_fft_t * o;
   uint_t win_s;
-  // do / rdo input vectors
-  fvec_t vecin;
-  cvec_t cvecin;
   // do / rdo output results
   PyObject *doout;
   PyObject *rdoout;
@@ -68,18 +65,29 @@ Py_fft_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_fft_init (Py_fft * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_fft (self->win_s);
-  if (self->o == NULL) {
+  aubio_fft_t *o;
+  PyObject *doout, *rdoout;
+
+  o = new_aubio_fft (self->win_s);
+  if (o == NULL) {
     // PyErr_Format(PyExc_RuntimeError, ...) was set above by new_ which called
     // AUBIO_ERR when failing
     return -1;
   }
 
-  self->doout = new_py_cvec(self->win_s);
-  self->rdoout = new_py_fvec(self->win_s);
-  if (self->doout == NULL || self->rdoout == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  doout = new_py_cvec(self->win_s);
+  rdoout = new_py_fvec(self->win_s);
+  if (doout == NULL || rdoout == NULL) {
+    Py_XDECREF (doout);
+    Py_XDECREF (rdoout);
+    del_aubio_fft (o);
     return -1;
   }
+  self->doout = doout;
+  self->rdoout = rdoout;
+  self->o = o;
 
   return 0;
 }
@@ -99,7 +107,9 @@ static PyObject *
 Py_fft_do(Py_fft * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input, *owner;
+  fvec_t vecin;
   cvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -109,25 +119,26 @@ Py_fft_do(Py_fft * self, PyObject * args, PyObject * Py_UNUSED(kwds))
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn(input, &(self->vecin), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn(input, &vecin, &owner)) {
     return NULL;
   }
 
-  if (self->vecin.length != self->win_s) {
+  if (vecin.length != self->win_s) {
     PyErr_Format(PyExc_ValueError,
                  "input array has length %d, but fft expects length %d",
-                 self->vecin.length, self->win_s);
+                 vecin.length, self->win_s);
     Py_DECREF(owner);
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec(self->doout, &c_out)) {
+  if (!PyAubio_PyCvecToCCvec(self->doout, &c_out, &arrays)) {
     Py_DECREF(owner);
     return NULL;
   }
   // compute the function
-  aubio_fft_do (self->o, &(self->vecin), &c_out);
+  aubio_fft_do (self->o, &vecin, &c_out);
   Py_DECREF(owner);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -145,7 +156,9 @@ static PyObject *
 Py_fft_rdo(Py_fft * self, PyObject * args)
 {
   PyObject *input;
+  cvec_t cvecin;
   fvec_t out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -155,22 +168,25 @@ Py_fft_rdo(Py_fft * self, PyObject * args)
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec (input, &(self->cvecin)) ) {
+  if (!PyAubio_PyCvecToCCvec (input, &cvecin, &arrays)) {
     return NULL;
   }
 
-  if (self->cvecin.length != self->win_s / 2 + 1) {
+  if (cvecin.length != self->win_s / 2 + 1) {
     PyErr_Format(PyExc_ValueError,
                  "input cvec has length %d, but fft expects length %d",
-                 self->cvecin.length, self->win_s / 2 + 1);
+                 cvecin.length, self->win_s / 2 + 1);
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
 
   if (!PyAubio_ArrayToCFvec(self->rdoout, &out) ) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   // compute the function
-  aubio_fft_rdo (self->o, &(self->cvecin), &out);
+  aubio_fft_rdo (self->o, &cvecin, &out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -178,8 +194,12 @@ Py_fft_rdo(Py_fft * self, PyObject * args)
   return self->rdoout;
 }
 
+PYAUBIO_LOCKED_METHOD (Py_fft, Py_fft_rdo)
+PYAUBIO_LOCKED_CALL (Py_fft, Py_fft_do)
+PYAUBIO_LOCKED_INIT (Py_fft, Py_fft_init)
+
 static PyMethodDef Py_fft_methods[] = {
-  {"rdo", (PyCFunction) Py_fft_rdo, METH_VARARGS,
+  {"rdo", (PyCFunction) PYAUBIO_LOCKED (Py_fft_rdo), METH_VARARGS,
     "synthesis of spectral grain"},
   {0}
 };
@@ -189,11 +209,11 @@ PyTypeObject Py_fftType = {
   .tp_name = "aubio.fft",
   .tp_basicsize = sizeof (Py_fft),
   .tp_dealloc = (destructor) Py_fft_del,
-  .tp_call = (ternaryfunc)Py_fft_do,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_fft_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_fft_doc,
   .tp_methods = Py_fft_methods,
   .tp_members = Py_fft_members,
-  .tp_init = (initproc) Py_fft_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_fft_init),
   .tp_new = Py_fft_new,
 };

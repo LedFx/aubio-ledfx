@@ -35,8 +35,14 @@ PyAubio_AddTypeConstants (PyTypeObject *type,
 PyObject *
 PyAubio_CFvecToArray (fvec_t * self)
 {
-  npy_intp dims[] = { self->length, 1 };
-  return PyArray_SimpleNewFromData (1, dims, AUBIO_NPY_SMPL, self->data);
+  // copied: an array over self->data would neither free it nor keep it alive
+  PyObject *array = new_py_fvec (self->length);
+  if (array == NULL) {
+    return NULL;
+  }
+  memcpy (PyArray_DATA ((PyArrayObject *) array), self->data,
+      self->length * sizeof (smpl_t));
+  return array;
 }
 
 /* Checks that input is a non-empty 1-D array of smpl_t. Layout (strides,
@@ -162,17 +168,18 @@ PyAubio_ArrayToCFvec (PyObject *input, fvec_t *out) {
 PyObject *
 PyAubio_CFmatToArray (fmat_t * input)
 {
-  PyObject *array = NULL;
+  // the array first: numpy can detach while it allocates, or while it copies
+  // many values, and another call can then write into aubio's matrix. So the
+  // rows are copied here, with nothing in between that could detach.
+  PyObject *array = new_py_fmat (input->height, input->length);
   uint_t i;
-  npy_intp dims[] = { input->length, 1 };
-  PyObject *concat = PyList_New (0), *tmp = NULL;
-  for (i = 0; i < input->height; i++) {
-    tmp = PyArray_SimpleNewFromData (1, dims, AUBIO_NPY_SMPL, input->data[i]);
-    PyList_Append (concat, tmp);
-    Py_DECREF (tmp);
+  if (array == NULL) {
+    return NULL;
   }
-  array = PyArray_FromObject (concat, AUBIO_NPY_SMPL, 2, 2);
-  Py_DECREF (concat);
+  for (i = 0; i < input->height; i++) {
+    memcpy (PyArray_GETPTR1 ((PyArrayObject *) array, i), input->data[i],
+        input->length * sizeof (smpl_t));
+  }
   return array;
 }
 

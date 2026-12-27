@@ -70,25 +70,37 @@ new_py_cvec(uint_t length) {
 }
 
 int
-PyAubio_PyCvecToCCvec (PyObject *input, cvec_t *i) {
-  if (PyObject_TypeCheck (input, &Py_cvecType)) {
-      Py_cvec * in = (Py_cvec *)input;
-      // the arrays can be resized in place (ndarray.resize): never hand
-      // aubio fewer values than the length it will read
-      if (PyArray_SIZE ((PyArrayObject *)(in->norm)) < (npy_intp)in->length
-          || PyArray_SIZE ((PyArrayObject *)(in->phas)) < (npy_intp)in->length) {
-        PyErr_SetString (PyExc_ValueError,
-            "cvec: norm and phas hold fewer values than its length");
-        return 0;
-      }
-      i->norm = (smpl_t *) PyArray_GETPTR1 ((PyArrayObject *)(in->norm), 0);
-      i->phas = (smpl_t *) PyArray_GETPTR1 ((PyArrayObject *)(in->phas), 0);
-      i->length = ((Py_cvec*)input)->length;
-      return 1;
-  } else {
-      PyErr_SetString (PyExc_ValueError, "input array should be aubio.cvec");
-      return 0;
+PyAubio_PyCvecToCCvec (PyObject *input, cvec_t *out,
+    PyAubio_CvecArrays *arrays)
+{
+  Py_cvec *in;
+
+  arrays->norm = NULL;
+  arrays->phas = NULL;
+  if (input == NULL || !PyObject_TypeCheck (input, &Py_cvecType)) {
+    PyErr_SetString (PyExc_ValueError, "input array should be aubio.cvec");
+    return 0;
   }
+  in = (Py_cvec *) input;
+  // only take the references here: the setters swap the arrays under the
+  // same lock, and the ones held stay alive whatever they do
+  Py_BEGIN_CRITICAL_SECTION (input);
+  arrays->norm = Py_NewRef (in->norm);
+  arrays->phas = Py_NewRef (in->phas);
+  Py_END_CRITICAL_SECTION ();
+  // the arrays can be resized in place (ndarray.resize): never hand
+  // aubio fewer values than the length it will read
+  if (PyArray_SIZE ((PyArrayObject *) arrays->norm) < (npy_intp) in->length
+      || PyArray_SIZE ((PyArrayObject *) arrays->phas) < (npy_intp) in->length) {
+    PyErr_SetString (PyExc_ValueError,
+        "cvec: norm and phas hold fewer values than its length");
+    PyAubio_ReleaseCvec (arrays);
+    return 0;
+  }
+  out->norm = (smpl_t *) PyArray_GETPTR1 ((PyArrayObject *) arrays->norm, 0);
+  out->phas = (smpl_t *) PyArray_GETPTR1 ((PyArrayObject *) arrays->phas, 0);
+  out->length = in->length;
+  return 1;
 }
 
 static PyObject *
@@ -171,24 +183,30 @@ fail:
 PyObject *
 Py_cvec_get_norm (Py_cvec * self, void *Py_UNUSED(closure))
 {
-  // we want self->norm to still exist after our caller return it
-  Py_INCREF(self->norm);
-  return (PyObject*)(self->norm);
+  PyObject *array;
+  // a new reference: self->norm must still exist after our caller returns it
+  Py_BEGIN_CRITICAL_SECTION (self);
+  array = Py_NewRef (self->norm);
+  Py_END_CRITICAL_SECTION ();
+  return array;
 }
 
 PyObject *
 Py_cvec_get_phas (Py_cvec * self, void *Py_UNUSED(closure))
 {
-  // we want self->phas to still exist after our caller return it
-  Py_INCREF(self->phas);
-  return (PyObject *)(self->phas);
+  PyObject *array;
+  // a new reference: self->phas must still exist after our caller returns it
+  Py_BEGIN_CRITICAL_SECTION (self);
+  array = Py_NewRef (self->phas);
+  Py_END_CRITICAL_SECTION ();
+  return array;
 }
 
 static int
 Py_cvec_set_norm (Py_cvec * vec, PyObject *input, void * Py_UNUSED(closure))
 {
   npy_intp length;
-  PyObject *array;
+  PyObject *array, *old;
   if (!PyAubio_IsValidVector(input)) {
     return -1;
   }
@@ -207,8 +225,12 @@ Py_cvec_set_norm (Py_cvec * vec, PyObject *input, void * Py_UNUSED(closure))
   if (array == NULL) {
     return -1;
   }
-  Py_XDECREF(vec->norm);
+  Py_BEGIN_CRITICAL_SECTION (vec);
+  old = vec->norm;
   vec->norm = array;
+  Py_END_CRITICAL_SECTION ();
+  // outside the lock: freeing the old array can run Python code
+  Py_XDECREF (old);
   return 0;
 }
 
@@ -216,7 +238,7 @@ static int
 Py_cvec_set_phas (Py_cvec * vec, PyObject *input, void * Py_UNUSED(closure))
 {
   npy_intp length;
-  PyObject *array;
+  PyObject *array, *old;
   if (!PyAubio_IsValidVector(input)) {
     return -1;
   }
@@ -235,8 +257,12 @@ Py_cvec_set_phas (Py_cvec * vec, PyObject *input, void * Py_UNUSED(closure))
   if (array == NULL) {
     return -1;
   }
-  Py_XDECREF(vec->phas);
+  Py_BEGIN_CRITICAL_SECTION (vec);
+  old = vec->phas;
   vec->phas = array;
+  Py_END_CRITICAL_SECTION ();
+  // outside the lock: freeing the old array can run Python code
+  Py_XDECREF (old);
   return 0;
 }
 

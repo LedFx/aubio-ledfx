@@ -191,11 +191,11 @@ typedef struct
   aubio_filterbank_t * o;
   uint_t n_filters;
   uint_t win_s;
-  cvec_t vec;
-  fvec_t freqs;
+  // set_coeffs's row table, kept here to be reused. Unlike the other inputs
+  // it can be: it is filled after the last point where the call can be
+  // interrupted, and used at once.
   fmat_t coeffs;
   PyObject *out;
-  fvec_t c_out;
 } Py_filterbank;
 
 static PyObject *
@@ -242,16 +242,25 @@ Py_filterbank_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_filterbank_init (Py_filterbank * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_filterbank (self->n_filters, self->win_s);
-  if (self->o == NULL) {
+  aubio_filterbank_t *o;
+  PyObject *out;
+
+  o = new_aubio_filterbank (self->n_filters, self->win_s);
+  if (o == NULL) {
     PyErr_Format(PyExc_RuntimeError, "error creating filterbank with"
         " n_filters=%d, win_s=%d", self->n_filters, self->win_s);
     return -1;
   }
-  self->out = new_py_fvec(self->n_filters);
-  if (self->out == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  out = new_py_fvec(self->n_filters);
+  if (out == NULL) {
+    Py_XDECREF (out);
+    del_aubio_filterbank (o);
     return -1;
   }
+  self->out = out;
+  self->o = o;
 
   return 0;
 }
@@ -271,6 +280,9 @@ static PyObject *
 Py_filterbank_do(Py_filterbank * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input;
+  cvec_t vec;
+  fvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -280,22 +292,25 @@ Py_filterbank_do(Py_filterbank * self, PyObject * args, PyObject * Py_UNUSED(kwd
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec(input, &(self->vec) )) {
+  if (!PyAubio_PyCvecToCCvec(input, &vec, &arrays)) {
     return NULL;
   }
 
-  if (self->vec.length != self->win_s / 2 + 1) {
+  if (vec.length != self->win_s / 2 + 1) {
     PyErr_Format(PyExc_ValueError,
                  "input cvec has length %d, but filterbank expects length %d",
-                 self->vec.length, self->win_s / 2 + 1);
+                 vec.length, self->win_s / 2 + 1);
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvec(self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec(self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   // compute the function
-  aubio_filterbank_do (self->o, &(self->vec), &(self->c_out));
+  aubio_filterbank_do (self->o, &vec, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -317,6 +332,7 @@ Py_filterbank_set_triangle_bands (Py_filterbank * self, PyObject *args)
   uint_t err = 0;
 
   PyObject *input, *owner;
+  fvec_t freqs;
   smpl_t samplerate;
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -330,12 +346,12 @@ Py_filterbank_set_triangle_bands (Py_filterbank * self, PyObject *args)
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn(input, &(self->freqs), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn(input, &freqs, &owner)) {
     return NULL;
   }
 
   err = aubio_filterbank_set_triangle_bands (self->o,
-      &(self->freqs), samplerate);
+      &freqs, samplerate);
   Py_DECREF(owner);
   if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
@@ -596,26 +612,43 @@ Py_filterbank_get_norm (Py_filterbank * self, PyObject *Py_UNUSED(unused))
   return (PyObject *)PyFloat_FromDouble (aubio_filterbank_get_norm(self->o));
 }
 
+PYAUBIO_LOCKED_SETTER (Py_filterbank, Py_filterbank_set_triangle_bands)
+PYAUBIO_LOCKED_SETTER (Py_filterbank, Py_filterbank_set_mel_coeffs_slaney)
+PYAUBIO_LOCKED_SETTER (Py_filterbank, Py_filterbank_set_mel_coeffs)
+PYAUBIO_LOCKED_SETTER (Py_filterbank, Py_filterbank_set_mel_coeffs_htk)
+PYAUBIO_LOCKED_METHOD (Py_filterbank, Py_filterbank_get_coeffs)
+PYAUBIO_LOCKED_SETTER (Py_filterbank, Py_filterbank_set_coeffs)
+PYAUBIO_LOCKED_SETTER (Py_filterbank, Py_filterbank_set_power)
+PYAUBIO_LOCKED_METHOD (Py_filterbank, Py_filterbank_get_power)
+PYAUBIO_LOCKED_SETTER (Py_filterbank, Py_filterbank_set_norm)
+PYAUBIO_LOCKED_METHOD (Py_filterbank, Py_filterbank_get_norm)
+PYAUBIO_LOCKED_CALL (Py_filterbank, Py_filterbank_do)
+PYAUBIO_LOCKED_INIT (Py_filterbank, Py_filterbank_init)
+
 static PyMethodDef Py_filterbank_methods[] = {
-  {"set_triangle_bands", (PyCFunction) Py_filterbank_set_triangle_bands,
+  {"set_triangle_bands",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_triangle_bands),
     METH_VARARGS, Py_filterbank_set_triangle_bands_doc},
-  {"set_mel_coeffs_slaney", (PyCFunction) Py_filterbank_set_mel_coeffs_slaney,
+  {"set_mel_coeffs_slaney",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_mel_coeffs_slaney),
     METH_VARARGS, Py_filterbank_set_mel_coeffs_slaney_doc},
-  {"set_mel_coeffs", (PyCFunction) Py_filterbank_set_mel_coeffs,
+  {"set_mel_coeffs",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_mel_coeffs),
     METH_VARARGS, Py_filterbank_set_mel_coeffs_doc},
-  {"set_mel_coeffs_htk", (PyCFunction) Py_filterbank_set_mel_coeffs_htk,
+  {"set_mel_coeffs_htk",
+    (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_mel_coeffs_htk),
     METH_VARARGS, Py_filterbank_set_mel_coeffs_htk_doc},
-  {"get_coeffs", (PyCFunction) Py_filterbank_get_coeffs,
+  {"get_coeffs", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_get_coeffs),
     METH_NOARGS, Py_filterbank_get_coeffs_doc},
-  {"set_coeffs", (PyCFunction) Py_filterbank_set_coeffs,
+  {"set_coeffs", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_coeffs),
     METH_VARARGS, Py_filterbank_set_coeffs_doc},
-  {"set_power", (PyCFunction) Py_filterbank_set_power,
+  {"set_power", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_power),
     METH_VARARGS, Py_filterbank_set_power_doc},
-  {"get_power", (PyCFunction) Py_filterbank_get_power,
+  {"get_power", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_get_power),
     METH_NOARGS, Py_filterbank_get_power_doc},
-  {"set_norm", (PyCFunction) Py_filterbank_set_norm,
+  {"set_norm", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_set_norm),
     METH_VARARGS, Py_filterbank_set_norm_doc},
-  {"get_norm", (PyCFunction) Py_filterbank_get_norm,
+  {"get_norm", (PyCFunction) PYAUBIO_LOCKED (Py_filterbank_get_norm),
     METH_NOARGS, Py_filterbank_get_norm_doc},
   {0}
 };
@@ -625,11 +658,11 @@ PyTypeObject Py_filterbankType = {
   .tp_name = "aubio.filterbank",
   .tp_basicsize = sizeof (Py_filterbank),
   .tp_dealloc = (destructor) Py_filterbank_del,
-  .tp_call = (ternaryfunc)Py_filterbank_do,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_filterbank_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_filterbank_doc,
   .tp_methods = Py_filterbank_methods,
   .tp_members = Py_filterbank_members,
-  .tp_init = (initproc) Py_filterbank_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_filterbank_init),
   .tp_new = Py_filterbank_new,
 };

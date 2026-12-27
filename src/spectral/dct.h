@@ -55,8 +55,11 @@ aubio_dct_t * new_aubio_dct(uint_t size);
 /** compute forward DCT
 
   \param s dct object as returned by new_aubio_dct
-  \param input input signal
-  \param dct_output transformed input array
+  \param input input signal, of the size given to new_aubio_dct
+  \param dct_output transformed input array, of the same size
+
+  If either vector has another length, an error is logged and \p dct_output is
+  left as it was.
 
 */
 void aubio_dct_do (aubio_dct_t *s, const fvec_t * input, fvec_t * dct_output);
@@ -64,8 +67,11 @@ void aubio_dct_do (aubio_dct_t *s, const fvec_t * input, fvec_t * dct_output);
 /** compute backward DCT
 
   \param s dct object as returned by new_aubio_dct
-  \param input input signal
-  \param idct_output transformed input array
+  \param input input signal, of the size given to new_aubio_dct
+  \param idct_output transformed input array, of the same size
+
+  If either vector has another length, an error is logged and \p idct_output
+  is left as it was.
 
 */
 void aubio_dct_rdo (aubio_dct_t *s, const fvec_t * input, fvec_t * idct_output);

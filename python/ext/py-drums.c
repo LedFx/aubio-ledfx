@@ -14,12 +14,8 @@ typedef struct
   uint_t buf_size;
   uint_t hop_size;
   uint_t samplerate;
-  cvec_t c_spec;
-  fvec_t c_input;
   PyObject *out;
-  fvec_t c_out;
   PyObject *kick_out;
-  fvec_t c_kick_out;
   // the array the last call or do_kick() wrote: out or kick_out (borrowed)
   PyObject *last;
 } Py_drums;
@@ -90,19 +86,30 @@ static int
 Py_drums_init (Py_drums * self, PyObject * Py_UNUSED(args),
     PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_drums (self->buf_size, self->hop_size,
+  aubio_drums_t *o;
+  PyObject *out, *kick_out;
+
+  o = new_aubio_drums (self->buf_size, self->hop_size,
       self->samplerate);
-  if (self->o == NULL) {
+  if (o == NULL) {
     if (PyErr_Occurred () == NULL)
       PyErr_Format (PyExc_RuntimeError, "failed creating drums");
     return -1;
   }
-  self->out = new_py_fvec (PY_DRUMS_NOUT);
-  self->kick_out = new_py_fvec (AUBIO_DRUMS_KICK_NOUT);
-  if (self->out == NULL || self->kick_out == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  out = new_py_fvec (PY_DRUMS_NOUT);
+  kick_out = new_py_fvec (AUBIO_DRUMS_KICK_NOUT);
+  if (out == NULL || kick_out == NULL) {
+    Py_XDECREF (out);
+    Py_XDECREF (kick_out);
+    del_aubio_drums (o);
     return -1;
   }
-  self->last = self->out;
+  self->out = out;
+  self->kick_out = kick_out;
+  self->last = out;
+  self->o = o;
   return 0;
 }
 
@@ -117,17 +124,19 @@ Py_drums_del (Py_drums * self)
   Py_TYPE (self)->tp_free ((PyObject *) self);
 }
 
-// the spectrum, checked against buf_size
+// the spectrum, checked against buf_size: release *arrays once it is used
 static int
-Py_drums_spectrum (Py_drums * self, PyObject * py_spec)
+Py_drums_spectrum (Py_drums * self, PyObject * py_spec, cvec_t * spec,
+    PyAubio_CvecArrays * arrays)
 {
-  if (!PyAubio_PyCvecToCCvec (py_spec, &(self->c_spec))) {
+  if (!PyAubio_PyCvecToCCvec (py_spec, spec, arrays)) {
     return 0;
   }
-  if (self->c_spec.length != self->buf_size / 2 + 1) {
+  if (spec->length != self->buf_size / 2 + 1) {
     PyErr_Format (PyExc_ValueError,
         "input size of drums should be %d, not %d",
-        self->buf_size / 2 + 1, self->c_spec.length);
+        self->buf_size / 2 + 1, spec->length);
+    PyAubio_ReleaseCvec (arrays);
     return 0;
   }
   return 1;
@@ -137,6 +146,9 @@ static PyObject *
 Py_drums_do (Py_drums * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *py_spec;
+  cvec_t c_spec;
+  fvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -144,13 +156,15 @@ Py_drums_do (Py_drums * self, PyObject * args, PyObject * Py_UNUSED(kwds))
   if (!PyArg_ParseTuple (args, "O", &py_spec)) {
     return NULL;
   }
-  if (!Py_drums_spectrum (self, py_spec)) {
+  if (!Py_drums_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec (self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
-  aubio_drums_do (self->o, &(self->c_spec), &(self->c_out));
+  aubio_drums_do (self->o, &c_spec, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred () != NULL) {
     return NULL;
   }
@@ -163,6 +177,9 @@ static PyObject *
 Py_drums_do_kick (Py_drums * self, PyObject * args)
 {
   PyObject *py_spec, *py_input, *owner;
+  cvec_t c_spec;
+  fvec_t c_input, c_kick_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -170,25 +187,28 @@ Py_drums_do_kick (Py_drums * self, PyObject * args)
   if (!PyArg_ParseTuple (args, "OO", &py_spec, &py_input)) {
     return NULL;
   }
-  if (!Py_drums_spectrum (self, py_spec)) {
+  if (!Py_drums_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvecIn (py_input, &(self->c_input), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn (py_input, &c_input, &owner)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
-  if (self->c_input.length != self->hop_size) {
+  if (c_input.length != self->hop_size) {
     PyErr_Format (PyExc_ValueError,
         "drums.do_kick expects %d samples, not %d",
-        self->hop_size, self->c_input.length);
+        self->hop_size, c_input.length);
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->kick_out, &(self->c_kick_out))) {
+  if (!PyAubio_ArrayToCFvec (self->kick_out, &c_kick_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  aubio_drums_do_kick (self->o, &(self->c_spec), &(self->c_input),
-      &(self->c_kick_out));
+  aubio_drums_do_kick (self->o, &c_spec, &c_input, &c_kick_out);
+  PyAubio_ReleaseCvec (&arrays);
   Py_DECREF (owner);
   if (PyErr_Occurred () != NULL) {
     return NULL;
@@ -371,8 +391,28 @@ static PyMemberDef Py_drums_members[] = {
   {0} // sentinel
 };
 
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_do_kick)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_set_kick_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_delay)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_features)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_kick_probability)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_set_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_threshold)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_reset)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_snare)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_hat)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_flux)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_snare_flux)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_hat_flux)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_kick_probability)
+PYAUBIO_LOCKED_METHOD (Py_drums, Py_drums_get_filtered_kick)
+PYAUBIO_LOCKED_CALL (Py_drums, Py_drums_do)
+PYAUBIO_LOCKED_INIT (Py_drums, Py_drums_init)
+
 static PyMethodDef Py_drums_methods[] = {
-  {"do_kick", (PyCFunction) Py_drums_do_kick, METH_VARARGS,
+  {"do_kick", (PyCFunction) PYAUBIO_LOCKED (Py_drums_do_kick), METH_VARARGS,
     "do_kick(spectrum, samples)\n\n"
     "Analyse one hop from its spectrum (a cvec of buf_size // 2 + 1 bins)\n"
     "and its hop_size samples, and return 8 values: the 6 of a call, then,\n"
@@ -383,69 +423,87 @@ static PyMethodDef Py_drums_methods[] = {
     "get_kick_delay() hops after the hit (2 hops: 33 ms at a hop of 500\n"
     "at 30 kHz, 23 ms at 512 at 44.1 kHz). Use either this or a call on\n"
     "one object, not both."},
-  {"set_kick_threshold", (PyCFunction) Py_drums_set_kick_threshold,
+  {"set_kick_threshold",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_set_kick_threshold),
     METH_VARARGS,
     "set_kick_threshold(threshold)\n\n"
     "The probability a kick hit needs to pass as a filtered kick, 0 to 1\n"
     "(default 0.3)."},
-  {"get_kick_threshold", (PyCFunction) Py_drums_get_kick_threshold,
+  {"get_kick_threshold",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_kick_threshold),
     METH_NOARGS,
     "get_kick_threshold()\n\nThe kick threshold of do_kick()."},
-  {"get_kick_delay", (PyCFunction) Py_drums_get_kick_delay, METH_NOARGS,
+  {"get_kick_delay",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_kick_delay),
+    METH_NOARGS,
     "get_kick_delay()\n\n"
     "Hops between a kick hit and its probability in do_kick() (2);\n"
     "times hop_size / samplerate for seconds."},
-  {"get_kick_features", (PyCFunction) Py_drums_get_kick_features,
+  {"get_kick_features",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_kick_features),
     METH_NOARGS,
     "get_kick_features()\n\n"
     "The 183 features of the last kick hit do_kick() classified, as given\n"
     "to the classifier: the hit's own 114, then the 69 template features\n"
     "of the second stage (all 0 before the first hit)."},
-  {"kick_probability", (PyCFunction) Py_drums_kick_probability,
+  {"kick_probability",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_kick_probability),
     METH_VARARGS,
     "kick_probability(features)\n\n"
     "Classify one kick hit from its 183 features (as get_kick_features()\n"
     "gives them, template features included) instead of measuring them."},
-  {"set_threshold", (PyCFunction) Py_drums_set_threshold, METH_VARARGS,
+  {"set_threshold",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_set_threshold),
+    METH_VARARGS,
     "set_threshold(sensitivity)\n\n"
     "Scale the three onset thresholds, 0.25 to 4 (default 1): above 1\n"
     "fewer hits, below 1 more."},
-  {"get_threshold", (PyCFunction) Py_drums_get_threshold, METH_NOARGS,
+  {"get_threshold",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_threshold),
+    METH_NOARGS,
     "get_threshold()\n\nThe threshold factor."},
-  {"reset", (PyCFunction) Py_drums_reset, METH_NOARGS,
+  {"reset", (PyCFunction) PYAUBIO_LOCKED (Py_drums_reset), METH_NOARGS,
     "reset()\n\nForget the past, to start on a new song."},
-  {"get_kick", (PyCFunction) Py_drums_get_kick, METH_NOARGS,
+  {"get_kick", (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_kick), METH_NOARGS,
     "get_kick()\n\n"
     "The kick hit of the last hop (a call or do_kick()): its strength, at\n"
     "least 1, or 0 for none. The same as its output[drums.KICK]."},
-  {"get_snare", (PyCFunction) Py_drums_get_snare, METH_NOARGS,
+  {"get_snare", (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_snare), METH_NOARGS,
     "get_snare()\n\n"
     "The snare hit of the last hop: its strength, at least 1, or 0 for\n"
     "none (output[drums.SNARE])."},
-  {"get_hat", (PyCFunction) Py_drums_get_hat, METH_NOARGS,
+  {"get_hat", (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_hat), METH_NOARGS,
     "get_hat()\n\n"
     "The hi-hat hit of the last hop: its strength, at least 1, or 0 for\n"
     "none (output[drums.HAT])."},
-  {"get_kick_flux", (PyCFunction) Py_drums_get_kick_flux, METH_NOARGS,
+  {"get_kick_flux",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_kick_flux),
+    METH_NOARGS,
     "get_kick_flux()\n\n"
     "The kick band's onset function on the last hop over its recent mean,\n"
     "about 1 when nothing changes (output[drums.KICK_FLUX])."},
-  {"get_snare_flux", (PyCFunction) Py_drums_get_snare_flux, METH_NOARGS,
+  {"get_snare_flux",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_snare_flux),
+    METH_NOARGS,
     "get_snare_flux()\n\n"
     "The snare bands' onset function on the last hop over its recent\n"
     "mean (output[drums.SNARE_FLUX])."},
-  {"get_hat_flux", (PyCFunction) Py_drums_get_hat_flux, METH_NOARGS,
+  {"get_hat_flux",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_hat_flux),
+    METH_NOARGS,
     "get_hat_flux()\n\n"
     "The hi-hat band's onset function on the last hop over its recent\n"
     "mean (output[drums.HAT_FLUX])."},
-  {"get_kick_probability", (PyCFunction) Py_drums_get_kick_probability,
+  {"get_kick_probability",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_kick_probability),
     METH_NOARGS,
     "get_kick_probability()\n\n"
     "From the last do_kick(): the probability that the kick hit of\n"
     "get_kick_delay() hops ago was a kick drum and not a bass note (0 if\n"
     "that hop had none; 0 before the first do_kick())\n"
     "(output[drums.KICK_PROBABILITY])."},
-  {"get_filtered_kick", (PyCFunction) Py_drums_get_filtered_kick,
+  {"get_filtered_kick",
+    (PyCFunction) PYAUBIO_LOCKED (Py_drums_get_filtered_kick),
     METH_NOARGS,
     "get_filtered_kick()\n\n"
     "From the last do_kick(): the strength of the kick hit of\n"
@@ -459,11 +517,11 @@ PyTypeObject Py_drumsType = {
   .tp_name = "aubio.drums",
   .tp_basicsize = sizeof (Py_drums),
   .tp_dealloc = (destructor) Py_drums_del,
-  .tp_call = (ternaryfunc) Py_drums_do,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_drums_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_drums_doc,
   .tp_methods = Py_drums_methods,
   .tp_members = Py_drums_members,
-  .tp_init = (initproc) Py_drums_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_drums_init),
   .tp_new = Py_drums_new,
 };

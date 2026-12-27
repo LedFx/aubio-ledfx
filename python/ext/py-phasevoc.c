@@ -60,12 +60,8 @@ typedef struct
   aubio_pvoc_t * o;
   uint_t win_s;
   uint_t hop_s;
-  fvec_t vecin;
-  cvec_t cvecin;
   PyObject *output;
-  cvec_t c_output;
   PyObject *routput;
-  fvec_t c_routput;
 } Py_pvoc;
 
 
@@ -114,18 +110,29 @@ Py_pvoc_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_pvoc_init (Py_pvoc * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_pvoc ( self->win_s, self->hop_s);
-  if (self->o == NULL) {
+  aubio_pvoc_t *o;
+  PyObject *output, *routput;
+
+  o = new_aubio_pvoc ( self->win_s, self->hop_s);
+  if (o == NULL) {
     // PyErr_Format(PyExc_RuntimeError, ...) was set above by new_ which called
     // AUBIO_ERR when failing
     return -1;
   }
 
-  self->output = new_py_cvec(self->win_s);
-  self->routput = new_py_fvec(self->hop_s);
-  if (self->output == NULL || self->routput == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  output = new_py_cvec(self->win_s);
+  routput = new_py_fvec(self->hop_s);
+  if (output == NULL || routput == NULL) {
+    Py_XDECREF (output);
+    Py_XDECREF (routput);
+    del_aubio_pvoc (o);
     return -1;
   }
+  self->output = output;
+  self->routput = routput;
+  self->o = o;
 
   return 0;
 }
@@ -147,6 +154,9 @@ static PyObject *
 Py_pvoc_do(Py_pvoc * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input, *owner;
+  fvec_t vecin;
+  cvec_t c_output;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -156,25 +166,26 @@ Py_pvoc_do(Py_pvoc * self, PyObject * args, PyObject * Py_UNUSED(kwds))
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn (input, &(self->vecin), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn (input, &vecin, &owner)) {
     return NULL;
   }
 
-  if (self->vecin.length != self->hop_s) {
+  if (vecin.length != self->hop_s) {
     PyErr_Format(PyExc_ValueError,
                  "input fvec has length %d, but pvoc expects length %d",
-                 self->vecin.length, self->hop_s);
+                 vecin.length, self->hop_s);
     Py_DECREF(owner);
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec (self->output, &(self->c_output))) {
+  if (!PyAubio_PyCvecToCCvec (self->output, &c_output, &arrays)) {
     Py_DECREF(owner);
     return NULL;
   }
   // compute the function
-  aubio_pvoc_do (self->o, &(self->vecin), &(self->c_output));
+  aubio_pvoc_do (self->o, &vecin, &c_output);
   Py_DECREF(owner);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -196,6 +207,9 @@ static PyObject *
 Py_pvoc_rdo(Py_pvoc * self, PyObject * args)
 {
   PyObject *input;
+  cvec_t cvecin;
+  fvec_t c_routput;
+  PyAubio_CvecArrays arrays;
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
   }
@@ -204,22 +218,25 @@ Py_pvoc_rdo(Py_pvoc * self, PyObject * args)
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec (input, &(self->cvecin) )) {
+  if (!PyAubio_PyCvecToCCvec (input, &cvecin, &arrays)) {
     return NULL;
   }
 
-  if (self->cvecin.length != self->win_s / 2 + 1) {
+  if (cvecin.length != self->win_s / 2 + 1) {
     PyErr_Format(PyExc_ValueError,
                  "input cvec has length %d, but pvoc expects length %d",
-                 self->cvecin.length, self->win_s / 2 + 1);
+                 cvecin.length, self->win_s / 2 + 1);
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvec(self->routput, &(self->c_routput)) ) {
+  if (!PyAubio_ArrayToCFvec(self->routput, &c_routput) ) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   // compute the function
-  aubio_pvoc_rdo (self->o, &(self->cvecin), &(self->c_routput));
+  aubio_pvoc_rdo (self->o, &cvecin, &c_routput);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -250,8 +267,13 @@ Pyaubio_pvoc_set_window (Py_pvoc *self, PyObject *args)
   Py_RETURN_NONE;
 }
 
+PYAUBIO_LOCKED_METHOD (Py_pvoc, Py_pvoc_rdo)
+PYAUBIO_LOCKED_METHOD (Py_pvoc, Pyaubio_pvoc_set_window)
+PYAUBIO_LOCKED_CALL (Py_pvoc, Py_pvoc_do)
+PYAUBIO_LOCKED_INIT (Py_pvoc, Py_pvoc_init)
+
 static PyMethodDef Py_pvoc_methods[] = {
-  {"rdo", (PyCFunction) Py_pvoc_rdo, METH_VARARGS,
+  {"rdo", (PyCFunction) PYAUBIO_LOCKED (Py_pvoc_rdo), METH_VARARGS,
     "rdo(fftgrain)\n"
     "\n"
     "Read a new spectral grain and resynthesise the next `hop_s`\n"
@@ -274,7 +296,9 @@ static PyMethodDef Py_pvoc_methods[] = {
     ">>> out.shape\n"
     "(512,)\n"
     ""},
-  {"set_window", (PyCFunction) Pyaubio_pvoc_set_window, METH_VARARGS,
+  {"set_window",
+    (PyCFunction) PYAUBIO_LOCKED (Pyaubio_pvoc_set_window),
+    METH_VARARGS,
     "set_window(window_type)\n"
     "\n"
     "Set window function\n"
@@ -301,11 +325,11 @@ PyTypeObject Py_pvocType = {
   .tp_name = "aubio.pvoc",
   .tp_basicsize = sizeof (Py_pvoc),
   .tp_dealloc = (destructor) Py_pvoc_del,
-  .tp_call = (ternaryfunc)Py_pvoc_do,
+  .tp_call = (ternaryfunc) PYAUBIO_LOCKED (Py_pvoc_do),
   .tp_flags = Py_TPFLAGS_DEFAULT,
   .tp_doc = Py_pvoc_doc,
   .tp_methods = Py_pvoc_methods,
   .tp_members = Py_pvoc_members,
-  .tp_init = (initproc) Py_pvoc_init,
+  .tp_init = (initproc) PYAUBIO_LOCKED (Py_pvoc_init),
   .tp_new = Py_pvoc_new,
 };

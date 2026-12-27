@@ -2,7 +2,7 @@
 
 
 import numpy as np
-from numpy.testing import TestCase, assert_almost_equal
+from numpy.testing import TestCase, assert_almost_equal, assert_equal
 import aubio
 
 precomputed_arange = [ 9.89949512, -6.44232273,  0., -0.67345482, 0.,
@@ -56,6 +56,24 @@ class aubio_dct(TestCase):
         """ test that creation fails with a negative size """
         with self.assertRaises(ValueError):
             aubio.dct(-1)
+
+    def test_wrong_length(self):
+        """ test that do and rdo refuse an input that is not of dct's size """
+        # 12 is computed without an FFT unless aubio is built with fftw3 or
+        # IPP. It used to warn, then read past the end of a short input.
+        for size in (12, 16):
+            a_dct = aubio.dct(size)
+            a_in = np.arange(size).astype(aubio.float_type)
+            outputs = a_dct(a_in), a_dct.rdo(a_in)
+            expected = [output.copy() for output in outputs]
+            for length in (1, size - 1, size + 1, 4 * size):
+                for transform in (a_dct, a_dct.rdo):
+                    with self.subTest(size=size, length=length):
+                        with self.assertRaises(RuntimeError):
+                            transform(np.ones(length, dtype=aubio.float_type))
+                        # the refused call wrote nothing into the outputs
+                        assert_equal(outputs[0], expected[0])
+                        assert_equal(outputs[1], expected[1])
 
     def test_wrong_size(self):
         """ test that creation fails with a non power-of-two size """
