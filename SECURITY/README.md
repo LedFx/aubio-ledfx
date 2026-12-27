@@ -293,11 +293,15 @@ There is no static analysis of the C code yet.
 - **aubio_notefinder_set_tuning**: Buffer over-read (LOW) - ✅ Fixed after
   1.1.0. In 1.0.0 and 1.1.0, when memory ran out in this function and the caller
   went on using the object, it read past the end of its weights
+- **new_aubio_sections**: Heap buffer overflow (LOW) - ✅ Fixed after 1.1.0. In
+  0.6.0 to 1.1.0, a samplerate over about 113 million times the hop size
+  wrapped the size of its ring of hops around, and aubio_sections_do wrote past
+  its end
 - **Issue #421**: Buffer over-reads (HIGH) - ✅ Fixed
 - **PR #318**: Spectral rolloff OOB (HIGH) - ✅ Fixed
 - **fvec_quadratic_peak_mag**: Bounds check (LOW) - ✅ Fixed
 
-**Total**: 5 vulnerabilities fixed. This list says what was found, not that
+**Total**: 6 vulnerabilities fixed. This list says what was found, not that
 nothing is left.
 
 For the first two, `tests/src/test-alloc-failures.c` makes every allocation of

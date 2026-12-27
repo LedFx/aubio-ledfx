@@ -376,6 +376,10 @@ int main (void)
   EXPECT_LOGGED (if (new_aubio_sections (1024, 0, sr)) return 1);
   EXPECT_LOGGED (if (new_aubio_sections (1024, 2048, sr)) return 1);
   EXPECT_LOGGED (if (new_aubio_sections (1024, hop, 4000)) return 1);
+  // so many hops in 2 s that the size of their ring doesn't fit a uint_t: it
+  // was made too small, and written past its end
+  EXPECT_LOGGED (if (new_aubio_sections (32, 1, 113025456)) return 1);
+  EXPECT_LOGGED (if (new_aubio_sections (32, 19, 2147483647)) return 1);
 
   // wrong sizes and a missing tempo object are refused
   s = new_aubio_sections (1024, hop, sr);

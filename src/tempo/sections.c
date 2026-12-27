@@ -201,6 +201,12 @@ new_aubio_sections (uint_t buf_size, uint_t hop_size, uint_t samplerate)
         samplerate);
     return NULL;
   }
+  /* the size of the ring of hops, cap * SEC_NHOP below, must fit a uint_t */
+  if (SEC_MAX_BEAT_S * samplerate / hop_size > UINT_MAX / SEC_NHOP) {
+    AUBIO_ERR ("sections: samplerate %d is too high for hop_size %d\n",
+        samplerate, hop_size);
+    return NULL;
+  }
   /* the classifier was trained on a 1024-point window at 30 kHz (34 ms);
      1024 and 2048 points at 44.1 kHz (23 and 46 ms) scored within 0.01 of
      it, a window more than twice as long or as short reads differently */
