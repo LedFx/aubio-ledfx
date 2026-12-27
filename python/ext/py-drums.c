@@ -14,12 +14,8 @@ typedef struct
   uint_t buf_size;
   uint_t hop_size;
   uint_t samplerate;
-  cvec_t c_spec;
-  fvec_t c_input;
   PyObject *out;
-  fvec_t c_out;
   PyObject *kick_out;
-  fvec_t c_kick_out;
   // the array the last call or do_kick() wrote: out or kick_out (borrowed)
   PyObject *last;
 } Py_drums;
@@ -117,17 +113,19 @@ Py_drums_del (Py_drums * self)
   Py_TYPE (self)->tp_free ((PyObject *) self);
 }
 
-// the spectrum, checked against buf_size
+// the spectrum, checked against buf_size: release *arrays once it is used
 static int
-Py_drums_spectrum (Py_drums * self, PyObject * py_spec)
+Py_drums_spectrum (Py_drums * self, PyObject * py_spec, cvec_t * spec,
+    PyAubio_CvecArrays * arrays)
 {
-  if (!PyAubio_PyCvecToCCvec (py_spec, &(self->c_spec))) {
+  if (!PyAubio_PyCvecToCCvec (py_spec, spec, arrays)) {
     return 0;
   }
-  if (self->c_spec.length != self->buf_size / 2 + 1) {
+  if (spec->length != self->buf_size / 2 + 1) {
     PyErr_Format (PyExc_ValueError,
         "input size of drums should be %d, not %d",
-        self->buf_size / 2 + 1, self->c_spec.length);
+        self->buf_size / 2 + 1, spec->length);
+    PyAubio_ReleaseCvec (arrays);
     return 0;
   }
   return 1;
@@ -137,6 +135,9 @@ static PyObject *
 Py_drums_do (Py_drums * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *py_spec;
+  cvec_t c_spec;
+  fvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -144,13 +145,15 @@ Py_drums_do (Py_drums * self, PyObject * args, PyObject * Py_UNUSED(kwds))
   if (!PyArg_ParseTuple (args, "O", &py_spec)) {
     return NULL;
   }
-  if (!Py_drums_spectrum (self, py_spec)) {
+  if (!Py_drums_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec (self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
-  aubio_drums_do (self->o, &(self->c_spec), &(self->c_out));
+  aubio_drums_do (self->o, &c_spec, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred () != NULL) {
     return NULL;
   }
@@ -163,6 +166,9 @@ static PyObject *
 Py_drums_do_kick (Py_drums * self, PyObject * args)
 {
   PyObject *py_spec, *py_input, *owner;
+  cvec_t c_spec;
+  fvec_t c_input, c_kick_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -170,25 +176,28 @@ Py_drums_do_kick (Py_drums * self, PyObject * args)
   if (!PyArg_ParseTuple (args, "OO", &py_spec, &py_input)) {
     return NULL;
   }
-  if (!Py_drums_spectrum (self, py_spec)) {
+  if (!Py_drums_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvecIn (py_input, &(self->c_input), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn (py_input, &c_input, &owner)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
-  if (self->c_input.length != self->hop_size) {
+  if (c_input.length != self->hop_size) {
     PyErr_Format (PyExc_ValueError,
         "drums.do_kick expects %d samples, not %d",
-        self->hop_size, self->c_input.length);
+        self->hop_size, c_input.length);
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->kick_out, &(self->c_kick_out))) {
+  if (!PyAubio_ArrayToCFvec (self->kick_out, &c_kick_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  aubio_drums_do_kick (self->o, &(self->c_spec), &(self->c_input),
-      &(self->c_kick_out));
+  aubio_drums_do_kick (self->o, &c_spec, &c_input, &c_kick_out);
+  PyAubio_ReleaseCvec (&arrays);
   Py_DECREF (owner);
   if (PyErr_Occurred () != NULL) {
     return NULL;

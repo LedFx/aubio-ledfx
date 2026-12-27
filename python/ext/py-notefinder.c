@@ -13,9 +13,7 @@ typedef struct
   aubio_notefinder_t *o;
   uint_t buf_size;
   uint_t samplerate;
-  cvec_t c_spec;
   PyObject *out;
-  fvec_t c_out;
 } Py_notefinder;
 
 const PyAubio_TypeConstant Py_notefinder_constants[] = {
@@ -78,16 +76,19 @@ Py_notefinder_del (Py_notefinder * self)
   Py_TYPE (self)->tp_free ((PyObject *) self);
 }
 
+// the spectrum, checked against buf_size: release *arrays once it is used
 static int
-Py_notefinder_spectrum (Py_notefinder * self, PyObject * py_spec)
+Py_notefinder_spectrum (Py_notefinder * self, PyObject * py_spec,
+    cvec_t * spec, PyAubio_CvecArrays * arrays)
 {
-  if (!PyAubio_PyCvecToCCvec (py_spec, &(self->c_spec))) {
+  if (!PyAubio_PyCvecToCCvec (py_spec, spec, arrays)) {
     return 0;
   }
-  if (self->c_spec.length != self->buf_size / 2 + 1) {
+  if (spec->length != self->buf_size / 2 + 1) {
     PyErr_Format (PyExc_ValueError,
         "input size of notefinder should be %d, not %d",
-        self->buf_size / 2 + 1, self->c_spec.length);
+        self->buf_size / 2 + 1, spec->length);
+    PyAubio_ReleaseCvec (arrays);
     return 0;
   }
   return 1;
@@ -98,6 +99,9 @@ Py_notefinder_do (Py_notefinder * self, PyObject * args,
     PyObject * Py_UNUSED(kwds))
 {
   PyObject *py_spec;
+  cvec_t c_spec;
+  fvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -105,13 +109,15 @@ Py_notefinder_do (Py_notefinder * self, PyObject * args,
   if (!PyArg_ParseTuple (args, "O", &py_spec)) {
     return NULL;
   }
-  if (!Py_notefinder_spectrum (self, py_spec)) {
+  if (!Py_notefinder_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec (self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
-  aubio_notefinder_do (self->o, &(self->c_spec), &(self->c_out));
+  aubio_notefinder_do (self->o, &c_spec, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred () != NULL) {
     return NULL;
   }
@@ -123,7 +129,9 @@ static PyObject *
 Py_notefinder_do_activations (Py_notefinder * self, PyObject * args)
 {
   PyObject *py_spec, *py_act, *owner;
-  fvec_t act;
+  cvec_t c_spec;
+  fvec_t act, c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -131,25 +139,28 @@ Py_notefinder_do_activations (Py_notefinder * self, PyObject * args)
   if (!PyArg_ParseTuple (args, "OO", &py_spec, &py_act)) {
     return NULL;
   }
-  if (!Py_notefinder_spectrum (self, py_spec)) {
+  if (!Py_notefinder_spectrum (self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
   if (!PyAubio_ArrayToCFvecIn (py_act, &act, &owner)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   if (act.length != 12) {
     PyErr_Format (PyExc_ValueError,
         "notefinder.do_activations expects 12 activations, not %d",
         act.length);
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec (self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     Py_DECREF (owner);
     return NULL;
   }
-  aubio_notefinder_do_activations (self->o, &(self->c_spec), &act,
-      &(self->c_out));
+  aubio_notefinder_do_activations (self->o, &c_spec, &act, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   Py_DECREF (owner);
   if (PyErr_Occurred () != NULL) {
     return NULL;

@@ -229,10 +229,10 @@ class MappedObject(object):
         self.do_outputs = get_params_types_names(self.do_proto)[2:]
         # the array a call returns, read by the objoutputgetters
         self.call_output = self.do_outputs[0]['name']
-        struct_output_str = ["PyObject *{0[name]}; {1} c_{0[name]}".format(i, i['type'][:-1]) for i in self.do_outputs]
+        struct_output_str = ["PyObject *{0[name]}".format(i) for i in self.do_outputs]
         if len(self.prototypes['rdo']):
             rdo_outputs = get_params_types_names(prototypes['rdo'][0])[2:]
-            struct_output_str += ["PyObject *{0[name]}; {1} c_{0[name]}".format(i, i['type'][:-1]) for i in rdo_outputs]
+            struct_output_str += ["PyObject *{0[name]}".format(i) for i in rdo_outputs]
             self.outputs += rdo_outputs
         self.struct_outputs = ";\n    ".join(struct_output_str)
 
@@ -274,15 +274,11 @@ typedef struct{{
     {longname} *o;
     // input parameters
     {input_params_list};
-    // do input vectors
-    {do_inputs_list};
     // output results
     {struct_outputs};
 }} Py_{shortname};
 """
-        # fmat_t* / fvec_t* / cvec_t* inputs -> full fvec_t /.. struct in Py_{shortname}
-        do_inputs_list = "; ".join(get_input_params(self.do_proto)).replace('fvec_t *','fvec_t').replace('fmat_t *', 'fmat_t').replace('cvec_t *', 'cvec_t')
-        return out.format(do_inputs_list = do_inputs_list, **self.__dict__)
+        return out.format(**self.__dict__)
 
     def gen_doc(self):
         sig = []
@@ -449,10 +445,6 @@ static PyMemberDef Py_{shortname}_members[] = {{
 static void
 Py_{shortname}_del  (Py_{shortname} * self)
 {{""".format(**self.__dict__)
-        for input_param in self.do_inputs:
-            if input_param['type'] == 'fmat_t *':
-                out += """
-  free(self->{0[name]}.data);""".format(input_param)
         for o in self.outputs:
             name = o['name']
             del_out = delfromtype_fn[o['type']]
@@ -489,19 +481,31 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
         #print output_params
         out += """
     PyObject *outputs;"""
+        # the C views of the arrays and the references that keep them alive
+        # are locals: another thread's call can start before this one ends
+        releases = []
         for input_param in input_params:
+            name = input_param['name']
             out += """
-    PyObject *py_{0};""".format(input_param['name'])
+    PyObject *py_{0};
+    {1} {0};""".format(name, input_param['type'][:-1])
             if input_param['type'] in pytoaubio_in_fn:
                 out += """
-    PyObject *own_{0} = NULL;""".format(input_param['name'])
-        owned = ["own_%s" % p['name'] for p in input_params
-                if p['type'] in pytoaubio_in_fn]
+    PyObject *own_{0} = NULL;""".format(name)
+                releases.append("Py_XDECREF(own_%s);" % name)
+        for p in input_params + output_params:
+            if p in output_params:
+                out += """
+    {1} c_{0};""".format(p['name'], p['type'][:-1])
+            if p['type'] == 'cvec_t*':
+                out += """
+    PyAubio_CvecArrays arrays_{0} = {{NULL, NULL}};""".format(p['name'])
+                releases.append("PyAubio_ReleaseCvec (&arrays_%s);" % p['name'])
         # error paths are inside an if block, the final release is not
         release = "".join("""
-        Py_XDECREF({0});""".format(o) for o in owned)
+        %s""" % r for r in releases)
         release_done = "".join("""
-    Py_XDECREF({0});""".format(o) for o in owned)
+    %s""" % r for r in releases)
         refs = ", ".join(["&py_%s" % p['name'] for p in input_params])
         pyparamtypes = "".join([pyargparse_chars[p['type']] for p in input_params])
         out += """
@@ -515,24 +519,24 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
             if input_param['type'] in pytoaubio_in_fn:
                 out += """
 
-    if (!{pytoaubio}(py_{0[name]}, &(self->{0[name]}), &own_{0[name]})) {{{release}
+    if (!{pytoaubio}(py_{0[name]}, &{0[name]}, &own_{0[name]})) {{{release}
         return NULL;
     }}""".format(input_param, release = release,
                 pytoaubio = pytoaubio_in_fn[input_param['type']])
             else:
                 out += """
 
-    if (!{pytoaubio}(py_{0[name]}, &(self->{0[name]}))) {{{release}
+    if (!{pytoaubio}(py_{0[name]}, &{0[name]}, &arrays_{0[name]})) {{{release}
         return NULL;
     }}""".format(input_param, release = release,
                 pytoaubio = pytoaubio_fn[input_param['type']])
         if self.shortname in objinputsize:
             out += """
 
-    if (self->{0[name]}.length != {expected_size}) {{
+    if ({0[name]}.length != {expected_size}) {{
         PyErr_Format (PyExc_ValueError,
             "input size of {shortname} should be %d, not %d",
-            {expected_size}, self->{0[name]}.length);{release}
+            {expected_size}, {0[name]}.length);{release}
         return NULL;
     }}""".format(input_param, expected_size = objinputsize[self.shortname],
             release = release, **self.__dict__)
@@ -541,15 +545,18 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
 
     // TODO: check input sizes"""
         for output_param in output_params:
+            arrays = ""
+            if output_param['type'] == 'cvec_t*':
+                arrays = ", &arrays_%s" % output_param['name']
             out += """
 
-    if (!{pytoaubio}(self->{0[name]}, &(self->c_{0[name]}))) {{{release}
+    if (!{pytoaubio}(self->{0[name]}, &c_{0[name]}{arrays})) {{{release}
         return NULL;
-    }}""".format(output_param, release = release,
+    }}""".format(output_param, release = release, arrays = arrays,
             pytoaubio = pytoaubio_fn[output_param['type']])
         do_fn = get_name(self.do_proto)
-        inputs = ", ".join(['&(self->'+p['name']+')' for p in input_params])
-        c_outputs = ", ".join(["&(self->c_%s)" % p['name'] for p in self.do_outputs])
+        inputs = ", ".join(['&'+p['name'] for p in input_params])
+        c_outputs = ", ".join(["&c_%s" % p['name'] for p in self.do_outputs])
         outputs = ", ".join(["self->%s" % p['name'] for p in self.do_outputs])
         out += """
 

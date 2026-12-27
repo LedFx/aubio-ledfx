@@ -25,9 +25,6 @@ typedef struct
   PyObject_HEAD
   aubio_fft_t * o;
   uint_t win_s;
-  // do / rdo input vectors
-  fvec_t vecin;
-  cvec_t cvecin;
   // do / rdo output results
   PyObject *doout;
   PyObject *rdoout;
@@ -99,7 +96,9 @@ static PyObject *
 Py_fft_do(Py_fft * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input, *owner;
+  fvec_t vecin;
   cvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -109,25 +108,26 @@ Py_fft_do(Py_fft * self, PyObject * args, PyObject * Py_UNUSED(kwds))
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn(input, &(self->vecin), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn(input, &vecin, &owner)) {
     return NULL;
   }
 
-  if (self->vecin.length != self->win_s) {
+  if (vecin.length != self->win_s) {
     PyErr_Format(PyExc_ValueError,
                  "input array has length %d, but fft expects length %d",
-                 self->vecin.length, self->win_s);
+                 vecin.length, self->win_s);
     Py_DECREF(owner);
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec(self->doout, &c_out)) {
+  if (!PyAubio_PyCvecToCCvec(self->doout, &c_out, &arrays)) {
     Py_DECREF(owner);
     return NULL;
   }
   // compute the function
-  aubio_fft_do (self->o, &(self->vecin), &c_out);
+  aubio_fft_do (self->o, &vecin, &c_out);
   Py_DECREF(owner);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -145,7 +145,9 @@ static PyObject *
 Py_fft_rdo(Py_fft * self, PyObject * args)
 {
   PyObject *input;
+  cvec_t cvecin;
   fvec_t out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -155,22 +157,25 @@ Py_fft_rdo(Py_fft * self, PyObject * args)
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec (input, &(self->cvecin)) ) {
+  if (!PyAubio_PyCvecToCCvec (input, &cvecin, &arrays)) {
     return NULL;
   }
 
-  if (self->cvecin.length != self->win_s / 2 + 1) {
+  if (cvecin.length != self->win_s / 2 + 1) {
     PyErr_Format(PyExc_ValueError,
                  "input cvec has length %d, but fft expects length %d",
-                 self->cvecin.length, self->win_s / 2 + 1);
+                 cvecin.length, self->win_s / 2 + 1);
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
 
   if (!PyAubio_ArrayToCFvec(self->rdoout, &out) ) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   // compute the function
-  aubio_fft_rdo (self->o, &(self->cvecin), &out);
+  aubio_fft_rdo (self->o, &cvecin, &out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }

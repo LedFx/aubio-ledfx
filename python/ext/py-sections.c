@@ -22,9 +22,7 @@ typedef struct
   uint_t buf_size;
   uint_t hop_size;
   uint_t samplerate;
-  fvec_t vecin;
   PyObject *output;
-  fvec_t c_output;
 } Py_sections;
 
 // Where each value is in the output of a call: the type's OTHER, BUILDUP,
@@ -125,6 +123,7 @@ Py_sections_do (Py_sections * self, PyObject * args,
 {
   PyObject *input, *py_tempo, *owner;
   aubio_tempo_t *tempo;
+  fvec_t vecin, c_output;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -141,21 +140,21 @@ Py_sections_do (Py_sections * self, PyObject * args,
   if (!PyAubio_IsInitialised (py_tempo, tempo)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvecIn (input, &(self->vecin), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn (input, &vecin, &owner)) {
     return NULL;
   }
-  if (self->vecin.length != self->hop_size) {
+  if (vecin.length != self->hop_size) {
     PyErr_Format (PyExc_ValueError,
         "input size of sections should be %d, not %d",
-        self->hop_size, self->vecin.length);
+        self->hop_size, vecin.length);
     Py_DECREF (owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->output, &(self->c_output))) {
+  if (!PyAubio_ArrayToCFvec (self->output, &c_output)) {
     Py_DECREF (owner);
     return NULL;
   }
-  aubio_sections_do (self->o, &(self->vecin), tempo, &(self->c_output));
+  aubio_sections_do (self->o, &vecin, tempo, &c_output);
   Py_DECREF (owner);
   if (PyErr_Occurred () != NULL) {
     return NULL;
@@ -168,7 +167,7 @@ static PyObject *
 Py_sections_do_features (Py_sections * self, PyObject * args)
 {
   PyObject *input, *owner;
-  fvec_t features;
+  fvec_t features, c_output;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -186,11 +185,11 @@ Py_sections_do_features (Py_sections * self, PyObject * args)
     Py_DECREF (owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec (self->output, &(self->c_output))) {
+  if (!PyAubio_ArrayToCFvec (self->output, &c_output)) {
     Py_DECREF (owner);
     return NULL;
   }
-  aubio_sections_do_features (self->o, &features, &(self->c_output));
+  aubio_sections_do_features (self->o, &features, &c_output);
   Py_DECREF (owner);
   if (PyErr_Occurred () != NULL) {
     return NULL;

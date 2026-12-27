@@ -5,9 +5,7 @@ typedef struct
   PyObject_HEAD
   aubio_filter_t * o;
   uint_t order;
-  fvec_t vec;
   PyObject *out;
-  fvec_t c_out;
 } Py_filter;
 
 static char Py_filter_doc[] = ""
@@ -128,7 +126,8 @@ Py_filter_del (Py_filter * self)
 static PyObject *
 Py_filter_do(Py_filter * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
-  PyObject *input, *owner;
+  PyObject *input, *owner, *out, *old = NULL;
+  fvec_t vec, c_out;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -142,34 +141,40 @@ Py_filter_do(Py_filter * self, PyObject * args, PyObject * Py_UNUSED(kwds))
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn(input, &(self->vec), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn(input, &vec, &owner)) {
     return NULL;
   }
 
   // the output array is made on the first call, and made again when the
   // input length changes: the filter memory carries over either way
   if (self->out == NULL
-      || PyArray_SIZE ((PyArrayObject *)self->out) != (npy_intp)self->vec.length) {
-    Py_XDECREF(self->out);
-    self->out = new_py_fvec(self->vec.length);
-    if (self->out == NULL) {
+      || PyArray_SIZE ((PyArrayObject *)self->out) != (npy_intp)vec.length) {
+    out = new_py_fvec(vec.length);
+    if (out == NULL) {
       Py_DECREF(owner);
       return NULL;
     }
+    old = self->out;
+    self->out = out;
   }
+  // this call writes into and returns this array, even if another call gives
+  // the filter a new one before it ends
+  out = Py_NewRef (self->out);
+  Py_XDECREF (old);
 
-  if (!PyAubio_ArrayToCFvec(self->out, &(self->c_out)) ) {
+  if (!PyAubio_ArrayToCFvec(out, &c_out) ) {
     Py_DECREF(owner);
+    Py_DECREF(out);
     return NULL;
   }
   // compute the function
-  aubio_filter_do_outplace (self->o, &(self->vec), &(self->c_out));
+  aubio_filter_do_outplace (self->o, &vec, &c_out);
   Py_DECREF(owner);
   if (PyErr_Occurred() != NULL) {
+    Py_DECREF(out);
     return NULL;
   }
-  Py_INCREF(self->out);
-  return self->out;
+  return out;
 }
 
 static PyObject *

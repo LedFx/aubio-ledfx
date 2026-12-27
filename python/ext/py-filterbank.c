@@ -191,11 +191,11 @@ typedef struct
   aubio_filterbank_t * o;
   uint_t n_filters;
   uint_t win_s;
-  cvec_t vec;
-  fvec_t freqs;
+  // set_coeffs's row table, kept here to be reused. Unlike the other inputs
+  // it can be: it is filled after the last point where the call can be
+  // interrupted, and used at once.
   fmat_t coeffs;
   PyObject *out;
-  fvec_t c_out;
 } Py_filterbank;
 
 static PyObject *
@@ -271,6 +271,9 @@ static PyObject *
 Py_filterbank_do(Py_filterbank * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input;
+  cvec_t vec;
+  fvec_t c_out;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -280,22 +283,25 @@ Py_filterbank_do(Py_filterbank * self, PyObject * args, PyObject * Py_UNUSED(kwd
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec(input, &(self->vec) )) {
+  if (!PyAubio_PyCvecToCCvec(input, &vec, &arrays)) {
     return NULL;
   }
 
-  if (self->vec.length != self->win_s / 2 + 1) {
+  if (vec.length != self->win_s / 2 + 1) {
     PyErr_Format(PyExc_ValueError,
                  "input cvec has length %d, but filterbank expects length %d",
-                 self->vec.length, self->win_s / 2 + 1);
+                 vec.length, self->win_s / 2 + 1);
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvec(self->out, &(self->c_out))) {
+  if (!PyAubio_ArrayToCFvec(self->out, &c_out)) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   // compute the function
-  aubio_filterbank_do (self->o, &(self->vec), &(self->c_out));
+  aubio_filterbank_do (self->o, &vec, &c_out);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -317,6 +323,7 @@ Py_filterbank_set_triangle_bands (Py_filterbank * self, PyObject *args)
   uint_t err = 0;
 
   PyObject *input, *owner;
+  fvec_t freqs;
   smpl_t samplerate;
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -330,12 +337,12 @@ Py_filterbank_set_triangle_bands (Py_filterbank * self, PyObject *args)
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn(input, &(self->freqs), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn(input, &freqs, &owner)) {
     return NULL;
   }
 
   err = aubio_filterbank_set_triangle_bands (self->o,
-      &(self->freqs), samplerate);
+      &freqs, samplerate);
   Py_DECREF(owner);
   if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {

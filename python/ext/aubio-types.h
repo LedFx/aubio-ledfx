@@ -153,7 +153,24 @@ extern int PyAubio_ArrayToCFvec (PyObject * self, fvec_t *out);
 extern int PyAubio_ArrayToCFvecIn (PyObject * input, fvec_t *out,
     PyObject **owner);
 
-extern int PyAubio_PyCvecToCCvec (PyObject *input, cvec_t *i);
+// The two arrays of a cvec, held while aubio uses its data: cvec.norm = ...
+// on another thread can replace them during a call.
+typedef struct
+{
+  PyObject *norm;
+  PyObject *phas;
+} PyAubio_CvecArrays;
+
+// points *out into the cvec input; release *arrays once aubio is done
+extern int PyAubio_PyCvecToCCvec (PyObject *input, cvec_t *out,
+    PyAubio_CvecArrays *arrays);
+
+static inline void
+PyAubio_ReleaseCvec (PyAubio_CvecArrays *arrays)
+{
+  Py_CLEAR (arrays->norm);
+  Py_CLEAR (arrays->phas);
+}
 
 extern PyObject *PyAubio_CFmatToArray (fmat_t * self);
 extern int PyAubio_ArrayToCFmat (PyObject *input, fmat_t *out);
@@ -168,6 +185,10 @@ static inline int
 PyAubio_OutputValue (PyObject *array, npy_intp k, double *value)
 {
   PyArrayObject *a = (PyArrayObject *) array;
+  if (a == NULL) {
+    PyErr_SetString (PyExc_RuntimeError, "object is not initialised");
+    return 0;
+  }
   if (PyArray_NDIM (a) != 1 || PyArray_TYPE (a) != AUBIO_NPY_SMPL
       || k < 0 || PyArray_DIM (a, 0) <= k) {
     PyErr_SetString (PyExc_ValueError,

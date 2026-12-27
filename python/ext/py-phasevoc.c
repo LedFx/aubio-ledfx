@@ -60,12 +60,8 @@ typedef struct
   aubio_pvoc_t * o;
   uint_t win_s;
   uint_t hop_s;
-  fvec_t vecin;
-  cvec_t cvecin;
   PyObject *output;
-  cvec_t c_output;
   PyObject *routput;
-  fvec_t c_routput;
 } Py_pvoc;
 
 
@@ -147,6 +143,9 @@ static PyObject *
 Py_pvoc_do(Py_pvoc * self, PyObject * args, PyObject * Py_UNUSED(kwds))
 {
   PyObject *input, *owner;
+  fvec_t vecin;
+  cvec_t c_output;
+  PyAubio_CvecArrays arrays;
 
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
@@ -156,25 +155,26 @@ Py_pvoc_do(Py_pvoc * self, PyObject * args, PyObject * Py_UNUSED(kwds))
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvecIn (input, &(self->vecin), &owner)) {
+  if (!PyAubio_ArrayToCFvecIn (input, &vecin, &owner)) {
     return NULL;
   }
 
-  if (self->vecin.length != self->hop_s) {
+  if (vecin.length != self->hop_s) {
     PyErr_Format(PyExc_ValueError,
                  "input fvec has length %d, but pvoc expects length %d",
-                 self->vecin.length, self->hop_s);
+                 vecin.length, self->hop_s);
     Py_DECREF(owner);
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec (self->output, &(self->c_output))) {
+  if (!PyAubio_PyCvecToCCvec (self->output, &c_output, &arrays)) {
     Py_DECREF(owner);
     return NULL;
   }
   // compute the function
-  aubio_pvoc_do (self->o, &(self->vecin), &(self->c_output));
+  aubio_pvoc_do (self->o, &vecin, &c_output);
   Py_DECREF(owner);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
@@ -196,6 +196,9 @@ static PyObject *
 Py_pvoc_rdo(Py_pvoc * self, PyObject * args)
 {
   PyObject *input;
+  cvec_t cvecin;
+  fvec_t c_routput;
+  PyAubio_CvecArrays arrays;
   if (!PyAubio_IsInitialised ((PyObject *)self, self->o)) {
     return NULL;
   }
@@ -204,22 +207,25 @@ Py_pvoc_rdo(Py_pvoc * self, PyObject * args)
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec (input, &(self->cvecin) )) {
+  if (!PyAubio_PyCvecToCCvec (input, &cvecin, &arrays)) {
     return NULL;
   }
 
-  if (self->cvecin.length != self->win_s / 2 + 1) {
+  if (cvecin.length != self->win_s / 2 + 1) {
     PyErr_Format(PyExc_ValueError,
                  "input cvec has length %d, but pvoc expects length %d",
-                 self->cvecin.length, self->win_s / 2 + 1);
+                 cvecin.length, self->win_s / 2 + 1);
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvec(self->routput, &(self->c_routput)) ) {
+  if (!PyAubio_ArrayToCFvec(self->routput, &c_routput) ) {
+    PyAubio_ReleaseCvec (&arrays);
     return NULL;
   }
   // compute the function
-  aubio_pvoc_rdo (self->o, &(self->cvecin), &(self->c_routput));
+  aubio_pvoc_rdo (self->o, &cvecin, &c_routput);
+  PyAubio_ReleaseCvec (&arrays);
   if (PyErr_Occurred() != NULL) {
     return NULL;
   }
