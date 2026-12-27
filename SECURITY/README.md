@@ -287,12 +287,21 @@ There is no static analysis of the C code yet.
 
 ### Fixed Vulnerabilities
 
-- **Issue #433**: NULL pointer dereferences (HIGH) - ✅ Fixed
+- **Issue #433**: NULL pointer dereferences (HIGH) - ✅ Fixed after 1.1.0. Up
+  to 1.1.0 only some of the constructors were fixed: when memory ran out, 26 of
+  the 40 could still crash, near address zero
+- **aubio_notefinder_set_tuning**: Buffer over-read (LOW) - ✅ Fixed after
+  1.1.0. In 1.0.0 and 1.1.0, when memory ran out in this function and the caller
+  went on using the object, it read past the end of its weights
 - **Issue #421**: Buffer over-reads (HIGH) - ✅ Fixed
 - **PR #318**: Spectral rolloff OOB (HIGH) - ✅ Fixed
 - **fvec_quadratic_peak_mag**: Bounds check (LOW) - ✅ Fixed
 
-**Total**: 4 vulnerabilities fixed, 0 open
+**Total**: 5 vulnerabilities fixed. This list says what was found, not that
+nothing is left.
+
+For the first two, `tests/src/test-alloc-failures.c` makes every allocation of
+every constructor fail in turn, and those of the setters that allocate.
 
 **See**: [REVIEW.md](REVIEW.md) for detailed analysis
 

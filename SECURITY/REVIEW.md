@@ -35,6 +35,13 @@ This document records all security vulnerabilities discovered and fixed in aubio
 ### Vulnerability Fixed: Issue #433
 **NULL Pointer Dereference in Memory Allocations** (HIGH SEVERITY)
 
+> **Correction:** the review below calls this fixed everywhere, but it was
+> not. Up to 1.1.0, 26 of the 40 constructors could still crash when memory ran
+> out, among them `new_aubio_fft`, `new_aubio_pitchmcomb` and, through them,
+> `new_aubio_onset` and `new_aubio_tempo`. They are fixed after 1.1.0, and
+> `tests/src/test-alloc-failures.c` now makes each of their allocations fail in
+> turn.
+
 ### Upstream Reference
 - Issue: https://github.com/aubio/aubio/issues/433
 - Reported: November 15, 2025

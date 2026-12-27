@@ -244,6 +244,10 @@ beach:
   return NULL;
 ```
 
+Add each new constructor, and each setter that allocates, to
+`tests/src/test-alloc-failures.c`, which makes every one of their allocations
+fail in turn.
+
 **Array indexing with lookahead**:
 ```c
 // When accessing data[i+1], loop must stop at length-1
