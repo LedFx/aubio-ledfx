@@ -162,17 +162,18 @@ PyAubio_ArrayToCFvec (PyObject *input, fvec_t *out) {
 PyObject *
 PyAubio_CFmatToArray (fmat_t * input)
 {
-  PyObject *array = NULL;
+  // the array first: numpy can detach while it allocates, or while it copies
+  // many values, and another call can then write into aubio's matrix. So the
+  // rows are copied here, with nothing in between that could detach.
+  PyObject *array = new_py_fmat (input->height, input->length);
   uint_t i;
-  npy_intp dims[] = { input->length, 1 };
-  PyObject *concat = PyList_New (0), *tmp = NULL;
-  for (i = 0; i < input->height; i++) {
-    tmp = PyArray_SimpleNewFromData (1, dims, AUBIO_NPY_SMPL, input->data[i]);
-    PyList_Append (concat, tmp);
-    Py_DECREF (tmp);
+  if (array == NULL) {
+    return NULL;
   }
-  array = PyArray_FromObject (concat, AUBIO_NPY_SMPL, 2, 2);
-  Py_DECREF (concat);
+  for (i = 0; i < input->height; i++) {
+    memcpy (PyArray_GETPTR1 ((PyArrayObject *) array, i), input->data[i],
+        input->length * sizeof (smpl_t));
+  }
   return array;
 }
 

@@ -53,16 +53,25 @@ static int
 Py_notefinder_init (Py_notefinder * self, PyObject * Py_UNUSED(args),
     PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_notefinder (self->buf_size, self->samplerate);
-  if (self->o == NULL) {
+  aubio_notefinder_t *o;
+  PyObject *out;
+
+  o = new_aubio_notefinder (self->buf_size, self->samplerate);
+  if (o == NULL) {
     if (PyErr_Occurred () == NULL)
       PyErr_Format (PyExc_RuntimeError, "failed creating notefinder");
     return -1;
   }
-  self->out = new_py_fvec (12);
-  if (self->out == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  out = new_py_fvec (12);
+  if (out == NULL) {
+    Py_XDECREF (out);
+    del_aubio_notefinder (o);
     return -1;
   }
+  self->out = out;
+  self->o = o;
   return 0;
 }
 

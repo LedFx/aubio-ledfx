@@ -93,17 +93,26 @@ static int
 Py_sections_init (Py_sections * self, PyObject * Py_UNUSED(args),
     PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_sections (self->buf_size, self->hop_size,
+  aubio_sections_t *o;
+  PyObject *output;
+
+  o = new_aubio_sections (self->buf_size, self->hop_size,
       self->samplerate);
-  if (self->o == NULL) {
+  if (o == NULL) {
     if (PyErr_Occurred () == NULL)
       PyErr_Format (PyExc_RuntimeError, "failed creating sections");
     return -1;
   }
-  self->output = new_py_fvec (AUBIO_SECTIONS_NOUT);
-  if (self->output == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  output = new_py_fvec (AUBIO_SECTIONS_NOUT);
+  if (output == NULL) {
+    Py_XDECREF (output);
+    del_aubio_sections (o);
     return -1;
   }
+  self->output = output;
+  self->o = o;
   return 0;
 }
 
@@ -136,8 +145,7 @@ Py_sections_do (Py_sections * self, PyObject * args,
         "sections: the second argument must be an aubio.tempo");
     return NULL;
   }
-  tempo = ((Py_tempo_head *) py_tempo)->o;
-  if (!PyAubio_IsInitialised (py_tempo, tempo)) {
+  if (!PyAubio_IsInitialised (py_tempo, ((Py_tempo_head *) py_tempo)->o)) {
     return NULL;
   }
   if (!PyAubio_ArrayToCFvecIn (input, &vecin, &owner)) {
@@ -154,6 +162,8 @@ Py_sections_do (Py_sections * self, PyObject * args,
     Py_DECREF (owner);
     return NULL;
   }
+  // read here: copying the input can have let the tempo's __init__ run
+  tempo = ((Py_tempo_head *) py_tempo)->o;
   aubio_sections_do (self->o, &vecin, tempo, &c_output);
   Py_DECREF (owner);
   if (PyErr_Occurred () != NULL) {

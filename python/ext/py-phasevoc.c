@@ -110,18 +110,29 @@ Py_pvoc_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_pvoc_init (Py_pvoc * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_pvoc ( self->win_s, self->hop_s);
-  if (self->o == NULL) {
+  aubio_pvoc_t *o;
+  PyObject *output, *routput;
+
+  o = new_aubio_pvoc ( self->win_s, self->hop_s);
+  if (o == NULL) {
     // PyErr_Format(PyExc_RuntimeError, ...) was set above by new_ which called
     // AUBIO_ERR when failing
     return -1;
   }
 
-  self->output = new_py_cvec(self->win_s);
-  self->routput = new_py_fvec(self->hop_s);
-  if (self->output == NULL || self->routput == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  output = new_py_cvec(self->win_s);
+  routput = new_py_fvec(self->hop_s);
+  if (output == NULL || routput == NULL) {
+    Py_XDECREF (output);
+    Py_XDECREF (routput);
+    del_aubio_pvoc (o);
     return -1;
   }
+  self->output = output;
+  self->routput = routput;
+  self->o = o;
 
   return 0;
 }

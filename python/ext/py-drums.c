@@ -86,19 +86,30 @@ static int
 Py_drums_init (Py_drums * self, PyObject * Py_UNUSED(args),
     PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_drums (self->buf_size, self->hop_size,
+  aubio_drums_t *o;
+  PyObject *out, *kick_out;
+
+  o = new_aubio_drums (self->buf_size, self->hop_size,
       self->samplerate);
-  if (self->o == NULL) {
+  if (o == NULL) {
     if (PyErr_Occurred () == NULL)
       PyErr_Format (PyExc_RuntimeError, "failed creating drums");
     return -1;
   }
-  self->out = new_py_fvec (PY_DRUMS_NOUT);
-  self->kick_out = new_py_fvec (AUBIO_DRUMS_KICK_NOUT);
-  if (self->out == NULL || self->kick_out == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  out = new_py_fvec (PY_DRUMS_NOUT);
+  kick_out = new_py_fvec (AUBIO_DRUMS_KICK_NOUT);
+  if (out == NULL || kick_out == NULL) {
+    Py_XDECREF (out);
+    Py_XDECREF (kick_out);
+    del_aubio_drums (o);
     return -1;
   }
-  self->last = self->out;
+  self->out = out;
+  self->kick_out = kick_out;
+  self->last = out;
+  self->o = o;
   return 0;
 }
 

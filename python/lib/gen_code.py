@@ -392,16 +392,21 @@ Py_{shortname}_init (Py_{shortname} * self, PyObject * Py_UNUSED(args),
     PyObject * Py_UNUSED(kwds))
 {{
 """.format(**self.__dict__)
+        out += """
+  {longname} *o;""".format(**self.__dict__)
+        for o in self.outputs:
+            out += """
+  PyObject *{name};""".format(name = o['name'])
         new_name = get_name(self.new_proto)
         new_params = ", ".join(["self->%s" % s['name'] for s in self.input_params])
         out += """
-  self->o = {new_name}({new_params});
+  o = {new_name}({new_params});
 """.format(new_name = new_name, new_params = new_params)
         paramchars = "%s"
         paramvals = "self->method"
         out += """
   // return -1 and set error string on failure
-  if (self->o == NULL) {{
+  if (o == NULL) {{
     if (PyErr_Occurred() == NULL)
       PyErr_Format (PyExc_RuntimeError, "failed creating {shortname}");
     return -1;
@@ -410,20 +415,29 @@ Py_{shortname}_init (Py_{shortname} * self, PyObject * Py_UNUSED(args),
         output_create = ""
         for o in self.outputs:
             output_create += """
-  self->{name} = {create_fn}({output_size});
-  if (self->{name} == NULL) {{
-    return -1;
-  }}""".format(name = o['name'], create_fn = newfromtype_fn[o['type']], output_size = objoutsize[self.shortname])
+  {name} = {create_fn}({output_size});""".format(name = o['name'],
+                create_fn = newfromtype_fn[o['type']],
+                output_size = objoutsize[self.shortname])
+        missing = " || ".join(["%s == NULL" % o['name'] for o in self.outputs])
+        release = "".join(["""
+    Py_XDECREF({name});""".format(name = o['name']) for o in self.outputs])
+        assign = "".join(["""
+  self->{name} = {name};""".format(name = o['name']) for o in self.outputs])
         out += """
   // TODO get internal params after actual object creation?
-"""
-        out += """
-  // create outputs{output_create}
-""".format(output_create = output_create)
-        out += """
+
+  // create outputs. The object is set last: numpy can detach while it
+  // allocates them, and other calls must find it complete or not at all{output_create}
+  if ({missing}) {{{release}
+    {del_fn}(o);
+    return -1;
+  }}{assign}
+  self->o = o;
+
   return 0;
-}
-"""
+}}
+""".format(output_create = output_create, missing = missing,
+        release = release, assign = assign, del_fn = get_name(self.del_proto))
         return out
 
     def gen_memberdef(self):

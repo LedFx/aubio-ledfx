@@ -242,16 +242,25 @@ Py_filterbank_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_filterbank_init (Py_filterbank * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_filterbank (self->n_filters, self->win_s);
-  if (self->o == NULL) {
+  aubio_filterbank_t *o;
+  PyObject *out;
+
+  o = new_aubio_filterbank (self->n_filters, self->win_s);
+  if (o == NULL) {
     PyErr_Format(PyExc_RuntimeError, "error creating filterbank with"
         " n_filters=%d, win_s=%d", self->n_filters, self->win_s);
     return -1;
   }
-  self->out = new_py_fvec(self->n_filters);
-  if (self->out == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  out = new_py_fvec(self->n_filters);
+  if (out == NULL) {
+    Py_XDECREF (out);
+    del_aubio_filterbank (o);
     return -1;
   }
+  self->out = out;
+  self->o = o;
 
   return 0;
 }

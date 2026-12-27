@@ -106,10 +106,12 @@ Py_filter_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_filter_init (Py_filter * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_filter (self->order);
-  if (self->o == NULL) {
+  aubio_filter_t *o = new_aubio_filter (self->order);
+  // a failed second __init__ keeps the object other calls may be using
+  if (o == NULL) {
     return -1;
   }
+  self->o = o;
   self->out = NULL;
   return 0;
 }

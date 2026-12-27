@@ -65,18 +65,29 @@ Py_fft_new (PyTypeObject * type, PyObject * args, PyObject * kwds)
 static int
 Py_fft_init (Py_fft * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(kwds))
 {
-  self->o = new_aubio_fft (self->win_s);
-  if (self->o == NULL) {
+  aubio_fft_t *o;
+  PyObject *doout, *rdoout;
+
+  o = new_aubio_fft (self->win_s);
+  if (o == NULL) {
     // PyErr_Format(PyExc_RuntimeError, ...) was set above by new_ which called
     // AUBIO_ERR when failing
     return -1;
   }
 
-  self->doout = new_py_cvec(self->win_s);
-  self->rdoout = new_py_fvec(self->win_s);
-  if (self->doout == NULL || self->rdoout == NULL) {
+  // the object is set last: numpy can detach while it allocates the arrays,
+  // and other calls must find the object complete or not at all
+  doout = new_py_cvec(self->win_s);
+  rdoout = new_py_fvec(self->win_s);
+  if (doout == NULL || rdoout == NULL) {
+    Py_XDECREF (doout);
+    Py_XDECREF (rdoout);
+    del_aubio_fft (o);
     return -1;
   }
+  self->doout = doout;
+  self->rdoout = rdoout;
+  self->o = o;
 
   return 0;
 }

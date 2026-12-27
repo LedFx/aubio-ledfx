@@ -731,3 +731,19 @@ def test_warning_as_error() -> None:
             filterbank.set_triangle_bands(FEW_BANDS, SR)
     filterbank.set_mel_coeffs_slaney(SR)
     assert filterbank(a_spectrum()).shape == (40,)
+
+
+def test_coeffs_are_copied_while_no_other_call_writes_them() -> None:
+    filterbank = aubio.filterbank(40, 4096)
+    shape = (filterbank.n_filters, filterbank.win_s // 2 + 1)
+    matrices = [np.full(shape, k, dtype=FLOAT) for k in range(4)]
+
+    def work(index: int) -> None:
+        for turn in range(100):
+            if index % 2:
+                filterbank.set_coeffs(matrices[turn % len(matrices)])
+            else:
+                coeffs = filterbank.get_coeffs()
+                assert coeffs.min() == coeffs.max()
+
+    in_threads(work)
