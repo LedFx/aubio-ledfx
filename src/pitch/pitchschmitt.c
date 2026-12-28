@@ -38,8 +38,14 @@ struct _aubio_pitchschmitt_t
 aubio_pitchschmitt_t *
 new_aubio_pitchschmitt (uint_t size)
 {
-  aubio_pitchschmitt_t *p = AUBIO_NEW (aubio_pitchschmitt_t);
+  aubio_pitchschmitt_t *p;
 
+  if (size < 1) {
+    AUBIO_ERR ("pitchschmitt: got buffer_size %d, but can not be < 1\n", size);
+    return NULL;
+  }
+
+  p = AUBIO_NEW (aubio_pitchschmitt_t);
   if (!p) {
     return NULL;
   }

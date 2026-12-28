@@ -366,10 +366,16 @@ aubio_pitchmcomb_sort_cand_freq (aubio_spectralcandidate_t ** candidates,
 aubio_pitchmcomb_t *
 new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
 {
-  aubio_pitchmcomb_t *p = AUBIO_NEW (aubio_pitchmcomb_t);
+  aubio_pitchmcomb_t *p;
   uint_t i, j;
   uint_t spec_size;
 
+  if (hopsize < 1) {
+    AUBIO_ERR ("pitchmcomb: got hop_size %d, but can not be < 1\n", hopsize);
+    return NULL;
+  }
+
+  p = AUBIO_NEW (aubio_pitchmcomb_t);
   if (!p) {
     return NULL;
   }

@@ -56,7 +56,10 @@ void aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * samples_in,
 
 /** creation of the pitch detection object
 
-  \param buf_size size of the input buffer to analyse
+  \param buf_size size of the input buffer to analyze, at least 1
+
+  \return a new object, or NULL if \p buf_size is refused or memory can't be
+  allocated
 
 */
 aubio_pitchschmitt_t *new_aubio_pitchschmitt (uint_t buf_size);
