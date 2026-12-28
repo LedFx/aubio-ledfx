@@ -5,7 +5,7 @@
 > **Audience**: Project Managers, Security Teams, Stakeholders
 > **Purpose**: Track overall security posture and improvements
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (`sanitizers.yml`), and there is no static analysis yet.
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`), and there is no static analysis yet.
 
 ## Status at a Glance
 
@@ -93,7 +93,7 @@ smpl_t fvec_quadratic_peak_mag (fvec_t *x, smpl_t pos) {
 
 ### 2. Runtime Sanitizers
 
-**Implementation:** GitHub Actions workflow `.github/workflows/sanitizers.yml`
+**Implementation:** GitHub Actions job `sanitizers` in `.github/workflows/build.yml`
 **Documentation:** `SANITIZERS.md`
 **Status:** ✅ Complete
 
@@ -151,18 +151,18 @@ void fvec_set_sample(fvec_t *s, smpl_t data, uint_t position) {
 
 ### Automated Security Testing
 
-**CI/CD Integration:** `.github/workflows/sanitizers.yml`
+**CI/CD Integration:** job `sanitizers` in `.github/workflows/build.yml`
 
 **Jobs:**
-1. **ASAN + UBSAN** - Combined memory and undefined behavior checks
-2. **UBSAN standalone** - Release build with UB detection
-3. **Valgrind** - Memory leak and error detection (subset of tests)
-4. **Summary** - Aggregate results and reporting
+1. **ASan and UBSan** - Combined memory and undefined behavior checks
+2. **UBSan, release** - Release build with UB detection
+3. **Valgrind** - Memory error and leak detection, over the whole test suite
 
 **Triggers:**
-- Every push to main/develop
-- Every pull request
-- Manual dispatch
+- Pull requests and pushes to main that run the C tests (the `Plan` job decides)
+- Release tags, the weekly run and manual runs
+
+The required check `CI passed` waits for these jobs, so a failure stops a merge.
 
 **Results:** All jobs passing ✅
 
@@ -373,9 +373,9 @@ From `FUTURE_ACTIONS.md`:
 
 This work complements existing security measures:
 
-1. **Sanitizer Workflow** (`sanitizers.yml`)
+1. **Sanitizer Jobs** (`sanitizers` in `build.yml`)
    - ASan with UBSan, UBSan alone, and Valgrind
-   - Runs when C code or its build files change
+   - Run when the C tests run; a failure stops a merge
 
 2. **Existing Code Quality**
    - No unsafe string functions (strcpy, sprintf, gets)
