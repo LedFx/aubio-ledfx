@@ -6,8 +6,6 @@ It scans or `listens` to audio signals and attempts to detect musical events.
 For instance, when a drum is hit, at which frequency is a note, or at what
 tempo is a rhythmic melody.
 
-aubio features include onset and pitch detection and tapping the beat.
-
 This is the manual of **aubio-ledfx**, a fork of aubio that the
 `LedFx <https://github.com/LedFx>`_ team maintains. aubio itself is the work of
 Paul Brossier and its contributors, and we thank them for it. The original
@@ -20,6 +18,7 @@ Quick links
 * :ref:`python`
 * :ref:`building`
 * :ref:`develop`
+* `C reference <https://ledfx.github.io/aubio-ledfx/api/>`_
 
 Project pages
 =============

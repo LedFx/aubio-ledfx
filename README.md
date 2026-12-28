@@ -55,8 +55,8 @@ From 1.0, aubio-ledfx has no file input or output. The source and sink
 classes, the effects built on Rubber Band, the synthesis classes and the
 command line tools have been removed. These were the only parts that needed
 libsndfile, libsamplerate, FFmpeg, Vorbis, FLAC or Rubber Band. Without them
-1.0's wheels have no bundled libraries: its Linux x86_64 wheel is 2.2 MB
-(14.5 MB in 0.6.0). The analysis API (onset, pitch, tempo, notes, pvoc,
+the wheels have no bundled libraries: the Linux x86_64 wheel went from 14.5 MB
+in 0.6.0 to 2.2 MB in 1.0.0. The analysis API (onset, pitch, tempo, notes, pvoc,
 filterbank, mfcc, pcen, digital_filter and the other classes and functions)
 is unchanged.
 
@@ -185,14 +185,12 @@ meson test -C builddir
 
 ### Platform-Specific Notes
 
-**Windows:** Requires MSVC or MinGW-w64. Only a static library and the Python extension are built, no shared library.
+**Windows:** Requires MSVC or MinGW-w64. Only a static library and the Python extension are built, no shared library, and `meson install` leaves the static one in `builddir/src`.
 
 **macOS:** Automatically detects and uses the Accelerate framework for optimized FFT operations.
 
 **Linux:** `libfftw3-dev` is the one optional dependency, for the FFTW3 FFT
 implementation (`-Dfftw3f=enabled`, or `-Dfftw3=enabled` in double precision).
-
-### Documentation
 
 For all the build options and how to link the library, see
 [Building the C library](https://ledfx.github.io/aubio-ledfx/building.html).
@@ -200,10 +198,8 @@ For all the build options and how to link the library, see
 Citation
 --------
 
-The DOI above is the original aubio project's. To cite aubio in your
-publications, see the [about
-page](https://ledfx.github.io/aubio-ledfx/about.html) of the
-[manual](https://ledfx.github.io/aubio-ledfx/).
+The DOI above is the original aubio project's. The manual says [how to cite
+aubio](https://ledfx.github.io/aubio-ledfx/about.html#citation).
 
 Homepage
 --------

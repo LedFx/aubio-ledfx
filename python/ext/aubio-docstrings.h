@@ -184,7 +184,7 @@
 #define PYAUBIO_onset_doc \
     "onset(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n"\
     "\n"\
-    "Onset detection object. `method` should be one of method supported by\n"\
+    "Onset detection object. `method` is one of the methods supported by\n"\
     ":class:`specdesc`.\n"\
     "\n"\
     "`set_low_latency(1)` makes the peak picker report each onset on the\n"\

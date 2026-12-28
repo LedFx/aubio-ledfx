@@ -30,6 +30,8 @@ extensions = ['sphinx.ext.viewcode', 'sphinx.ext.autodoc',
         'sphinx.ext.napoleon', 'sphinx.ext.intersphinx']
 
 autodoc_member_order = 'groupwise'
+# the sidebar has no room for "onset.get_thresholded_descriptor()"
+toc_object_entries_show_parents = 'hide'
 
 # Sphinx 9.1's new autodoc fails on _signature_from_stub (below) for a method
 # that has no signature of its own; the older one takes it

@@ -27,7 +27,7 @@
   attack times (onset), beat location estimates, and other annotation tasks.
 
   This is the reference of the C library in aubio-ledfx, a maintained fork of
-  aubio (https://github.com/LedFx/aubio-ledfx). It analyses audio that you give
+  aubio (https://github.com/LedFx/aubio-ledfx). It analyzes audio that you give
   it in memory: it does not read or write audio files. The
   <a href="https://ledfx.github.io/aubio-ledfx/">manual</a> says how to build
   and link the library, and describes the Python module.

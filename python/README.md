@@ -69,8 +69,8 @@ From 1.0, aubio-ledfx has no file input or output. The source and sink
 classes, the effects built on Rubber Band, the synthesis classes and the
 command line tools have been removed. These were the only parts that needed
 libsndfile, libsamplerate, FFmpeg, Vorbis, FLAC or Rubber Band. Without them
-1.0's wheels have no bundled libraries: its Linux x86_64 wheel is 2.2 MB
-(14.5 MB in 0.6.0). The analysis API (onset, pitch, tempo, notes, pvoc,
+the wheels have no bundled libraries: the Linux x86_64 wheel went from 14.5 MB
+in 0.6.0 to 2.2 MB in 1.0.0. The analysis API (onset, pitch, tempo, notes, pvoc,
 filterbank, mfcc, pcen, digital_filter and the other classes and functions)
 is unchanged.
 

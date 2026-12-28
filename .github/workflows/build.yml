@@ -37,7 +37,8 @@ jobs:
   # wait forever, and skipped jobs count as passed. Also checks that the tag,
   # pyproject.toml, meson.build and VERSION agree on the version.
   #
-  # Tags, the weekly run and manual runs build everything. A pull request, and
+  # Tags (but for the documentation), the weekly run and manual runs build
+  # everything. A pull request, and
   # a push to main, builds what its changed files can affect ("the C tests"
   # includes their runs under the sanitizers and Valgrind):
   # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
@@ -63,11 +64,12 @@ jobs:
   # nothing unless all of them pass.
   # The documentation job has its own list, beside the one above: doc/,
   # .readthedocs.yaml, the headers and bindings it reads, the C test programs
-  # (the C reference shows them as examples, and doc/develop.rst parts of
+  # (the C reference shows them as examples, and doc/develop.rst shows parts of
   # test-phasevoc.c), meson.build, meson_options.txt, VERSION,
   # uv.lock, mise.toml, mise.lock, this workflow, and pyproject.toml outside
   # its per-platform cibuildwheel tables. A stacked pull request builds it like
-  # any other.
+  # any other. A tag doesn't build it, so that the documentation can't stop a
+  # release: pages.yml builds and publishes it once the release is out.
   # Stacked pull requests: one with another open PR on top of it builds only
   # Linux x86_64 (its tree is tested by the top of the stack); the top of a
   # stack (based on another PR's branch) plans from everything the stack
@@ -187,6 +189,7 @@ jobs:
           fi
 
           c_tests=true linux=true windows=true macos=true docs=true
+          if [[ "$REF" == refs/tags/v* ]]; then docs=false; fi
           base=""
           if [ -n "$PR" ] && [ "$BASE_REF" != main ]; then
             # The top of a stack (based on another PR's branch): its tree is

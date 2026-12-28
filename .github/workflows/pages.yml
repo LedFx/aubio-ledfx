@@ -9,13 +9,14 @@
 # workflow of its own so that a manual that fails to build or to deploy can't
 # fail a release. A pull request builds the same pages (build.yml's docs job).
 #
-# If it failed, run it by hand on the newest release's tag:
-#   gh workflow run Manual -R LedFx/aubio-ledfx --ref vX.Y.Z
-# A run on an older tag or a branch replaces the pages with that one's.
+# If a run failed for a passing reason, run it again. If the manual itself was
+# at fault, mend it on main and publish it from there, as for the first time:
+#   gh workflow run Manual -R LedFx/aubio-ledfx --ref main
+# The pages then show main until the next release.
 #
 # It needs two settings of the repository. Pages: the source is "GitHub
-# Actions". Environments: github-pages lets v* tags deploy (a new one allows
-# only the default branch).
+# Actions". Environments: github-pages lets main and v* tags deploy (a new one
+# allows only main).
 name: Manual
 
 on:
