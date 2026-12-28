@@ -91,6 +91,18 @@ def test_planned_jobs_follow_the_plan() -> None:
     assert {"Valgrind", "MemorySanitizer"} < set(names), names
 
 
+def test_pushes_to_main_cancel_no_weekly_or_manual_run() -> None:
+    # A waiting run is cancelled by the next of its group, and a push builds less.
+    workflow = (ROOT / ".github/workflows/build.yml").read_text()
+    concurrency = workflow.split("\nconcurrency:\n", 1)[1].split("\npermissions:", 1)[0]
+    group = " ".join(concurrency.split("  group: >-\n", 1)[1].split("  #", 1)[0].split())
+    assert group == (
+        "${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && "
+        "github.ref == 'refs/heads/main' && ' push' || '' }}"
+    )
+    assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in concurrency
+
+
 def test_pyproject_keeps_native_portable_matrix() -> None:
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())
     rows = config["tool"]["release-ci"]["targets"]
@@ -167,7 +179,8 @@ def test_upload_sidecars_leave_frozen_inputs_unchanged(tmp_path: Path) -> None:
 if __name__ == "__main__":
     test_release_workflow_preserves_identity_gates_and_same_run_artifacts()
     test_planned_jobs_follow_the_plan()
+    test_pushes_to_main_cancel_no_weekly_or_manual_run()
     test_pyproject_keeps_native_portable_matrix()
     with TemporaryDirectory() as directory:
         test_upload_sidecars_leave_frozen_inputs_unchanged(Path(directory))
-    print("4 shared publication contracts passed")
+    print("5 shared publication contracts passed")

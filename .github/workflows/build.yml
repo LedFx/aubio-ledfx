@@ -25,10 +25,13 @@ on:
     - cron: "17 4 * * 1"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # Never cancel main or tag runs: tag runs publish. A run on main that still
-  # waits is replaced by the next, which builds what both would have
-  # (ci/plan_base.py).
+  # A run that still waits is cancelled by the next of its group. A push to main
+  # may cancel another push, as it builds what both would have
+  # (ci/plan_base.py), but not a weekly or manual run, which builds more.
+  group: >-
+    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' &&
+    github.ref == 'refs/heads/main' && ' push' || '' }}
+  # Never cancel main or tag runs that have started: tag runs publish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -57,13 +60,15 @@ jobs:
   #   tests/fuzz, which only the MemorySanitizer job compiles: the C tests;
   # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table or
   #   its platform-only sources: that platform's wheels;
-  # - Python bindings and tests: every Linux and Windows wheel (the tests run
-  #   inside each wheel build, against that platform's backends), and the
-  #   coverage;
-  # - the C library, its tests, meson.build: the C tests and every Linux and
-  #   Windows wheel (meson.build is one file for every platform);
-  # - this workflow, or anything not classified here: everything, macOS only
-  #   for this workflow.
+  # - Python bindings and tests: every Linux wheel but armv7l's and every Windows
+  #   wheel (the tests run inside each wheel build, against that platform's
+  #   backends), and the coverage;
+  # - the C library, its tests, meson.build: the C tests and the same wheels
+  #   (meson.build is one file for every platform);
+  # - this workflow, or anything not classified here: everything but armv7l,
+  #   macOS only for this workflow.
+  # armv7l wheels take the longest by far: only tags, the weekly run and manual
+  # runs build them.
   # macOS wheels build on a pull request or main push only for those
   # macOS-specific changes, the sources whose results depend on the FFT and
   # vector backend (fft.c, dct, filterbank.c, mathutils.c) and their tests,
@@ -239,7 +244,7 @@ jobs:
               base=$(python3 ci/plan_base.py)
             fi
             # --no-renames lists a renamed file under both paths. Without a base
-            # that git knows, everything is built.
+            # that git knows, everything is built (but armv7l, see below).
             if [ -n "$base" ] && ! files=$(git diff --name-only --no-renames "$base" HEAD); then
               base=""
             fi
@@ -319,18 +324,20 @@ jobs:
           fi
 
           # Every wheel job; the plan keeps those of the selected platforms.
-          # On a mid-stack PR Linux means x86_64 only. No PR and no
-          # merge queue builds armv7l:
-          # with numpy compiled from source for each CPython it takes far longer
-          # than any other, most of all on a runner that has to emulate it. A
-          # push to main builds it with the other Linux wheels, and the weekly,
-          # manual and tag runs always do; to check a PR's armv7l wheels, run
-          # this workflow by hand on its branch.
+          # On a mid-stack PR Linux means x86_64 only. armv7l compiles numpy from
+          # source for each CPython and takes far longer than any other, most of
+          # all on a runner that has to emulate it. So only the weekly, manual and
+          # tag runs build it. To check a change on it, run this workflow by hand
+          # on its branch.
+          case "$EVENT $REF" in
+            "schedule "*|"workflow_dispatch "*|"push refs/tags/"*) armv7l=true ;;
+            *) armv7l=false ;;
+          esac
           wheels=$(jq -c --argjson linux "$linux" --argjson windows "$windows" --argjson macos "$macos" \
-            --arg midstack "${above:-0}" --arg event "$EVENT" '
+            --argjson armv7l "$armv7l" --arg midstack "${above:-0}" '
             map(select(
               (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64")
-                and (($event != "pull_request" and $event != "merge_group") or .arch != "armv7l"))
+                and ($armv7l or .arch != "armv7l"))
               or (.platform == "windows" and $windows)
               or (.platform == "macos" and $macos)))' <<< "$(jq -c '.include' <<< "$WHEEL_MATRIX")"
           )
