@@ -111,6 +111,7 @@ workflow (see [Speed](#speed)). The
 A pull request builds what its changes can affect. A push to `main` builds what
 changed since the last commit there whose CI passed. The `Plan` job in
 `.github/workflows/build.yml` decides, and its comments say why.
+An update of a linter, a type checker, gcovr or Sphinx alone builds no wheels.
 The weekly run and runs by hand build everything. So do release tags, except for
 the documentation, which is published after the release.
 
