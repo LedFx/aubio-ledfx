@@ -15,6 +15,7 @@ name: CI
 
 on:
   pull_request:
+  merge_group: # an entry of main's merge queue
   push:
     branches: [main]
     tags: ["v*"]
@@ -70,8 +71,8 @@ jobs:
   #   (meson.build is one file for every platform);
   # - this workflow, or anything not classified here: everything, macOS only
   #   for this workflow.
-  # A pull request and the merge queue leave out the armv7l wheels, which take the
-  # longest: the push to main after the merge builds them.
+  # A pull request and the merge queue leave out the armv7l wheels, which can take
+  # the longest: the push to main after the merge builds them.
   # macOS wheels build on a pull request or main push only for those
   # macOS-specific changes, the sources whose results depend on the FFT and
   # vector backend (fft.c, dct, filterbank.c, mathutils.c) and their tests,
@@ -95,6 +96,17 @@ jobs:
   # Linux x86_64 (its tree is tested by the top of the stack); the top of a
   # stack (based on another PR's branch) plans from everything the stack
   # changes against main.
+  # The merge queue runs what two good pull requests most easily break together:
+  # lint, the release build of the C tests, clang-tidy and typing (each holds a
+  # list in the repository against the C code), and the Linux x86_64 and Windows
+  # wheels, each if the files ask for it. It leaves the rest to main, to stay
+  # short, and builds nothing for macOS. A release PR counts by its files there
+  # too: the pinned version-scope gives no answer in the queue.
+  # The push to main of a commit it tested leaves out each job that passed in
+  # that run, by its name, and nothing else: its own base may be older than
+  # what the queue compared with.
+  # Every job has an answer of its own under its name; "CI passed" compares
+  # each job with it.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -102,26 +114,30 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # lists the PR's changed files and stacked PRs
-      actions: read # finds the last run on main that passed
+      actions: read # the runs on main, and the merge queue's run on a commit
     outputs:
       version: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
-      # On main only when nothing before this push is left to build: the two
-      # steps look at the push alone.
-      version_only: ${{ steps.version_scope.outputs.version-only == 'true' && steps.abi_scope.outputs.abi-changed == 'false' && (github.event_name != 'push' || steps.plan.outputs.base == github.event.before) }}
       matrix: ${{ steps.wheels.outputs.matrix }}
       wheel-plan: ${{ steps.wheels.outputs.wheel-plan }}
+      lint: ${{ steps.plan.outputs.lint }}
       c-tests: ${{ steps.plan.outputs.c-tests }}
-      typing: ${{ steps.plan.outputs.typing }}
+      sanitizers: ${{ steps.plan.outputs.sanitizers }}
       coverage: ${{ steps.plan.outputs.coverage }}
-      wheels: ${{ steps.plan.outputs.wheels }}
+      clang-tidy: ${{ steps.plan.outputs.clang-tidy }}
+      typing: ${{ steps.plan.outputs.typing }}
       docs: ${{ steps.plan.outputs.docs }}
+      python-double: ${{ steps.plan.outputs.python-double }}
+      build-sdist: ${{ steps.plan.outputs.build-sdist }}
+      build-wheels: ${{ steps.plan.outputs.build-wheels }}
+      c-tests-matrix: ${{ steps.plan.outputs.c-tests-matrix }}
+      wheels: ${{ steps.plan.outputs.wheels }} # build-wheels' matrix
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           # version-scope diffs PRs against origin/main: merge refs carry no
-          # parents without full history.
+          # parents without full history. The plan step asks git, too.
           fetch-depth: 0
           sparse-checkout: |
             pyproject.toml
@@ -171,11 +187,14 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           case "$EVENT" in
-            pull_request) range=(origin/main...HEAD) ;;
+            # In the merge queue not from merge_group.base_sha: that is the
+            # entry ahead, and a green entry takes those ahead into main with
+            # it, also a failed one.
+            pull_request | merge_group) range=(origin/main...HEAD) ;;
             *) range=("$BEFORE" HEAD) ;;
           esac
           changed=true
-          if [[ "$EVENT" == pull_request || ( -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ) ]] &&
+          if [[ "$EVENT" == pull_request || "$EVENT" == merge_group || ( -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ) ]] &&
              diff="$(git diff "${range[@]}" -- VERSION)"; then
             if ! grep -qE '^[-+]LIBAUBIO_LT_' <<<"$diff"; then
               changed=false
@@ -195,6 +214,9 @@ jobs:
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
           WHEEL_MATRIX: ${{ steps.wheels.outputs.matrix }}
+          BEFORE: ${{ github.event.before }}
+          VERSION_SCOPE: ${{ steps.version_scope.outputs.version-only }}
+          ABI_CHANGED: ${{ steps.abi_scope.outputs.abi-changed }}
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           # PR-controlled on PR runs; it ends up in outputs and release names.
@@ -247,8 +269,8 @@ jobs:
               base=$(python3 ci/plan_base.py)
             fi
             # --no-renames lists a renamed file under both paths. Without a base
-            # that git knows, everything is built (in the queue all but armv7l,
-            # see below).
+            # that git knows, everything is built (in the queue only what it
+            # takes, see below).
             if [ -n "$base" ] && ! files=$(git diff --name-only --no-renames "$base" HEAD); then
               base=""
             fi
@@ -334,8 +356,8 @@ jobs:
 
           # Every wheel job; the plan keeps those of the selected platforms.
           # On a mid-stack PR Linux means x86_64 only. armv7l compiles numpy from
-          # source for each CPython and takes far longer than any other, most of
-          # all on a runner that has to emulate it. So no PR and no merge queue
+          # source for each CPython and takes longer than the other Linux wheels, by
+          # far on a runner that has to emulate it. So no PR and no merge queue
           # builds it, but the push to main that follows. To check a PR on it, run
           # this workflow by hand on its branch.
           case "$EVENT" in
@@ -356,21 +378,75 @@ jobs:
           if [ "$c_tests" = true ]; then
             coverage=true
           fi
-          {
-            echo "base=$base"
-            echo "c-tests=$c_tests"
-            echo "typing=$typing"
-            echo "coverage=$coverage"
-            echo "wheels=$wheels"
-            echo "docs=$docs"
-          } >> "$GITHUB_OUTPUT"
-          echo "Compared with: ${base:-nothing, builds everything}. C tests: $c_tests; typing: $typing; coverage: $coverage; docs: $docs; wheels: $(jq -r 'map(.runner + " " + .arch) | join(", ")' <<< "$wheels")" >> "$GITHUB_STEP_SUMMARY"
+          # From here on, one answer for each job.
+          lint=true sanitizers=$c_tests clang_tidy=$c_tests python=false # python-double, sdist
+          [ "$wheels" = '[]' ] || python=true
+          # A version-only release builds nothing. On main only when nothing
+          # before this push is left to build: the two steps that tell look at
+          # the push alone.
+          if [[ "$VERSION_SCOPE" == true && "$ABI_CHANGED" == false && ( "$EVENT" != push || "$base" == "$BEFORE" ) ]]; then
+            c_tests=false sanitizers=false coverage=false clang_tidy=false
+            typing=false docs=false python=false wheels='[]'
+          fi
+          # The builds of the C tests. FFTW is off by default (ooura measured as
+          # fast at aubio's usual power-of-two sizes); keep the opt-in backend
+          # building and passing.
+          c_matrix=$(jq -c . <<'JSON'
+          [{"name": "release", "setup": "-Dbuildtype=release"},
+           {"name": "double precision", "setup": "-Dbuildtype=release -Ddouble=true"},
+           {"name": "fftw3f", "setup": "-Dbuildtype=release -Dfftw3f=enabled"}]
+          JSON
+          )
+
+          if [[ "$EVENT" == merge_group ]]; then
+            sanitizers=false coverage=false docs=false python=false
+            c_matrix=$(jq -c 'map(select(.name == "release"))' <<< "$c_matrix")
+            wheels=$(jq -c 'map(select((.platform == "linux" and .arch == "x86_64")
+              or (.platform == "windows" and .arch == "AMD64")))' <<< "$wheels")
+          elif [[ "$EVENT" == push && "$REF" == refs/heads/main && -s "$RUNNER_TEMP/main-runs.json" ]]; then
+            # Leave out the jobs that passed in the queue's run on this very
+            # commit: the tree is the same. Job by job, by name: that run may
+            # have compared with a newer commit than this one does, and run
+            # less than is left to do here. No answer: leave nothing out.
+            queue_run=$(gh api -X GET "repos/$REPO/actions/workflows/build.yml/runs" -f head_sha="$GITHUB_SHA" -f event=merge_group \
+              --jq '.workflow_runs[0].id // empty') || queue_run=
+            passed=
+            if [ -n "$queue_run" ]; then
+              passed=$(gh api --paginate "repos/$REPO/actions/runs/$queue_run/jobs" \
+                --jq '.jobs[] | select(.conclusion == "success") | .name') || passed=
+              [ -z "$passed" ] || echo "::notice::Jobs that passed in the merge queue's run $queue_run are left out"
+            fi
+            passed=$(jq -Rnc '[inputs]' <<< "$passed")
+            ran() { jq -e --arg job "$1" 'index($job) != null' <<< "$passed" > /dev/null; }
+            if ran "Lint"; then lint=false; fi
+            if ran "clang-tidy"; then clang_tidy=false; fi
+            if ran "Typing (stubtest, pyrefly)"; then typing=false; fi
+            c_matrix=$(jq -c --argjson passed "$passed" \
+              'map(select("C tests (\(.name))" | IN($passed[]) | not))' <<< "$c_matrix")
+            wheels=$(jq -c --argjson passed "$passed" \
+              'map(select("Wheels (\(.runner) \(.arch))" | IN($passed[]) | not))' <<< "$wheels")
+          fi
+          # GitHub refuses an empty matrix.
+          [ "$c_matrix" != '[]' ] || c_tests=false
+          build_wheels=true
+          [ "$wheels" != '[]' ] || build_wheels=false
+
+          jobs=("lint=$lint" "c-tests=$c_tests" "sanitizers=$sanitizers" "coverage=$coverage"
+            "clang-tidy=$clang_tidy" "typing=$typing" "docs=$docs" "python-double=$python"
+            "build-sdist=$python" "build-wheels=$build_wheels")
+          printf '%s\n' "${jobs[@]}" "c-tests-matrix=$c_matrix" "wheels=$wheels" >> "$GITHUB_OUTPUT"
+          echo "Compared with: ${base:-nothing, builds everything}. ${jobs[*]}; wheels: $(jq -r 'map(.runner + " " + .arch) | join(", ")' <<< "$wheels")" >> "$GITHUB_STEP_SUMMARY"
 
   # Fast lint gate before any build spend: the checks contributors run locally
   # (`mise run check`). autofix.ci runs in parallel and pushes fixes; that
   # push re-triggers this workflow. Failure comments come from lint-notify.yml.
+  # Main after the merge queue can skip it and still build, so the jobs that
+  # need it ask for its success, or that the plan left it out. Not !failure():
+  # a job that no runner took ends as cancelled.
   lint:
     name: Lint
+    needs: plan
+    if: needs.plan.outputs.lint == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -394,21 +470,16 @@ jobs:
   c-tests:
     name: C tests (${{ matrix.name }})
     needs: [plan, lint]
-    if: needs.plan.outputs.c-tests == 'true' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.c-tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: release
-            setup: -Dbuildtype=release
-          - name: double precision
-            setup: -Dbuildtype=release -Ddouble=true
-          # FFTW is off by default (ooura measured as fast at aubio's usual
-          # power-of-two sizes); keep the opt-in backend building and passing
-          - name: fftw3f
-            setup: -Dbuildtype=release -Dfftw3f=enabled
+        include: ${{ fromJSON(needs.plan.outputs.c-tests-matrix) }} # listed in the plan job
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -440,13 +511,17 @@ jobs:
   # release build (optimized code can behave differently), under Valgrind, and
   # under MemorySanitizer (reads of memory that was never written).
   # They are in this workflow, not one of their own, so that "CI passed" waits
-  # for them: a failed run stops a merge.
+  # for them: a failed run on a pull request stops a merge. The merge queue
+  # leaves them out, so what only shows there shows on main, after the merge.
   # -Dassertions=true: the library also aborts on a wrong index or length, which
   # the tools can't see when it stays inside a buffer.
   sanitizers:
     name: Sanitizers (${{ matrix.name }})
     needs: [plan, lint]
-    if: needs.plan.outputs.c-tests == 'true' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.sanitizers == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -546,14 +621,17 @@ jobs:
 
   # Which C code the tests reach: the C tests, then the Python tests, on one
   # build that counts what runs. It runs when the C tests do, and when the
-  # bindings, the Python tests or gcovr changed. It only informs: there is no
-  # threshold, "CI passed" does not need it, and continue-on-error keeps its
-  # failure from failing the run. runner-retry.yml knows its name. What is counted
-  # is set in [tool.gcovr] (pyproject.toml).
+  # bindings, the Python tests or gcovr changed, but not in the merge queue. It
+  # only informs: there is no threshold, "CI passed" does not need it, and
+  # continue-on-error keeps its failure from failing the run. runner-retry.yml
+  # knows its name. What is counted is set in [tool.gcovr] (pyproject.toml).
   coverage:
     name: Coverage
     needs: [plan, lint]
-    if: needs.plan.outputs.coverage == 'true' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.coverage == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -602,7 +680,10 @@ jobs:
   clang-tidy:
     name: clang-tidy
     needs: [plan, lint]
-    if: needs.plan.outputs.c-tests == 'true' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.clang-tidy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -630,7 +711,10 @@ jobs:
   typing:
     name: Typing (stubtest, pyrefly)
     needs: [plan, lint]
-    if: needs.plan.outputs.typing == 'true' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.typing == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -668,7 +752,10 @@ jobs:
   docs:
     name: Documentation
     needs: [plan, lint]
-    if: needs.plan.outputs.docs == 'true' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -705,7 +792,10 @@ jobs:
   python-double:
     name: Python tests (double precision)
     needs: [plan, lint]
-    if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.python-double == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -734,7 +824,10 @@ jobs:
   build-sdist:
     name: Build source distribution
     needs: [plan, lint]
-    if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.build-sdist == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -755,7 +848,10 @@ jobs:
   build-wheels:
     name: Wheels (${{ matrix.runner }} ${{ matrix.arch }})
     needs: [plan, lint]
-    if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
+    if: >-
+      !cancelled() &&
+      (needs.lint.result == 'success' || needs.plan.outputs.lint == 'false') &&
+      needs.plan.outputs.build-wheels == 'true'
     runs-on: ${{ matrix.runner }}
     # armv7l compiles numpy from source, on some runners under QEMU. There the
     # job took 136 to 236 minutes with 5 CPythons (2026-12-27), as it would
@@ -819,7 +915,8 @@ jobs:
           compression-level: 0 # wheels are already zip files
 
   # The one check to require in branch protection: skipped jobs count as
-  # passed, so this fails explicitly when anything it needs did not succeed.
+  # passed, so this fails explicitly unless each job ended as planned. Every
+  # gating job belongs in needs and has a plan output of its own name.
   ci-passed:
     name: CI passed
     if: always()
@@ -827,40 +924,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # A job the plan skipped is "skipped", which passes; anything that ran
-      # must have succeeded. Outside a version-only release bump, a job the
-      # plan selected must actually have run.
+      # A job is excused only when the plan left it out: a plan that failed
+      # left no outputs, so then every job is expected to succeed.
       - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-          VERSION_ONLY: ${{ needs.plan.outputs.version_only }}
-          C_TESTS: ${{ needs.plan.outputs.c-tests }}
-          TYPING: ${{ needs.plan.outputs.typing }}
-          WHEELS: ${{ needs.plan.outputs.wheels }}
-          DOCS: ${{ needs.plan.outputs.docs }}
-          C_RESULT: ${{ needs.c-tests.result }}
-          SANITIZERS_RESULT: ${{ needs.sanitizers.result }}
-          CLANG_TIDY_RESULT: ${{ needs.clang-tidy.result }}
-          SDIST_RESULT: ${{ needs.build-sdist.result }}
-          TYPING_RESULT: ${{ needs.typing.result }}
-          PYTHON_DOUBLE_RESULT: ${{ needs.python-double.result }}
-          WHEELS_RESULT: ${{ needs.build-wheels.result }}
-          DOCS_RESULT: ${{ needs.docs.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "Results: $RESULTS"
-          if [[ "$VERSION_ONLY" != "true" ]]; then
-            if [[ "$C_TESTS" == true && ( "$C_RESULT" == skipped || "$SANITIZERS_RESULT" == skipped || "$CLANG_TIDY_RESULT" == skipped ) ]] ||
-               [[ "$TYPING" == true && "$TYPING_RESULT" == skipped ]] ||
-               [[ "$DOCS" == true && "$DOCS_RESULT" == skipped ]] ||
-               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$PYTHON_DOUBLE_RESULT" == skipped ) ]]; then
-              echo "::error::a planned build job was skipped outside a version-only change"
-              exit 1
-            fi
-          fi
-          for r in $RESULTS; do
-            if [[ "$r" != success && "$r" != skipped ]]; then
-              exit 1
-            fi
-          done
+          report=$(jq -r '
+            .plan.outputs as $plan
+            | to_entries[]
+            | (if $plan[.key] == "false" then "skipped" else "success" end) as $want
+            | "\(if .value.result == $want then "ok" else "BAD" end) \(.key): \(.value.result), expected \($want)"
+          ' <<< "$NEEDS")
+          echo "$report"
+          ! grep -q '^BAD' <<< "$report"
 
   publish-release:
     name: Publish verified package release
