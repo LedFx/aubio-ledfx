@@ -275,13 +275,14 @@ echo "Check output for ASAN/UBSAN errors"
 
 ### Continuous Integration
 
-PRs that change C code or its build files run:
-- ASAN + UBSAN tests, UBSAN alone, and Valgrind (`sanitizers.yml`)
+PRs that change the C library, its tests or its build files run:
+- The C tests under ASan with UBSan, under UBSan alone, and under Valgrind (the
+  `sanitizers` job in `build.yml`). A failure stops a merge.
 - Builds of the platforms that the change can affect (`build.yml`)
 
 There is no static analysis of the C code yet.
 
-**See**: [SANITIZERS.md](SANITIZERS.md) for CI/CD setup
+**See**: [SANITIZERS.md](SANITIZERS.md#cicd-integration) to run them locally
 
 ## Vulnerability Reporting
 
