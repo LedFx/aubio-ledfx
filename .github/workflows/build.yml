@@ -305,7 +305,7 @@ jobs:
           enable-cache: false
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
-          prek-version: "v0.6.0"
+          prek-version: "v0.6.1"
           extra-args: --all-files # the action adds --show-diff-on-failure itself
       - name: Shared publication wiring contracts
         run: python3 ci/test_shared_release.py
