@@ -229,7 +229,8 @@ CI runs the C tests under the sanitizers in the `sanitizers` job of
 four entries: `ASan and UBSan`, `UBSan, release`, `Valgrind` and
 `MemorySanitizer`. They build with `-Dassertions=true`, so that the library
 also aborts on a wrong index or length that stays inside a buffer, where the
-tools can't see it ([DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)).
+tools can't see it ([DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)). The
+last one also compiles the [fuzzing](#fuzzing) harnesses, without running them.
 
 It runs when the C tests run, which the `Plan` job decides: changes to the C
 code, its tests, the build files, `mise.toml` or `build.yml`, but not to

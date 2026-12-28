@@ -417,8 +417,11 @@ jobs:
           # (where the unwritten memory came from) goes in CFLAGS, and Meson
           # first tries the compiler with them but without b_sanitize, where
           # an option without effect is an error: hence -Qunused-arguments.
+          # -Dfuzzing=true also compiles the harnesses of tests/fuzz, which need
+          # Clang as well, so that a change of the API can't break them unseen.
+          # Only fuzz.yml runs them.
           - name: MemorySanitizer
-            setup: -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized
+            setup: -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized -Dfuzzing=true
             cc: clang
             cflags: -Qunused-arguments -fsanitize-memory-track-origins
     env:
@@ -462,7 +465,7 @@ jobs:
       # computer than this runner.
       - name: Test
         if: matrix.name != 'Valgrind'
-        run: uv run --no-project meson test -C builddir --timeout-multiplier=3 --print-errorlogs
+        run: uv run --no-project meson test -C builddir --no-suite fuzz --timeout-multiplier=3 --print-errorlogs
       # One pass finds both the memory errors, which fail a test, and the
       # leaks, which don't (--errors-for-leak-kinds=none). Valgrind runs the
       # tests 30 to 50 times slower: test-tempo takes 19-29 s under it, near
