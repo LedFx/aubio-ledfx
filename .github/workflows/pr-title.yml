@@ -13,17 +13,21 @@
 # allows it, and a blocked run never reports, so this required check could
 # never pass. The title reaches the script only through an environment
 # variable.
+#
+# The merge queue asks for this check as well. There it reads the subjects of
+# the commits that would go to main: one for each PR.
 
 name: PR title
 
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
+  merge_group: # an entry of main's merge queue
 
 permissions: {}
 
 concurrency:
-  group: pr-title-${{ github.event.pull_request.number }}
+  group: pr-title-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -41,7 +45,24 @@ jobs:
           sparse-checkout: .github/scripts/pr_title.py
           sparse-checkout-cone-mode: false
 
+      - name: Check the commits of the merge queue
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.merge_group.head_sha }}
+        # From main, not merge_group.base_sha: that is the entry ahead in the
+        # queue, and a green entry takes those ahead into main with it, also a
+        # failed one.
+        run: |
+          subjects=$(gh api "repos/$REPO/compare/main...$HEAD" --jq '.commits[].commit.message | split("\n")[0]')
+          test -n "$subjects"
+          while IFS= read -r subject; do
+            TITLE="$subject" python3 .github/scripts/pr_title.py "$RUNNER_TEMP/comment.md"
+          done <<< "$subjects"
+
       - name: Check the title
+        if: github.event_name == 'pull_request'
         id: check
         continue-on-error: true
         env:
@@ -52,7 +73,7 @@ jobs:
         id: bot-token
         # Only a same-repo PR gets the app's secrets; elsewhere (forks, Dependabot)
         # minting fails, the comment step is skipped and the check still runs.
-        if: github.repository == 'LedFx/aubio-ledfx' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'pull_request' && github.repository == 'LedFx/aubio-ledfx' && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -61,7 +82,7 @@ jobs:
           permission-pull-requests: write # comments only
 
       - name: Post, update or remove the suggestion comment
-        if: steps.bot-token.outcome == 'success'
+        if: github.event_name == 'pull_request' && steps.bot-token.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.bot-token.outputs.token }}
           REPO: ${{ github.repository }}
@@ -81,5 +102,5 @@ jobs:
           fi
 
       - name: Fail when the title is not a Conventional Commit
-        if: steps.check.outcome == 'failure'
+        if: github.event_name == 'pull_request' && steps.check.outcome == 'failure'
         run: exit 1
