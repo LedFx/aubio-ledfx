@@ -320,10 +320,12 @@ uint_t fvec_peakpick (const fvec_t * v, uint_t p);
 /** return 1 if a is a power of 2, 0 otherwise */
 uint_t aubio_is_power_of_two(uint_t a);
 
-/** return the next power of power of 2 greater than a */
+/** return the smallest power of 2 that is not less than a, or 0 if a is above
+  2^31, where uint_t holds none */
 uint_t aubio_next_power_of_two(uint_t a);
 
-/** return the log2 factor of the given power of 2 value a */
+/** return the log2 of the smallest power of 2 that is not less than a, or 0 if
+  a is above 2^31 */
 uint_t aubio_power_of_two_order(uint_t a);
 
 /** compute normalised autocorrelation function

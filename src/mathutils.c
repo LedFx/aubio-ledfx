@@ -600,15 +600,16 @@ uint_t
 aubio_next_power_of_two (uint_t a)
 {
   uint_t i = 1;
-  while (i < a) i <<= 1;
+  // above 2^31 the shift ends at 0
+  while (i && i < a) i <<= 1;
   return i;
 }
 
 uint_t
 aubio_power_of_two_order (uint_t a)
 {
-  int order = 0;
-  int temp = aubio_next_power_of_two(a);
+  uint_t order = 0;
+  uint_t temp = aubio_next_power_of_two(a);
   while (temp >>= 1) {
     ++order;
   }

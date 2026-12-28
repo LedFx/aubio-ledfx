@@ -24,6 +24,18 @@ int test_next_power_of_two (void)
   a = 32; b = aubio_next_power_of_two(a); assert(b == 32);
   fprintf(stdout, "aubio_next_power_of_two(%d) = %d\n", a, b);
 
+  // the highest power of two that a uint_t holds, and nothing above it
+  assert(aubio_next_power_of_two(0x80000000u) == 0x80000000u);
+  assert(aubio_next_power_of_two(0x80000001u) == 0);
+  assert(aubio_next_power_of_two(0xffffffffu) == 0);
+
+  assert(aubio_power_of_two_order(1) == 0);
+  assert(aubio_power_of_two_order(32) == 5);
+  assert(aubio_power_of_two_order(33) == 6);
+  assert(aubio_power_of_two_order(0x40000001u) == 31);
+  assert(aubio_power_of_two_order(0x80000000u) == 31);
+  assert(aubio_power_of_two_order(0x80000001u) == 0);
+
   a = 33; b = aubio_next_power_of_two(a); assert(b == 64);
   fprintf(stdout, "aubio_next_power_of_two(%d) = %d\n", a, b);
 
