@@ -58,7 +58,7 @@ Upstream = "https://github.com/aubio/aubio"
 # not built: free-threading was experimental there, and cibuildwheel no longer
 # builds it.
 build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp314t-*", "cp315-*", "cp315t-*"]
-before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
+before-build = "uv pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
 # Skip 32-bit x86 and musllinux wheels. 32-bit Arm (armv7l) is built: see the
 # override below for why it has no CPython 3.15 or 3.15t wheel.
 skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l", "cp315t-manylinux_armv7l"]
@@ -69,11 +69,10 @@ test-requires = ["pytest", "pytest-xdist", "numpy>=1.26.4"]
 # Second test: Run pytest suite, one process for each CPU. A failure fails the build.
 test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest -n auto {project}/python/tests"
 
-# Disable build isolation so environment variables (like PKG_CONFIG_PATH) are passed through
-build-frontend = { name = "pip", args = ["--no-build-isolation"] }
-# Show meson's configure output, including its feature summary, in the CI
-# logs: pip hides the build backend's output by default.
-build-verbosity = 1
+# uv, which has to be on PATH, makes the build and test environments of each
+# Python several times faster than pip. Disable build isolation so environment
+# variables (like PKG_CONFIG_PATH) are passed through
+build-frontend = { name = "build[uv]", args = ["--no-isolation"] }
 
 [tool.cibuildwheel.linux]
 # armv7l (32-bit Raspberry Pi OS on a Pi 2 to 5 or Zero 2 W, and other ARMv7
@@ -95,10 +94,15 @@ environment-pass = ["RUNNER_ARCH"]
 # compatible). No numpy release both supports CPython 3.15 (2.5.2 and later)
 # and builds with GCC 9, hence no cp315 or cp315t armv7l wheel; LedFx supports
 # up to 3.14.
+#
+# pip and not uv makes the environments here: ci/armv7l-numpy.sh leaves numpy in
+# pip's cache. build-verbosity shows meson's output, which pip hides.
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
 before-build = "pip install \"meson>=1.9.0\" meson-python ninja && sh {project}/ci/armv7l-numpy.sh"
+build-frontend = { name = "pip", args = ["--no-build-isolation"] }
+build-verbosity = 1
 
 [tool.cibuildwheel.windows]
 # Build with MSVC, like CPython. Without --vsenv meson takes the first C
