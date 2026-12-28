@@ -109,6 +109,9 @@ aubio_filter_t *
 new_aubio_filter_a_weighting (uint_t samplerate)
 {
   aubio_filter_t *f = new_aubio_filter (7);
+  if (!f) {
+    return NULL;
+  }
   if (aubio_filter_set_a_weighting(f,samplerate) != AUBIO_OK) {
     del_aubio_filter(f);
     return NULL;

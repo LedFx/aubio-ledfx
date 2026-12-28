@@ -146,6 +146,8 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
     s->del_dct = (del_aubio_dct_t)del_aubio_dct_ooura;
     return s;
   }
+  // too large, or out of memory: plain would take far more
+  goto beach;
 #endif
   // falling back to plain mode
   AUBIO_WRN("dct: no optimised implementation could be created for size %d\n",
@@ -167,6 +169,7 @@ beach:
 }
 
 void del_aubio_dct(aubio_dct_t *s) {
+  if (!s) return;
   if (s->dct && s->del_dct) s->del_dct (s->dct);
   AUBIO_FREE (s);
 }

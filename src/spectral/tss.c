@@ -115,11 +115,16 @@ aubio_tss_t * new_aubio_tss(uint_t buf_size, uint_t hop_size)
   o->oft1 = new_fvec(rsize);
   o->oft2 = new_fvec(rsize);
   o->dev = new_fvec(rsize);
+  if (!o->theta1 || !o->theta2 || !o->oft1 || !o->oft2 || !o->dev) {
+    del_aubio_tss(o);
+    return NULL;
+  }
   return o;
 }
 
 void del_aubio_tss(aubio_tss_t *s)
 {
+  if (!s) return;
   del_fvec(s->theta1);
   del_fvec(s->theta2);
   del_fvec(s->oft1);

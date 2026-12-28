@@ -105,6 +105,8 @@ int main (void)
   EXPECT_LOGGED(if (new_aubio_notes("default",        0, hop_size, samplerate)) return 1);
   EXPECT_LOGGED(if (new_aubio_notes("default", buf_size,        0, samplerate)) return 1);
   EXPECT_LOGGED(if (new_aubio_notes("default", buf_size, hop_size,          0)) return 1);
+  // four times this doesn't fit 32 bits
+  EXPECT_LOGGED(if (new_aubio_notes("default", (1u << 30) + 1024, hop_size, samplerate)) return 1);
   if (test_low_notes()) return 1;
   aubio_cleanup();
   return 0;

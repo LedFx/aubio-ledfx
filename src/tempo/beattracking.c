@@ -127,6 +127,11 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
   p->phout = new_fvec (winlen);
   p->acfwin = new_fvec (winlen);
   p->dfweighted = new_fvec (winlen);
+  if (!p->rwv || !p->gwv || !p->dfwv || !p->dfrev || !p->acf || !p->acfout
+      || !p->phwv || !p->phout || !p->acfwin || !p->dfweighted) {
+    del_aubio_beattracking (p);
+    return NULL;
+  }
   p->fast_response = 0;
 
   p->timesig = 0;
@@ -160,6 +165,7 @@ new_aubio_beattracking (uint_t winlen, uint_t hop_size, uint_t samplerate)
 void
 del_aubio_beattracking (aubio_beattracking_t * p)
 {
+  if (!p) return;
   del_fvec (p->rwv);
   del_fvec (p->gwv);
   del_fvec (p->dfwv);

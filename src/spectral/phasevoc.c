@@ -128,6 +128,9 @@ aubio_pvoc_t * new_aubio_pvoc (uint_t win_s, uint_t hop_s) {
     pv->synthold = new_fvec (1);
   }
   pv->w        = new_aubio_window ("hanningz", win_s);
+  if (!pv->data || !pv->synth || !pv->dataold || !pv->synthold || !pv->w) {
+    goto beach;
+  }
 
   pv->hop_s    = hop_s;
   pv->win_s    = win_s;
@@ -157,7 +160,7 @@ aubio_pvoc_t * new_aubio_pvoc (uint_t win_s, uint_t hop_s) {
   return pv;
 
 beach:
-  AUBIO_FREE (pv);
+  del_aubio_pvoc (pv);
   return NULL;
 }
 
@@ -166,6 +169,7 @@ uint_t aubio_pvoc_set_window(aubio_pvoc_t *pv, const char_t *window) {
 }
 
 void del_aubio_pvoc(aubio_pvoc_t *pv) {
+  if (!pv) return;
   del_fvec(pv->data);
   del_fvec(pv->synth);
   del_fvec(pv->dataold);

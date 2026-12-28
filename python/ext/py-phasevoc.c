@@ -116,7 +116,8 @@ Py_pvoc_init (Py_pvoc * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUSED(k
   o = new_aubio_pvoc ( self->win_s, self->hop_s);
   if (o == NULL) {
     // PyErr_Format(PyExc_RuntimeError, ...) was set above by new_ which called
-    // AUBIO_ERR when failing
+    // AUBIO_ERR when failing, unless there was no memory
+    if (PyErr_Occurred () == NULL) PyErr_NoMemory ();
     return -1;
   }
 

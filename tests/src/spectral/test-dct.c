@@ -49,6 +49,10 @@ int main (void)
   aubio_dct_t * tmp;
 
   EXPECT_LOGGED(if (new_aubio_dct(0)) return 1);
+#if !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3) && !defined(HAVE_INTEL_IPP)
+  // the size of ooura's table wraps around in 32 bits
+  EXPECT_LOGGED(if (new_aubio_dct(1u << 30)) return 1);
+#endif
 
   fvec_t * in = new_fvec (win_s); // input buffer
   fvec_t * dctout = new_fvec (win_s); // output buffer

@@ -99,6 +99,7 @@ fail:
 void
 del_aubio_filterbank (aubio_filterbank_t * fb)
 {
+  if (!fb) return;
   del_fmat (fb->filters);
   del_fvec (fb->powered);
   AUBIO_FREE (fb->start);

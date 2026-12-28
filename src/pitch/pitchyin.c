@@ -90,6 +90,7 @@ new_aubio_pitchyin (uint_t bufsize)
 void
 del_aubio_pitchyin (aubio_pitchyin_t * o)
 {
+  if (!o) return;
   del_fvec (o->yin);
   AUBIO_FREE (o);
 }

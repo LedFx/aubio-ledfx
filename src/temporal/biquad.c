@@ -49,6 +49,9 @@ aubio_filter_t *
 new_aubio_filter_biquad (lsmp_t b0, lsmp_t b1, lsmp_t b2, lsmp_t a1, lsmp_t a2)
 {
   aubio_filter_t *f = new_aubio_filter (3);
+  if (!f) {
+    return NULL;
+  }
   aubio_filter_set_biquad (f, b0, b1, b2, a1, a2);
   return f;
 }

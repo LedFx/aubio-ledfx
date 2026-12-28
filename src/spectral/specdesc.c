@@ -609,6 +609,7 @@ uint_t aubio_specdesc_reads_phase (const aubio_specdesc_t *o)
 }
 
 void del_aubio_specdesc (aubio_specdesc_t *o){
+  if (!o) return;
   switch(o->onset_type) {
     case aubio_onset_energy:
       break;

@@ -57,6 +57,10 @@ aubio_hist_t * new_aubio_hist (smpl_t flow, smpl_t fhig, uint_t nelems){
 
   /* use scale to map flow/fhig -> 0/nelems */
   s->scaler = new_aubio_scale(flow,fhig,0,(smpl_t)nelems);
+  if (!s->hist || !s->cent || !s->scaler) {
+    del_aubio_hist(s);
+    return NULL;
+  }
   /* calculate centers now once */
   s->cent->data[0] = flow + step / 2;
   for (i=1; i < s->nelems; i++, accum+=step )
@@ -66,6 +70,7 @@ aubio_hist_t * new_aubio_hist (smpl_t flow, smpl_t fhig, uint_t nelems){
 }
 
 void del_aubio_hist(aubio_hist_t *s) {
+  if (!s) return;
   del_fvec(s->hist);
   del_fvec(s->cent);
   del_aubio_scale(s->scaler);

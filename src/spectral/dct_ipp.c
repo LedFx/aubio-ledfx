@@ -95,6 +95,11 @@ aubio_dct_ipp_t * new_aubio_dct_ipp (uint_t size) {
     s->pSpecBuffer = NULL;
   }
   s->pBuffer = ippsMalloc_8u(pBufferSize);
+  if ((pSpecSize > 0 && (!s->pSpecFwd || !s->pSpecInv))
+      || (pSpecSize > 0 && pSpecBufferSize > 0 && !s->pSpecBuffer)
+      || (pBufferSize > 0 && !s->pBuffer)) {
+    goto beach;
+  }
 
   status = aubio_ippsDCTInvGetSize(size, qualityHint, &pSpecSize,
       &pSpecBufferSize, &pBufferSize);

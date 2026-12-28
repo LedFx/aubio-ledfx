@@ -115,6 +115,7 @@ new_aubio_pcen (uint_t n_channels, uint_t hop_size, uint_t samplerate)
 void
 del_aubio_pcen (aubio_pcen_t *o)
 {
+  if (!o) return;
   AUBIO_FREE (o->level);
   AUBIO_FREE (o);
 }

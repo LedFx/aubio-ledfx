@@ -248,6 +248,7 @@ beach:
 void
 del_aubio_pitch (aubio_pitch_t * p)
 {
+  if (!p) return;
   if (p->buf) del_fvec (p->buf);
   if (p->filtered) del_fvec (p->filtered);
   if (p->pv) del_aubio_pvoc (p->pv);

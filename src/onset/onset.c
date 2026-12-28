@@ -600,6 +600,7 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
 
 void del_aubio_onset (aubio_onset_t *o)
 {
+  if (!o) return;
   if (o->spectral_whitening)
     del_aubio_spectral_whitening(o->spectral_whitening);
   if (o->od)

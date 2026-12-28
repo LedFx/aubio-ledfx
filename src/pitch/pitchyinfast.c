@@ -62,8 +62,8 @@ new_aubio_pitchyinfast (uint_t bufsize)
   o->samples_fft = new_fvec (bufsize);
   o->kernel_fft = new_fvec (bufsize);
   o->fft = new_aubio_fft (bufsize);
-  if (!o->yin || !o->tmpdata || !o->tmpdata || !o->sqdiff
-      || !o->kernel || !o->samples_fft || !o->kernel || !o->fft)
+  if (!o->yin || !o->tmpdata || !o->sqdiff || !o->kernel
+      || !o->samples_fft || !o->kernel_fft || !o->fft)
   {
     del_aubio_pitchyinfast(o);
     return NULL;
@@ -76,6 +76,7 @@ new_aubio_pitchyinfast (uint_t bufsize)
 void
 del_aubio_pitchyinfast (aubio_pitchyinfast_t * o)
 {
+  if (!o) return;
   if (o->yin)
     del_fvec (o->yin);
   if (o->tmpdata)

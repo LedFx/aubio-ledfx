@@ -59,6 +59,7 @@ fmat_t * new_fmat (uint_t height, uint_t length) {
 
 void del_fmat (fmat_t *s) {
   uint_t i;
+  if (!s) return;
   for (i=0; i<s->height; i++) {
     AUBIO_FREE(s->data[i]);
   }

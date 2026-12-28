@@ -40,6 +40,7 @@ lvec_t * new_lvec(uint_t length) {
 }
 
 void del_lvec(lvec_t *s) {
+  if (!s) return;
   AUBIO_FREE(s->data);
   AUBIO_FREE(s);
 }

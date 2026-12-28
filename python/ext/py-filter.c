@@ -109,6 +109,8 @@ Py_filter_init (Py_filter * self, PyObject * Py_UNUSED(args), PyObject * Py_UNUS
   aubio_filter_t *o = new_aubio_filter (self->order);
   // a failed second __init__ keeps the object other calls may be using
   if (o == NULL) {
+    // the library says why, unless there was no memory
+    if (PyErr_Occurred () == NULL) PyErr_NoMemory ();
     return -1;
   }
   self->o = o;
