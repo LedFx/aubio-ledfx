@@ -233,9 +233,9 @@ tools can't see it ([DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)). The
 last one also compiles the [fuzzing](#fuzzing) harnesses, without running them.
 
 It runs when the C tests run, which the `Plan` job decides: changes to the C
-code, its tests, the build files, `mise.toml` or `build.yml`, but not to
-`python/` alone. The required check `CI passed` waits for it, so a failure
-stops a merge.
+code, its tests, the build files, the clang-tidy check and its version,
+`mise.toml` or `build.yml`, but not to `python/` alone. The required check
+`CI passed` waits for it, so a failure stops a merge.
 
 After a failure, read the job's log. The full test logs are on the run's summary
 page, in the artifact `sanitizer-logs-<entry name>`.

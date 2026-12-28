@@ -112,6 +112,29 @@ def test_what_only_gcovr_needs_runs_the_coverage_job() -> None:
     assert scope_after((0, 'filter = ["src/", ', 'filter = [')) == {"coverage"}
 
 
+def test_what_only_clang_tidy_needs_runs_the_c_tests() -> None:
+    pyproject, lock = BASE
+    # The group is newer than BASE. The typing group has meson, too.
+    group = 'clang-tidy = ["clang-tidy==23.1.6", "meson>=1.9.0"]\n'
+    needs = 'clang-tidy = [{ name = "clang-tidy" }, { name = "meson" }]\n'
+    package = '\n[[package]]\nname = "clang-tidy"\nversion = "23.1.6"\nsource = {}\n'
+    pyproject = pyproject.replace("\ndocs = [", "\n" + group + "docs = [")
+    for table in ("dev-dependencies", "metadata.requires-dev"):
+        header = f"[package.{table}]\n"
+        assert header in lock
+        lock = lock.replace(header, header + needs)
+    before = (pyproject, lock + package)
+    assert scope(BASE, before) == {"all", "clang-tidy"}
+
+    newer = package.replace("23.1.6", "23.1.7")
+    assert scope(before, (pyproject, lock + newer)) == {"clang-tidy"}
+    pinned = pyproject.replace("clang-tidy==23.1.6", "clang-tidy==23.1.7")
+    assert pinned != pyproject
+    assert scope(before, (pinned, lock + newer)) == {"clang-tidy"}
+    _, old, new = bump("meson")
+    assert scope(before, (pyproject, lock.replace(old, new) + package)) == {"all"}
+
+
 def test_a_package_shared_with_a_build_builds_everything() -> None:
     pyproject, lock = BASE
     # mypy needs librt: let pytest need it too. pytest needs pluggy: ruff too.

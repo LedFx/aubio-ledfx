@@ -110,6 +110,7 @@ CI must pass before a pull request is merged. It runs:
 - The same checks. autofix.ci pushes what they can repair to the pull request.
 - The C tests, and the C tests again under the sanitizers and Valgrind (the
   `Sanitizers (...)` jobs).
+- clang-tidy on the C library, where a new finding fails.
 - The Python tests in double precision, and the type stubs
   (`python/lib/aubio/*.pyi`) against the built module.
 - Wheel builds, which run the Python tests on every platform and fail on any
@@ -123,7 +124,8 @@ workflow (see [Speed](#speed)). The
 A pull request builds what its changes can affect. A push to `main` builds what
 changed since the last commit there whose CI passed. The `Plan` job in
 `.github/workflows/build.yml` decides, and its comments say why.
-An update of a linter, a type checker, gcovr or Sphinx alone builds no wheels.
+An update of a linter, a type checker, clang-tidy, gcovr or Sphinx alone builds
+no wheels.
 The weekly run and runs by hand build everything. So do release tags, except for
 the documentation, which is published after the release. Nothing else builds the
 32-bit Arm wheels, which take the longest.
