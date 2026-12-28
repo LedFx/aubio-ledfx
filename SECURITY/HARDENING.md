@@ -280,7 +280,7 @@ Beyond compiler flags, aubio-ledfx implements:
 
 4. **Memory Safety:** Proper allocation sizing and null termination for strings
 
-5. **CodeQL Analysis:** Automated security scanning in CI/CD
+5. **Sanitizers and Valgrind:** The C tests run under ASan, UBSan and Valgrind in CI. There is no static analysis yet
 
 ## References
 

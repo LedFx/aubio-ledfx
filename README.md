@@ -153,7 +153,7 @@ pip install uv
 uv build --wheel
 
 # Install the wheel
-pip install dist/aubio-*.whl
+pip install dist/aubio_ledfx-*.whl
 ```
 
 ### Build Options
@@ -161,7 +161,6 @@ pip install dist/aubio-*.whl
 Common build options (use with `meson setup -Doption=value builddir`):
 
 - `-Dtests=true/false` - Build test suite (default: false)
-- `-Ddocs=true/false` - Build documentation (default: false)
 - `-Ddouble=true/false` - Compile in double precision (default: false)
 
 Example:
@@ -220,11 +219,8 @@ branch. Submitted requests should pass all continuous integration tests.
   (`fix(tempo): ...`, `feat: ...`, `ci: ...`). PRs are squash-merged with the
   title as the commit message, and a check comments with a suggestion when a
   title does not parse.
-- **Lint** with [prek](https://github.com/j178/prek): `uvx prek run --all-files`
-  (or `uvx prek install` for a git hook). CI runs the same hooks, and
-  autofix.ci pushes whatever they can fix to the PR.
-- **Tests**: `meson setup builddir -Dtests=true && meson test -C builddir` for
-  the C library; `pytest python/tests` against an installed build for Python.
+- **Checks and tests**: see [how to run them](#checks-and-tests). CI runs the
+  same checks, and autofix.ci pushes whatever they can fix to the PR.
   Wheel builds run the Python suite on every platform and fail on any failure.
   A pull request builds what its changes can affect (the `Plan` job in
   `.github/workflows/build.yml` says why), and `main` builds everything.
@@ -236,16 +232,51 @@ branch. Submitted requests should pass all continuous integration tests.
   runners are scarce), so before merging the release PR run CI on `main` by
   hand (`gh workflow run CI --ref main`), which builds every platform, and
   merge only once it passes.
-- **Dependencies** (GitHub Actions, prek hooks) are kept current by Renovate
-  with the shared [LedFx policy](https://github.com/LedFx/renovate-config).
+- **Dependencies** (GitHub Actions, `uv.lock`, the tools in `mise.toml`, the
+  shared checks) are kept current by Renovate with the shared
+  [LedFx policy](https://github.com/LedFx/renovate-config).
+
+### Checks and tests
+
+You need a C compiler. With [uv](https://docs.astral.sh/uv/) alone:
+
+```sh
+# Build the Python module, and again whenever its sources changed
+uv sync --locked --no-editable --group typing --managed-python --python 3.12
+
+# Python tests, then the C library's
+uv run --locked --no-editable --group typing pytest python/tests
+uv run --no-sync meson setup builddir_tests -Dtests=true -Dpython=false
+uv run --no-sync meson test -C builddir_tests
+
+# Lint and types
+uv run --frozen --only-group dev ruff check --fix
+uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --error-stale-baseline
+```
+
+CI runs the other checks (actionlint, zizmor, ...).
+
+To run all of them yourself, install [mise](https://mise.jdx.dev). It provides
+uv and the other tools, in the versions that CI uses:
+
+```sh
+mise install
+mise run setup                      # the same uv sync as above
+mise run check                      # ruff, Pyrefly, actionlint, zizmor, ...
+mise run fix                        # repairs what can be repaired
+mise run test                       # the same tests as above
+mise exec -- hk install --mise      # optional: git checks each commit
+```
+
+The checks run in [hk](https://hk.jdx.dev), which has no build for Intel Macs.
+There, `check` and `fix` don't work: use the uv commands, and leave the other
+checks to CI. Most of the checks come from
+[LedFx/.github](https://github.com/LedFx/.github#checks); `hk.pkl` names its
+commit and adds what only this repository needs.
 
 ### GitHub Copilot Support
 
 This repository includes automated environment setup for GitHub Copilot Coding Agent. The `.github/workflows/copilot-setup-steps.yml` file ensures that Copilot has all necessary build tools, dependencies, and testing infrastructure pre-installed. For details, see [`.github/COPILOT_SETUP_README.md`](.github/COPILOT_SETUP_README.md).
-
-For optimization and modernization priorities, see:
-- [**OPTIMIZATION_SUMMARY.md**](OPTIMIZATION_SUMMARY.md) - Quick reference guide
-- [**OPTIMIZATION_ROADMAP.md**](OPTIMIZATION_ROADMAP.md) - Detailed implementation roadmap
 
 ### Verified production publication
 

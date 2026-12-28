@@ -7,14 +7,14 @@
 #
 # It re-runs only when every failed job is such a cancellation, apart from
 # the "CI passed" gate that fails because of them, so a real failure is never
-# retried; at most twice for one run (run_attempt 1 and 2); and only the
+# retried; at most five times for one run (run_attempt 1 to 5); and only the
 # newest CI run of its branch or tag. A re-run joins CI's concurrency group
 # again, so re-running an older run would cancel a newer one waiting there
 # (2026-12-16: a re-run of an old weekly run cancelled main's pending run).
 #
 # workflow_run, so the default-branch version of this file runs. It checks
 # out nothing and sends only run and job ids to the API. workflow_dispatch
-# retries a given run by hand, under the same rule.
+# retries a given run by hand, under the same rule but as often as you like.
 
 name: Runner retry
 
@@ -42,7 +42,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'failure' &&
-       github.event.workflow_run.run_attempt < 3)
+       github.event.workflow_run.run_attempt < 6)
     permissions:
       actions: write # re-runs the failed jobs
       checks: read # reads the cancelled jobs' annotations

@@ -13,6 +13,7 @@ on:
       - 'meson.build'
       - 'src/meson.build'
       - 'python/meson.build'
+      - 'tests/meson.build'
       - 'meson_options.txt'
       - '.github/workflows/sanitizers.yml'
   pull_request:
@@ -26,6 +27,7 @@ on:
       - 'meson.build'
       - 'src/meson.build'
       - 'python/meson.build'
+      - 'tests/meson.build'
       - 'meson_options.txt'
       - '.github/workflows/sanitizers.yml'
   workflow_dispatch:
@@ -45,10 +47,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          python-version: '3.15'
+          version: 2026.12.7
+          install_args: uv
+          cache: false
 
       - name: Install dependencies
         run: |
@@ -56,7 +59,11 @@ jobs:
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libfftw3-dev
-          pip install meson ninja numpy
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          uv venv -q --python 3.15 "$RUNNER_TEMP/venv"
+          uv pip install -q --python "$RUNNER_TEMP/venv" meson ninja numpy
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Setup build with sanitizers
         run: |
@@ -106,10 +113,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          python-version: '3.15'
+          version: 2026.12.7
+          install_args: uv
+          cache: false
 
       - name: Install dependencies
         run: |
@@ -117,7 +125,11 @@ jobs:
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libfftw3-dev
-          pip install meson ninja numpy
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          uv venv -q --python 3.15 "$RUNNER_TEMP/venv"
+          uv pip install -q --python "$RUNNER_TEMP/venv" meson ninja numpy
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Setup build with UBSAN
         run: |
@@ -153,10 +165,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          python-version: '3.15'
+          version: 2026.12.7
+          install_args: uv
+          cache: false
 
       - name: Install dependencies
         run: |
@@ -164,7 +177,11 @@ jobs:
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update
           sudo apt-get install -y -q --no-install-recommends valgrind libfftw3-dev
-          pip install meson ninja numpy
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree.
+          uv venv -q --python 3.15 "$RUNNER_TEMP/venv"
+          uv pip install -q --python "$RUNNER_TEMP/venv" meson ninja numpy
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Setup build
         run: |

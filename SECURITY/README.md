@@ -275,10 +275,11 @@ echo "Check output for ASAN/UBSAN errors"
 
 ### Continuous Integration
 
-All PRs automatically run:
-- ASAN + UBSAN tests
-- CodeQL security analysis
-- Build on all platforms
+PRs that change C code or its build files run:
+- ASAN + UBSAN tests, UBSAN alone, and Valgrind (`sanitizers.yml`)
+- Builds of the platforms that the change can affect (`build.yml`)
+
+There is no static analysis of the C code yet.
 
 **See**: [SANITIZERS.md](SANITIZERS.md) for CI/CD setup
 
@@ -308,7 +309,7 @@ For security vulnerabilities:
 
 | Metric | Status |
 |--------|--------|
-| CodeQL Alerts | ✅ 0 |
+| Static Analysis | None yet |
 | Sanitizer Tests | ✅ 45/45 passing |
 | Compiler Hardening | ✅ Enabled |
 | Security Assertions | ✅ Implemented |

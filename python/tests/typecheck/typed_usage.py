@@ -1,6 +1,6 @@
 """Typed use of aubio's named accessors, checked by pyrefly (strict).
 
-pre-commit checks it against the stubs in python/lib/aubio; CI's Typing job
+The lint job checks it against the stubs in python/lib/aubio; CI's Typing job
 checks it against the built package, where mypy's stubtest also checks the
 stubs against the extension. test_typing.py runs it, so it stays working
 code. Every getter that names a value of a call's output appears here.

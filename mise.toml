@@ -1,0 +1,34 @@
+min_version = "2026.10.25"
+
+[settings]
+lockfile = true
+minimum_release_age = "14d"
+
+[tools]
+actionlint = "1.7.12"
+hk = { version = "2.17.0", os = ["linux", "macos/arm64", "windows"] } # none for Intel Macs
+shellcheck = "0.12.0" # actionlint runs it
+taplo = "0.10.0"
+uv = "0.13.15"
+yq = "4.54.3"
+zizmor = "1.33.1"
+
+[tasks.setup]
+description = "Build the Python module and install the Python tools"
+run = "uv sync --locked --no-editable --group typing --managed-python --python 3.12"
+
+[tasks.check]
+description = "Check every file"
+run = "hk check --all"
+
+[tasks.fix]
+description = "Repair what can be repaired"
+run = "hk fix --all"
+
+[tasks.test]
+description = "Run the Python tests, then the C library's"
+run = [
+  "uv run --locked --no-editable --group typing pytest python/tests",
+  "uv run --no-sync meson setup builddir_tests -Dtests=true -Dpython=false",
+  "uv run --no-sync meson test -C builddir_tests",
+]

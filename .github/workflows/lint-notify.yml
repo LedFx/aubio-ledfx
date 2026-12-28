@@ -11,7 +11,7 @@
 # would be noise about a problem that is fixing itself.
 #
 # The triggering run's own conclusion is the signal (no success/fail payload
-# is passed between workflows): this workflow looks up the Lint (prek) job of
+# is passed between workflows): this workflow looks up the Lint job of
 # that run and the sibling autofix run for the same commit. Two tokens,
 # minimal surfaces:
 #   - GITHUB_TOKEN (actions: read) reads job conclusions.
@@ -49,8 +49,9 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           lint="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
-            --jq '.jobs[] | select(.name == "Lint (prek)") | {id, conclusion} | tostring')"
-          # No "Lint (prek)" job in the run (e.g. a re-run of other jobs only):
+            --jq '.jobs[] | select(.name == "Lint" or .name == "Lint (prek)") | {id, conclusion} | tostring')"
+          # "Lint (prek)" is its name in runs from before mise and hk.
+          # No such job in the run (e.g. a re-run of other jobs only):
           # emit valid JSON so the fromJSON() gates below don't throw.
           if [ -z "$lint" ]; then lint='{"id":null,"conclusion":"missing"}'; fi
           echo "lint=$lint" >> "$GITHUB_OUTPUT"
@@ -61,7 +62,7 @@ jobs:
         env:
           LINT: ${{ steps.lint.outputs.lint }}
         run: |
-          echo "Lint (prek) did not fail (conclusion: $(echo "$LINT" | jq -r .conclusion)); nothing to report."
+          echo "Lint did not fail (conclusion: $(echo "$LINT" | jq -r .conclusion)); nothing to report."
 
       - name: Link the PR to this run
         id: pr
@@ -135,6 +136,6 @@ jobs:
         run: |
           gh pr comment "$PR" --repo "$REPO" --body "🚫 **Build and test jobs were skipped: linting must pass first, and this finding has no autofix.**
 
-          The [Lint (prek)]($RUN) job failed. The [autofix workflow](https://github.com/$REPO/actions/workflows/autofix.yml) did not push a fix for this one, so it needs a human: open the run log for the exact rule and line, fix it, and push.
+          The [Lint]($RUN) job failed. The [autofix workflow](https://github.com/$REPO/actions/workflows/autofix.yml) did not push a fix for this one, so it needs a human: open the run log for the exact rule and line, fix it, and push.
 
-          Local check: \`uv run prek run --all-files\`."
+          Local check: \`mise run check\`."
