@@ -278,6 +278,21 @@ checks to CI. Most of the checks come from
 [LedFx/.github](https://github.com/LedFx/.github#checks); `hk.pkl` names its
 commit and adds what only this repository needs.
 
+To see which C code the tests reach, with GCC (CI does the same, as the
+artifact `coverage` and in the summary of the run; nothing fails on it):
+
+```sh
+cov=$(mktemp -d)   # outside the checkout: meson refuses numpy's headers inside it
+UV_PROJECT_ENVIRONMENT="$cov/venv" uv sync --locked --managed-python --python 3.12 --no-install-project --only-group typing --only-group coverage
+. "$cov/venv/bin/activate"
+uv pip install --no-build-isolation -Cbuild-dir="$cov/build" -Csetup-args=-Db_coverage=true -Csetup-args=-Dtests=true -Csetup-args=-Dbuildtype=debugoptimized .
+meson test -C "$cov/build"
+(cd python/tests && python -m pytest -q)
+mkdir -p coverage
+gcovr "$cov/build"   # writes coverage/index.html
+deactivate
+```
+
 ### Speed
 
 To compare the speed of two builds, install each in a virtual environment of
