@@ -55,8 +55,13 @@ typedef struct _aubio_pitchyinfft_t aubio_pitchyinfft_t;
 void aubio_pitchyinfft_do (aubio_pitchyinfft_t * o, const fvec_t * samples_in, fvec_t * cands_out);
 /** creation of the pitch detection object
 
-  \param samplerate samplerate of the input signal
-  \param buf_size size of the input buffer to analyse
+  \param samplerate samplerate of the input signal, in Hz, at least 1; this is
+  not checked
+  \param buf_size size of the input buffer to analyze: new_aubio_fft() must
+  accept both this size and twice this size
+
+  \return a new object, or NULL if \p buf_size is refused or memory can't be
+  allocated
 
 */
 aubio_pitchyinfft_t *new_aubio_pitchyinfft (uint_t samplerate, uint_t buf_size);

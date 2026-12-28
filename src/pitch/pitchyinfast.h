@@ -48,7 +48,11 @@ typedef struct _aubio_pitchyinfast_t aubio_pitchyinfast_t;
 
 /** creation of the pitch detection object
 
-  \param buf_size size of the input buffer to analyse
+  \param buf_size size of the input buffer to analyze, a size new_aubio_fft()
+  accepts
+
+  \return a new object, or NULL if \p buf_size is refused or memory can't be
+  allocated
 
 */
 aubio_pitchyinfast_t *new_aubio_pitchyinfast (uint_t buf_size);

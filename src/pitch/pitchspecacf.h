@@ -67,7 +67,9 @@ typedef struct _aubio_pitchspecacf_t aubio_pitchspecacf_t;
 void aubio_pitchspecacf_do (aubio_pitchspecacf_t * o, const fvec_t * samples_in, fvec_t * cands_out);
 /** creation of the pitch detection object
 
-  \param buf_size size of the input buffer to analyze, at least 2
+  \param buf_size size of the input buffer to analyze, at least 2:
+  new_aubio_fft() must accept twice this size. No pitch is found in fewer than 8
+  samples.
 
   \return a new object, or NULL if \p buf_size is refused or memory can't be
   allocated

@@ -57,9 +57,10 @@ void aubio_pitchmcomb_do (aubio_pitchmcomb_t * p, const cvec_t * in_fftgrain,
 
 /** creation of the pitch detection object
 
-  \param buf_size size of the input buffer to analyze, at least 30
-  \param hop_size step size between two consecutive analysis instant, at least
-  1
+  \param buf_size length of the FFT that made the spectrum, from 30 to
+  2147483647. Only the lower limit is checked. Any size in that range will do,
+  as no FFT is made here.
+  \param hop_size step size between two consecutive analysis instant, at least 1
 
   \return a new object, or NULL if a size is refused or memory can't be
   allocated
