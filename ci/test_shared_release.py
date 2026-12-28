@@ -97,6 +97,32 @@ def test_planned_jobs_follow_the_plan() -> None:
     assert {"Valgrind", "MemorySanitizer"} < set(names), names
 
 
+def test_only_pull_requests_and_the_queue_leave_out_armv7l() -> None:
+    workflow = (ROOT / ".github/workflows/build.yml").read_text()
+    # What the plan sets for the filter of the wheel jobs.
+    match = re.search(r"\n( +case .+\n.+ armv7l=.+\n(?:.+\n)*? +esac\n)", workflow)
+    assert match is not None
+    assert 'and ($armv7l or .arch != "armv7l")' in workflow
+    main, tag = "refs/heads/main", "refs/tags/v1.2.0"
+    for event, ref, built in (
+        ("push", main, "true"),
+        ("push", tag, "true"),
+        ("schedule", main, "true"),
+        ("workflow_dispatch", "refs/heads/some-branch", "true"),
+        ("pull_request", "refs/pull/1/merge", "false"),
+        ("merge_group", "refs/heads/gh-readonly-queue/main/pr-1", "false"),
+    ):
+        script = textwrap.dedent(match[1]) + 'echo "$armv7l"'
+        plan = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            env={**os.environ, "EVENT": event, "REF": ref},
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        assert plan.stdout.strip() == built, (event, ref)
+
+
 def test_pushes_to_main_cancel_no_weekly_or_manual_run() -> None:
     # A waiting run is cancelled by the next of its group, and a push builds less.
     workflow = (ROOT / ".github/workflows/build.yml").read_text()
@@ -185,8 +211,9 @@ def test_upload_sidecars_leave_frozen_inputs_unchanged(tmp_path: Path) -> None:
 if __name__ == "__main__":
     test_release_workflow_preserves_identity_gates_and_same_run_artifacts()
     test_planned_jobs_follow_the_plan()
+    test_only_pull_requests_and_the_queue_leave_out_armv7l()
     test_pushes_to_main_cancel_no_weekly_or_manual_run()
     test_pyproject_keeps_native_portable_matrix()
     with TemporaryDirectory() as directory:
         test_upload_sidecars_leave_frozen_inputs_unchanged(Path(directory))
-    print("5 shared publication contracts passed")
+    print("6 shared publication contracts passed")

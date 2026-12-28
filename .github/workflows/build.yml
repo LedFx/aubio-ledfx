@@ -63,15 +63,15 @@ jobs:
   #   the C tests;
   # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table or
   #   its platform-only sources: that platform's wheels;
-  # - Python bindings and tests: every Linux wheel but armv7l's and every Windows
-  #   wheel (the tests run inside each wheel build, against that platform's
-  #   backends), and the coverage;
+  # - Python bindings and tests: every Linux and Windows wheel (the tests run
+  #   inside each wheel build, against that platform's backends), and the
+  #   coverage;
   # - the C library, its tests, meson.build: the C tests and the same wheels
   #   (meson.build is one file for every platform);
-  # - this workflow, or anything not classified here: everything but armv7l,
-  #   macOS only for this workflow.
-  # armv7l wheels take the longest by far: only tags, the weekly run and manual
-  # runs build them.
+  # - this workflow, or anything not classified here: everything, macOS only
+  #   for this workflow.
+  # A pull request and the merge queue leave out the armv7l wheels, which take the
+  # longest: the push to main after the merge builds them.
   # macOS wheels build on a pull request or main push only for those
   # macOS-specific changes, the sources whose results depend on the FFT and
   # vector backend (fft.c, dct, filterbank.c, mathutils.c) and their tests,
@@ -247,7 +247,8 @@ jobs:
               base=$(python3 ci/plan_base.py)
             fi
             # --no-renames lists a renamed file under both paths. Without a base
-            # that git knows, everything is built (but armv7l, see below).
+            # that git knows, everything is built (in the queue all but armv7l,
+            # see below).
             if [ -n "$base" ] && ! files=$(git diff --name-only --no-renames "$base" HEAD); then
               base=""
             fi
@@ -334,12 +335,12 @@ jobs:
           # Every wheel job; the plan keeps those of the selected platforms.
           # On a mid-stack PR Linux means x86_64 only. armv7l compiles numpy from
           # source for each CPython and takes far longer than any other, most of
-          # all on a runner that has to emulate it. So only the weekly, manual and
-          # tag runs build it. To check a change on it, run this workflow by hand
-          # on its branch.
-          case "$EVENT $REF" in
-            "schedule "*|"workflow_dispatch "*|"push refs/tags/"*) armv7l=true ;;
-            *) armv7l=false ;;
+          # all on a runner that has to emulate it. So no PR and no merge queue
+          # builds it, but the push to main that follows. To check a PR on it, run
+          # this workflow by hand on its branch.
+          case "$EVENT" in
+            pull_request|merge_group) armv7l=false ;;
+            *) armv7l=true ;;
           esac
           wheels=$(jq -c --argjson linux "$linux" --argjson windows "$windows" --argjson macos "$macos" \
             --argjson armv7l "$armv7l" --arg midstack "${above:-0}" '

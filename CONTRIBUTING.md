@@ -127,8 +127,8 @@ changed since the last commit there whose CI passed. The `Plan` job in
 An update of a linter, a type checker, clang-tidy, gcovr or Sphinx alone builds
 no wheels.
 The weekly run and runs by hand build everything. So do release tags, except for
-the documentation, which is published after the release. Nothing else builds the
-32-bit Arm wheels, which take the longest.
+the documentation, which is published after the release. Pull requests leave out
+the 32-bit Arm wheels, which take the longest: they are built after the merge.
 
 ## Speed
 
@@ -210,9 +210,9 @@ the LedFx [security policy](https://github.com/LedFx/.github/blob/main/SECURITY.
   the `fix:`/`feat:` titles on `main`. Merging it tags the release, and CI
   publishes the wheels to PyPI and the GitHub release. Pull requests and pushes
   to `main` build macOS wheels only for macOS-relevant changes (GitHub's macOS
-  runners are scarce) and never the 32-bit Arm ones, so before merging the
-  release PR run CI on `main` by hand (`gh workflow run CI --ref main`), which
-  builds every platform, and merge only once it passes.
+  runners are scarce), so before merging the release PR run CI on `main` by
+  hand (`gh workflow run CI --ref main`), which builds every platform, and
+  merge only once it passes.
 - **Dependencies** (GitHub Actions, `uv.lock`, the tools in `mise.toml`, the
   shared checks) are kept current by Renovate with the shared
   [LedFx policy](https://github.com/LedFx/renovate-config).

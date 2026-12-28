@@ -44,6 +44,7 @@ def test_the_commit_itself_does_not_count() -> None:
 def test_only_main_s_own_runs_count() -> None:
     for changes in (
         {"event": "pull_request"},
+        {"event": "merge_group"},
         {"head_branch": "v1.1.0"},
         {"conclusion": "failure"},
         {"conclusion": None},
