@@ -448,7 +448,12 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
     compspec->data[i] = REAL(s->specdata[i]);
     compspec->data[compspec->length - i] = IMAG(s->specdata[i]);
   }
-  compspec->data[s->fft_size-1] = REAL(s->specdata[s->fft_size-1]);
+  compspec->data[i] = REAL(s->specdata[i]);
+  // an odd size has no bin at half the sampling rate: its last bin has an
+  // imaginary part like the others
+  if (s->winsize % 2 == 1) {
+    compspec->data[compspec->length - i] = IMAG(s->specdata[i]);
+  }
 #else /* HAVE_COMPLEX_H  */
   for (i = 0; i < s->fft_size; i++) {
     compspec->data[i] = s->specdata[i];
@@ -520,7 +525,10 @@ void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * ou
     s->specdata[i] = compspec->data[i] +
       I * compspec->data[compspec->length - i];
   }
-  s->specdata[s->fft_size - 1] = compspec->data[s->fft_size - 1];
+  s->specdata[i] = compspec->data[i];
+  if (s->winsize % 2 == 1) {
+    s->specdata[i] += I * compspec->data[compspec->length - i];
+  }
 #else
   for (i=0; i < s->fft_size; i++) {
     s->specdata[i] = compspec->data[i];
