@@ -23,11 +23,20 @@
   Pitch detection using spectral auto correlation
 
   This algorithm implements pitch detection by computing the autocorrelation
-  function as the cosine transform of the square spectral magnitudes.
+  function as the cosine transform of the square spectral magnitudes, divided by
+  the autocorrelation of the window. The period is the lag of the first peak
+  that is at least 0.85 times as high as the highest one.
+
+  The longest period it finds is 9/16 of the buffer: with 2048 samples at
+  44100 Hz, notes down to about 39 Hz.
 
   Anssi Klapuri. Qualitative and quantitative aspects in the design of
   periodicity esti- mation algorithms. In Proceedings of the European Signal
   Processing Conference (EUSIPCO), 2000.
+
+  Paul Boersma. Accurate short-term analysis of the fundamental frequency and
+  the harmonics-to-noise ratio of a sampled sound. In Proceedings of the
+  Institute of Phonetic Sciences 17, University of Amsterdam, 1993.
 
   Paul Brossier, [Automatic annotation of musical audio for interactive
   systems](http://aubio.org/phd/), Chapter 3, Pitch Analysis, Autocorrelation,
@@ -52,13 +61,16 @@ typedef struct _aubio_pitchspecacf_t aubio_pitchspecacf_t;
 
   \param o pitch detection object as returned by new_aubio_pitchspecacf
   \param samples_in input signal vector (length as specified at creation time)
-  \param cands_out pitch period candidates, in samples
+  \param cands_out pitch period, in samples, or 0 if none was found
 
 */
 void aubio_pitchspecacf_do (aubio_pitchspecacf_t * o, const fvec_t * samples_in, fvec_t * cands_out);
 /** creation of the pitch detection object
 
-  \param buf_size size of the input buffer to analyse
+  \param buf_size size of the input buffer to analyze, at least 2
+
+  \return a new object, or NULL if \p buf_size is refused or memory can't be
+  allocated
 
 */
 aubio_pitchspecacf_t *new_aubio_pitchspecacf (uint_t buf_size);
@@ -73,7 +85,7 @@ void del_aubio_pitchspecacf (aubio_pitchspecacf_t * o);
 
   \param o pitch detection object
 
-  \return tolerance parameter for minima selection [default 1.]
+  \return tolerance parameter, which has no effect [default 1.]
 
 */
 smpl_t aubio_pitchspecacf_get_tolerance (const aubio_pitchspecacf_t * o);
@@ -81,18 +93,21 @@ smpl_t aubio_pitchspecacf_get_tolerance (const aubio_pitchspecacf_t * o);
 /** set tolerance parameter for `specacf` pitch detection object
 
   \param o pitch detection object
-  \param tol tolerance parameter for minima selection [default 1.]
+  \param tol tolerance parameter, which has no effect [default 1.]
 
   \return `1` on error, `0` on success
 
 */
 uint_t aubio_pitchspecacf_set_tolerance (aubio_pitchspecacf_t * o, smpl_t tol);
 
-/** get currenct confidence for `specacf` pitch detection object
+/** get current confidence for `specacf` pitch detection object
 
   \param o pitch detection object
-  \return depth of the autocorrelation minimum against the zero-lag energy,
-  in [0, 1]: near 1 for a pure tone, 0 for silence
+  \return height of the autocorrelation peak at the period found, in [0, 1]:
+  about the share of the sound's energy that repeats with this period. Near 1
+  for a steady note, a little less when the buffer holds fewer than three of its
+  periods, about 0.5 when noise is as strong as the note, 0 when no period was
+  found
 
 */
 smpl_t aubio_pitchspecacf_get_confidence (const aubio_pitchspecacf_t * o);
