@@ -70,6 +70,42 @@ test_low_notes (void)
   return err;
 }
 
+// a block of infinite samples has an infinite level: a note that starts on it
+// is sent with the largest velocity. The level used to be converted to an int,
+// which gave velocity 1 on x86-64
+static int
+test_infinite_level (void)
+{
+  const uint_t buf_size = 1024, hop_size = 256, samplerate = 44100;
+  fvec_t *in = new_fvec (hop_size), *notes = new_fvec (3);
+  uint_t at, h, i, sent = 0, n;
+  if (!in || !notes) return 1;
+  // the note is sent some hops after its onset: try each of them
+  for (at = 10; at < 30; at++) {
+    aubio_notes_t *o = new_aubio_notes ("default", buf_size, hop_size,
+        samplerate);
+    if (!o) return 1;
+    for (h = 0, n = 0; h <= at; h++) {
+      for (i = 0; i < hop_size; i++, n++)
+        in->data[i] = h < 10 ? 0
+          : h == at ? INFINITY : (smpl_t)(.5 * sin (6.283185307179586 * 440. * n
+                / samplerate));
+      aubio_notes_do (o, in, notes);
+    }
+    if (notes->data[0] != 0) {
+      sent++;
+      if (notes->data[1] != 127) {
+        PRINT_ERR ("velocity %f at hop %d\n", (double)notes->data[1], at);
+        return 1;
+      }
+    }
+    del_aubio_notes (o);
+  }
+  del_fvec (in);
+  del_fvec (notes);
+  return !sent;
+}
+
 int main (void)
 {
   uint_t buf_size = 2048;
@@ -108,6 +144,7 @@ int main (void)
   // four times this doesn't fit 32 bits
   EXPECT_LOGGED(if (new_aubio_notes("default", (1u << 30) + 1024, hop_size, samplerate)) return 1);
   if (test_low_notes()) return 1;
+  if (test_infinite_level()) return 1;
   aubio_cleanup();
   return 0;
 }

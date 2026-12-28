@@ -107,8 +107,10 @@ nf_weights (const aubio_notefinder_t *o, uint_t *start, uint_t *len,
     double fc = nf_band_freq (o, k), fl = nf_band_freq (o, k - 1.),
            fh = nf_band_freq (o, k + 1.);
     /* the bins strictly inside (fl, fh) */
-    uint_t j0 = (uint_t)floor (fl / df) + 1;
-    uint_t j1 = (uint_t)ceil (fh / df) - 1;
+    /* limited before the conversion: with a window of many seconds a bin
+       number does not fit a uint_t */
+    uint_t j0 = (uint_t)MIN (floor (fl / df), (double)nbins) + 1;
+    uint_t j1 = (uint_t)MIN (ceil (fh / df), (double)nbins) - 1;
     interp[k] = 0;
     if (fc / df + 1 >= (double)(nbins - 1)) {
       start[k] = 0;

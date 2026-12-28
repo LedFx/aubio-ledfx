@@ -65,6 +65,12 @@ int main (void)
   smpl_t cmin, cmax;
   int failed = 0;
 
+  // a hop of 124 days: how far the pitch can move in it does not fit a uint_t
+  // before it is limited, which a sanitizer (float-cast-overflow) reports
+  p = new_aubio_pitchpyinfft (100, BUF, 1u << 30);
+  if (!p) return 1;
+  del_aubio_pitchpyinfft (p);
+
   for (l = 0; l < sizeof(lags) / sizeof(lags[0]); l++) {
     p = new_aubio_pitchpyinfft (SR, BUF, HOP);
     if (!p) return 1;

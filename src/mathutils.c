@@ -510,8 +510,10 @@ smpl_t fvec_quadratic_peak_pos (const fvec_t * x, uint_t pos) {
 
 smpl_t fvec_quadratic_peak_mag (fvec_t *x, smpl_t pos) {
   smpl_t x0, x1, x2;
-  uint_t index = (uint_t)(pos - (smpl_t)0.5) + 1;
-  if (pos >= (smpl_t)x->length || pos < 0) return 0;
+  uint_t index;
+  /* checked before the conversion below: NaN fails both comparisons */
+  if (!(pos >= 0 && pos < (smpl_t)x->length)) return 0;
+  index = (uint_t)(pos - (smpl_t)0.5) + 1;
   if ((smpl_t)index == pos) return x->data[index];
   // no sample right of index to interpolate with: return the nearest one.
   // index is x->length when pos is in the last sample's half, so it must

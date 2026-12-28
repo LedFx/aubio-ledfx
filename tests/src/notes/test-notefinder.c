@@ -178,6 +178,13 @@ check_parameters (void)
       || aubio_notefinder_get_fmax (o) != 1000.) err = 1;
   if (new_aubio_notefinder (1, SR) != NULL
       || new_aubio_notefinder (WIN, 0) != NULL) err = 1;
+  // a window of half a year: the bins of a band do not fit a uint_t before
+  // they are limited, which a sanitizer (float-cast-overflow) reports
+  {
+    aubio_notefinder_t *slow = new_aubio_notefinder (1u << 24, 1);
+    if (!slow) err = 1;
+    del_aubio_notefinder (slow);
+  }
   if (err) PRINT_ERR ("parameters\n");
   del_aubio_notefinder (o);
   return err;

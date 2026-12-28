@@ -112,6 +112,13 @@ int test_wrong_params(void)
   if (test_small_step(4096, 4096, 8000)) return 1;
   if (test_small_step(1024, 512, 1000)) return 1;
 
+  // a window of 12 days: the bins where the bands end are past the spectrum,
+  // and do not fit a uint_t before they are limited to it, which a sanitizer
+  // (float-cast-overflow) reports
+  t = new_aubio_tempo("default", 1u << 20, 512, 1);
+  if (!t) return 1;
+  del_aubio_tempo(t);
+
   if (test_past_2_32_samples()) return 1;
   if (test_gapped_clicks(4096, 500, 30000)) return 1;
   if (test_gapped_clicks(1024, 512, 44100)) return 1;

@@ -305,7 +305,10 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
   bp = bt->bp;
   /* end of biased filterbank */
 
-  if (bp == 0) {
+  /* no period. Infinity or NaN in the frame can leave bp NaN, which has no
+   * integer to convert to below: drop it, the next frame finds a new one */
+  if (!(bp > 0)) {
+    bt->bp = 0;
     fvec_zeros(output);
     return;
   }

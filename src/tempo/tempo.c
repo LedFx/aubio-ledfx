@@ -1150,14 +1150,13 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
     }
     /* the first bin of each band, then the number of bins */
     o->phedge[0] = 0;
-    o->phedge[1] = (uint_t)floor (AUBIO_TEMPO_PHASE_EDGE_LOW * buf_size
-        / samplerate + .5);
-    o->phedge[2] = (uint_t)floor (AUBIO_TEMPO_PHASE_EDGE_HIGH * buf_size
-        / samplerate + .5);
     o->phedge[3] = buf_size / 2 + 1;
-    for (i = 1; i < AUBIO_TEMPO_PHASE_BANDS; i++) {
-      o->phedge[i] = MIN (o->phedge[i], o->phedge[3]);
-    }
+    /* limited before the conversion: with a window of many seconds an edge
+     * does not fit a uint_t */
+    o->phedge[1] = (uint_t)MIN (floor (AUBIO_TEMPO_PHASE_EDGE_LOW * buf_size
+          / samplerate + .5), (double)o->phedge[3]);
+    o->phedge[2] = (uint_t)MIN (floor (AUBIO_TEMPO_PHASE_EDGE_HIGH * buf_size
+          / samplerate + .5), (double)o->phedge[3]);
   }
   /* fast_response is on by default: see aubio_tempo_set_fast_response */
   if (aubio_tempo_new_tracker (o, 1) != AUBIO_OK) {
@@ -1180,9 +1179,8 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
   {
     uint_t b, nbins = buf_size / 2 + 1;
     for (b = 0; b <= AUBIO_TEMPO_BAR_BANDS; b++) {
-      uint_t e = (uint_t)floor (aubio_tempo_bar_edges[b] * buf_size
-          / samplerate + .5);
-      o->baredge[b] = MIN (e, nbins);
+      o->baredge[b] = (uint_t)MIN (floor (aubio_tempo_bar_edges[b] * buf_size
+            / samplerate + .5), (double)nbins);
     }
     for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++) {
       o->barsum[b] = 0.;

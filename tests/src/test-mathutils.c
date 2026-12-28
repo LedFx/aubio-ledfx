@@ -127,6 +127,22 @@ int test_aubio_window (void)
   return 0;
 }
 
+int test_quadratic_peak_mag_no_position (void);
+
+// a position that is not one gives 0, without being converted to an index
+int test_quadratic_peak_mag_no_position (void)
+{
+  const smpl_t positions[] = { NAN, INFINITY, -INFINITY, (smpl_t)1e30,
+    (smpl_t)-1e30, -1, 4 };
+  fvec_t *x = new_fvec (4);
+  uint_t i;
+  fvec_set_all (x, 1);
+  for (i = 0; i < sizeof (positions) / sizeof (positions[0]); i++)
+    assert (fvec_quadratic_peak_mag (x, positions[i]) == 0);
+  del_fvec (x);
+  return 0;
+}
+
 int test_quadratic_peak_mag_boundary (void)
 {
   // Test that fvec_quadratic_peak_mag handles boundary conditions safely
@@ -300,6 +316,7 @@ int main (void)
   test_aubio_window();
   test_quadratic_peak_mag_boundary();
   test_quadratic_peak_mag_last_half_sample();
+  test_quadratic_peak_mag_no_position();
   test_moving_thres_any_length();
   test_quadratic_peak_pos_flat();
   return 0;

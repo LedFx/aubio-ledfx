@@ -64,12 +64,21 @@ void
 aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * input,
     fvec_t * output)
 {
-  uint_t j;
+  uint_t j, nans = 0;
   AUBIO_ASSERT (input->length <= p->blockSize);
   for (j = 0; j < input->length; j++) {
     // to 16 bits, clipping: a full-scale 1. would overflow a short
     smpl_t v = input->data[j] * 32768;
-    p->buf[j] = (signed short int)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+    nans |= v != v;
+    /* NaN fails both comparisons, so it is never converted */
+    p->buf[j] = (signed short int)(v > 32767 ? 32767 : (v >= -32768 ? v : -32768));
+  }
+  /* NaN counts as 0. Done apart, as in the loop above it costs a tenth of the
+   * whole detection */
+  if (nans) {
+    for (j = 0; j < input->length; j++) {
+      if (input->data[j] != input->data[j]) p->buf[j] = 0;
+    }
   }
   output->data[0] = aubio_schmittS16LE (p, input->length, p->buf);
 }

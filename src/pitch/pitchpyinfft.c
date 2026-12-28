@@ -263,8 +263,10 @@ new_aubio_pitchpyinfft (uint_t samplerate, uint_t bufsize, uint_t hopsize)
 
   // triangular band of transition_local, wide enough for the pitch to move
   // max_transition_rate octaves a second, at least a semitone per frame
-  max_semitones = (uint_t)floor(PYIN_MAX_TRANSITION_RATE * 12. * hopsize
-      / samplerate + .5);
+  /* limited before the conversion, as a huge hop at a tiny rate does not fit
+     a uint_t; the band is cut to the number of bins below anyway */
+  max_semitones = (uint_t)MIN (floor(PYIN_MAX_TRANSITION_RATE * 12. * hopsize
+        / samplerate + .5), (double)n);
   if (max_semitones < 1) max_semitones = 1;
   o->half = max_semitones * PYIN_BINS_PER_SEMITONE / 2;
   if (o->half > (n - 1) / 2) o->half = (n - 1) / 2;
