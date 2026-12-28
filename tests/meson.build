@@ -119,7 +119,11 @@ if assertions
     ],
     install: false,
   )
-  foreach name : ['bounds', 'null', 'length']
+  foreach name : ['bounds', 'null', 'length', 'fvec-set', 'cvec-norm-set',
+      'cvec-phas-set', 'cvec-norm-get', 'cvec-phas-get', 'fmat-set-channel',
+      'fmat-set-position', 'fmat-get-channel', 'fmat-get-position',
+      'fmat-channel', 'fmat-channel-data', 'lvec-set', 'lvec-get',
+      'peakpick-first', 'peakpick-last']
     test('security-assertions-' + name, security_exe, args: [name])
   endforeach
 endif

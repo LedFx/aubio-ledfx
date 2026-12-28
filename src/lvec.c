@@ -46,10 +46,12 @@ void del_lvec(lvec_t *s) {
 }
 
 void lvec_set_sample(lvec_t *s, lsmp_t data, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   s->data[position] = data;
 }
 
 lsmp_t lvec_get_sample(lvec_t *s, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   return s->data[position];
 }
 

@@ -522,6 +522,8 @@ smpl_t fvec_quadratic_peak_mag (fvec_t *x, smpl_t pos) {
 
 uint_t fvec_peakpick(const fvec_t * onset, uint_t pos) {
   uint_t tmp=0;
+  AUBIO_ASSERT (pos > 0);
+  AUBIO_ASSERT_BOUNDS (pos, onset->length - 1);
   tmp = (onset->data[pos] > onset->data[pos-1]
       &&  onset->data[pos] > onset->data[pos+1]
       &&  onset->data[pos] > 0.);
