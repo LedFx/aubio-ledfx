@@ -213,7 +213,8 @@ void fvec_min_removal (fvec_t * v);
   This function computes the moving median threshold value of at the given
 position of a vector, taking the median among post elements before and up to
 pre elements after pos. Where this window reaches over an end of the vector, it
-is filled with zeros, so the vector can be shorter than the window.
+is filled with zeros, so the vector can be shorter than the window. The first
+element of the vector always counts as 0.
 
   \param v input vector
   \param tmp temporary vector of length post+1+pre

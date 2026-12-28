@@ -54,7 +54,7 @@ typedef struct _aubio_onset_t aubio_onset_t;
   \param hop_size hop size for phase vocoder
   \param samplerate sampling rate of the input signal
 
-  \return newly created ::aubio_onset_t
+  \return newly created ::aubio_onset_t if successful, `NULL` otherwise
 
 */
 aubio_onset_t * new_aubio_onset (const char_t * method,
