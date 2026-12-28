@@ -2,7 +2,7 @@
 
 fuzz_inc = include_directories('.', '../../src')
 
-fuzz_harnesses = ['specdesc']
+fuzz_harnesses = ['specdesc', 'onset', 'tempo']
 
 # A few seconds each, from a fixed seed: this shows that a harness builds and
 # runs, and fuzzing takes a longer run by hand. libFuzzer starts with inputs of

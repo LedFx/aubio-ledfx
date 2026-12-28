@@ -74,13 +74,15 @@ static inline uint_t fuzz_size (fuzz_input_t *in, uint_t max)
   return (way & 1) ? 0x80000000u : 0xffffffffu;
 }
 
-/* mostly a usual rate, else any number, 0 and "negative" ones included */
+/* mostly a usual rate, else a very low one, where the analyses run out of
+ * room, or any number, 0 and "negative" ones included */
 static inline uint_t fuzz_samplerate (fuzz_input_t *in)
 {
   static const uint_t usual[] = { 8000, 11025, 16000, 22050, 30000, 32000,
     44100, 48000, 88200, 96000, 176400, 192000 };
   uint8_t way = fuzz_byte (in);
   if (way < 224) return usual[way % (sizeof (usual) / sizeof (usual[0]))];
+  if (way < 240) return 1 + fuzz_uint16 (in) % 1000u;
   return fuzz_uint32 (in);
 }
 
@@ -92,6 +94,40 @@ static inline smpl_t fuzz_param (fuzz_input_t *in)
   uint8_t way = fuzz_byte (in);
   if (way < 192) return (smpl_t)usual[way % (sizeof (usual) / sizeof (usual[0]))];
   return (smpl_t)fuzz_float (in);
+}
+
+/* a count of samples: mostly a small one, else any number */
+static inline uint_t fuzz_count (fuzz_input_t *in)
+{
+  uint8_t way = fuzz_byte (in);
+  return way < 192 ? fuzz_uint16 (in) : fuzz_uint32 (in);
+}
+
+/* One setter to call between two blocks: before which block, which one, and
+ * its arguments. They are read ahead of the signal, which takes all of the
+ * input that is left. */
+typedef struct {
+  uint_t block;
+  uint8_t which;
+  smpl_t value;
+  smpl_t other;
+  uint_t count;
+} fuzz_call_t;
+
+static inline void fuzz_calls_read (fuzz_input_t *in, fuzz_call_t *calls,
+    uint_t n_calls, uint_t n_blocks)
+{
+  uint_t i;
+  for (i = 0; i < n_calls; i++) {
+    uint16_t block = fuzz_uint16 (in);
+    /* one in four before the first block, which a long run would else
+     * hardly ever hit, and some setters only work there */
+    calls[i].block = block % 4 ? (block / 4u) % n_blocks : 0;
+    calls[i].which = fuzz_byte (in);
+    calls[i].value = fuzz_param (in);
+    calls[i].other = fuzz_param (in);
+    calls[i].count = fuzz_count (in);
+  }
 }
 
 typedef struct {
