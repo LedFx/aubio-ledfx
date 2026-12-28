@@ -157,6 +157,27 @@ typing = [
     "pyrefly==1.5.3",
     "pytest",
 ]
+# Coverage of the C code ([tool.gcovr]). CI's Coverage job (build.yml) and
+# README's commands use it beside typing, which has the build tools and pytest.
+coverage = ["gcovr==8.9"]
+
+# What CI and people report coverage with. gcovr runs from the repository root
+# and doesn't create the coverage/ directory itself.
+[tool.gcovr]
+# The library and the Python bindings, without the bundled FFTs: most of their
+# code is for sizes and processors this build doesn't use, so they would hide
+# the gaps in our own.
+filter = ["src/", "python/ext/"]
+exclude = ['src/spectral/ooura_fft8g\.c', "src/spectral/pffft/"]
+# gcovr stops at a line that ran more than 2^32 times ("suspicious hits"),
+# taking it for a gcov bug. The inner loop of nn.c really runs that often in
+# the tests. 0 turns the check off.
+gcov-suspicious-hits-threshold = 0
+html-details = "coverage/index.html"
+txt = "coverage/summary.txt"
+# The same table per file, for the summary of a CI run.
+markdown = "coverage/summary.md"
+print-summary = true
 
 [tool.pyrefly]
 # LedFx's settings (LedFx pyproject.toml). Require complete annotations and
