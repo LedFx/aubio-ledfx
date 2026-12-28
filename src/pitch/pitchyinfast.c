@@ -156,6 +156,12 @@ aubio_pitchyinfast_do (aubio_pitchyinfast_t * o, const fvec_t * input, fvec_t * 
       compmul->data[B-tau]  = o->kernel_fft->data[B-tau] * o->samples_fft->data[tau];
       compmul->data[B-tau] += o->kernel_fft->data[tau] * o->samples_fft->data[B-tau];
     }
+    // an odd size has no bin at half the sampling rate: bin W is complex too
+    if (B % 2 == 1) {
+      compmul->data[W]    -= o->kernel_fft->data[B-W] * o->samples_fft->data[B-W];
+      compmul->data[B-W]   = o->kernel_fft->data[B-W] * o->samples_fft->data[W];
+      compmul->data[B-W]  += o->kernel_fft->data[W] * o->samples_fft->data[B-W];
+    }
     // compute inverse fft
     aubio_fft_rdo_complex(o->fft, compmul, rt_of_tau);
     // compute square difference r_t(tau) = sqdiff - 2 * r_t_tau[W-1:-1]
