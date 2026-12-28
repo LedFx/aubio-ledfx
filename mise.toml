@@ -25,6 +25,11 @@ run = "hk check --all"
 description = "Repair what can be repaired"
 run = "hk fix --all"
 
+[tasks.docs]
+description = "Build the documentation into doc/_build/html"
+# -E: an incremental build doesn't repeat the warnings of unchanged pages
+run = "uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html"
+
 [tasks.test]
 description = "Run the Python tests, then the C library's"
 run = [

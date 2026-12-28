@@ -103,6 +103,24 @@ The latest version of the documentation can be found at:
 
   https://aubio.org/documentation
 
+### Building the documentation
+
+The pages above are the original project's. This fork's manual isn't published,
+but you can build it, with [mise](https://mise.jdx.dev):
+
+```sh
+mise run docs
+```
+
+or with [uv](https://docs.astral.sh/uv/) alone:
+
+```sh
+uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
+```
+
+Both compile the Python module first, so they need a C compiler. The pages start
+at `doc/_build/html/index.html`. A warning fails the build.
+
 Quick Start - Building aubio
 ----------------------------
 
@@ -267,6 +285,7 @@ mise run setup                      # the same uv sync as above
 mise run check                      # ruff, Pyrefly, actionlint, zizmor, ...
 mise run fix                        # repairs what can be repaired
 mise run test                       # the same tests as above
+mise run docs                       # builds the documentation, a warning fails it
 mise exec -- hk install --mise      # optional: git checks each commit
 ```
 
