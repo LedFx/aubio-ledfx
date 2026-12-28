@@ -200,8 +200,11 @@ void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
 
 /** creation of a spectral description object
 
-  \param method spectral description method
+  \param method spectral description method, not NULL
   \param buf_size length of the input spectrum frame
+
+  \return a new object, or NULL if \p method or \p buf_size is refused or memory
+  can't be allocated
 
   The parameter \p method is a string that can be any of:
 

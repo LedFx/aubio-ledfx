@@ -5,6 +5,7 @@ static int test_level_independent (const char_t *method, smpl_t power);
 static int test_superflux (void);
 static int test_flatness (void);
 static int test_no_result (void);
+static int test_null_method (void);
 
 int main (void)
 {
@@ -74,6 +75,7 @@ int main (void)
   err |= test_superflux ();
   err |= test_flatness ();
   err |= test_no_result ();
+  err |= test_null_method ();
 
   aubio_cleanup ();
 
@@ -298,4 +300,11 @@ test_no_result (void)
   //   = -3 / 6
   err |= check_value ("decrease", 6, ramp, 4, (smpl_t)-0.5);
   return err;
+}
+
+static int
+test_null_method (void)
+{
+  EXPECT_LOGGED (if (new_aubio_specdesc (NULL, 512)) return 1);
+  return 0;
 }
