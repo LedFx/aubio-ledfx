@@ -49,8 +49,8 @@ source_suffix = '.rst'
 master_doc = 'index'
 
 # General information about the project.
-project = u'aubio'
-copyright = u'2003-2018 Paul Brossier, 2026 the aubio-ledfx contributors'
+project = u'aubio-ledfx'
+copyright = u'2003-2018 Paul Brossier, 2025-2026 the aubio-ledfx contributors'
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the

@@ -8,9 +8,10 @@ tempo is a rhythmic melody.
 
 aubio features include onset and pitch detection and tapping the beat.
 
-This is the manual of aubio-ledfx, a maintained fork of aubio by Paul
-Brossier and contributors, with thanks to them. The original project is at
-https://aubio.org and https://github.com/aubio/aubio.
+This is the manual of **aubio-ledfx**, a fork of aubio that the
+`LedFx <https://github.com/LedFx>`_ team maintains. aubio itself is the work of
+Paul Brossier and its contributors, and we thank them for it. The original
+project is at https://aubio.org and https://github.com/aubio/aubio.
 
 Quick links
 ===========
@@ -36,7 +37,7 @@ aubio provides several algorithms and routines, including:
 - several onset detection methods
 - kick, snare and hi-hat onsets
 - different pitch detection methods
-- note detection, of one note or of several at once
+- note detection, for melodies and for chords
 - tempo tracking and beat detection, with the position in the bar
 - song sections of electronic dance music: buildup, drop and breakdown
 - chroma (the energy of each of the 12 pitch classes)

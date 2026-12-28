@@ -36,11 +36,14 @@ Build and install
     $ meson setup builddir --buildtype=release -Dpython=false
     $ meson compile -C builddir
     $ sudo meson install -C builddir
-    $ sudo ldconfig
 
-``ldconfig``, on Linux, lets the loader find the new library. Meson builds a debug version unless you give ``--buildtype=release``.
+Meson builds a debug version unless you give ``--buildtype=release``.
 ``-Dpython=false`` leaves out the Python module, which is built and installed by
 default and needs numpy.
+
+On Linux, run ``sudo ldconfig`` afterwards, so that programs find the new
+library. Fedora and some others don't search ``/usr/local/lib64``, where meson
+installs it there: add that folder to a file in ``/etc/ld.so.conf.d/`` first.
 
 ``meson setup`` ends with a summary of the precision, the FFT implementation and
 the libraries it uses. To install somewhere else, without ``sudo``, give a
@@ -243,8 +246,9 @@ macOS
 Windows
   Build with MSVC or MinGW-w64. From a shell without the compiler set up, add
   ``--vsenv`` to ``meson setup`` to use MSVC. Only a static library is built,
-  ``builddir/src/libaubio.a``, and ``meson install`` does not install it. CI
-  builds and tests the Python wheels on AMD64.
+  and ``meson install`` does not install it: link your program with
+  ``builddir/src/libaubio.a`` itself, not through ``pkg-config``. CI builds and
+  tests the Python wheels on AMD64.
 
 iOS, Android and Emscripten are not built or tested here.
 
@@ -279,7 +283,8 @@ This manual is built with `Sphinx <https://www.sphinx-doc.org>`_, which `uv
 
     $ uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
 
-The pages start at ``doc/_build/html/index.html``. A warning fails the build.
+This compiles the Python module first, so it needs a C compiler. The pages start
+at ``doc/_build/html/index.html``. A warning fails the build.
 
 The :ref:`doxygen-documentation` is built with `Doxygen
 <https://www.doxygen.nl>`_, and starts at ``doc/web/html/index.html``:

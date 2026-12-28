@@ -31,7 +31,7 @@ platforms:
      - Requirement
    * - Linux (glibc)
      - x86_64, ARM64
-     - glibc 2.28 or later
+     - glibc 2.27 or later
    * - Linux (glibc)
      - ARMv7 (32-bit)
      - glibc 2.31 or later; no wheel for CPython 3.15 and 3.15t
@@ -49,7 +49,9 @@ Elsewhere, for example on musl Linux such as Alpine, pip builds the module from
 the source package.
 
 numpy publishes no ARMv7 wheels. pip builds numpy from source there, unless it
-finds a wheel elsewhere, such as on `piwheels <https://www.piwheels.org/>`_.
+finds a wheel elsewhere, such as on `piwheels <https://www.piwheels.org/>`_,
+which pip on Raspberry Pi OS uses by default. piwheels also has aubio-ledfx for
+the Raspberry Pi 1 and Zero (ARMv6).
 
 The original aubio
 ------------------
@@ -67,7 +69,7 @@ If both are there, uninstall both, then install the one you want:
 Installing from source
 ----------------------
 
-You need a C compiler and the Python headers (on Debian and Ubuntu,
+You need git, a C compiler and the Python headers (on Debian and Ubuntu, ``git``,
 ``build-essential`` and ``python3-dev``). pip downloads the other build tools,
 meson, ninja and numpy, into a temporary environment.
 
