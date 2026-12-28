@@ -242,9 +242,9 @@ runner = "ubuntu-24.04-arm"
 [[tool.release-ci.targets]]
 platform = "linux"
 arch = "armv7l"
-# Under QEMU (build.yml sets it up): GitHub's arm64 runners cannot run 32-bit
-# Arm code ("exec format error" from the armv7l image).
-runner = "ubuntu-latest"
+# Most arm64 runners execute 32-bit Arm code themselves; build.yml sets up QEMU
+# on those that don't.
+runner = "ubuntu-24.04-arm"
 
 [[tool.release-ci.targets]]
 platform = "windows"
