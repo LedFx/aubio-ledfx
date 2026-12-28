@@ -344,7 +344,29 @@ configure_file(
 config_inc = include_directories('.')
 
 # Subdirectories
+# libFuzzer steers by which code an input reaches, so the library itself has
+# to be instrumented, and this has to come before its targets. UBSan otherwise
+# only prints a finding and goes on, which a fuzzer would not notice. The
+# stack-depth coverage is off: how deep the stack gets depends on where it
+# starts, so on the environment and the command line, and with it the same seed
+# would not repeat a run.
+if get_option('fuzzing')
+  if cc.get_id() != 'clang'
+    error('-Dfuzzing=true needs clang, which has libFuzzer; this compiler is ' + cc.get_id())
+  endif
+  # the shared library leaves libFuzzer's functions to the harnesses
+  if get_option('b_lundef')
+    error('-Dfuzzing=true needs -Db_lundef=false')
+  endif
+  add_project_arguments('-fsanitize=fuzzer-no-link', '-fno-sanitize-recover=all',
+    '-fno-sanitize-coverage=stack-depth', language: 'c')
+endif
+
 subdir('src')
+
+if get_option('fuzzing')
+  subdir('tests/fuzz')
+endif
 
 if get_option('tests')
   subdir('tests')

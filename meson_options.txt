@@ -60,6 +60,12 @@ option('tests',
   description: 'Build and run tests'
 )
 
+option('fuzzing',
+  type: 'boolean',
+  value: false,
+  description: 'Build the libFuzzer harnesses in tests/fuzz (needs clang, b_sanitize and b_lundef=false: see SECURITY/SANITIZERS.md)'
+)
+
 option('python',
   type: 'boolean',
   value: true,

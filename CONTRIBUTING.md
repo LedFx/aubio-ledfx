@@ -105,7 +105,8 @@ CI must pass before a pull request is merged. It runs:
 - The manual and the C reference (the `Documentation` job). A warning fails it.
 
 Two jobs only inform and never stop a merge: `Coverage`, and the `Benchmark`
-workflow (see [Speed](#speed)).
+workflow (see [Speed](#speed)). The
+[fuzzers](SECURITY/SANITIZERS.md#fuzzing) run once a week, not for pull requests.
 
 A pull request or a push to `main` builds what its changes can affect: the
 `Plan` job in `.github/workflows/build.yml` decides, and its comments say why.

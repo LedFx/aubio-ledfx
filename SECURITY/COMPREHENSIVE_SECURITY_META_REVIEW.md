@@ -607,7 +607,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 **Priority: MEDIUM** | **Timeline: 4-6 weeks**
 
 - [ ] Add assertions where they are still missing (see `DEFENSIVE_PROGRAMMING.md`)
-- [ ] Add fuzz testing infrastructure for audio processing
+- [x] Add fuzz testing infrastructure for audio processing ([SANITIZERS.md](SANITIZERS.md#fuzzing))
 - [ ] Increase test coverage to 90%+ for security-critical modules
 - [ ] Document expected parameter ranges for all public APIs
 
@@ -747,7 +747,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 
 #### 4. Implement Continuous Fuzzing
 **Rationale**: Find edge cases that humans miss
-**Action**: Set up OSS-Fuzz or similar for audio processing
+**Action**: The [fuzzers](SANITIZERS.md#fuzzing) run once a week; OSS-Fuzz or similar would run them all the time
 **Owner**: Quality Engineering
 
 #### 5. Foster Security Culture
