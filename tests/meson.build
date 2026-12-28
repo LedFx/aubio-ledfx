@@ -58,6 +58,7 @@ test_sources = files(
   'src/tempo/test-tempo-bar.c',
   'src/tempo/test-tempo-beatnn.c',
   'src/tempo/test-tempo-fills.c',
+  'src/tempo/test-tempo-human.c',
   'src/tempo/test-tempo-invalid.c',
   'src/tempo/test-tempo-kick.c',
   'src/tempo/test-tempo-loudhats.c',
