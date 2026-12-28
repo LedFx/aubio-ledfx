@@ -61,6 +61,15 @@ int main (void)
     fprintf(stderr, "rolloff, energy in last bin: %f != %d\n", out->data[0], in->length - 1);
     return 1;
   }
+  cvec_zeros(in);
+  // all energy in one middle bin: the running sum is 0 below it and the whole
+  // energy from it on, so it is the first bin to reach 95%
+  in->norm[137] = 1.0;
+  aubio_specdesc_do (o, in, out);
+  if (out->data[0] != 137) {
+    fprintf(stderr, "rolloff, energy in bin 137: %f != 137\n", out->data[0]);
+    return 1;
+  }
   del_aubio_specdesc (o);
 
   del_cvec (in);
