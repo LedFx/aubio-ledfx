@@ -7,7 +7,7 @@
 *.gcda
 python/lib/aubio/_aubio.*.so
 .coverage
-# gcovr's report (README, "Checks and tests")
+# gcovr's report (CONTRIBUTING.md, "Checks and tests")
 /coverage/
 
 # ignore compiled examples

@@ -129,4 +129,5 @@ Contribute
 
 Please report issues and feature requests at the `issue tracker
 <https://github.com/LedFx/aubio-ledfx/issues>`_. Patches are welcome: see
-`Contributing <https://github.com/LedFx/aubio-ledfx#contributing>`_.
+`CONTRIBUTING.md
+<https://github.com/LedFx/aubio-ledfx/blob/main/CONTRIBUTING.md>`_.

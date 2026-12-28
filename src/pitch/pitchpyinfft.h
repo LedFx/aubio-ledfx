@@ -72,12 +72,16 @@ void aubio_pitchpyinfft_do (aubio_pitchpyinfft_t * o, const fvec_t * samples_in,
 
 /** creation of the pYIN pitch detection object
 
-  \param samplerate samplerate of the input signal
-  \param buf_size size of the input buffer to analyse
+  \param samplerate samplerate of the input signal, in Hz, 66 or more
+  \param buf_size size of the input buffer to analyze: even, a size
+  new_aubio_fft() accepts, and long enough for \p samplerate, as described for
+  new_aubio_pitch()
   \param hop_size number of new samples between two calls to
-  aubio_pitchpyinfft_do(), which sets how far the pitch can move per frame
+  aubio_pitchpyinfft_do(), which sets how far the pitch can move per frame,
+  at least 1
 
-  \return a new object, or NULL if a parameter is invalid
+  \return a new object, or NULL if a parameter is refused or memory can't be
+  allocated. No parameter may be over 2147483647.
 
 */
 aubio_pitchpyinfft_t *new_aubio_pitchpyinfft (uint_t samplerate,

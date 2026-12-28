@@ -286,7 +286,7 @@ This manual is built with `Sphinx <https://www.sphinx-doc.org>`_, which `uv
 
 ::
 
-    $ uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
+    $ uv run --isolated --locked --no-editable --python 3.14 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
 
 This compiles the Python module first, so it needs a C compiler. The pages start
 at ``doc/_build/html/index.html``. A warning fails the build.

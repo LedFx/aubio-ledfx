@@ -56,7 +56,8 @@ void aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * samples_in,
 
 /** creation of the pitch detection object
 
-  \param buf_size size of the input buffer to analyze, at least 1
+  \param buf_size size of the input buffer to analyze, from 1 to 2147483647; only
+  0 is refused. No pitch is found in fewer than 5 samples.
 
   \return a new object, or NULL if \p buf_size is refused or memory can't be
   allocated

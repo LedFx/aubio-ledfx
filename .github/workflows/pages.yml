@@ -51,7 +51,7 @@ jobs:
           cache: false
       # Without build.yml's "-t offline": the published pages link to NumPy's.
       - name: Build the manual
-        run: uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc "$RUNNER_TEMP/html"
+        run: uv run --locked --no-editable --python 3.14 --group docs sphinx-build -E -W --keep-going -b html doc "$RUNNER_TEMP/html"
       - name: Install Doxygen
         run: |
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.

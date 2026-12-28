@@ -56,8 +56,13 @@ void aubio_pitchfcomb_do (aubio_pitchfcomb_t * p, const fvec_t * input,
 
 /** creation of the pitch detection object
 
-  \param buf_size size of the input buffer to analyse
-  \param hop_size step size between two consecutive analysis instant
+  \param buf_size size of the input buffer to analyze, a size new_aubio_fft()
+  accepts
+  \param hop_size step size between two consecutive analysis instant, at least
+  1; this is not checked
+
+  \return a new object, or NULL if \p buf_size is refused or memory can't be
+  allocated
 
 */
 aubio_pitchfcomb_t *new_aubio_pitchfcomb (uint_t buf_size, uint_t hop_size);

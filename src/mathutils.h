@@ -312,7 +312,8 @@ peak is defined as follows:
   - v[p] > v[p+1]
 
   \param v input vector
-  \param p position of supposed for peak
+  \param p position of the supposed peak, from 1 to v->length - 2: the
+  function reads v[p-1] and v[p+1], and does not check \p p
 
   \return 1 if a peak is found, 0 otherwise
 

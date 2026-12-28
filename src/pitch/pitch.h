@@ -147,12 +147,35 @@ void del_aubio_pitch (aubio_pitch_t * o);
 
 /** creation of the pitch detection object
 
-  \param method set pitch detection algorithm
-  \param buf_size size of the input buffer to analyse
-  \param hop_size step size between two consecutive analysis instant
-  \param samplerate sampling rate of the signal
+  \param method pitch detection algorithm, one of the names below
+  \param buf_size size of the input buffer to analyze; which sizes are valid
+  depends on the method, see below
+  \param hop_size step size between two consecutive analysis instant, from 1
+  to \p buf_size
+  \param samplerate sampling rate of the signal, in Hz, from 1
 
-  \return newly created ::aubio_pitch_t
+  \return newly created ::aubio_pitch_t, or NULL: if an argument is refused, with
+  the reason logged, or if memory can't be allocated
+
+  No number may be over 2147483647. Each method accepts these values of
+  \p buf_size:
+
+    - `yin`: 2 or more
+    - `schmitt`: 1 or more, see new_aubio_pitchschmitt()
+    - `yinfast`, `fcomb`: a size new_aubio_fft() accepts
+    - `yinfft` (or `default`): the same, and new_aubio_fft() must accept twice
+    that size too
+    - `specacf`: 2 or more, where new_aubio_fft() accepts twice that size
+    - `mcomb`: a size new_aubio_fft() accepts, 30 or more, so 32 is the smallest
+    power of two
+    - `pyinfft`: an even size new_aubio_fft() accepts, long enough for the
+    sampling rate
+
+  For `pyinfft`, long enough means at least
+  2 * (max(1, floor(samplerate / 4186.009)) + 2), and \p samplerate must be 66
+  or more. The smallest power of two is 32 at 44100 Hz and 64 at 96000 Hz. It
+  searches periods up to buf_size / 2 samples, so low notes need a longer
+  buffer: at 44100 Hz, 4096 reaches its lowest, 32.7 Hz.
 
 */
 aubio_pitch_t *new_aubio_pitch (const char_t * method,

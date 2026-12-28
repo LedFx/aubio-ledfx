@@ -1,0 +1,229 @@
+# Contributing to aubio-ledfx
+
+Thank you for helping. Report bugs and ideas in the
+[issues](https://github.com/LedFx/aubio-ledfx/issues). To send a change, fork
+the repository, make a branch and open a pull request.
+
+## Set up
+
+You need a C compiler. With [mise](https://mise.jdx.dev), which provides uv and
+the other tools in the versions that CI uses:
+
+```sh
+mise install
+mise run setup
+```
+
+With [uv](https://docs.astral.sh/uv/) alone:
+
+```sh
+uv sync --locked --no-editable --group typing --managed-python --python 3.12
+```
+
+Both build the Python module. Build it again whenever its sources change. Meson,
+Python and NumPy come with the uv sync.
+
+The checks run in [hk](https://hk.jdx.dev), which has no build for Intel Macs.
+There, `mise run check`, `mise run fix` and `hk install` don't work: use the uv
+commands, and leave the other checks to CI.
+
+## Checks and tests
+
+With mise:
+
+```sh
+mise run check                      # ruff, Pyrefly, actionlint, zizmor, ...
+mise run fix                        # repairs what can be repaired
+mise run test                       # Python tests, then the C library's
+mise run docs                       # builds the manual, a warning fails it
+mise exec -- hk install --mise      # optional: git checks each commit
+```
+
+With uv alone:
+
+```sh
+# Python tests, then the C library's
+uv run --locked --no-editable --group typing pytest python/tests
+uv run --no-sync meson setup builddir_tests -Dtests=true -Dpython=false
+uv run --no-sync meson test -C builddir_tests
+
+# Lint and types
+uv run --frozen --only-group dev ruff check --fix
+uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --error-stale-baseline
+```
+
+CI runs the other checks (actionlint, zizmor, ...). Most of the checks come from
+[LedFx/.github](https://github.com/LedFx/.github#checks); `hk.pkl` names its
+commit and adds what only this repository needs.
+
+For a change in C, on Linux or macOS, also run the C tests with AddressSanitizer
+and UndefinedBehaviorSanitizer (if mise is not active in your shell, write
+`mise exec -- uv` for `uv`):
+
+```sh
+uv run --no-sync meson setup builddir_asan -Db_sanitize=address,undefined -Dbuildtype=debugoptimized -Dassertions=true -Dtests=true -Dpython=false
+UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 uv run --no-sync meson test -C builddir_asan --print-errorlogs --timeout-multiplier=4
+```
+
+With `-Dassertions=true` the library also stops at a wrong index or length that
+the sanitizers can't see. The longer timeout is there because some tests run
+slowly under them. Valgrind is slower still:
+
+```sh
+uv run --no-sync meson setup builddir_valgrind -Dbuildtype=debugoptimized -Dassertions=true -Dtests=true -Dpython=false
+uv run --no-sync meson test -C builddir_valgrind --wrap='valgrind --error-exitcode=1' --print-errorlogs --timeout-multiplier=10
+```
+
+[SECURITY/SANITIZERS.md](SECURITY/SANITIZERS.md) has more.
+
+To see which C code the tests reach, with GCC (CI does the same, as the
+artifact `coverage` and in the summary of the run; nothing fails on it):
+
+```sh
+cov=$(mktemp -d)   # outside the checkout: meson refuses numpy's headers inside it
+UV_PROJECT_ENVIRONMENT="$cov/venv" uv sync --locked --managed-python --python 3.12 --no-install-project --only-group typing --only-group coverage
+. "$cov/venv/bin/activate"
+uv pip install --no-build-isolation -Cbuild-dir="$cov/build" -Csetup-args=-Db_coverage=true -Csetup-args=-Dtests=true -Csetup-args=-Dbuildtype=debugoptimized .
+meson test -C "$cov/build"
+(cd python/tests && python -m pytest -q)
+mkdir -p coverage
+gcovr "$cov/build"   # writes coverage/index.html
+deactivate
+```
+
+### What CI runs
+
+CI must pass before a pull request is merged. It runs:
+
+- The same checks. autofix.ci pushes what they can repair to the pull request.
+- The C tests, and the C tests again under the sanitizers and Valgrind (the
+  `Sanitizers (...)` jobs).
+- The Python tests in double precision, and the type stubs
+  (`python/lib/aubio/*.pyi`) against the built module.
+- Wheel builds, which run the Python tests on every platform and fail on any
+  failure.
+- The manual and the C reference (the `Documentation` job). A warning fails it.
+
+Two jobs only inform and never stop a merge: `Coverage`, and the `Benchmark`
+workflow (see [Speed](#speed)).
+
+A pull request or a push to `main` builds what its changes can affect: the
+`Plan` job in `.github/workflows/build.yml` decides, and its comments say why.
+The weekly run and runs by hand build everything. So do release tags, except for
+the documentation, which is published after the release.
+
+## Speed
+
+To compare the speed of two builds, install each in a virtual environment of
+its own, outside the source tree, and give `compare` the two interpreters. Both
+environments need the same Python and numpy versions, or their difference counts
+as aubio's:
+
+```sh
+python tools/bench.py compare /path/to/base/bin/python /path/to/head/bin/python
+```
+
+A change is marked as notable only when the timings of the two builds don't
+overlap over all rounds. A slowdown of some 10 % can stay unmarked, above all on
+a busy machine, and more rounds only widen the ranges: look at the medians too.
+
+A pull request that touches the library gets this table, against its base, in
+the summary of its Benchmark run. It only informs: a number never fails it.
+
+## Building the documentation
+
+To build the manual, use [mise](https://mise.jdx.dev):
+
+```sh
+mise run docs
+```
+
+or with [uv](https://docs.astral.sh/uv/) alone:
+
+```sh
+uv run --isolated --locked --no-editable --python 3.14 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
+```
+
+Both compile the Python module first, so they need a C compiler. The pages start
+at `doc/_build/html/index.html`. A warning fails the build, in CI too.
+
+## Tests that go with a change
+
+- A fix comes with a test that fails without it. A feature comes with tests of
+  what it does.
+- C tests are in `tests/src` and registered in `tests/meson.build`. Python tests
+  are in `python/tests`.
+- Add a new constructor, or a setter that allocates, to
+  `tests/src/test-alloc-failures.c`.
+- A change of behavior, options or setup updates its documents in the same pull
+  request.
+
+## Commits and pull request titles
+
+Pull request titles follow
+[Conventional Commits](https://www.conventionalcommits.org/)
+(`fix(tempo): ...`, `feat: ...`, `ci: ...`). Pull requests are squash-merged with
+the title as the commit message. A check fails when a title does not parse, and
+its log suggests one that does.
+
+| Type | In the changelog | Version |
+| --- | --- | --- |
+| `feat` | yes, under Features | minor bump |
+| `fix` | yes, under Bug Fixes | patch bump |
+| `docs` | yes, under Documentation | patch bump |
+| `perf`, `revert` | yes | patch bump |
+| `refactor`, `test`, `build`, `ci`, `chore`, `style` | no | no bump |
+
+Put `!` before the colon for a breaking change (`feat!: ...`).
+
+Keep commits small, each one working by itself, because a reviewer reads them.
+The title is what stays in the history.
+
+## Security
+
+Report a vulnerability privately, not in an issue or a pull request: use
+[this form](https://github.com/LedFx/aubio-ledfx/security/advisories/new), under
+the LedFx [security policy](https://github.com/LedFx/.github/blob/main/SECURITY.md).
+
+## For maintainers
+
+- **Releases** are made by [release-please](https://github.com/googleapis/release-please):
+  it keeps a release PR open with the next version and changelog, built from
+  the `fix:`/`feat:` titles on `main`. Merging it tags the release, and CI
+  publishes the wheels to PyPI and the GitHub release. Pull requests and pushes
+  to `main` build macOS wheels only for macOS-relevant changes (GitHub's macOS
+  runners are scarce), so before merging the release PR run CI on `main` by
+  hand (`gh workflow run CI --ref main`), which builds every platform, and
+  merge only once it passes.
+- **Dependencies** (GitHub Actions, `uv.lock`, the tools in `mise.toml`, the
+  shared checks) are kept current by Renovate with the shared
+  [LedFx policy](https://github.com/LedFx/renovate-config).
+
+### Verified production publication
+
+Production keeps `build.yml` and environment `pypi`, with the SHA-pinned
+[shared release transaction](https://github.com/LedFx/release-ci) with the
+generated native wheel plan and existing `pyproject.toml` metadata. One queued job downloads both
+`wheels-*` and `cibw-sdist` from the same tested run. The existing Meson
+version guards, C tests, wheel/native dependency and bundled-library/license
+contracts are unchanged. Publication targets production PyPI only; manual
+workflow runs build and test without publishing.
+
+Production uses a scoped App token plus caller OIDC and GitHub attestations to
+validate archive metadata, source/tag, exact hashes and provenance before
+publishing the existing release-please draft last. Softprops finalization is
+replaced by explicit immutable release-ID finalization, preserving release
+notes. Missing drafts/conflicting files fail without creation or clobber.
+Matching partial uploads can retry from the original run after checksum checks.
+Higher stable drafts/releases veto latest; abandoned newer drafts can delay it
+without blocking immutable version publication. Keep snapshots/attestation
+bundles and follow the shared recovery guide rather than rebuilding a version.
+
+Wheel support is maintained in `[tool.cibuildwheel]`; platform rows live in
+`[[tool.release-ci.targets]]` in `pyproject.toml`. Update the single `wheel-build`
+cibuildwheel dependency pin and `uv.lock` together. Planning and builds use that
+locked tool and configuration; publication rejects missing platform coverage.
+
+### GitHub Copilot Support
+
+This repository includes automated environment setup for GitHub Copilot Coding Agent. The `.github/workflows/copilot-setup-steps.yml` file ensures that Copilot has all necessary build tools, dependencies, and testing infrastructure pre-installed. For details, see [`.github/COPILOT_SETUP_README.md`](.github/COPILOT_SETUP_README.md).
