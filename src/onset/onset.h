@@ -49,7 +49,7 @@ typedef struct _aubio_onset_t aubio_onset_t;
 
 /** create onset detection object
 
-  \param method onset detection type as specified in specdesc.h
+  \param method onset detection type as specified in specdesc.h, not NULL
   \param buf_size buffer size for phase vocoder
   \param hop_size hop size for phase vocoder
   \param samplerate sampling rate of the input signal

@@ -86,6 +86,9 @@ int test_wrong_params(void)
   // specdesc creation failed
   EXPECT_LOGGED(if (new_aubio_onset("abcd", win_size, win_size/2, samplerate)) return 1);
 
+  // no method
+  EXPECT_LOGGED(if (new_aubio_onset(NULL, win_size, win_size/2, samplerate)) return 1);
+
   aubio_onset_t *o;
 
   // pv creation might fail

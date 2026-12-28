@@ -81,6 +81,9 @@ int test_wrong_params(void)
   // test wrong method fails
   EXPECT_LOGGED(if (new_aubio_tempo("undefined", win_size, hop_size, samplerate)) return 1);
 
+  // no method
+  EXPECT_LOGGED(if (new_aubio_tempo(NULL, win_size, hop_size, samplerate)) return 1);
+
   // test hop > win fails
   EXPECT_LOGGED(if (new_aubio_tempo("default", hop_size, win_size, samplerate)) return 1);
   if (test_hop_larger_than_win_message()) return 1;
