@@ -276,6 +276,24 @@ checks to CI. Most of the checks come from
 [LedFx/.github](https://github.com/LedFx/.github#checks); `hk.pkl` names its
 commit and adds what only this repository needs.
 
+### Speed
+
+To compare the speed of two builds, install each in a virtual environment of
+its own, outside the source tree, and give `compare` the two interpreters. Both
+environments need the same Python and numpy versions, or their difference counts
+as aubio's:
+
+```sh
+python tools/bench.py compare /path/to/base/bin/python /path/to/head/bin/python
+```
+
+A change is marked as notable only when the timings of the two builds don't
+overlap over all rounds. A slowdown of some 10 % can stay unmarked, above all on
+a busy machine, and more rounds only widen the ranges: look at the medians too.
+
+A pull request that touches the library gets this table, against its base, in
+the summary of its Benchmark run. It only informs: a number never fails it.
+
 ### GitHub Copilot Support
 
 This repository includes automated environment setup for GitHub Copilot Coding Agent. The `.github/workflows/copilot-setup-steps.yml` file ensures that Copilot has all necessary build tools, dependencies, and testing infrastructure pre-installed. For details, see [`.github/COPILOT_SETUP_README.md`](.github/COPILOT_SETUP_README.md).
