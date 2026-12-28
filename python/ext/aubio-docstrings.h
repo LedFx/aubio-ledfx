@@ -81,15 +81,16 @@
     "\n"\
     "`sections` creates a callable which takes a hop of `hop_size`\n"\
     "samples and the :class:`tempo` that has just processed it, and\n"\
-    "returns 7 values: the probabilities of other, buildup, drop and\n"\
+    "returns 8 values: the probabilities of other, buildup, drop and\n"\
     "breakdown (they sum to 1), the intensity (the probabilities weighted\n"\
-    "0.4, 0.6, 1 and 0), the breakdown flag (0 or 1) and the drop start (1\n"\
-    "on the hop where a drop starts). They change on the tempo's beats and\n"\
-    "hold between them. The tempo object is only read, so its beats are\n"\
+    "0.4, 0.6, 1 and 0), the breakdown flag (0 or 1), the drop start (1 on\n"\
+    "the hop where a drop starts) and the riser (0 to 1, see\n"\
+    ":meth:`get_riser`). They change on the tempo's beats and hold between\n"\
+    "them. The tempo object is only read, so its beats are\n"\
     "the same with or without `sections`. :meth:`get_probability`,\n"\
-    ":meth:`get_intensity`, :meth:`get_breakdown` and\n"\
-    ":meth:`get_drop_start` read them by name, and the constants\n"\
-    "`sections.OTHER` to `sections.DROP_START` index the array.\n"\
+    ":meth:`get_intensity`, :meth:`get_breakdown`, :meth:`get_drop_start`\n"\
+    "and :meth:`get_riser` read them by name, and the constants\n"\
+    "`sections.OTHER` to `sections.RISER` index the array.\n"\
     "\n"\
     "Nothing looks ahead: a section change is reported a beat or more\n"\
     "after it happens, a drop start a median of 1.4 to 1.5 s after it on\n"\
@@ -104,7 +105,7 @@
     ">>> x = aubio.fvec(500)\n"\
     ">>> beat = t(x)\n"\
     ">>> s(x, t).shape\n"\
-    "(7,)\n"
+    "(8,)\n"
 
 #define PYAUBIO_chroma_doc \
     "chroma(buf_size=1024, samplerate=44100)\n"\
@@ -127,7 +128,7 @@
 #define PYAUBIO_dct_doc \
     "dct(size=1024)\n"\
     "\n"\
-    "Compute Discrete Fourier Transforms of Type-II.\n"\
+    "Compute Discrete Cosine Transforms of type II.\n"\
     "\n"\
     "Parameters\n"\
     "----------\n"\
@@ -164,7 +165,7 @@
     ":meth:`filterbank.set_mel_coeffs_slaney`. Otherwise, if `n_filters`\n"\
     "is greater than `0`, it will be initialized with\n"\
     ":meth:`filterbank.set_mel_coeffs` using `fmin = 0`,\n"\
-    "`fmax = samplerate/`.\n"\
+    "`fmax = samplerate / 2`.\n"\
     "\n"\
     "Example\n"\
     "-------\n"\
@@ -197,7 +198,7 @@
 #define PYAUBIO_pcen_doc \
     "pcen(n_channels=40, hop_size=512, samplerate=44100)\n"\
     "\n"\
-    "Per-channel energy normalisation (PCEN) of filterbank outputs.\n"\
+    "Per-channel energy normalization (PCEN) of filterbank outputs.\n"\
     "\n"\
     "`pcen` creates a callable which takes an `fvec` of `n_channels`\n"\
     "non-negative values, typically the output of a :class:`filterbank`,\n"\
@@ -321,8 +322,8 @@
     "References\n"\
     "----------\n"\
     "`Detailed description "\
-    "<https://aubio.org/doc/latest/specdesc_8h.html#details>`_ in\n"\
-    "`aubio API documentation <https://aubio.org/doc/latest/index.html>`_.\n"\
+    "<https://ledfx.github.io/aubio-ledfx/api/specdesc_8h.html#details>`_ in\n"\
+    "`aubio API documentation <https://ledfx.github.io/aubio-ledfx/api/>`_.\n"\
     ""
 
 #define PYAUBIO_tempo_doc \
