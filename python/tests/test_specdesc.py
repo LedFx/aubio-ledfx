@@ -227,6 +227,14 @@ class aubio_specdesc(TestCase):
         decrease = sum((a[1:] - a [0]) / k[1:]) / sum(a[1:])
         assert_almost_equal (decrease, o(c), decimal = 5)
 
+    def test_decrease_first_bin_only(self):
+        o = specdesc("decrease")
+        c = cvec()
+        a = zeros(c.length, dtype=float_type)
+        a[0] = 1
+        c.norm = a
+        assert_equal (0., o(c))
+
     def get_rolloff (self, a):
         cumsum = .95*sum(a*a)
         i = 0; rollsum = 0
