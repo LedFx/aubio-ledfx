@@ -140,6 +140,12 @@ else
   conf_data.set('NDEBUG', 1)
 endif
 
+# The index and length checks at the end of src/aubio_priv.h
+assertions = get_option('assertions') or get_option('buildtype') == 'debug'
+if assertions
+  conf_data.set('AUBIO_SECURITY_CHECKS', 1)
+endif
+
 # Check for standard headers
 check_headers = [
   'stdlib.h',
@@ -383,6 +389,7 @@ summary({
   'Security hardening': get_option('security_hardening'),
   'Python bindings': get_option('python'),
   'C tests': get_option('tests'),
+  'Assertions': assertions,
 }, section: 'Configuration')
 
 summary({

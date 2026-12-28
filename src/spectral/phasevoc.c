@@ -53,6 +53,7 @@ static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t * synthnew);
 
 /* slide, window and shift the analysis frame, ready for the fft */
 static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t * datanew) {
+  AUBIO_ASSERT_LENGTH(datanew, pv->hop_s);
   /* slide  */
   aubio_pvoc_swapbuffers(pv, datanew);
   /* windowing */

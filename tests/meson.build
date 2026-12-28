@@ -105,6 +105,25 @@ foreach test_src : test_sources
     timeout: test_name == 'fft-sizes' ? 75 : 30)
 endforeach
 
+# Not in test_sources: each case ends in an abort that only the assertions
+# cause, so it is built only when they are compiled in, and takes the name of
+# the case as its argument.
+if assertions
+  security_exe = executable('test-security-assertions',
+    'src/test-security-assertions.c',
+    include_directories: [tests_inc, config_inc],
+    dependencies: aubio_dep,
+    c_args: [
+      '-DHAVE_CONFIG_H=1',
+      '-DAUBIO_UNSTABLE_API=1',
+    ],
+    install: false,
+  )
+  foreach name : ['bounds', 'null', 'length']
+    test('security-assertions-' + name, security_exe, args: [name])
+  endforeach
+endif
+
 # alloc-failures makes every allocation of the constructors fail in turn. The
 # linker sends the static library's calls to malloc and its kin to the test,
 # which only GNU ld and lld can do: other platforms skip it.
