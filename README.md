@@ -291,6 +291,9 @@ A change is marked as notable only when the timings of the two builds don't
 overlap over all rounds. A slowdown of some 10 % can stay unmarked, above all on
 a busy machine, and more rounds only widen the ranges: look at the medians too.
 
+A pull request that touches the library gets this table, against its base, in
+the summary of its Benchmark run. It only informs: a number never fails it.
+
 ### GitHub Copilot Support
 
 This repository includes automated environment setup for GitHub Copilot Coding Agent. The `.github/workflows/copilot-setup-steps.yml` file ensures that Copilot has all necessary build tools, dependencies, and testing infrastructure pre-installed. For details, see [`.github/COPILOT_SETUP_README.md`](.github/COPILOT_SETUP_README.md).

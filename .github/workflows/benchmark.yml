@@ -1,0 +1,66 @@
+# How fast is a pull request next to its base? Builds both, times them in turns
+# (tools/bench.py) and puts the table in the run's summary. It only informs:
+# shared runners vary, so a number never fails it. Nothing requires this check,
+# which is why it may use path filters, unlike build.yml (see the comment above
+# the plan job there).
+name: Benchmark
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - python/ext/**
+      - python/lib/**
+      - python/meson.build
+      - meson.build
+      - meson_options.txt
+      - tools/bench.py
+      - .github/workflows/benchmark.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# It builds and runs the pull request's code, a stranger's on a fork: give it
+# nothing to take.
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Speed against the base
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # HEAD is the pull request merged into its base, so HEAD^1 is the base
+      # of that merge (pull_request.base.sha can be older).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.7
+          install_args: uv
+          cache: false
+      - name: Build the base and the pull request
+        run: |
+          # The same environment from the same lock for both, so that only
+          # aubio differs. Outside the sources: meson refuses numpy's headers
+          # inside the source tree.
+          for side in base:HEAD^1 head:HEAD; do
+            name="${side%:*}"
+            source="$RUNNER_TEMP/src/$name"
+            venv="$RUNNER_TEMP/venv/$name"
+            git worktree add -q --detach "$source" "${side#*:}"
+            UV_PROJECT_ENVIRONMENT="$venv" uv sync -q --frozen --python 3.12 --no-install-project --only-group typing
+            uv pip install -q --python "$venv/bin/python" --no-build-isolation "$source"
+          done
+      - name: Compare
+        run: |
+          # This checkout's bench.py for both: the base may not have it. To a
+          # file first: a pipe would hide its failure.
+          "$RUNNER_TEMP/venv/head/bin/python" tools/bench.py compare \
+            "$RUNNER_TEMP/venv/base/bin/python" "$RUNNER_TEMP/venv/head/bin/python" \
+            > "$RUNNER_TEMP/speed.md"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/speed.md"
