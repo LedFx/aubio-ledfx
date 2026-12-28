@@ -28,7 +28,7 @@ int main (void)
 
   // Above 50.2kHz the spectrum reaches past the 25.1kHz end of the weighting
   // table; building the weights used to read past both tables (aubio#435).
-  // Run under AddressSanitizer (sanitizers.yml) to catch a regression.
+  // Run under AddressSanitizer (build.yml) to catch a regression.
   {
     const uint_t rates[] = { 48000, 88200, 96000, 192000 };
     const uint_t sizes[] = { 256, 2048 };
