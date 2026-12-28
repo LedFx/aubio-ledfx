@@ -48,7 +48,7 @@ dependencies = [
 Homepage = "https://github.com/LedFx/aubio-ledfx"
 Repository = "https://github.com/LedFx/aubio-ledfx"
 Changelog = "https://github.com/LedFx/aubio-ledfx/blob/main/CHANGELOG.md"
-Documentation = "https://aubio.org/manual/latest/"
+Documentation = "https://ledfx.github.io/aubio-ledfx/"
 Upstream = "https://github.com/aubio/aubio"
 
 [tool.cibuildwheel]

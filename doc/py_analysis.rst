@@ -4,21 +4,31 @@
 Analysis
 --------
 
-.. members of generated classes are not shown
+Some methods have no description here. The C function of the same name has one,
+in the `C reference <https://ledfx.github.io/aubio-ledfx/api/>`_: for
+``tempo.set_prior`` it is ``aubio_tempo_set_prior``.
 
 .. autoclass:: onset
+  :members:
+  :undoc-members:
 
 .. autoclass:: drums
   :members:
 
 .. autoclass:: pitch
+  :members:
+  :undoc-members:
 
 .. autoclass:: tempo
+  :members:
+  :undoc-members:
 
 .. autoclass:: sections
   :members:
 
 .. autoclass:: notes
+  :members:
+  :undoc-members:
 
 .. autoclass:: notefinder
   :members:
@@ -40,7 +50,7 @@ already runs, at 4096 points or more:
     for pos, amp, nid in zip(finder.get_positions(), finder.get_amplitudes(),
                              finder.get_ids()):
         if nid > 0:
-            hue = pos / 12              # a colour for each note
+            hue = pos / 12              # a color for each note
             ...
 
 Its default front end, ``"nn"``, is a small causal network trained on
@@ -132,15 +142,16 @@ A getter whose array the caller has resized raises ValueError.
 
 The drums getters read the last call or :meth:`drums.do_kick`, whichever
 ran last; ``get_kick_probability()`` and ``get_filtered_kick()`` read
-the last :meth:`drums.do_kick` and are 0 before it. Every getter is 0 (or
-False) before the first call. ``drums.NOUT``, ``drums.KICK_NOUT``,
+the last :meth:`drums.do_kick` and are 0 before it. Before the first
+call every getter in the table is 0 (or False), but for ``get_intensity()``,
+which starts at 0.4, the intensity of ``OTHER``. ``drums.NOUT``, ``drums.KICK_NOUT``,
 ``sections.NOUT`` and the feature counts ``drums.KICK_NFEAT`` and
 ``sections.NFEAT`` give the array sizes.
 
 An early drop start
 ...................
 
-``sections.get_drop_start()`` comes about a second into a drop. After
+``sections.get_drop_start()`` comes about 1.5 s into a drop. After
 ``sections.set_provisional(True)`` there is an early signal beside it, which
 may be wrong and is settled afterwards; the outputs of the call stay the same.
 

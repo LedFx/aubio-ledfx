@@ -26,6 +26,12 @@
   set of functions that take an input audio signal, and output pitch estimates,
   attack times (onset), beat location estimates, and other annotation tasks.
 
+  This is the reference of the C library in aubio-ledfx, a maintained fork of
+  aubio (https://github.com/LedFx/aubio-ledfx). It analyzes audio that you give
+  it in memory: it does not read or write audio files. The
+  <a href="https://ledfx.github.io/aubio-ledfx/">manual</a> says how to build
+  and link the library, and describes the Python module.
+
   \section basics Basics
 
   All object structures in aubio share the same function prefixes and suffixes:
@@ -34,8 +40,8 @@
     - \p aubio_foo_do executes the object \p foo
     - \p del_aubio_foo destroys the object \p foo
 
-  All memory allocation and deallocation take place in the \p new_ and \p del_
-  functions. Optionally, more than one \p _do methods are available.
+  The \p new_ functions allocate the memory of an object, the \p del_ functions
+  free it, and the \p _do functions do neither. Optionally, more than one \p _do methods are available.
   Additional parameters can be adjusted and observed using:
 
     - \p aubio_foo_get_param, getter function, gets the value of a parameter
@@ -48,8 +54,8 @@
   \subsection vectors Vectors
 
   Two basic structures are being used in aubio: ::fvec_t and ::cvec_t. The
-  ::fvec_t structures are used to store vectors of floating pointer number.
-  ::cvec_t are used to store complex number, as two vectors of norm and phase
+  ::fvec_t structures are used to store vectors of floating point numbers.
+  ::cvec_t are used to store complex numbers, as two vectors of norm and phase
   elements.
 
   Additionally, the ::lvec_t structure can be used to store floating point
@@ -129,17 +135,12 @@
 
   \code
   #define AUBIO_UNSTABLE 1
-  #include <aubio/aubio.h>
+  #include <aubio.h>
   \endcode
 
   Future versions of aubio could break API compatibility with these functions
   without warning. If you choose to use functions in AUBIO_UNSTABLE, you are on
   your own.
-
-  \section download Download
-
-  Latest versions, further documentation, examples, wiki, and mailing lists can
-  be found at https://aubio.org .
 
  */
 
@@ -151,14 +152,14 @@
   You will want to include this file as:
 
   @code
-    #include <aubio/aubio.h>
+    #include <aubio.h>
   @endcode
 
   To access headers with unstable prototypes, use:
 
   @code
     #define AUBIO_UNSTABLE 1
-    #include <aubio/aubio.h>
+    #include <aubio.h>
   @endcode
 
  */

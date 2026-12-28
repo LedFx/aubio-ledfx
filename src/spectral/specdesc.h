@@ -80,14 +80,14 @@
 
   \b \p mkl : Modified Kullback-Liebler onset detection function
 
-  Paul Brossier, ``Automatic annotation of musical audio for interactive
-  systems'', Chapter 2, Temporal segmentation, PhD thesis, Centre for Digital
+  Paul Brossier, "Automatic annotation of musical audio for interactive
+  systems", Chapter 2, Temporal segmentation, PhD thesis, Centre for Digital
   music, Queen Mary University of London, London, UK, 2006.
 
   \b \p specflux : Spectral Flux
 
-  Simon Dixon, Onset Detection Revisited, in ``Proceedings of the 9th
-  International Conference on Digital Audio Effects'' (DAFx-06), Montreal,
+  Simon Dixon, Onset Detection Revisited, in "Proceedings of the 9th
+  International Conference on Digital Audio Effects" (DAFx-06), Montreal,
   Canada, 2006.
 
   \b \p superflux : Log-mel spectral flux with a maximum filter (SuperFlux)
@@ -101,8 +101,8 @@
   librosa.onset.onset_strength_multi (ISC licence), made causal.
 
   Sebastian Böck and Gerhard Widmer, Maximum filter vibrato suppression for
-  onset detection, in ``Proceedings of the 16th International Conference on
-  Digital Audio Effects'' (DAFx-13), Maynooth, Ireland, 2013.
+  onset detection, in "Proceedings of the 16th International Conference on
+  Digital Audio Effects" (DAFx-13), Maynooth, Ireland, 2013.
 
   \subsection shapedesc Spectral shape descriptors
 

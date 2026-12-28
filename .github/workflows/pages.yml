@@ -1,0 +1,85 @@
+# Builds the manual and publishes it on GitHub Pages:
+# https://ledfx.github.io/aubio-ledfx/ (Sphinx, doc/*.rst) and
+# https://ledfx.github.io/aubio-ledfx/api/ (Doxygen, the C reference).
+#
+# It runs when a release is published, not at each push, so that the pages
+# describe the version that `pip install aubio-ledfx` gives and not what is
+# only on main. build.yml publishes the release last, after PyPI, with an app
+# token, so the event starts this workflow. Prereleases are left out. It is a
+# workflow of its own so that a manual that fails to build or to deploy can't
+# fail a release. A pull request builds the same pages (build.yml's docs job).
+#
+# If a run failed for a passing reason, run it again. If the manual itself was
+# at fault, mend it on main and publish it from there, as for the first time:
+#   gh workflow run Manual -R LedFx/aubio-ledfx --ref main
+# The pages then show main until the next release. A later patch of an older
+# version replaces the newer manual too: run it again for the newest tag.
+#
+# It needs two settings of the repository. Pages: the source is "GitHub
+# Actions". Environments: github-pages lets main and v* tags deploy (a new one
+# allows only main).
+name: Manual
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  # A deployment that has started is left to finish.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    # A fork has no Pages site of this name. A manual run has no release.
+    if: github.repository == 'LedFx/aubio-ledfx' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.7
+          install_args: uv
+          cache: false
+      # Without build.yml's "-t offline": the published pages link to NumPy's.
+      - name: Build the manual
+        run: uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc "$RUNNER_TEMP/html"
+      - name: Install Doxygen
+        run: |
+          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends doxygen
+      - name: Build the C reference
+        working-directory: doc
+        run: |
+          # shellcheck disable=SC1091
+          AUBIO_VERSION=$(. ../VERSION && echo "$AUBIO_MAJOR_VERSION.$AUBIO_MINOR_VERSION.$AUBIO_PATCH_VERSION$AUBIO_VERSION_STATUS")
+          export AUBIO_VERSION
+          { cat web.cfg; echo "OUTPUT_DIRECTORY = $RUNNER_TEMP/html"; echo "HTML_OUTPUT = api"; } | doxygen -
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/html
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # to deploy
+      id-token: write # Pages checks which workflow asks
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

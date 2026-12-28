@@ -3,101 +3,130 @@
 Installing aubio for Python
 ===========================
 
-aubio is available as a package for Python 2.7 and Python 3. The aubio
-extension is written C using the `Python/C`_ and the `Numpy/C`_ APIs.
-
-.. _Python/C: https://docs.python.org/c-api/index.html
-.. _Numpy/C: https://docs.scipy.org/doc/numpy/reference/c-api.html
-
-For general documentation on how to install Python packages, see `Installing
-Packages`_.
-
-Installing aubio with pip
--------------------------
-
-aubio can be installed from `PyPI`_ using ``pip``:
+The package is called ``aubio-ledfx`` and the module you import is called
+``aubio``:
 
 .. code-block:: console
 
-    $ pip install aubio
+    $ pip install aubio-ledfx
 
-See also `Installing from PyPI`_ for general documentation.
+.. code-block:: python
 
-.. note::
+    import aubio
 
-  aubio is currently a `source only`_ package, so you will need a compiler to
-  install it from `PyPI`_. See also `Installing aubio with conda`_ for
-  pre-compiled binaries.
+It needs Python 3.11 or later and depends on numpy only.
 
-.. _PyPI: https://pypi.python.org/pypi/aubio
-.. _Installing Packages: https://packaging.python.org/tutorials/installing-packages/
-.. _Installing from PyPI: https://packaging.python.org/tutorials/installing-packages/#installing-from-pypi
-.. _source only: https://packaging.python.org/tutorials/installing-packages/#source-distributions-vs-wheels
+Wheels
+------
 
-Installing aubio with conda
----------------------------
+`PyPI <https://pypi.org/project/aubio-ledfx/>`_ has wheels for CPython 3.11 to
+3.15 and for free-threaded 3.14t and 3.15t, so no compiler is needed on these
+platforms:
 
-`Conda packages`_ are available through the `conda-forge`_ channel for Linux,
-macOS, and Windows:
+.. list-table::
+   :header-rows: 1
+
+   * - System
+     - Processor
+     - Requirement
+   * - Linux (glibc)
+     - x86_64, ARM64
+     - glibc 2.27 or later
+   * - Linux (glibc)
+     - ARMv7 (32-bit)
+     - glibc 2.31 or later; no wheel for CPython 3.15 and 3.15t
+   * - macOS
+     - Intel
+     - macOS 10.15 or later
+   * - macOS
+     - Apple Silicon
+     - macOS 11 or later
+   * - Windows
+     - AMD64
+     -
+
+Elsewhere, for example on musl Linux such as Alpine, pip builds the module from
+the source package.
+
+numpy publishes no ARMv7 wheels. pip builds numpy from source there, unless it
+finds a wheel elsewhere, such as on `piwheels <https://www.piwheels.org/>`_,
+which pip on Raspberry Pi OS uses by default. piwheels also has aubio-ledfx for
+the Raspberry Pi 1 and Zero (ARMv6).
+
+The original aubio
+------------------
+
+The package named ``aubio`` on PyPI, conda-forge, Debian and Homebrew is the
+original aubio, not this fork. Both install a Python module named ``aubio``,
+in the same ``aubio/`` folder, so install only one of them in an environment.
+If both are there, uninstall both, then install the one you want:
 
 .. code-block:: console
 
-    $ conda config --add channels conda-forge
-    $ conda install -c conda-forge aubio
+    $ pip uninstall aubio aubio-ledfx
+    $ pip install aubio-ledfx
 
-.. _Conda packages: https://anaconda.org/conda-forge/aubio
-.. _conda-forge: https://conda-forge.org/
+Installing from source
+----------------------
+
+You need git, a C compiler and the Python headers (on Debian and Ubuntu, ``git``,
+``build-essential`` and ``python3-dev``). pip downloads the other build tools,
+meson, ninja and numpy, into a temporary environment.
+
+From the git repository:
+
+.. code-block:: console
+
+    $ pip install git+https://github.com/LedFx/aubio-ledfx
+
+From a checkout:
+
+.. code-block:: console
+
+    $ git clone https://github.com/LedFx/aubio-ledfx
+    $ cd aubio-ledfx
+    $ pip install .
+
+On Windows, add ``-Csetup-args=--vsenv`` to build with MSVC, as the wheels are.
+Without it, meson can pick another compiler that it finds, such as GCC.
 
 .. _py-doubleprecision:
 
 Double precision
 ----------------
 
-This module can be compiled in double-precision mode, in which case the
-default type for floating-point samples will be 64-bit. The default is
-single precision mode (32-bit, recommended).
+The wheels use single precision: :data:`aubio.float_type` is ``"float32"``. To
+use 64-bit floats, build the module from source with the ``double`` option:
 
-To build the aubio module with double precision, use the option
-`--enable-double` of the `build_ext` subcommand:
+.. code-block:: console
 
-.. code:: bash
+    $ pip install --no-binary aubio-ledfx --no-cache-dir -Csetup-args=-Ddouble=true aubio-ledfx
 
-    $ ./setup.py clean
-    $ ./setup.py build_ext --enable-double
-    $ pip install -v .
+``--no-binary`` makes pip build from the source package instead of taking a
+wheel, and ``--no-cache-dir`` keeps it from reusing a single-precision build.
+If aubio-ledfx is already installed, uninstall it first. From a checkout:
 
-**Note**: If linking against `libaubio`, make sure the library was also
-compiled in :ref:`doubleprecision` mode.
+.. code-block:: console
 
+    $ pip install -Csetup-args=-Ddouble=true .
 
-Checking your installation
---------------------------
-
-Once the python module is installed, its version can be checked with:
+Checking the installation
+-------------------------
 
 .. code-block:: console
 
     $ python -c "import aubio; print(aubio.version, aubio.float_type)"
 
-The command line `aubio` is also installed:
-
-.. code-block:: console
-
-    $ aubio -h
-
+This prints the version and ``float32``, or ``float64`` in double precision.
 
 Python tests
 ------------
 
-A number of Python tests are provided in the `python/tests`_ folder. To run
-them, install `pytest`_ and run it from the aubio source directory:
+The tests are in `python/tests
+<https://github.com/LedFx/aubio-ledfx/tree/main/python/tests>`_. To run them
+against the module you build from a checkout:
 
 .. code-block:: console
 
-    $ pip install pytest
-    $ git clone https://git.aubio.org/aubio/aubio
-    $ cd aubio
-    $ pytest
-
-.. _python/tests: https://github.com/aubio/aubio/blob/master/python/tests
-.. _pytest: https://pytest.org
+    $ pip install . pytest
+    $ pytest python/tests
