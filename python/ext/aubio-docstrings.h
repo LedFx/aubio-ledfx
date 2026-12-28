@@ -272,7 +272,7 @@
     "\n"\
     "Spectral description functions. Creates a callable that takes a\n"\
     ":class:`cvec` as input, typically created by :class:`pvoc` for\n"\
-    "overlap and windowing, and returns a single float.\n"\
+    "overlap and windowing, and returns an array of one value.\n"\
     "\n"\
     "`method` can be any of the values listed below. If `default` is used\n"\
     "the `hfc` function will be selected.\n"\

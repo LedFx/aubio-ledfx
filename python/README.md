@@ -22,7 +22,7 @@ aubio-ledfx
 aubio is a collection of tools for music and audio analysis.
 
 This package integrates the aubio library with [NumPy] to provide a set of
-efficient tools to process and analyse audio signals, including:
+efficient tools to process and analyze audio signals, including:
 
 - high quality phase vocoder, spectral filterbanks, and linear filters
 - Mel-Frequency Cepstrum Coefficients and standard spectral descriptors
@@ -30,7 +30,7 @@ efficient tools to process and analyse audio signals, including:
 - pitch tracking (fundamental frequency estimation)
 - beat detection and tempo tracking
 
-It analyses audio you give it as NumPy arrays: read files with soundfile or
+It analyzes audio you give it as NumPy arrays: read files with soundfile or
 PyAV, and live audio with sounddevice or PyAudio.
 
 This fork supports **Python 3.11 through 3.15**, and free-threaded 3.14t and 3.15t, on Linux (x86_64, ARM64; ARMv7 up to 3.14 and 3.14t), macOS (Intel, Apple Silicon), and Windows (AMD64).
@@ -155,7 +155,7 @@ Python files.
 
 | Feature | Linux | macOS | Windows | Description |
 |---------|:-----:|:-----:|:-------:|-------------|
-| Accelerate (vDSP) | — | ✅ | — | Apple's FFT and vector maths |
+| Accelerate (vDSP) | — | ✅ | — | Apple's FFT and vector math |
 | pffft | ✅ | — | ✅ | Bundled SIMD FFT (SSE, NEON), power-of-two sizes from 32 |
 | ooura | ✅ | — | ✅ | aubio's built-in FFT, for sizes under 32 |
 

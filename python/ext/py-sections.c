@@ -469,7 +469,7 @@ static PyMethodDef Py_sections_methods[] = {
   {"get_beats",
     (PyCFunction) PYAUBIO_LOCKED (Py_sections_get_beats),
     METH_NOARGS,
-    "get_beats()\n\nThe number of beats analysed since creation or the\n"
+    "get_beats()\n\nThe number of beats analyzed since creation or the\n"
     "last reset."},
   {"get_features",
     (PyCFunction) PYAUBIO_LOCKED (Py_sections_get_features),

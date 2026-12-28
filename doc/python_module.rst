@@ -88,7 +88,7 @@ From a checkout:
     $ pip install .
 
 On Windows, add ``-Csetup-args=--vsenv`` to build with MSVC, as the wheels are.
-Without it, meson takes the first C compiler on ``PATH``.
+Without it, meson can pick another compiler that it finds, such as GCC.
 
 .. _py-doubleprecision:
 

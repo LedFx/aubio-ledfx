@@ -513,7 +513,7 @@ jobs:
   # The pages in doc/, built with every warning an error. The Python reference
   # comes from the docstrings of the built extension, so this compiles the
   # module first. "-t offline" leaves out the links to numpy's documentation
-  # (doc/conf.py): numpy.org not answering must not stop a merge or a release.
+  # (doc/conf.py): numpy.org not answering must not stop a merge.
   docs:
     name: Documentation
     needs: [plan, lint]

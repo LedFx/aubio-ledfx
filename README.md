@@ -7,7 +7,7 @@ aubio-ledfx
 >
 > **Why this fork exists:**
 > - The original aubio project is no longer actively maintained and released
-> - We need Python 3.13 support with pre-built wheels on PyPI
+> - We need pre-built wheels on PyPI for current Pythons (3.11 to 3.15)
 > - We require the latest fixes and improvements from the main branch of aubio
 > - LedFx depends on aubio and needs a reliable, up-to-date release
 >
@@ -24,10 +24,7 @@ aubio is a library to label music and sounds. It listens to audio signals and
 attempts to detect events. For instance, when a drum is hit, at which frequency
 is a note, or at what tempo is a rhythmic melody.
 
-Its features include onset and pitch detection, tapping the beat and
-producing midi streams from live audio.
-
-aubio provide several algorithms and routines, including:
+aubio provides several algorithms and routines, including:
 
   - several onset detection methods
   - different pitch detection methods

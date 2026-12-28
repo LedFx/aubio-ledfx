@@ -40,8 +40,8 @@
     - \p aubio_foo_do executes the object \p foo
     - \p del_aubio_foo destroys the object \p foo
 
-  All memory allocation and deallocation take place in the \p new_ and \p del_
-  functions. Optionally, more than one \p _do methods are available.
+  The \p new_ functions allocate the memory of an object, the \p del_ functions
+  free it, and the \p _do functions do neither. Optionally, more than one \p _do methods are available.
   Additional parameters can be adjusted and observed using:
 
     - \p aubio_foo_get_param, getter function, gets the value of a parameter
@@ -135,7 +135,7 @@
 
   \code
   #define AUBIO_UNSTABLE 1
-  #include <aubio/aubio.h>
+  #include <aubio.h>
   \endcode
 
   Future versions of aubio could break API compatibility with these functions
@@ -152,14 +152,14 @@
   You will want to include this file as:
 
   @code
-    #include <aubio/aubio.h>
+    #include <aubio.h>
   @endcode
 
   To access headers with unstable prototypes, use:
 
   @code
     #define AUBIO_UNSTABLE 1
-    #include <aubio/aubio.h>
+    #include <aubio.h>
   @endcode
 
  */

@@ -12,7 +12,7 @@ static char aubio_module_doc[] = "Python module for the aubio library";
 static char Py_alpha_norm_doc[] = ""
 "alpha_norm(vec, alpha)\n"
 "\n"
-"Compute `alpha` normalisation factor of vector `vec`.\n"
+"Compute `alpha` normalization factor of vector `vec`.\n"
 "\n"
 "Parameters\n"
 "----------\n"

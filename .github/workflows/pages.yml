@@ -12,7 +12,8 @@
 # If a run failed for a passing reason, run it again. If the manual itself was
 # at fault, mend it on main and publish it from there, as for the first time:
 #   gh workflow run Manual -R LedFx/aubio-ledfx --ref main
-# The pages then show main until the next release.
+# The pages then show main until the next release. A later patch of an older
+# version replaces the newer manual too: run it again for the newest tag.
 #
 # It needs two settings of the repository. Pages: the source is "GitHub
 # Actions". Environments: github-pages lets main and v* tags deploy (a new one

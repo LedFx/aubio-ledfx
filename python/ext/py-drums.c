@@ -414,7 +414,7 @@ PYAUBIO_LOCKED_INIT (Py_drums, Py_drums_init)
 static PyMethodDef Py_drums_methods[] = {
   {"do_kick", (PyCFunction) PYAUBIO_LOCKED (Py_drums_do_kick), METH_VARARGS,
     "do_kick(spectrum, samples)\n\n"
-    "Analyse one hop from its spectrum (a cvec of buf_size // 2 + 1 bins)\n"
+    "Analyze one hop from its spectrum (a cvec of buf_size // 2 + 1 bins)\n"
     "and its hop_size samples, and return 8 values: the 6 of a call, then,\n"
     "for the kick hit get_kick_delay() hops ago, the probability that it\n"
     "was a kick drum and not a bass note (0 to 1, or 0 if that hop had no\n"

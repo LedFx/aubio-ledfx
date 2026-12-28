@@ -84,7 +84,7 @@ static void* Py_unwrap2pi_data[] = {
 
 static char Py_freqtomidi_doc[] = ""
 "\n"
-"Convert frequency `[0; 23000[` to midi `[0; 128[`.\n"
+"Convert frequencies in Hz to midi notes.\n"
 "\n"
 "Parameters\n"
 "----------\n"
@@ -104,7 +104,7 @@ static void* Py_freqtomidi_data[] = {
 
 static char Py_miditofreq_doc[] = ""
 "\n"
-"Convert midi `[0; 128[` to frequency `[0, 23000]`.\n"
+"Convert midi notes to frequencies in Hz.\n"
 "\n"
 "Parameters\n"
 "----------\n"

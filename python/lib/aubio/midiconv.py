@@ -142,7 +142,7 @@ def freq2note(freq):
 
     Parameters
     ----------
-    freq : float [0, 23000[
+    freq : float [0, 12910]
         input frequency, in Hz
 
     Returns

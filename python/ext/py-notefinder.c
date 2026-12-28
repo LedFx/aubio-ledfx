@@ -443,7 +443,7 @@ static PyMethodDef Py_notefinder_methods[] = {
   PY_NF_M (get_frontend, METH_NOARGS, "get_frontend()\n\nThe front end."),
   PY_NF_M (set_range, METH_VARARGS,
     "set_range(fmin, fmax)\n\n"
-    "The range the dsp front end folds, in Hz (default 55 to 1760)."),
+    "The range the dsp front end folds, in Hz (default 100 to 1500)."),
   PY_NF_M (get_fmin, METH_NOARGS, "get_fmin()\n\nThe range's lowest, Hz."),
   PY_NF_M (get_fmax, METH_NOARGS, "get_fmax()\n\nThe range's highest, Hz."),
   PY_NF_M (set_tuning, METH_VARARGS,
@@ -469,7 +469,7 @@ static PyMethodDef Py_notefinder_methods[] = {
   PY_NF_M (set_blur, METH_VARARGS,
     "set_blur(blur)\n\n"
     "The part of each folded band the dsp front end takes from its\n"
-    "neighbours, 0 to 1."),
+    "neighbors, 0 to 1."),
   PY_NF_M (get_blur, METH_NOARGS, "get_blur()\n\nThe blur."),
   PY_NF_M (set_contrast, METH_VARARGS,
     "set_contrast(contrast)\n\n"

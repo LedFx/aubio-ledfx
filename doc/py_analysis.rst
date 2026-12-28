@@ -142,8 +142,9 @@ A getter whose array the caller has resized raises ValueError.
 
 The drums getters read the last call or :meth:`drums.do_kick`, whichever
 ran last; ``get_kick_probability()`` and ``get_filtered_kick()`` read
-the last :meth:`drums.do_kick` and are 0 before it. Every getter is 0 (or
-False) before the first call. ``drums.NOUT``, ``drums.KICK_NOUT``,
+the last :meth:`drums.do_kick` and are 0 before it. Before the first
+call every getter in the table is 0 (or False), but for ``get_intensity()``,
+which starts at 0.4, the intensity of ``OTHER``. ``drums.NOUT``, ``drums.KICK_NOUT``,
 ``sections.NOUT`` and the feature counts ``drums.KICK_NFEAT`` and
 ``sections.NFEAT`` give the array sizes.
 
