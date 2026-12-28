@@ -422,8 +422,10 @@ fvec_moving_thres (fvec_t * vec, fvec_t * tmpvec,
   if (pos < post + 1) {
     for (k = 0; k < post + 1 - pos; k++)
       medar[k] = 0.;            /* 0-padding at the beginning */
-    for (k = post + 1 - pos; k < win_length; k++)
+    for (; k < win_length && k + pos - post < length; k++)
       medar[k] = vec->data[k + pos - post];
+    for (; k < win_length; k++)
+      medar[k] = 0.;            /* and at the end, if vec is shorter than that */
     /* the buffer is fully defined */
   } else if (pos + pre < length) {
     for (k = 0; k < win_length; k++)

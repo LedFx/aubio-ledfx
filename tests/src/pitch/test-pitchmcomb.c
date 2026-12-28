@@ -28,7 +28,7 @@ int main (void)
   del_fvec(out_cands);
 
   // below 30 samples, the spectrum is shorter than the 16 bins the adaptive
-  // threshold reads around each bin: rejected instead of read past its end
+  // threshold takes around each bin: rejected
   if (new_aubio_pitchmcomb(16, 16)) return 1;
   if (new_aubio_pitchmcomb(28, 7)) return 1;
   mcomb = new_aubio_pitchmcomb(30, 15);
