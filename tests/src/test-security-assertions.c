@@ -259,6 +259,90 @@ static void case_tss_input(void) { tss(WIN + 2, WIN, WIN); }
 static void case_tss_trans(void) { tss(WIN, WIN - 2, WIN); }
 static void case_tss_stead(void) { tss(WIN, WIN, WIN - 2); }
 
+static void case_filtfilt(void)
+{
+  aubio_filter_t *f = new_aubio_filter(3);
+  if (!f) return;
+  aubio_filter_do_filtfilt(f, vec(HOP), vec(HOP - 1));
+}
+
+static void case_beattracking(void)
+{
+  aubio_beattracking_t *bt = new_aubio_beattracking(WIN, HOP, 44100);
+  if (!bt) return;
+  aubio_beattracking_do(bt, vec(WIN - 1), vec(WIN / 4));
+}
+
+static void case_notes(void)
+{
+  aubio_notes_t *o = new_aubio_notes("default", WIN, HOP, 44100);
+  if (!o) return;
+  aubio_notes_do(o, vec(HOP), vec(2));
+}
+
+/* A block longer than the buffer, which the hop is slid into */
+static void case_pitch_slideblock(void)
+{
+  aubio_pitch_t *o = new_aubio_pitch("yin", WIN, HOP, 44100);
+  if (!o) return;
+  aubio_pitch_do(o, vec(WIN + 1), vec(1));
+}
+
+static void case_pitchfcomb(void)
+{
+  aubio_pitchfcomb_t *o = new_aubio_pitchfcomb(WIN, HOP);
+  if (!o) return;
+  aubio_pitchfcomb_do(o, vec(WIN + 1), vec(1));
+}
+
+static void case_pitchmcomb(void)
+{
+  aubio_pitchmcomb_t *o = new_aubio_pitchmcomb(WIN, HOP);
+  if (!o) return;
+  aubio_pitchmcomb_do(o, grain(WIN - 2), vec(1));
+}
+
+static void case_pitchschmitt(void)
+{
+  aubio_pitchschmitt_t *o = new_aubio_pitchschmitt(WIN);
+  if (!o) return;
+  aubio_pitchschmitt_do(o, vec(WIN + 1), vec(1));
+}
+
+static void case_pitchspecacf(void)
+{
+  aubio_pitchspecacf_t *o = new_aubio_pitchspecacf(WIN);
+  if (!o) return;
+  aubio_pitchspecacf_do(o, vec(WIN + 1), vec(1));
+}
+
+static void case_pitchyin(void)
+{
+  aubio_pitchyin_t *o = new_aubio_pitchyin(WIN);
+  if (!o) return;
+  aubio_pitchyin_do(o, vec(WIN - 1), vec(1));
+}
+
+static void case_vecmul_output(void)
+{
+  fmat_vecmul(mat(), vec(10), vec(1));
+}
+
+static void case_vecmul_scale(void)
+{
+  fmat_vecmul(mat(), vec(9), vec(2));
+}
+
+static void case_moving_thres(void)
+{
+  fvec_moving_thres(vec(10), vec(2), 1, 1, 5);
+}
+
+static void case_autocorr(void)
+{
+  aubio_autocorr(vec(10), vec(9));
+}
+
 static const struct {
   const char *name;
   void (*run)(void);
@@ -341,6 +425,32 @@ static const struct {
     "length check failed: got 512, expected 513 at ", "tss.c:" },
   { "tss-stead", case_tss_stead,
     "length check failed: got 512, expected 513 at ", "tss.c:" },
+  { "filtfilt", case_filtfilt,
+    "assertion failed: tmp->length >= in->length at ", "filter.c:" },
+  { "beattracking", case_beattracking,
+    "length check failed: got 1023, expected 1024 at ", "beattracking.c:" },
+  { "notes", case_notes,
+    "length check failed: got 2, expected 3 at ", "notes.c:" },
+  { "pitch-slideblock", case_pitch_slideblock,
+    "assertion failed: ibuf->length <= p->buf->length at ", "pitch.c:" },
+  { "pitchfcomb", case_pitchfcomb,
+    "assertion failed: input->length <= p->fftSize at ", "pitchfcomb.c:" },
+  { "pitchmcomb", case_pitchmcomb,
+    "length check failed: got 512, expected 513 at ", "pitchmcomb.c:" },
+  { "pitchschmitt", case_pitchschmitt,
+    "assertion failed: input->length <= p->blockSize at ", "pitchschmitt.c:" },
+  { "pitchspecacf", case_pitchspecacf,
+    "length check failed: got 1025, expected 1024 at ", "pitchspecacf.c:" },
+  { "pitchyin", case_pitchyin,
+    "assertion failed: input->length / 2 == o->yin->length at ", "pitchyin.c:" },
+  { "vecmul-output", case_vecmul_output,
+    "length check failed: got 1, expected 2 at ", "fmat.c:" },
+  { "vecmul-scale", case_vecmul_scale,
+    "length check failed: got 9, expected 10 at ", "fmat.c:" },
+  { "moving-thres", case_moving_thres,
+    "length check failed: got 2, expected 3 at ", "mathutils.c:" },
+  { "autocorr", case_autocorr,
+    "assertion failed: output->length >= input->length at ", "mathutils.c:" },
 };
 
 int main(int argc, char **argv)

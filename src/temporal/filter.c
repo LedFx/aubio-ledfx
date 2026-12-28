@@ -85,6 +85,7 @@ aubio_filter_do_filtfilt (aubio_filter_t * f, fvec_t * in, fvec_t * tmp)
 {
   uint_t j;
   uint_t length = in->length;
+  AUBIO_ASSERT (tmp->length >= in->length);
   /* apply filtering */
   aubio_filter_do (f, in);
   aubio_filter_do_reset (f);

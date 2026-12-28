@@ -199,6 +199,7 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
   uint_t a, b;                  // used to build shift invariant comb filterbank
   uint_t kmax;                  // number of elements used to find beat phase
 
+  AUBIO_ASSERT_LENGTH(dfframe, winlen);
   /* copy dfframe and revert, the most recent value first */
   fvec_copy (dfframe, bt->dfrev);
   fvec_rev (bt->dfrev);

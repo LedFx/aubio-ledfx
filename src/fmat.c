@@ -180,10 +180,8 @@ void fmat_copy(const fmat_t *s, fmat_t *t) {
 
 void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output) {
   uint_t k;
-#if 0
-  assert(s->height == output->length);
-  assert(s->length == scale->length);
-#endif
+  AUBIO_ASSERT_LENGTH(output, s->height);
+  AUBIO_ASSERT_LENGTH(scale, s->length);
 #if !defined(HAVE_ACCELERATE) && !defined(HAVE_BLAS)
   uint_t j;
   fvec_zeros(output);

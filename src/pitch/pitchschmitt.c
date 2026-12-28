@@ -65,6 +65,7 @@ aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * input,
     fvec_t * output)
 {
   uint_t j;
+  AUBIO_ASSERT (input->length <= p->blockSize);
   for (j = 0; j < input->length; j++) {
     // to 16 bits, clipping: a full-scale 1. would overflow a short
     smpl_t v = input->data[j] * 32768;

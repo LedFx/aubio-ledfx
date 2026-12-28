@@ -71,7 +71,8 @@ beach:
   return NULL;
 }
 
-/* input must be stepsize long */
+/* input holds a window, fftSize samples; a shorter one replaces only the start
+   of the last window */
 void
 aubio_pitchfcomb_do (aubio_pitchfcomb_t * p, const fvec_t * input, fvec_t * output)
 {
@@ -79,6 +80,7 @@ aubio_pitchfcomb_do (aubio_pitchfcomb_t * p, const fvec_t * input, fvec_t * outp
   smpl_t phaseDifference = (smpl_t)(TWO_PI * p->stepSize / p->fftSize);
   aubio_fpeak_t peaks[MAX_PEAKS];
 
+  AUBIO_ASSERT (input->length <= p->fftSize);
   for (k = 0; k < MAX_PEAKS; k++) {
     peaks[k].db = -200.;
     peaks[k].bin = 0.;

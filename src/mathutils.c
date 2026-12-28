@@ -418,6 +418,7 @@ fvec_moving_thres (fvec_t * vec, fvec_t * tmpvec,
   smpl_t *medar = (smpl_t *) tmpvec->data;
   uint_t win_length = post + pre + 1;
   uint_t length = vec->length;
+  AUBIO_ASSERT_LENGTH (tmpvec, win_length);
   /* post part of the buffer does not exist */
   if (pos < post + 1) {
     for (k = 0; k < post + 1 - pos; k++)
@@ -671,6 +672,7 @@ aubio_autocorr (const fvec_t * input, fvec_t * output)
   uint_t i, j, length = input->length;
   smpl_t *data, *acf;
   smpl_t tmp = 0;
+  AUBIO_ASSERT (output->length >= input->length);
   data = input->data;
   acf = output->data;
   for (i = 0; i < length; i++) {
