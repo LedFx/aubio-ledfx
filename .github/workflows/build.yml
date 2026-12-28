@@ -1,11 +1,12 @@
 # Lint, test, build and publish aubio-ledfx.
 #
 # Pull requests and main: lint gate, C test suite (also under sanitizers and
-# Valgrind), sdist and portable wheels for every platform (cibuildwheel runs
-# the Python test suite against each wheel). A v* tag (pushed by
-# release-please.yml when its release PR merges) also publishes: PyPI through
-# Trusted Publishing behind the pypi environment, then the wheels are attached
-# to release-please's draft GitHub release, which is published.
+# Valgrind), a report of the C code the tests reach, sdist and portable wheels
+# for every platform (cibuildwheel runs the Python test suite against each
+# wheel). A v* tag (pushed by release-please.yml when its release PR merges)
+# also publishes: PyPI through Trusted Publishing behind the pypi environment,
+# then the wheels are attached to release-please's draft GitHub release, which
+# is published.
 #
 # The file keeps its historical name: PyPI's trusted publisher is bound to
 # `build.yml`. The workflow is named "CI" because lint-notify.yml looks it up
@@ -39,7 +40,7 @@ jobs:
   #
   # Tags, the weekly run and manual runs build everything. A pull request, and
   # a push to main, builds what its changed files can affect ("the C tests"
-  # includes their runs under the sanitizers and Valgrind):
+  # includes their runs under the sanitizers and Valgrind, and the coverage):
   # - prose, docs, other workflows, bot config, hk.pkl: lint only;
   # - mise.toml and mise.lock, which name the uv that every job uses: the C
   #   tests;
@@ -447,6 +448,57 @@ jobs:
         with:
           name: sanitizer-logs-${{ matrix.name }}
           path: builddir/meson-logs/
+
+  # Which C code the tests reach: the C tests, then the Python tests, on one
+  # build that counts what runs. It runs when the C tests do. It only informs:
+  # there is no threshold, "CI passed" does not need it, and continue-on-error
+  # keeps its failure from failing the run. runner-retry.yml knows its name. What
+  # is counted is set in [tool.gcovr] (pyproject.toml).
+  coverage:
+    name: Coverage
+    needs: [plan, lint]
+    if: needs.plan.outputs.c-tests == 'true' && needs.plan.outputs.version_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.7
+          install_args: uv
+          cache: false
+      - name: Build and install the extension and the C tests with coverage
+        run: |
+          # Outside the checkout: meson refuses numpy's headers inside the
+          # source tree. The build directory stays, for the C tests and gcovr.
+          venv="$RUNNER_TEMP/venv"
+          UV_PROJECT_ENVIRONMENT="$venv" uv sync -q --frozen --python 3.12 --no-install-project --only-group typing --only-group coverage
+          uv pip install -q --python "$venv/bin/python" --no-build-isolation \
+            -Cbuild-dir="$RUNNER_TEMP/build" -Csetup-args=-Db_coverage=true \
+            -Csetup-args=-Dtests=true -Csetup-args=-Dbuildtype=debugoptimized .
+          echo "VENV=$venv" >> "$GITHUB_ENV"
+      - name: Run the C tests
+        # Everything is built: without --no-rebuild meson would need ninja on PATH.
+        run: '"$VENV/bin/meson" test -C "$RUNNER_TEMP/build" --no-rebuild --print-errorlogs'
+      - name: Run the Python tests
+        # From python/tests, so that aubio is the installed package, not
+        # python/lib.
+        working-directory: python/tests
+        run: '"$VENV/bin/python" -m pytest -q'
+      - name: Report the coverage
+        run: |
+          mkdir coverage
+          "$VENV/bin/gcovr" "$RUNNER_TEMP/build"
+          cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: error
 
   # The type stubs (python/lib/aubio/*.pyi) against the extension built from
   # this tree: mypy's stubtest fails on any class, method or constant that
