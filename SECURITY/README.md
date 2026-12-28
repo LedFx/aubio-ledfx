@@ -282,6 +282,9 @@ PRs that change the C library, its tests or its build files run:
 CodeQL analyzes C, Python and the workflows (GitHub's default setup): on pull
 requests, on main and weekly.
 
+The `clang-tidy` job in `build.yml` analyzes the C library and fails when a
+change adds a finding (`tools/clang_tidy_check.py`).
+
 **See**: [SANITIZERS.md](SANITIZERS.md#cicd-integration) to run them locally
 
 ## Vulnerability Reporting
@@ -326,7 +329,7 @@ For security vulnerabilities:
 
 | Metric | Status |
 |--------|--------|
-| Static Analysis | ✅ CodeQL |
+| Static Analysis | ✅ CodeQL and clang-tidy |
 | Sanitizer Tests | ✅ 45/45 passing |
 | Compiler Hardening | ✅ Enabled |
 | Security Assertions | ✅ Implemented |
