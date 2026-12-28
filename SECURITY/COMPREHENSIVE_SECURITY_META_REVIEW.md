@@ -99,7 +99,7 @@ The security documentation corpus has grown from zero to comprehensive:
 |----------|-------|---------|--------|
 | REVIEW.md | 878 | Historical vulnerability fixes | Complete ✅ |
 | STRENGTHENING_SUMMARY.md | 478 | Security posture overview | Complete ✅ |
-| DEFENSIVE_PROGRAMMING.md | 479 | Developer coding guide | Complete ✅ |
+| DEFENSIVE_PROGRAMMING.md | 225 | Developer coding guide | Complete ✅ |
 | HARDENING.md | 310 | Build system security | Complete ✅ |
 | SANITIZERS.md | 500 | Runtime testing guide | Complete ✅ |
 | README.md | 349 | Navigation and overview | Complete ✅ |
@@ -433,7 +433,7 @@ The current security posture implements a **4-layer defense model**:
 - `AUBIO_ASSERT_RANGE(val, min, max)`: Value range validation
 - `AUBIO_ASSERT_LENGTH(buf, expected)`: Buffer size validation
 
-**Effectiveness**: Catches developer errors early in debug builds
+**Effectiveness**: Catches developer errors early in builds with assertions on
 
 ### Layer 4: Process & Review
 
@@ -606,13 +606,13 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 #### Phase 4: Code Quality Improvements
 **Priority: MEDIUM** | **Timeline: 4-6 weeks**
 
-- [ ] Expand defensive assertions to all modules (currently only fvec.c)
+- [ ] Add assertions where they are still missing (see `DEFENSIVE_PROGRAMMING.md`)
 - [ ] Add fuzz testing infrastructure for audio processing
 - [ ] Increase test coverage to 90%+ for security-critical modules
 - [ ] Document expected parameter ranges for all public APIs
 
 **Success Criteria**:
-- All vector operations have assertions
+- All vector functions that take an index have assertions
 - Fuzzing runs 1M+ iterations without crashes
 - Test coverage dashboard shows >90% coverage
 - All public functions documented
@@ -712,7 +712,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 
 **For Development Team**:
 1. **Read all SECURITY/ documentation** - Required for all contributors
-2. **Adopt defensive programming patterns** - Use assertion macros in all new code
+2. **Adopt defensive programming patterns** - Add assertions where they belong (see `DEFENSIVE_PROGRAMMING.md`)
 3. **Run sanitizers before every commit** - Make it a habit
 4. **Review REVIEW.md when modifying similar code** - Learn from past issues
 
@@ -841,7 +841,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 |----------|---------|----------|-------|
 | REVIEW.md | Historical fixes | Developers, Auditors | 878 |
 | STRENGTHENING_SUMMARY.md | Status overview | Leadership, Security | 478 |
-| DEFENSIVE_PROGRAMMING.md | Coding guide | Developers | 479 |
+| DEFENSIVE_PROGRAMMING.md | Coding guide | Developers | 225 |
 | HARDENING.md | Build config | DevOps, Developers | 310 |
 | SANITIZERS.md | Testing guide | Developers, CI/CD | 500 |
 | README.md | Navigation | All | 349 |
@@ -861,7 +861,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 - [ ] All array accesses have bounds checks
 - [ ] All allocations checked for NULL
 - [ ] All loops have correct bounds (especially with lookahead)
-- [ ] Defensive assertions added (debug mode)
+- [ ] Assertions added for new indices and trusted buffer lengths
 - [ ] String operations use safe functions (strncpy + null term)
 - [ ] Memory allocation uses proper sizing (strnlen + 1)
 - [ ] Tests pass with ASAN + UBSAN

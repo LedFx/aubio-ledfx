@@ -99,7 +99,7 @@ This directory contains comprehensive security documentation for the aubio-ledfx
 - Loop bounds checking
 - Null pointer handling
 
-**Size**: 445 lines | **Audience**: All C developers
+**Size**: 225 lines | **Audience**: All C developers
 
 **When to use**:
 - **REQUIRED** when writing new C functions
@@ -214,7 +214,7 @@ meson test -C builddir
 - [ ] All array accesses have bounds checks
 - [ ] All allocations checked for NULL
 - [ ] All loops have correct bounds
-- [ ] Defensive assertions added (debug mode)
+- [ ] Assertions added for new indices and trusted buffer lengths
 - [ ] Tests pass with ASAN + UBSAN
 - [ ] Similar patterns reviewed in REVIEW.md
 
@@ -234,8 +234,7 @@ Write Code → Add Assertions → Build → Test with Sanitizers → Review → 
 ### Critical Functions Requiring Extra Care
 
 **Vector Operations** (src/fvec.c, src/cvec.c, src/fmat.c, src/lvec.c):
-- All functions must validate indices
-- All functions must check for NULL
+- A function that takes an index asserts it with AUBIO_ASSERT_BOUNDS
 - See DEFENSIVE_PROGRAMMING.md for patterns
 
 **Object Constructors** (src/**/new_aubio_*.c):
@@ -246,8 +245,7 @@ Write Code → Add Assertions → Build → Test with Sanitizers → Review → 
 
 **Array Indexing** (anywhere accessing data[i]):
 - Ensure i < length
-- For lookahead (data[i+1]), ensure i < length-1
-- Use AUBIO_ASSERT_BOUNDS in debug mode
+- For lookahead (data[i+1]), ensure i + 1 < length
 - See DEFENSIVE_PROGRAMMING.md for patterns
 
 **String Handling**:
@@ -339,7 +337,7 @@ For security vulnerabilities:
 | COMPREHENSIVE_SECURITY_META_REVIEW.md | 929 | Strategic analysis |
 | REVIEW.md | 878 | Historical fixes |
 | STRENGTHENING_SUMMARY.md | 478 | Status overview |
-| DEFENSIVE_PROGRAMMING.md | 479 | Code patterns |
+| DEFENSIVE_PROGRAMMING.md | 225 | Code patterns |
 | SANITIZERS.md | 500 | Testing |
 | HARDENING.md | 310 | Build config |
 | README.md (this file) | 349 | Navigation |
@@ -350,7 +348,7 @@ For security vulnerabilities:
 ### When Adding New Code
 
 1. **Read**: [DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)
-2. **Add**: Assertion macros to all functions
+2. **Add**: Assertions where they belong (see DEFENSIVE_PROGRAMMING.md)
 3. **Test**: Run with sanitizers (see [SANITIZERS.md](SANITIZERS.md))
 4. **Review**: Check [REVIEW.md](REVIEW.md) for similar patterns
 5. **Build**: Use secure flags (see [HARDENING.md](HARDENING.md))

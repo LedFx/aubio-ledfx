@@ -16,7 +16,7 @@ Setup and Build
 ::
 
     # Initial setup (first time)
-    $ meson setup builddir
+    $ meson setup builddir --buildtype=release
 
     # Build
     $ meson compile -C builddir
@@ -25,7 +25,7 @@ Setup and Build
     $ meson install -C builddir
 
     # All in one
-    $ meson setup builddir && meson compile -C builddir && meson install -C builddir
+    $ meson setup builddir --buildtype=release && meson compile -C builddir && meson install -C builddir
 
 Configuration
 ~~~~~~~~~~~~~
@@ -97,7 +97,7 @@ Common Options
 Build Types
 ~~~~~~~~~~~
 
-* ``--buildtype=debug`` - Debug build with symbols (default)
+* ``--buildtype=debug`` - Debug build with symbols and assertions (default)
 * ``--buildtype=release`` - Optimized release build
 * ``--buildtype=debugoptimized`` - Optimized with debug symbols
 * ``--buildtype=minsize`` - Minimized binary size
@@ -112,6 +112,8 @@ Aubio-Specific Options
 
     # Components
     -Dtests=true               # Build test suite (default: false)
+    -Dassertions=true          # Abort on a wrong index or buffer length, for
+                               # tests (default: only in debug builds)
 
     # Dependencies (auto|enabled|disabled)
     -Dfftw3=enabled            # FFTW3 (double precision builds)

@@ -177,18 +177,14 @@ See `doc/meson_reference.rst` for comprehensive command reference.
 
 **All C code MUST follow defensive programming patterns**. See `/SECURITY/` directory for comprehensive guidelines.
 
-#### Required for All C Functions
+#### Where an Assertion Belongs
 
-```c
-void example_function(fvec_t *vec, uint_t index) {
-  // 1. Validate inputs with assertions
-  AUBIO_ASSERT_NOT_NULL(vec);
-  AUBIO_ASSERT_BOUNDS(index, vec->length);
+- `AUBIO_ASSERT_BOUNDS` goes in a function that takes an index.
+- `AUBIO_ASSERT_LENGTH` goes in a function that trusts the length of a caller's buffer.
+- Neither goes where a function refuses or clamps wrong input. That is defined behavior, and a public function should do it when callers can get the input wrong with ordinary values.
+- Not for errors a user can cause, such as a file that can't be opened. Not every function needs one.
 
-  // 2. Proceed safely
-  vec->data[index] = 0.0;
-}
-```
+The assertions are on in debug builds (meson's default) and with `-Dassertions=true`, and off in other builds and in the wheels. A failed one aborts, so they are for tests, not for releases. A new one gets a case in `tests/src/test-security-assertions.c` and `tests/meson.build`.
 
 #### When to Consult Security Documentation
 
@@ -221,9 +217,11 @@ void example_function(fvec_t *vec, uint_t index) {
 
 **Vector operations** (fvec, cvec, fmat, lvec):
 ```c
-// Always validate before accessing
-AUBIO_ASSERT_BOUNDS(i, vec->length);
-vec->data[i] = value;
+// A function that takes an index checks it
+void cvec_norm_set_sample (cvec_t *s, smpl_t data, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
+  s->norm[position] = data;
+}
 ```
 
 **Object constructors**:
@@ -250,9 +248,8 @@ fail in turn.
 
 **Array indexing with lookahead**:
 ```c
-// When accessing data[i+1], loop must stop at length-1
-for (i = 0; i < length - 1; i++) {
-  AUBIO_ASSERT_BOUNDS(i + 1, length);
+// When accessing data[i+1], stop one early (length - 1 wraps when length is 0)
+for (i = 0; i + 1 < length; i++) {
   result[i] = (data[i] + data[i + 1]) / 2.0;
 }
 ```
@@ -276,7 +273,7 @@ dest[len] = '\0';  // Explicit termination
 #### Testing Checklist
 
 Before committing C code:
-- [ ] Added AUBIO_ASSERT_* macros to all functions
+- [ ] Added assertions where they belong (see "Where an Assertion Belongs")
 - [ ] Built with: `meson setup builddir -Db_sanitize=address,undefined`
 - [ ] All tests pass: `meson test -C builddir`
 - [ ] Zero sanitizer errors in output
