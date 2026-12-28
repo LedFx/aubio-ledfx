@@ -16,10 +16,9 @@ This section contains the documentation for:
 - :class:`specdesc`
 - :class:`tss`
 
-Methods without a description read or change the parameter they are named
-after: ``get_scale()`` returns it, ``set_scale(value)`` changes it.
-``mfcc.set_mel_coeffs(fmin, fmax)`` and ``set_mel_coeffs_htk(fmin, fmax)``
-take frequencies in Hz, and ``dct.rdo(x)`` is the inverse transform.
+Some methods have no description here. The C function of the same name has one,
+in the `C reference <https://ledfx.github.io/aubio-ledfx/api/>`_: for
+``mfcc.set_mel_coeffs`` it is ``aubio_mfcc_set_mel_coeffs``.
 
 .. autoclass:: chroma
   :members:

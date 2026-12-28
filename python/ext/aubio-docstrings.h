@@ -202,7 +202,7 @@
     "\n"\
     "`pcen` creates a callable which takes an `fvec` of `n_channels`\n"\
     "non-negative values, typically the output of a :class:`filterbank`,\n"\
-    "and returns the normalised frame. Each channel is divided by its own\n"\
+    "and returns the normalized frame. Each channel is divided by its own\n"\
     "smoothed level raised to `gain`, then compressed::\n"\
     "\n"\
     "    M = (1 - b) * M + b * E\n"\

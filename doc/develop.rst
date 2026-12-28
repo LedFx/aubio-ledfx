@@ -5,13 +5,13 @@ Developing with aubio
 
 Here is a brief overview of the C library.
 
-For the list of available functions, see the :ref:`API documentation
-<doxygen-documentation>`.
+For the list of available functions, see the `C reference
+<https://ledfx.github.io/aubio-ledfx/api/>`_.
 
 Design Basics
 -------------
 
-The library is written in C and is optimised for speed and portability.
+The library is written in C and is optimized for speed and portability.
 
 Objects are created by the `new_` methods, which allocate their memory. Each
 successful call to `new_` should have a matching call to `del_` to deallocate

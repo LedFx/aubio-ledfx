@@ -4,8 +4,9 @@
 Analysis
 --------
 
-Methods without a description read or change the parameter they are named
-after: ``get_silence()`` returns it, ``set_silence(value)`` changes it.
+Some methods have no description here. The C function of the same name has one,
+in the `C reference <https://ledfx.github.io/aubio-ledfx/api/>`_: for
+``tempo.set_prior`` it is ``aubio_tempo_set_prior``.
 
 .. autoclass:: onset
   :members:
@@ -149,7 +150,7 @@ False) before the first call. ``drums.NOUT``, ``drums.KICK_NOUT``,
 An early drop start
 ...................
 
-``sections.get_drop_start()`` comes about a second into a drop. After
+``sections.get_drop_start()`` comes about 1.5 s into a drop. After
 ``sections.set_provisional(True)`` there is an early signal beside it, which
 may be wrong and is settled afterwards; the outputs of the call stay the same.
 
