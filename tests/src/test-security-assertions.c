@@ -66,6 +66,13 @@ static fmat_t *mat(void)
   return m;
 }
 
+static aubio_fft_t *fft(void)
+{
+  aubio_fft_t *s = new_aubio_fft(WIN);
+  if (!s) exit(1);
+  return s;
+}
+
 static void case_bounds(void)
 {
   fvec_t *v = vec(10);
@@ -173,6 +180,85 @@ static void case_peakpick_last(void)
   fvec_peakpick(v, v->length - 1);
 }
 
+static void case_fft_input(void)
+{
+  aubio_fft_do_complex(fft(), vec(WIN - 1), vec(WIN));
+}
+
+static void case_fft_compspec(void)
+{
+  aubio_fft_do_complex(fft(), vec(WIN), vec(WIN - 1));
+}
+
+static void case_fft_rdo_compspec(void)
+{
+  aubio_fft_rdo_complex(fft(), vec(WIN - 1), vec(WIN));
+}
+
+static void case_fft_rdo_output(void)
+{
+  aubio_fft_rdo_complex(fft(), vec(WIN), vec(WIN - 1));
+}
+
+/* WIN - 2 makes a spectrum one bin short of WIN's */
+
+static void case_fft_phas(void)
+{
+  aubio_fft_get_phas(vec(WIN), grain(WIN - 2));
+}
+
+static void case_fft_norm(void)
+{
+  aubio_fft_get_norm(vec(WIN), grain(WIN - 2));
+}
+
+static void case_fft_imag(void)
+{
+  aubio_fft_get_imag(grain(WIN - 2), vec(WIN));
+}
+
+static void case_fft_real(void)
+{
+  aubio_fft_get_real(grain(WIN - 2), vec(WIN));
+}
+
+static void case_pvoc_rdo(void)
+{
+  aubio_pvoc_t *pv = new_aubio_pvoc(WIN, HOP);
+  if (!pv) return;
+  aubio_pvoc_rdo(pv, grain(WIN), vec(HOP - 1));
+}
+
+/* These descriptors keep a value per bin from one call to the next, so every
+ * spectrum needs the number of bins they were made for. */
+static void specdesc(const char *method)
+{
+  aubio_specdesc_t *o = new_aubio_specdesc(method, WIN);
+  if (!o) return;
+  aubio_specdesc_do(o, grain(WIN + 2), vec(1));
+}
+
+static void case_complex(void) { specdesc("complex"); }
+static void case_phase(void) { specdesc("phase"); }
+static void case_wphase(void) { specdesc("wphase"); }
+static void case_specdiff(void) { specdesc("specdiff"); }
+static void case_kl(void) { specdesc("kl"); }
+static void case_mkl(void) { specdesc("mkl"); }
+static void case_specflux(void) { specdesc("specflux"); }
+static void case_superflux(void) { specdesc("superflux"); }
+
+/* The sizes are those of the windows the three spectra come from. */
+static void tss(uint_t input, uint_t trans, uint_t stead)
+{
+  aubio_tss_t *o = new_aubio_tss(WIN, HOP);
+  if (!o) return;
+  aubio_tss_do(o, grain(input), grain(trans), grain(stead));
+}
+
+static void case_tss_input(void) { tss(WIN + 2, WIN, WIN); }
+static void case_tss_trans(void) { tss(WIN, WIN - 2, WIN); }
+static void case_tss_stead(void) { tss(WIN, WIN, WIN - 2); }
+
 static const struct {
   const char *name;
   void (*run)(void);
@@ -215,6 +301,46 @@ static const struct {
     "assertion failed: pos > 0 at ", "mathutils.c:" },
   { "peakpick-last", case_peakpick_last,
     "bounds check failed: index 9 >= length 9 at ", "mathutils.c:" },
+  { "fft-input", case_fft_input,
+    "length check failed: got 1023, expected 1024 at ", "fft.c:" },
+  { "fft-compspec", case_fft_compspec,
+    "length check failed: got 1023, expected 1024 at ", "fft.c:" },
+  { "fft-rdo-compspec", case_fft_rdo_compspec,
+    "length check failed: got 1023, expected 1024 at ", "fft.c:" },
+  { "fft-rdo-output", case_fft_rdo_output,
+    "length check failed: got 1023, expected 1024 at ", "fft.c:" },
+  { "fft-phas", case_fft_phas,
+    "length check failed: got 512, expected 513 at ", "fft.c:" },
+  { "fft-norm", case_fft_norm,
+    "length check failed: got 512, expected 513 at ", "fft.c:" },
+  { "fft-imag", case_fft_imag,
+    "length check failed: got 512, expected 513 at ", "fft.c:" },
+  { "fft-real", case_fft_real,
+    "length check failed: got 512, expected 513 at ", "fft.c:" },
+  { "pvoc-rdo", case_pvoc_rdo,
+    "length check failed: got 511, expected 512 at ", "phasevoc.c:" },
+  { "complex", case_complex,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "phase", case_phase,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "wphase", case_wphase,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "specdiff", case_specdiff,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "kl", case_kl,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "mkl", case_mkl,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "specflux", case_specflux,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "superflux", case_superflux,
+    "length check failed: got 514, expected 513 at ", "specdesc.c:" },
+  { "tss-input", case_tss_input,
+    "length check failed: got 514, expected 513 at ", "tss.c:" },
+  { "tss-trans", case_tss_trans,
+    "length check failed: got 512, expected 513 at ", "tss.c:" },
+  { "tss-stead", case_tss_stead,
+    "length check failed: got 512, expected 513 at ", "tss.c:" },
 };
 
 int main(int argc, char **argv)

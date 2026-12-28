@@ -152,6 +152,7 @@ void aubio_specdesc_hfc(aubio_specdesc_t *o UNUSED,
 void aubio_specdesc_complex (aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset) {
   uint_t j;
   uint_t nbins = fftgrain->length;
+  AUBIO_ASSERT_LENGTH(fftgrain, o->theta1->length);
   onset->data[0] = 0.;
   for (j=0;j<nbins; j++)  {
     // compute the predicted phase
@@ -177,6 +178,7 @@ void aubio_specdesc_phase(aubio_specdesc_t *o,
   uint_t j;
   uint_t nbins = fftgrain->length;
   smpl_t threshold = aubio_specdesc_norm_threshold (o, fftgrain);
+  AUBIO_ASSERT_LENGTH(fftgrain, o->theta1->length);
   onset->data[0] = 0.0;
   o->dev1->data[0]=0.;
   for ( j=0;j<nbins; j++ )  {
@@ -225,6 +227,7 @@ void aubio_specdesc_specdiff(aubio_specdesc_t *o,
   uint_t j;
   uint_t nbins = fftgrain->length;
   smpl_t threshold = aubio_specdesc_norm_threshold (o, fftgrain);
+  AUBIO_ASSERT_LENGTH(fftgrain, o->oldmag->length);
     onset->data[0] = 0.0;
     for (j=0;j<nbins; j++)  {
       o->dev1->data[j] = SQRT(
@@ -251,6 +254,7 @@ void aubio_specdesc_specdiff(aubio_specdesc_t *o,
  * negative (1.+) and infinite values (+0.1) */
 void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset){
   uint_t j;
+  AUBIO_ASSERT_LENGTH(fftgrain, o->oldmag->length);
     onset->data[0] = 0.;
     for (j=0;j<fftgrain->length;j++) {
       onset->data[0] += fftgrain->norm[j]
@@ -265,6 +269,7 @@ void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * on
  * negative (1.+) and infinite values (+0.1) */
 void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset){
   uint_t j;
+  AUBIO_ASSERT_LENGTH(fftgrain, o->oldmag->length);
     onset->data[0] = 0.;
     for (j=0;j<fftgrain->length;j++) {
       onset->data[0] += LOG(1+fftgrain->norm[j]/(o->oldmag->data[j]+(smpl_t)0.1));
@@ -276,6 +281,7 @@ void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * o
 /* Spectral flux */
 void aubio_specdesc_specflux(aubio_specdesc_t *o, const cvec_t * fftgrain, fvec_t * onset){
   uint_t j;
+  AUBIO_ASSERT_LENGTH(fftgrain, o->oldmag->length);
   onset->data[0] = 0.;
   for (j=0;j<fftgrain->length;j++) {
     if (fftgrain->norm[j] > o->oldmag->data[j])
@@ -328,6 +334,7 @@ void aubio_specdesc_superflux (aubio_specdesc_t *o, const cvec_t * fftgrain,
   smpl_t *S = o->melspec->data;
   smpl_t *R = o->past->data + o->past_pos * n_bands;
   smpl_t flux = 0.;
+  AUBIO_ASSERT_LENGTH(fftgrain, o->power->length);
   for (j = 0; j < fftgrain->length; j++) {
     o->power->norm[j] = SQR(fftgrain->norm[j]);
   }

@@ -123,7 +123,10 @@ if assertions
       'cvec-phas-set', 'cvec-norm-get', 'cvec-phas-get', 'fmat-set-channel',
       'fmat-set-position', 'fmat-get-channel', 'fmat-get-position',
       'fmat-channel', 'fmat-channel-data', 'lvec-set', 'lvec-get',
-      'peakpick-first', 'peakpick-last']
+      'peakpick-first', 'peakpick-last', 'fft-input', 'fft-compspec',
+      'fft-rdo-compspec', 'fft-rdo-output', 'fft-phas', 'fft-norm', 'fft-imag',
+      'fft-real', 'pvoc-rdo', 'complex', 'phase', 'wphase', 'specdiff', 'kl',
+      'mkl', 'specflux', 'superflux', 'tss-input', 'tss-trans', 'tss-stead']
     test('security-assertions-' + name, security_exe, args: [name])
   endforeach
 endif
