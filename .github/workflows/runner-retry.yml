@@ -8,10 +8,16 @@
 # It re-runs only when every failed job is such a cancellation, apart from
 # the "CI passed" gate that fails because of them and the Coverage job that
 # only informs, so a real failure is never retried; at most five times for one
-# run (run_attempt 1 to 5); and only the newest CI run of its branch or tag. A
-# re-run joins CI's concurrency group again, so re-running an older run would
-# cancel a newer one waiting there (2026-12-16: a re-run of an old weekly run
-# cancelled main's pending run).
+# run (run_attempt 1 to 5).
+#
+# A re-run joins CI's concurrency group again and would cancel a newer run
+# waiting there (2026-12-16: a re-run of an old weekly run cancelled main's
+# pending run). So a run is left alone when a newer one may share its group:
+# a push to main yields to a newer push, weekly and manual runs on main to a
+# newer one of either kind, and any other run to a newer run of its branch or
+# tag.
+#
+# A run of the merge queue isn't retried: its PR has left the queue by then.
 #
 # workflow_run, so the default-branch version of this file runs. It checks
 # out nothing and sends only run and job ids to the API. workflow_dispatch
@@ -43,6 +49,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.event != 'merge_group' &&
        github.event.workflow_run.run_attempt < 6)
     permissions:
       actions: write # re-runs the failed jobs
@@ -55,16 +62,33 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
         run: |
           set -euo pipefail
-          run="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '{attempt: .run_attempt, branch: .head_branch, workflow: .workflow_id}')"
+          run="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '{attempt: .run_attempt, branch: .head_branch, event: .event, workflow: .workflow_id}')"
           attempt="$(jq -r .attempt <<< "$run")"
           branch="$(jq -r .branch <<< "$run")"
-          workflow="$(jq -r .workflow <<< "$run")"
-          newest="$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" \
-            -f branch="$branch" -F per_page=1 --jq '.workflow_runs[0].id')"
-          if [ "$newest" != "$RUN_ID" ]; then
-            echo "Run $RUN_ID is not the newest CI run of $branch ($newest is); not re-running it."
+          event="$(jq -r .event <<< "$run")"
+          # Here too: a manual run doesn't pass the job's condition.
+          if [ "$event" = merge_group ]; then
+            echo "Run $RUN_ID is the merge queue's; not re-running it."
             exit 0
           fi
+          workflow="$(jq -r .workflow <<< "$run")"
+          # A re-run joins its concurrency group again, so a newer run of that
+          # group would be cancelled while it waits there.
+          case "$event/$branch" in
+            push/main) rivals=(push) ;; # the pushes' group
+            schedule/main | workflow_dispatch/main) rivals=(schedule workflow_dispatch) ;; # one group
+            *) rivals=("") ;; # any run of the branch or tag
+          esac
+          for rival in "${rivals[@]}"; do
+            newest="$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" -f branch="$branch" \
+              ${rival:+-f event="$rival"} -F per_page=1 --jq '.workflow_runs[0].id // 0')"
+            # A greater id is a newer run. Not "!=": the newest run of the other
+            # event may be older than this one.
+            if [ "$newest" -gt "$RUN_ID" ]; then
+              echo "Run $RUN_ID is older than run $newest of $branch; not re-running it."
+              exit 0
+            fi
+          done
           jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "\(.id)\t\(.conclusion)\t\(.name)"')"
           if [ -z "$jobs" ]; then
