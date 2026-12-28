@@ -26,6 +26,7 @@ test_sources = files(
   'src/onset/test-peakpicker.c',
   # Pitch tests
   'src/pitch/test-pitch.c',
+  'src/pitch/test-pitch-edges.c',
   'src/pitch/test-pitchfcomb.c',
   'src/pitch/test-pitchmcomb.c',
   'src/pitch/test-pitchschmitt.c',
