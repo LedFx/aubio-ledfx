@@ -61,6 +61,7 @@ test_sources = files(
   'src/tempo/test-tempo-invalid.c',
   'src/tempo/test-tempo-kick.c',
   'src/tempo/test-tempo-loudhats.c',
+  'src/tempo/test-tempo-range.c',
   'src/tempo/test-tempo-rolling.c',
   'src/tempo/test-sections.c',
   'src/tempo/test-sections-provisional.c',
