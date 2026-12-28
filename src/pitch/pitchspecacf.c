@@ -74,7 +74,19 @@ aubio_pitchspecacf_do (aubio_pitchspecacf_t * p, const fvec_t * input, fvec_t * 
   }
   // get the real / imag parts of its fft
   aubio_fft_do_complex (p->fft, p->winput, fftout);
-  for (l = 0; l < input->length / 2 + 1; l++) {
+  p->sqrmag->data[0] = SQR(fftout->data[0]);
+  // the imaginary part of bin l is in data[length - l]; without it the weight
+  // of a partial depends on its phase. The upper half mirrors the lower, so
+  // that the transform below sees the whole, symmetric power spectrum
+  for (l = 1; l < (input->length + 1) / 2; l++) {
+    p->sqrmag->data[l] = SQR(fftout->data[l])
+      + SQR(fftout->data[input->length - l]);
+    p->sqrmag->data[input->length - l] = p->sqrmag->data[l];
+  }
+  // an even length has one more bin, at half the sample rate, with no
+  // imaginary part
+  if (input->length % 2 == 0) {
+    l = input->length / 2;
     p->sqrmag->data[l] = SQR(fftout->data[l]);
   }
   // get the real / imag parts of the fft of the squared magnitude
