@@ -316,6 +316,8 @@ jobs:
       # macOS, so nothing else would find a missing entry in time.
       - run: mise lock --check --platform linux-x64,linux-arm64,macos-arm64,macos-x64,windows-x64
       - run: mise run check
+        env:
+          ZIZMOR_GITHUB_TOKEN: ${{ github.token }} # it may only read
       - name: Shared publication wiring contracts
         run: python3 ci/test_shared_release.py
 
