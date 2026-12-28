@@ -718,8 +718,9 @@ jobs:
     needs: [plan, lint]
     if: needs.plan.outputs.wheels != '[]' && needs.plan.outputs.version_only != 'true'
     runs-on: ${{ matrix.runner }}
-    # armv7l compiles numpy from source, on some runners under QEMU: there the
-    # job took 136 to 236 minutes with 5 CPythons (2026-12-27).
+    # armv7l compiles numpy from source, on some runners under QEMU. There the
+    # job took 136 to 236 minutes with 5 CPythons (2026-12-27), as it would
+    # again if the compiler of ci/armv7l-numpy.sh couldn't be used.
     timeout-minutes: ${{ matrix.arch == 'armv7l' && 300 || 60 }}
     strategy:
       fail-fast: false

@@ -81,9 +81,13 @@ build-verbosity = 1
 # Bullseye and later and Ubuntu 20.04 and later. manylinux has no armv6l
 # (Pi 1, Zero); piwheels builds those.
 manylinux-armv7l-image = "manylinux_2_31"
+# ci/armv7l-numpy.sh picks a compiler that the runner's processor executes.
+environment-pass = ["RUNNER_ARCH"]
 
 # numpy publishes no armv7l wheels, so the armv7l builds compile numpy from
-# source, with the image's GCC 9. numpy 2.5.1 and later need GCC 10.3, so
+# source: on GitHub's runners with a compiler that needs no emulation
+# (ci/armv7l-numpy.sh), elsewhere with the image's GCC 9. aubio is always
+# compiled with that GCC. numpy 2.5.1 and later need GCC 10.3, so
 # build and test with numpy 2.5.0 (2.4.6 on CPython 3.11): a pip constraint,
 # since the test step installs the wheel and its numpy before test-requires
 # (/project is the checkout in the container). The wheel built
@@ -94,6 +98,7 @@ manylinux-armv7l-image = "manylinux_2_31"
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
+before-build = "pip install \"meson>=1.9.0\" meson-python ninja && sh {project}/ci/armv7l-numpy.sh"
 
 [tool.cibuildwheel.windows]
 # Build with MSVC, like CPython. Without --vsenv meson takes the first C
