@@ -46,6 +46,12 @@ static const double aubio_tempo_bar_edges[AUBIO_TEMPO_BAR_BANDS + 1] = {
 #define AUBIO_TEMPO_NN_FLUX ((smpl_t)0.3)
 #define AUBIO_TEMPO_NN_DELAY_MAX 8
 
+/* The most the peak picker is given of a threshold, 2^64. Long before it, the
+ * detection function is lost in the rounding next to the threshold times its
+ * mean, and every larger threshold gives the same tempo; near the largest
+ * float, that product overflows and takes the beat with it. */
+#define AUBIO_TEMPO_THRESHOLD_MAX ((smpl_t)18446744073709551616.)
+
 /* structure to store object state */
 struct _aubio_tempo_t {
   aubio_specdesc_t * od;   /** onset detection */
@@ -742,7 +748,11 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo)
   // store onset detection function in second sample of vector
   //tempo->data[1] = o->onset->data[0];
   thresholded = aubio_peakpicker_get_thresholded_input(o->pp);
-  o->dfframe->data[winlen - step + o->blockpos] = thresholded->data[0];
+  /* a huge threshold times the mean of very loud input still overflows: keep
+   * the frame finite, as one infinity in it would fill the tracker's sums with
+   * NaN for 6 s */
+  o->dfframe->data[winlen - step + o->blockpos] =
+    isfinite (thresholded->data[0]) ? thresholded->data[0] : 0;
   if (aubio_silence_detection (input, o->silence) == 1) {
     if (o->silent_hops < UINT_MAX) o->silent_hops++;
   } else {
@@ -876,7 +886,15 @@ uint_t aubio_tempo_set_delay(aubio_tempo_t * o, sint_t delay) {
 }
 
 uint_t aubio_tempo_set_delay_s(aubio_tempo_t * o, smpl_t delay) {
-  o->delay = (sint_t)ROUND(delay * (smpl_t)o->samplerate);
+  smpl_t samples = ROUND(delay * (smpl_t)o->samplerate);
+  /* NaN fails both comparisons. -INT_MIN is INT_MAX + 1, which, unlike
+   * INT_MAX, a float holds exactly */
+  if (!(samples >= (smpl_t)INT_MIN && samples < -(smpl_t)INT_MIN)) {
+    AUBIO_ERR("tempo: delay should be a finite time that fits in samples,"
+        " got %f\n", delay);
+    return AUBIO_FAIL;
+  }
+  o->delay = (sint_t)samples;
   return AUBIO_OK;
 }
 
@@ -906,8 +924,14 @@ smpl_t aubio_tempo_get_silence(aubio_tempo_t * o) {
 }
 
 uint_t aubio_tempo_set_threshold(aubio_tempo_t * o, smpl_t threshold) {
+  if (!isfinite(threshold)) {
+    AUBIO_ERR("tempo: peak-picking threshold should be finite, got %f\n",
+        threshold);
+    return AUBIO_FAIL;
+  }
   o->threshold = threshold;
-  aubio_peakpicker_set_threshold(o->pp, o->threshold);
+  aubio_peakpicker_set_threshold(o->pp, MAX (-AUBIO_TEMPO_THRESHOLD_MAX,
+        MIN (o->threshold, AUBIO_TEMPO_THRESHOLD_MAX)));
   return AUBIO_OK;
 }
 

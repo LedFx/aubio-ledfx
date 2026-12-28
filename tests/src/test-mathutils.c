@@ -8,6 +8,7 @@ int test_freqtomidi (void);
 int test_aubio_window (void);
 int test_quadratic_peak_mag_boundary (void);
 int test_quadratic_peak_mag_last_half_sample (void);
+int test_quadratic_peak_pos_flat (void);
 
 int test_next_power_of_two (void)
 {
@@ -277,6 +278,20 @@ int test_moving_thres_any_length (void)
   return 0;
 }
 
+int test_quadratic_peak_pos_flat (void)
+{
+  fvec_t *x = new_fvec (3);
+  fvec_set_all (x, 1.);
+  /* three equal values have no vertex: the position itself, not 0 / 0 */
+  assert (fvec_quadratic_peak_pos (x, 1) == 1);
+  /* nor have three on a line: not 2 / 0 */
+  fvec_set_sample (x, 2., 1);
+  fvec_set_sample (x, 3., 2);
+  assert (fvec_quadratic_peak_pos (x, 1) == 1);
+  del_fvec (x);
+  return 0;
+}
+
 int main (void)
 {
   test_next_power_of_two();
@@ -286,5 +301,6 @@ int main (void)
   test_quadratic_peak_mag_boundary();
   test_quadratic_peak_mag_last_half_sample();
   test_moving_thres_any_length();
+  test_quadratic_peak_pos_flat();
   return 0;
 }

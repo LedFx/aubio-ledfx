@@ -26,6 +26,17 @@
 /** define to 1 to print out tracking difficulties */
 #define AUBIO_BEAT_WARNINGS 0
 
+/* A detection function frame whose largest value reaches this is scaled
+ * below it, so that the sums made of its squares stay finite: a huge
+ * peak-picking threshold, or very loud input, gets there. With M the largest
+ * value and N = winlen, which is below 2^31, the autocorrelation sums up to
+ * N products of at most M^2, and the context dependent comb adds up to 24 of
+ * its values, which get_confidence then sums over N / 4 lags: below
+ * 6 N M^2 < 2^34 M^2, which fits a float (up to 2^128) for M < 2^47. The
+ * periods, phases and the confidence are all ratios, so the scale does not
+ * show in them, and a power of two does not round. */
+#define AUBIO_BEAT_FRAME_LIMIT ((smpl_t)140737488355328.) /* 2^47 */
+
 uint_t fvec_gettimesig (fvec_t * acf, uint_t acflen, uint_t gp);
 void aubio_beattracking_checkstate (aubio_beattracking_t * bt);
 
@@ -199,10 +210,22 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
   uint_t a, b;                  // used to build shift invariant comb filterbank
   uint_t kmax;                  // number of elements used to find beat phase
 
+  smpl_t largest = 0, scale = 1;
+
   AUBIO_ASSERT_LENGTH(dfframe, winlen);
   /* copy dfframe and revert, the most recent value first */
   fvec_copy (dfframe, bt->dfrev);
   fvec_rev (bt->dfrev);
+
+  for (i = 0; i < winlen; i++) {
+    largest = MAX (largest, ABS (bt->dfrev->data[i]));
+  }
+  if (largest >= AUBIO_BEAT_FRAME_LIMIT && isfinite (largest)) {
+    int exponent;
+    frexp (largest, &exponent);
+    scale = (smpl_t)ldexp (1., 47 - exponent);
+    fvec_mul (bt->dfrev, scale);
+  }
 
   /* compute autocorrelation function, of the recency weighted frame */
   if (bt->fast_response) {
@@ -219,6 +242,11 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
       return;
     }
     fvec_weighted_copy (dfframe, bt->acfwin, bt->dfweighted);
+    if (scale != 1) fvec_mul (bt->dfweighted, scale);
+    aubio_autocorr (bt->dfweighted, bt->acf);
+  } else if (scale != 1) {
+    fvec_copy (dfframe, bt->dfweighted);
+    fvec_mul (bt->dfweighted, scale);
     aubio_autocorr (bt->dfweighted, bt->acf);
   } else {
     aubio_autocorr (dfframe, bt->acf);
