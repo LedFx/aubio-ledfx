@@ -541,6 +541,10 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
    * half the reports away from any onset. energy and wphase gained nothing
    * from it and keep the default picker, as does old_default */
   uint_t low_latency = 1;
+  if (onset_mode == NULL) {
+    AUBIO_ERR("onset: can not use NULL for the onset detection method\n");
+    return AUBIO_FAIL;
+  }
   /* set some default parameter */
   aubio_onset_set_minioi_ms (o, 50.);
   aubio_onset_set_silence (o, -70.);

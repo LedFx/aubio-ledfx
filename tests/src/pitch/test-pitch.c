@@ -111,6 +111,33 @@ test_units (void)
   return 0;
 }
 
+// NULL is refused as a unit, and the unit set before it kept
+static int
+test_no_unit (void)
+{
+  uint_t i, err = 0;
+  smpl_t before;
+  fvec_t *in = new_fvec (1024);
+  fvec_t *out = new_fvec (1);
+  aubio_pitch_t *o = new_aubio_pitch ("yin", 1024, 1024, 44100);
+  if (!in || !out || !o || aubio_pitch_set_unit (o, "midi")) return 1;
+  for (i = 0; i < 1024; i++) {
+    in->data[i] = (smpl_t)(.5 * sin (2. * M_PI * 440. * i / 44100.));
+  }
+  aubio_pitch_do (o, in, out);
+  before = out->data[0];
+  EXPECT_LOGGED (if (!aubio_pitch_set_unit (o, NULL)) err = 1);
+  aubio_pitch_do (o, in, out);
+  if (fabs (before - 69.) > .1 || out->data[0] != before) {
+    PRINT_ERR ("440 Hz: %f midi, then %f\n", before, out->data[0]);
+    err = 1;
+  }
+  del_aubio_pitch (o);
+  del_fvec (out);
+  del_fvec (in);
+  return err;
+}
+
 // yinfft's spectral weighting falls steeply below 200 Hz and its Hann window
 // shortens the autocorrelation, and both moved the minimum of the yin
 // function to a shorter lag: a 42 Hz sine read 82 cents sharp at
@@ -219,6 +246,7 @@ int main (void)
   if (aubio_pitch_set_unit(o, "cent")) return 1;
   if (aubio_pitch_set_unit(o, "bin")) return 1;
   EXPECT_LOGGED(if (!aubio_pitch_set_unit(o, "unknown")) return 1);
+  if (test_no_unit()) return 1;
 
   if (aubio_pitch_set_tolerance(o, (smpl_t)0.3)) return 1;
   // a non-finite tolerance is rejected and the previous one kept

@@ -165,6 +165,8 @@ check_parameters (void)
       || aubio_notefinder_get_threshold (o) == nn_threshold) err = 1;
   if (aubio_notefinder_set_frontend (o, "cnn") == 0
       || strcmp (aubio_notefinder_get_frontend (o), "dsp") != 0) err = 1;
+  EXPECT_LOGGED (if (aubio_notefinder_set_frontend (o, NULL) == 0) err = 1);
+  if (strcmp (aubio_notefinder_get_frontend (o), "dsp") != 0) err = 1;
   if (aubio_notefinder_set_threshold (o, 1.5) == 0
       || aubio_notefinder_set_attack (o, 0.) == 0
       || aubio_notefinder_set_contrast (o, .5) == 0

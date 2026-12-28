@@ -361,6 +361,9 @@ uint_t aubio_onset_get_low_latency (const aubio_onset_t * o);
 
   This function is called at the end of new_aubio_onset().
 
+  \return 0 if successful, non-zero otherwise: an unknown mode sets general
+  defaults, and NULL is refused and changes nothing
+
  */
 uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * onset_mode);
 

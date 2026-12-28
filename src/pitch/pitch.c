@@ -312,6 +312,10 @@ aubio_pitch_set_unit (aubio_pitch_t * p, const char_t * pitch_unit)
 {
   uint_t err = AUBIO_OK;
   aubio_pitch_mode pitch_mode;
+  if (pitch_unit == NULL) {
+    AUBIO_ERR ("pitch: can not use NULL for the pitch detection unit\n");
+    return AUBIO_FAIL;
+  }
   if (strcmp (pitch_unit, "freq") == 0)
     pitch_mode = aubio_pitchm_freq;
   else if (strcmp (pitch_unit, "hertz") == 0)

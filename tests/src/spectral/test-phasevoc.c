@@ -92,6 +92,7 @@ int main (void)
   if (aubio_pvoc_get_hop(pv) != hop_s) return 1;
 
   if (aubio_pvoc_set_window(pv, "hanningz") != 0) return 1;
+  EXPECT_LOGGED(if (aubio_pvoc_set_window(pv, NULL) == 0) return 1);
 
   // fill input with some data
   fvec_set_all (in, 1.);
