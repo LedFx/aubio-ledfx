@@ -624,8 +624,10 @@ void aubio_fft_get_phas(const fvec_t * compspec, cvec_t * spectrum) {
     ELEM_SWAP(compspec->data[compspec->length - i],
         compspec->data[spectrum->length + i - 1]);
   }
+  // all bins but the first, set above, and the last, set below: these two have
+  // no imaginary part in compspec
   aubio_ippsAtan2(compspec->data + spectrum->length,
-      compspec->data + 1, spectrum->phas + 1, spectrum->length - 1);
+      compspec->data + 1, spectrum->phas + 1, spectrum->length - 2);
   // revert the imaginary part back again
   for (i = 1; i < spectrum->length / 2; i++) {
     ELEM_SWAP(compspec->data[spectrum->length + i - 1],
