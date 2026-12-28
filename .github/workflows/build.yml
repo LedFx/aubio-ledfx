@@ -2,10 +2,10 @@
 #
 # Pull requests and main: lint gate, C test suite (also under sanitizers and
 # Valgrind), sdist and portable wheels for every platform (cibuildwheel runs
-# the Python test suite against each wheel). A v* tag (pushed by
-# release-please.yml when its release PR merges) also publishes: PyPI through
-# Trusted Publishing behind the pypi environment, then the wheels are attached
-# to release-please's draft GitHub release, which is published.
+# the Python test suite against each wheel), and the documentation. A v* tag
+# (pushed by release-please.yml when its release PR merges) also publishes:
+# PyPI through Trusted Publishing behind the pypi environment, then the wheels
+# are attached to release-please's draft GitHub release, which is published.
 #
 # The file keeps its historical name: PyPI's trusted publisher is bound to
 # `build.yml`. The workflow is named "CI" because lint-notify.yml looks it up
@@ -40,7 +40,8 @@ jobs:
   # Tags, the weekly run and manual runs build everything. A pull request, and
   # a push to main, builds what its changed files can affect ("the C tests"
   # includes their runs under the sanitizers and Valgrind):
-  # - prose, docs, other workflows, bot config, hk.pkl: lint only;
+  # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
+  #   (but for the documentation job, see below);
   # - mise.toml and mise.lock, which name the uv that every job uses: the C
   #   tests;
   # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table or
@@ -60,6 +61,12 @@ jobs:
   # release PR is merged, a manual run on main (workflow_dispatch: every
   # platform) must pass; the tag run builds every platform again and publishes
   # nothing unless all of them pass.
+  # The documentation job has its own list, beside the one above: doc/,
+  # .readthedocs.yaml, the headers and bindings it reads, test-phasevoc.c
+  # (doc/develop.rst shows it), meson.build, meson_options.txt, VERSION,
+  # uv.lock, mise.toml, mise.lock, this workflow, and pyproject.toml outside
+  # its per-platform cibuildwheel tables. A stacked pull request builds it like
+  # any other.
   # Stacked pull requests: one with another open PR on top of it builds only
   # Linux x86_64 (its tree is tested by the top of the stack); the top of a
   # stack (based on another PR's branch) plans from everything the stack
@@ -79,6 +86,7 @@ jobs:
       wheel-plan: ${{ steps.wheels.outputs.wheel-plan }}
       c-tests: ${{ steps.plan.outputs.c-tests }}
       wheels: ${{ steps.plan.outputs.wheels }}
+      docs: ${{ steps.plan.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -177,7 +185,7 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
 
-          c_tests=true linux=true windows=true macos=true
+          c_tests=true linux=true windows=true macos=true docs=true
           base=""
           if [ -n "$PR" ] && [ "$BASE_REF" != main ]; then
             # The top of a stack (based on another PR's branch): its tree is
@@ -198,11 +206,18 @@ jobs:
             files=$(git diff --name-only --no-renames "$BEFORE" HEAD)
           fi
           if [ -n "$base" ]; then
-            c_tests=false linux=false windows=false macos=false
+            c_tests=false linux=false windows=false macos=false docs=false
             # No macOS here: see the comment above this job.
             build_all() { c_tests=true linux=true windows=true; }
             build_wheels() { linux=true windows=true; }
             while IFS= read -r f; do
+              # What can change the documentation or its build, apart from what
+              # the file does to the other jobs; pyproject.toml is below.
+              case "$f" in
+                doc/*|.readthedocs.yaml|src/*.h|python/ext/*|python/lib/*|python/meson.build \
+                  |tests/src/spectral/test-phasevoc.c|meson.build|meson_options.txt|VERSION \
+                  |uv.lock|mise.toml|mise.lock|.github/workflows/build.yml) docs=true ;;
+              esac
               case "$f" in
                 "") ;;
                 .github/workflows/build.yml) build_all; macos=true ;;
@@ -211,7 +226,7 @@ jobs:
                 # linted, nothing to build
                 .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
-                  |.release-please-manifest.json|hk.pkl|.gitignore|python/demos/*) ;;
+                  |.release-please-manifest.json|hk.pkl|.gitignore|.readthedocs.yaml|python/demos/*) ;;
                 # A new uv could break the jobs, but not change a wheel.
                 mise.toml|mise.lock) c_tests=true ;;
                 # Sources whose code or results differ with the FFT and vector
@@ -252,7 +267,7 @@ jobs:
                   )
                   for c in $changed; do
                     case "$c" in
-                      all) build_all ;;
+                      all) build_all; docs=true ;;
                       linux) linux=true ;;
                       windows) windows=true ;;
                       macos) macos=true ;;
@@ -294,8 +309,9 @@ jobs:
           {
             echo "c-tests=$c_tests"
             echo "wheels=$wheels"
+            echo "docs=$docs"
           } >> "$GITHUB_OUTPUT"
-          echo "C tests: $c_tests; wheels: $(jq -r 'map(.runner + " " + .arch) | join(", ")' <<< "$wheels")" >> "$GITHUB_STEP_SUMMARY"
+          echo "C tests: $c_tests; docs: $docs; wheels: $(jq -r 'map(.runner + " " + .arch) | join(", ")' <<< "$wheels")" >> "$GITHUB_STEP_SUMMARY"
 
   # Fast lint gate before any build spend: the checks contributors run locally
   # (`mise run check`). autofix.ci runs in parallel and pushes fixes; that
@@ -490,6 +506,28 @@ jobs:
           site=$("$VENV/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["platlib"])')
           "$VENV/bin/python" "$GITHUB_WORKSPACE/tools/pyrefly_check.py" --search-path "$site" "$GITHUB_WORKSPACE/python/tests/typecheck/typed_usage.py"
 
+  # The pages in doc/, built with every warning an error. The Python reference
+  # comes from the docstrings of the built extension, so this compiles the
+  # module first. "-t offline" leaves out the links to numpy's documentation
+  # (doc/conf.py): numpy.org not answering must not stop a merge or a release.
+  docs:
+    name: Documentation
+    needs: [plan, lint]
+    if: needs.plan.outputs.docs == 'true' && needs.plan.outputs.version_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.7
+          install_args: uv
+          cache: false
+      - name: Build the documentation
+        run: uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -t offline -b html doc "$RUNNER_TEMP/html"
+
   # The Python tests against a double-precision build (-Ddouble=true), which
   # no wheel ships and the C tests' double job builds without Python. smpl_t
   # and lsmp_t change size there, so a binding that parses an argument into
@@ -607,7 +645,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [plan, lint, c-tests, sanitizers, typing, python-double, build-sdist, build-wheels]
+    needs: [plan, lint, c-tests, sanitizers, typing, docs, python-double, build-sdist, build-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -619,17 +657,20 @@ jobs:
           VERSION_ONLY: ${{ needs.plan.outputs.version_only }}
           C_TESTS: ${{ needs.plan.outputs.c-tests }}
           WHEELS: ${{ needs.plan.outputs.wheels }}
+          DOCS: ${{ needs.plan.outputs.docs }}
           C_RESULT: ${{ needs.c-tests.result }}
           SANITIZERS_RESULT: ${{ needs.sanitizers.result }}
           SDIST_RESULT: ${{ needs.build-sdist.result }}
           TYPING_RESULT: ${{ needs.typing.result }}
           PYTHON_DOUBLE_RESULT: ${{ needs.python-double.result }}
           WHEELS_RESULT: ${{ needs.build-wheels.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
         run: |
           echo "Results: $RESULTS"
           if [[ "$VERSION_ONLY" != "true" ]]; then
             if [[ "$C_TESTS" == true && ( "$C_RESULT" == skipped || "$SANITIZERS_RESULT" == skipped ) ]] ||
-               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped || "$PYTHON_DOUBLE_RESULT" == skipped ) ]]; then
+               [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$TYPING_RESULT" == skipped || "$PYTHON_DOUBLE_RESULT" == skipped ) ]] ||
+               [[ "$DOCS" == true && "$DOCS_RESULT" == skipped ]]; then
               echo "::error::a planned build job was skipped outside a version-only change"
               exit 1
             fi

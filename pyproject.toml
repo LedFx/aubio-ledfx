@@ -157,6 +157,10 @@ typing = [
     "pyrefly==1.5.3",
     "pytest",
 ]
+# The documentation in doc/ (mise run docs, .readthedocs.yaml). No exact
+# version: the newest Sphinx doesn't support every Python this package does.
+# uv.lock has the versions.
+docs = ["sphinx>=9"]
 
 [tool.pyrefly]
 # LedFx's settings (LedFx pyproject.toml). Require complete annotations and

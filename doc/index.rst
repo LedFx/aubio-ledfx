@@ -65,6 +65,7 @@ Content
    :maxdepth: 2
 
    installing
+   meson_reference
    python_module
    python
    develop

@@ -89,19 +89,25 @@ Now let's create a phase vocoder:
 
 .. literalinclude:: ../tests/src/spectral/test-phasevoc.c
    :language: C
-   :lines: 6-11
+   :start-at: uint_t n = 6;
+   :end-at: new_aubio_pvoc(win_s,hop_s)
+   :dedent:
 
 The processing loop could now look like:
 
 .. literalinclude:: ../tests/src/spectral/test-phasevoc.c
    :language: C
-   :lines: 27-44
+   :start-at: while ( n-- ) {
+   :end-before: // clean up
+   :dedent:
 
 Time to clean up the previously allocated memory:
 
 .. literalinclude:: ../tests/src/spectral/test-phasevoc.c
    :language: C
-   :lines: 47-50
+   :start-after: // clean up
+   :end-at: aubio_cleanup();
+   :dedent:
 
 See the complete example: :download:`test-phasevoc.c
 <../tests/src/spectral/test-phasevoc.c>`.
