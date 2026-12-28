@@ -36,7 +36,7 @@ The `copilot-setup-steps.yml` file is a GitHub Actions workflow that can be used
 - **libubsan1**: UndefinedBehaviorSanitizer runtime library
 - **valgrind**: Memory error detection tool
 
-These tools enable running the security test suite defined in `.github/workflows/sanitizers.yml`.
+These tools enable running what the `sanitizers` job in `.github/workflows/build.yml` runs.
 
 ### 5. Environment Configuration
 Sets up environment variables:
@@ -157,8 +157,7 @@ See the main README.md for platform-specific instructions.
 - **`pyproject.toml`**: Python package configuration
 - **`meson.build`**: Main build system configuration
 - **`meson_options.txt`**: Build options and feature toggles
-- **`.github/workflows/build.yml`**: CI/CD build workflow
-- **`.github/workflows/sanitizers.yml`**: Security testing workflow
+- **`.github/workflows/build.yml`**: CI/CD build workflow, with the sanitizer jobs
 
 ## Troubleshooting
 

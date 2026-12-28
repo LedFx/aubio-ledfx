@@ -222,8 +222,10 @@ branch. Submitted requests should pass all continuous integration tests.
 - **Checks and tests**: see [how to run them](#checks-and-tests). CI runs the
   same checks, and autofix.ci pushes whatever they can fix to the PR.
   Wheel builds run the Python suite on every platform and fail on any failure.
-  A pull request builds what its changes can affect (the `Plan` job in
-  `.github/workflows/build.yml` says why), and `main` builds everything.
+  A pull request, and a push to `main`, builds what its changes can affect
+  (the `Plan` job in `.github/workflows/build.yml` says why). Where the C
+  tests run, they also run under sanitizers and Valgrind, and a failure there
+  stops a merge.
 - **Releases** are made by [release-please](https://github.com/googleapis/release-please):
   it keeps a release PR open with the next version and changelog, built from
   the `fix:`/`feat:` titles on `main`. Merging it tags the release, and CI

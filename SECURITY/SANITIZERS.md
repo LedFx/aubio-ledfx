@@ -1,7 +1,7 @@
 # Memory Safety Testing with Sanitizers
 
 > **Document Type**: Testing Guide (REQUIRED FOR ALL C CODE)
-> **Last Updated**: 2025-11-16
+> **Last Updated**: 2026-12-28
 > **Audience**: All Developers, CI/CD Engineers
 > **Purpose**: Runtime memory safety validation
 
@@ -205,53 +205,39 @@ meson setup builddir-tsan \
 
 ## CI/CD Integration
 
-### GitHub Actions Workflow
+CI runs the C tests under the sanitizers in the `sanitizers` job of
+[`.github/workflows/build.yml`](../.github/workflows/build.yml). The job has
+three entries: `ASan and UBSan`, `UBSan, release` and `Valgrind`.
 
-Create `.github/workflows/sanitizers.yml`:
+It runs when the C tests run, which the `Plan` job decides: changes to the C
+code, its tests, the build files, `mise.toml` or `build.yml`, but not to
+`python/` alone. The required check `CI passed` waits for it, so a failure
+stops a merge.
 
-```yaml
-name: Sanitizer Tests
+After a failure, read the job's log. The full test logs are on the run's summary
+page, in the artifact `sanitizer-logs-<entry name>`.
 
-on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main, develop ]
+To repeat the entries locally (the Valgrind one needs `valgrind` installed):
 
-jobs:
-  asan-ubsan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+```sh
+uv sync --locked --no-editable --group typing --managed-python --python 3.12
+export ASAN_OPTIONS=detect_leaks=1:symbolize=1:abort_on_error=1:detect_stack_use_after_return=1
+export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:report_error_type=1
 
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y meson ninja-build python3-pip
-          pip install numpy
+# ASan and UBSan
+uv run --no-sync meson setup builddir_asan -Dtests=true -Dpython=false -Db_sanitize=address,undefined -Dbuildtype=debugoptimized
+uv run --no-sync meson test -C builddir_asan --print-errorlogs
 
-      - name: Setup build with sanitizers
-        run: |
-          meson setup builddir \
-            -Db_sanitize=address,undefined \
-            -Dbuildtype=debugoptimized \
-            -Dtests=true
+# UBSan, release
+uv run --no-sync meson setup builddir_ubsan -Dtests=true -Dpython=false -Db_sanitize=undefined -Dbuildtype=release
+uv run --no-sync meson test -C builddir_ubsan --print-errorlogs
 
-      - name: Build
-        run: meson compile -C builddir
-
-      - name: Run tests with sanitizers
-        run: meson test -C builddir --print-errorlogs
-        env:
-          ASAN_OPTIONS: detect_leaks=1:symbolize=1:abort_on_error=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-
-      - name: Upload test logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v3
-        with:
-          name: sanitizer-test-logs
-          path: builddir/meson-logs/
+# Valgrind: memory errors fail a test, leaks are only listed in the log
+uv run --no-sync meson setup builddir_valgrind -Dtests=true -Dpython=false -Dbuildtype=debugoptimized
+uv run --no-sync meson test -C builddir_valgrind \
+  --wrap='valgrind --error-exitcode=1 --track-origins=yes --leak-check=full --show-leak-kinds=definite,possible --errors-for-leak-kinds=none' \
+  --timeout-multiplier=4 --print-errorlogs
+grep -A 12 -E 'are (definitely|possibly) lost' builddir_valgrind/meson-logs/testlog-valgrind.txt || echo "none found"
 ```
 
 ## Interpreting Results
@@ -495,5 +481,5 @@ LD_PRELOAD=$ASAN_LIB python -c "import aubio"
 
 ---
 
-**Last Updated:** 2025-11-14
+**Last Updated:** 2026-12-28
 **Version:** 0.5.0-alpha

@@ -7,7 +7,7 @@
 > **Audience**: Principal Engineers, Security Teams, Executive Leadership
 > **Purpose**: Synthesize security history, identify patterns, assess current state, plan future work
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (`sanitizers.yml`), and there is no static analysis yet.
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`), and there is no static analysis yet.
 
 ---
 

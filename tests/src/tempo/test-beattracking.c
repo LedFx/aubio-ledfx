@@ -8,7 +8,7 @@ uint_t fvec_gettimesig (fvec_t * acf, uint_t acflen, uint_t gp);
 
 // Every period that fits must stay inside acf (aubio#434): a long period
 // used to read up to 6 * gp + 1. Run under AddressSanitizer
-// (sanitizers.yml) to catch a regression.
+// (build.yml) to catch a regression.
 static int test_gettimesig (void)
 {
   uint_t len = 64, gp, ts;
