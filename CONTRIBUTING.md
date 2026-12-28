@@ -108,8 +108,9 @@ Two jobs only inform and never stop a merge: `Coverage`, and the `Benchmark`
 workflow (see [Speed](#speed)). The
 [fuzzers](SECURITY/SANITIZERS.md#fuzzing) run once a week, not for pull requests.
 
-A pull request or a push to `main` builds what its changes can affect: the
-`Plan` job in `.github/workflows/build.yml` decides, and its comments say why.
+A pull request builds what its changes can affect. A push to `main` builds what
+changed since the last commit there whose CI passed. The `Plan` job in
+`.github/workflows/build.yml` decides, and its comments say why.
 The weekly run and runs by hand build everything. So do release tags, except for
 the documentation, which is published after the release.
 

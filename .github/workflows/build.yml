@@ -26,7 +26,9 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Never cancel main or tag runs: tag runs publish.
+  # Never cancel main or tag runs: tag runs publish. A run on main that still
+  # waits is replaced by the next, which builds what both would have
+  # (ci/plan_base.py).
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -39,9 +41,13 @@ jobs:
   # pyproject.toml, meson.build and VERSION agree on the version.
   #
   # Tags (but for the documentation), the weekly run and manual runs build
-  # everything. A pull request, and
-  # a push to main, builds what its changed files can affect ("the C tests"
-  # includes their runs under the sanitizers and Valgrind, and the coverage):
+  # everything. A pull request, a merge queue's run and a push to main build what
+  # the changed files can affect ("the C tests" includes their runs under the
+  # sanitizers and Valgrind, and the coverage). For the queue these are the files
+  # that differ from main, those of the entries ahead included. For a push to main
+  # they are the files that changed since the last commit of main whose run
+  # passed, so nothing is left unbuilt where a run was cancelled or failed
+  # (ci/plan_base.py):
   # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
   #   (but for the documentation job, see below);
   # - mise.toml and mise.lock, which name the uv that every job uses: the C
@@ -82,10 +88,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # lists the PR's changed files and stacked PRs
+      actions: read # finds the last run on main that passed
     outputs:
       version: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
-      version_only: ${{ steps.version_scope.outputs.version-only == 'true' && steps.abi_scope.outputs.abi-changed == 'false' }}
+      # On main only when nothing before this push is left to build: the two
+      # steps look at the push alone.
+      version_only: ${{ steps.version_scope.outputs.version-only == 'true' && steps.abi_scope.outputs.abi-changed == 'false' && (github.event_name != 'push' || steps.plan.outputs.base == github.event.before) }}
       matrix: ${{ steps.wheels.outputs.matrix }}
       wheel-plan: ${{ steps.wheels.outputs.wheel-plan }}
       c-tests: ${{ steps.plan.outputs.c-tests }}
@@ -105,7 +114,13 @@ jobs:
             VERSION
             mise.toml
             mise.lock
+            ci/plan_base.py
+            ci/test_plan_base.py
+            ci/main-runs.json
           sparse-checkout-cone-mode: false
+      # Here and not in the lint job: it needs the history.
+      - name: Test what a run on main compares with
+        run: python3 ci/test_plan_base.py
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.7
@@ -160,7 +175,6 @@ jobs:
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
           WHEEL_MATRIX: ${{ steps.wheels.outputs.matrix }}
-          BEFORE: ${{ github.event.before }}
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           # PR-controlled on PR runs; it ends up in outputs and release names.
@@ -202,13 +216,21 @@ jobs:
             base=$BASE_SHA
             # previous_filename: a rename out of a path still changes that path
             files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
-          elif [[ "$EVENT" == push && "$REF" == refs/heads/main && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] &&
-               git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            # A push to main: the commits it added. --no-renames lists a
-            # renamed file under both paths. An unknown before (a new branch,
-            # a force push from elsewhere) builds everything.
-            base=$BEFORE
-            files=$(git diff --name-only --no-renames "$BEFORE" HEAD)
+          else
+            if [[ "$EVENT" == push && "$REF" == refs/heads/main ]]; then
+              gh api -X GET "repos/$REPO/actions/workflows/build.yml/runs" -f branch=main -F per_page=100 \
+                > "$RUNNER_TEMP/main-runs.json" || : > "$RUNNER_TEMP/main-runs.json"
+              base=$(python3 ci/plan_base.py "$RUNNER_TEMP/main-runs.json")
+            elif [ "$EVENT" = merge_group ]; then
+              # Not merge_group.base_sha, the entry ahead: when this one passes,
+              # that one is merged with it, even if its own run failed.
+              base=$(python3 ci/plan_base.py)
+            fi
+            # --no-renames lists a renamed file under both paths. Without a base
+            # that git knows, everything is built.
+            if [ -n "$base" ] && ! files=$(git diff --name-only --no-renames "$base" HEAD); then
+              base=""
+            fi
           fi
           if [ -n "$base" ]; then
             c_tests=false linux=false windows=false macos=false docs=false
@@ -298,7 +320,8 @@ jobs:
           fi
 
           # Every wheel job; the plan keeps those of the selected platforms.
-          # On a mid-stack PR Linux means x86_64 only. No PR builds armv7l:
+          # On a mid-stack PR Linux means x86_64 only. No PR and no
+          # merge queue builds armv7l:
           # under QEMU, numpy compiled from source for each CPython, it takes
           # hours. A push to main builds it with the other Linux
           # wheels, and the weekly, manual and tag runs always do; to check a
@@ -307,16 +330,17 @@ jobs:
             --arg midstack "${above:-0}" --arg event "$EVENT" '
             map(select(
               (.platform == "linux" and $linux and ($midstack == "0" or .arch == "x86_64")
-                and ($event != "pull_request" or .arch != "armv7l"))
+                and (($event != "pull_request" and $event != "merge_group") or .arch != "armv7l"))
               or (.platform == "windows" and $windows)
               or (.platform == "macos" and $macos)))' <<< "$(jq -c '.include' <<< "$WHEEL_MATRIX")"
           )
           {
+            echo "base=$base"
             echo "c-tests=$c_tests"
             echo "wheels=$wheels"
             echo "docs=$docs"
           } >> "$GITHUB_OUTPUT"
-          echo "C tests: $c_tests; docs: $docs; wheels: $(jq -r 'map(.runner + " " + .arch) | join(", ")' <<< "$wheels")" >> "$GITHUB_STEP_SUMMARY"
+          echo "Compared with: ${base:-nothing, builds everything}. C tests: $c_tests; docs: $docs; wheels: $(jq -r 'map(.runner + " " + .arch) | join(", ")' <<< "$wheels")" >> "$GITHUB_STEP_SUMMARY"
 
   # Fast lint gate before any build spend: the checks contributors run locally
   # (`mise run check`). autofix.ci runs in parallel and pushes fixes; that
