@@ -274,9 +274,9 @@ echo "Check output for ASAN/UBSAN errors"
 ### Continuous Integration
 
 PRs that change the C library, its tests or its build files run:
-- The C tests under ASan with UBSan, under UBSan alone, and under Valgrind (the
-  `sanitizers` job in `build.yml`), with the library's assertions on. A failure
-  stops a merge.
+- The C tests under ASan with UBSan, under UBSan alone, under Valgrind, and
+  under MemorySanitizer (the `sanitizers` job in `build.yml`), with the
+  library's assertions on. A failure stops a merge.
 - Builds of the platforms that the change can affect (`build.yml`)
 
 CodeQL analyzes C, Python and the workflows (GitHub's default setup): on pull

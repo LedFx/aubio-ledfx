@@ -5,7 +5,7 @@
 > **Audience**: Project Managers, Security Teams, Stakeholders
 > **Purpose**: Track overall security posture and improvements
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`).
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan, Valgrind and MemorySanitizer (the `sanitizers` job in `.github/workflows/build.yml`).
 
 ## Status at a Glance
 
@@ -100,7 +100,7 @@ smpl_t fvec_quadratic_peak_mag (fvec_t *x, smpl_t pos) {
 **Sanitizers Integrated:**
 - **AddressSanitizer (ASAN)** - Memory errors (buffer overflows, use-after-free)
 - **UndefinedBehaviorSanitizer (UBSAN)** - Undefined behavior detection
-- **MemorySanitizer (MSAN)** - Uninitialized memory reads (documented)
+- **MemorySanitizer (MSAN)** - Uninitialized memory reads
 - **ThreadSanitizer (TSAN)** - Data races (documented)
 - **LeakSanitizer (LSAN)** - Memory leaks (included with ASAN)
 - **Valgrind** - Additional memory checking
@@ -155,6 +155,7 @@ void fvec_set_sample(fvec_t *s, smpl_t data, uint_t position) {
 1. **ASan and UBSan** - Combined memory and undefined behavior checks
 2. **UBSan, release** - Release build with UB detection
 3. **Valgrind** - Memory error and leak detection, over the whole test suite
+4. **MemorySanitizer** - Results that depend on memory that was never written, over the whole test suite
 
 **Triggers:**
 - Pull requests and pushes to main that run the C tests (the `Plan` job decides)
@@ -369,7 +370,7 @@ From `FUTURE_ACTIONS.md`:
 This work complements existing security measures:
 
 1. **Sanitizer Jobs** (`sanitizers` in `build.yml`)
-   - ASan with UBSan, UBSan alone, and Valgrind
+   - ASan with UBSan, UBSan alone, Valgrind, and MemorySanitizer
    - Run when the C tests run; a failure stops a merge
 
 2. **Existing Code Quality**

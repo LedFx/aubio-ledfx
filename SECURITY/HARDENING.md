@@ -280,7 +280,7 @@ Beyond compiler flags, aubio-ledfx implements:
 
 4. **Memory Safety:** Proper allocation sizing and null termination for strings
 
-5. **Sanitizers and Valgrind:** The C tests run under ASan, UBSan and Valgrind in CI
+5. **Sanitizers and Valgrind:** The C tests run under ASan, UBSan, Valgrind and MemorySanitizer in CI
 
 6. **Static Analysis:** CodeQL runs on pull requests, on main and weekly
 
