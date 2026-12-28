@@ -119,7 +119,7 @@ uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --ke
 ```
 
 Both compile the Python module first, so they need a C compiler. The pages start
-at `doc/_build/html/index.html`. A warning fails the build.
+at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 
 Quick Start - Building aubio
 ----------------------------
