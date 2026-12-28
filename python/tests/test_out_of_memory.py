@@ -8,13 +8,19 @@ import pytest
 
 # Creates an object again and again, each time with a little more memory left,
 # until there is enough: every one of its large allocations fails in turn. In
-# a process of its own, as the limit also holds for the caller.
+# a process of its own, that makes another one for each attempt and never has a
+# limit itself.
+#
+# Python needs memory too: opening a file takes 128 KB from 3.14 on. So an
+# attempt has all it needs before the limit is set, and ends with an exit code
+# at once, without the memory to say more.
 #
 # A free-threaded Python reserves a gigabyte when it starts, and hands it out
 # whatever the limit is. From 3.15 on, numpy's arrays come out of it too: cvec,
 # which is two arrays, was always created. So that gigabyte is used up first.
 SCRIPT = """
-import mmap, resource, sys
+import mmap, os, sys
+from resource import RLIMIT_AS, getpagesize, getrlimit, setrlimit
 import aubio
 import numpy as np
 
@@ -39,43 +45,61 @@ MAKE = {
     "window": lambda: aubio.window("hanning", N),
 }
 make = MAKE[sys.argv[1]]
-hard = resource.getrlimit(resource.RLIMIT_AS)[1]
+hard = getrlimit(RLIMIT_AS)[1]
 
 
-def leave(megabytes):
+def attempt(megabytes):
     with open("/proc/self/statm") as statm:
-        used = int(statm.read().split()[0]) * resource.getpagesize()
-    resource.setrlimit(resource.RLIMIT_AS, (used + (megabytes << 20), hard))
-
-
-make()  # what is allocated once, is allocated now
-leave(1)
-try:
-    mmap.mmap(-1, 1 << 26)  # asks the system, not Python's own reserve
-except OSError:
-    pass
-else:
-    sys.exit(77)  # qemu ignores the limit
-reserve = []
-for size in 1 << 24, 1 << 20:
+        used = int(statm.read().split()[0]) * getpagesize()
+    none_left = (used, hard)
+    some_left = (used + (megabytes << 20), hard)
+    reserve = [None] * 4096
+    i = 0
+    setrlimit(RLIMIT_AS, none_left)
     try:
-        while True:
-            reserve.append(np.empty(size, np.uint8))
-    except MemoryError:
+        mmap.mmap(-1, 1 << 26)  # asks the system, not Python's own reserve
+    except OSError:
         pass
-raised = set()
-for megabytes in range(1, 1000, 2):
-    leave(megabytes)
+    else:
+        os._exit(77)  # qemu ignores the limit
+    for size in 1 << 24, 1 << 20:
+        try:
+            while True:
+                reserve[i] = np.empty(size, np.uint8)
+                i += 1
+        except MemoryError:
+            pass
+    setrlimit(RLIMIT_AS, some_left)
     try:
         make()
     except MemoryError:  # numpy has one of its own
-        raised.add("MemoryError")
-    except Exception as error:
-        raised.add(type(error).__name__)
-    else:
+        os._exit(1)
+    except RuntimeError:
+        os._exit(2)
+    except ValueError:
+        os._exit(3)
+    os._exit(0)
+
+
+make()  # what is allocated once, is allocated now
+raised = set()
+for megabytes in range(1, 1000, 2):
+    child = os.fork()
+    if child == 0:
+        try:
+            attempt(megabytes)
+        finally:
+            os._exit(4)
+    code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+    if code == 0:
         break
+    if code == 77:
+        sys.exit(77)
+    if code not in (1, 2, 3):  # 4: another error, below 0: the signal
+        sys.exit(f"ended with {code}, with {megabytes} MB left")
+    raised.add(("MemoryError", "RuntimeError", "ValueError")[code - 1])
 else:
-    raise SystemExit("never created")
+    sys.exit("never created")
 print(*sorted(raised))
 """
 
@@ -97,7 +121,7 @@ NAMES = [
 @pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
 @pytest.mark.parametrize("name", NAMES)
 def test_out_of_memory_raises(name: str) -> None:
-    run = subprocess.run([sys.executable, "-c", SCRIPT, name],
+    run = subprocess.run([sys.executable, "-W", "ignore", "-c", SCRIPT, name],
                          capture_output=True, text=True, timeout=300)
     # only where the tests run under qemu, as they do for armv7l: a skip
     # anywhere else would hide that nothing is tested
