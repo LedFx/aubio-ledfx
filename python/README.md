@@ -69,7 +69,7 @@ From 1.0, aubio-ledfx has no file input or output. The source and sink
 classes, the effects built on Rubber Band, the synthesis classes and the
 command line tools have been removed. These were the only parts that needed
 libsndfile, libsamplerate, FFmpeg, Vorbis, FLAC or Rubber Band. Without them
-the wheels have no bundled libraries: the Linux x86_64 wheel is 0.79 MB
+1.0's wheels have no bundled libraries: its Linux x86_64 wheel is 2.2 MB
 (14.5 MB in 0.6.0). The analysis API (onset, pitch, tempo, notes, pvoc,
 filterbank, mfcc, pcen, digital_filter and the other classes and functions)
 is unchanged.
@@ -111,7 +111,7 @@ Links
 - [PyPI package][pypi]
 - [module documentation][doc_python]
 - [installation instructions][doc_python_install]
-- [aubio manual][manual]
+- [manual][manual]
 - [original aubio homepage][homepage]
 - [issue tracker (this fork)][bugtracker]
 
@@ -144,7 +144,7 @@ pip install "meson>=1.9.0" meson-python ninja numpy
 pip install .
 ```
 
-For detailed build instructions, see the [main README](https://github.com/LedFx/aubio-ledfx#readme).
+For detailed build instructions, see [the manual][doc_building].
 
 Built with
 ----------
@@ -168,18 +168,18 @@ These can be enabled when [building from source][doc_building]:
 - **FFTW:** `-Dfftw3f=enabled` adds non-power-of-two FFT sizes. The bundled
   pffft measured as fast as FFTW on x86_64, and faster on ARM64, at the usual
   power-of-two sizes.
-- **Intel IPP** (Intel's proprietary libraries) and **BLAS:** speed-ups only,
-  with no new features.
+- **Intel IPP** (Intel's proprietary libraries): a speed-up only, with no new
+  features.
 - **Double precision:** the wheels use single precision (float32).
 
 [pypi]: https://pypi.org/project/aubio-ledfx/
-[manual]: https://aubio.org/manual/latest/
-[doc_python]: https://aubio.org/manual/latest/python.html
-[doc_python_threads]: https://github.com/LedFx/aubio-ledfx/blob/main/doc/python.rst#threads
-[doc_python_install]: https://aubio.org/manual/latest/python_module.html
-[doc_building]: https://github.com/LedFx/aubio-ledfx#quick-start---building-aubio
+[manual]: https://ledfx.github.io/aubio-ledfx/
+[doc_python]: https://ledfx.github.io/aubio-ledfx/python.html
+[doc_python_threads]: https://ledfx.github.io/aubio-ledfx/python.html#threads
+[doc_python_install]: https://ledfx.github.io/aubio-ledfx/python_module.html
+[doc_building]: https://ledfx.github.io/aubio-ledfx/building.html
 [homepage]: https://aubio.org
-[NumPy]: https://www.numpy.org
+[NumPy]: https://numpy.org/
 [bugtracker]: https://github.com/LedFx/aubio-ledfx/issues
 [matplotlib]: https://matplotlib.org/
 [pyalsaaudio]: https://larsimmisch.github.io/pyalsaaudio/

@@ -295,7 +295,7 @@ See `/SECURITY/README.md` for comprehensive security documentation overview.
 
 - Meson docs: https://mesonbuild.com/
 - meson-python: https://meson-python.readthedocs.io/
-- aubio docs: https://aubio.org/documentation
+- aubio-ledfx manual: https://ledfx.github.io/aubio-ledfx/
 
 ## Questions to Clarify
 
