@@ -412,15 +412,18 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 #define UNUSED
 #endif
 
-#if defined(DEBUG)
-#include <assert.h>
-#define AUBIO_ASSERT(x) assert(x)
-#else
-#define AUBIO_ASSERT(x)
-#endif /* DEBUG */
-
 /* Security-focused assertion macros for bounds checking */
-#if defined(DEBUG) || defined(AUBIO_SECURITY_CHECKS)
+#ifdef AUBIO_SECURITY_CHECKS
+  /* Not assert(): config.h defines NDEBUG in every build type but debug,
+   * which would switch it off. */
+  #define AUBIO_ASSERT(x) \
+    do { \
+      if (!(x)) { \
+        AUBIO_ERR("assertion failed: %s at %s:%d\n", #x, __FILE__, __LINE__); \
+        abort(); \
+      } \
+    } while(0)
+
   /* Bounds check for array access - validates index is within valid range */
   #define AUBIO_ASSERT_BOUNDS(idx, len) \
     do { \
@@ -461,10 +464,11 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
     } while(0)
 #else
   /* In release builds, these checks are no-ops for performance */
+  #define AUBIO_ASSERT(x) ((void)0)
   #define AUBIO_ASSERT_BOUNDS(idx, len) ((void)0)
   #define AUBIO_ASSERT_NOT_NULL(ptr) ((void)0)
   #define AUBIO_ASSERT_RANGE(val, min, max) ((void)0)
   #define AUBIO_ASSERT_LENGTH(buf, expected) ((void)0)
-#endif /* DEBUG || AUBIO_SECURITY_CHECKS */
+#endif /* AUBIO_SECURITY_CHECKS */
 
 #endif /* AUBIO_PRIV_H */

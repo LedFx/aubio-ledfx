@@ -66,6 +66,12 @@ option('python',
   description: 'Build Python bindings'
 )
 
+option('assertions',
+  type: 'boolean',
+  value: false,
+  description: 'Abort on a wrong index or length: for tests, not for releases'
+)
+
 option('security_hardening',
   type: 'boolean',
   value: true,

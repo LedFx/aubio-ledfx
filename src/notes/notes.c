@@ -226,6 +226,7 @@ aubio_notes_set_note_on (fvec_t * notes, smpl_t pitch, smpl_t level)
 void aubio_notes_do (aubio_notes_t *o, const fvec_t * input, fvec_t * notes)
 {
   smpl_t new_pitch, curlevel;
+  AUBIO_ASSERT_LENGTH(notes, 3);
   fvec_zeros(notes);
   aubio_onset_do(o->onset, input, o->onset_output);
 

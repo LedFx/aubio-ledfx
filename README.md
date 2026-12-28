@@ -129,7 +129,8 @@ aubio uses the [Meson build system](https://mesonbuild.com/) and needs no extern
 ### Building the C Library
 
 ```bash
-# Configure the build, without the Python module
+# Configure the build, without the Python module (without a build type, meson
+# makes a debug build)
 meson setup builddir --buildtype=release -Dpython=false
 
 # Compile
@@ -172,6 +173,8 @@ Common build options (use with `meson setup -Doption=value builddir`):
 
 - `-Dtests=true/false` - Build test suite (default: false)
 - `-Ddouble=true/false` - Compile in double precision (default: false)
+- `-Dassertions=true/false` - Abort on a wrong index or buffer length, for tests
+  (default: false, but always on in debug builds)
 
 Example:
 ```bash

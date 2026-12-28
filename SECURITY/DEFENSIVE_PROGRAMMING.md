@@ -1,85 +1,85 @@
 # Defensive Programming in aubio-ledfx
 
 > **Document Type**: Developer Guide (REQUIRED READING)
-> **Last Updated**: 2025-11-16
+> **Last Updated**: 2026-12-28
 > **Audience**: All C developers
 > **Purpose**: Memory safety and defensive coding patterns
 
-## Quick Reference Card
-
-```c
-// Template for all new C functions
-void my_function(fvec_t *vec, uint_t index, smpl_t value) {
-  // 1. Validate inputs
-  AUBIO_ASSERT_NOT_NULL(vec);
-  AUBIO_ASSERT_BOUNDS(index, vec->length);
-  AUBIO_ASSERT_RANGE(value, 0.0, 1.0);
-
-  // 2. Proceed safely
-  vec->data[index] = value;
-}
-```
-
----
-
 ## Table of Contents
-1. [Overview](#overview)
-2. [Security Assertion Macros](#security-assertion-macros)
-3. [Input Validation Patterns](#input-validation-patterns)
-4. [Common Code Patterns](#common-patterns-in-aubio-ledfx)
-5. [Build Configuration](#build-configuration)
-6. [Testing](#testing-assertions)
-7. [Best Practices](#best-practices)
+1. [When the Assertions Are On](#when-the-assertions-are-on)
+2. [Where an Assertion Belongs](#where-an-assertion-belongs)
+3. [Security Assertion Macros](#security-assertion-macros)
+4. [Which Functions Have Them](#which-functions-have-them)
+5. [Input Validation](#input-validation)
+6. [Allocation](#allocation)
+7. [Loop Bounds](#loop-bounds)
+8. [Build and Test](#build-and-test)
+9. [Other Security Features](#integration-with-other-security-features)
 
----
+## When the Assertions Are On
 
-This document describes the defensive programming patterns and security assertions implemented in aubio-ledfx to prevent common programming errors and security vulnerabilities.
+The assertion macros are defined at the end of `src/aubio_priv.h`.
 
-## Overview
+- They are on in debug builds. That is what meson makes when you name no build type.
+- They are on in any other build type with `-Dassertions=true`.
+- CI turns them on where it runs the C tests under the sanitizers and Valgrind (the
+  `sanitizers` job in `.github/workflows/build.yml`).
+- They are off otherwise, also in the wheels. The macros then compile to nothing.
 
-Defensive programming is a practice of writing code that anticipates and handles potential errors gracefully. In aubio-ledfx, we use compile-time checks, runtime assertions, and input validation to ensure code correctness and security.
+When they are on, a wrong index or length logs a message with the file and line,
+then calls `abort()`. They are for tests, not for releases: they end the program
+that uses the library.
+
+## Where an Assertion Belongs
+
+- `AUBIO_ASSERT_BOUNDS` goes in a function that takes an index.
+- `AUBIO_ASSERT_LENGTH` goes in a function that trusts the length of a caller's
+  buffer.
+- Neither goes where a function refuses or clamps wrong input. That is defined
+  behavior, and a public function should do it when callers can get the input
+  wrong with ordinary values.
+- Do not assert on errors a user can cause, such as a file that can't be opened.
+
+Not every function needs an assertion.
 
 ## Security Assertion Macros
 
-### Available Macros
+### AUBIO_ASSERT_BOUNDS(idx, len)
 
-All security assertion macros are defined in `src/aubio_priv.h` and are active in:
-- **Debug builds** (`-Dbuildtype=debug`)
-- **Builds with security checks enabled** (`-DAUBIO_SECURITY_CHECKS`)
+Fails when `idx >= len`. From `src/cvec.c`:
 
-In release builds, these macros are no-ops for performance.
-
-#### AUBIO_ASSERT_BOUNDS(idx, len)
-
-**Purpose:** Validates that an array index is within valid range.
-
-**When to use:**
-- Before accessing array elements
-- Before pointer arithmetic
-- In loops that access arrays
-
-**Example:**
 ```c
-void process_data(fvec_t *vec, uint_t index) {
-  AUBIO_ASSERT_BOUNDS(index, vec->length);
-  vec->data[index] = 0.0;
+void cvec_norm_set_sample (cvec_t *s, smpl_t data, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
+  s->norm[position] = data;
 }
 ```
 
-**Behavior:**
-- **Debug:** Aborts with error message if `idx >= len`
-- **Release:** No-op (compiled out)
+### AUBIO_ASSERT_LENGTH(buf, expected)
 
-#### AUBIO_ASSERT_NOT_NULL(ptr)
+Fails when `buf->length` is not `expected`. From `aubio_tss_do` in
+`src/spectral/tss.c`:
 
-**Purpose:** Validates that a pointer is not NULL.
+```c
+AUBIO_ASSERT_LENGTH(input, o->dev->length);
+AUBIO_ASSERT_LENGTH(trans, o->dev->length);
+AUBIO_ASSERT_LENGTH(stead, o->dev->length);
+```
 
-**When to use:**
-- At the start of public API functions
-- Before dereferencing pointers
-- After allocations (though allocation failures are usually fatal)
+### AUBIO_ASSERT(x)
 
-**Example:**
+Fails when `x` is false. Use it for a condition that is not one index or one exact
+length. `aubio_filter_do_filtfilt` in `src/temporal/filter.c` needs a work buffer
+at least as long as its input:
+
+```c
+AUBIO_ASSERT (tmp->length >= in->length);
+```
+
+### AUBIO_ASSERT_NOT_NULL(ptr)
+
+Fails when `ptr` is `NULL`. From `src/fvec.c`:
+
 ```c
 smpl_t fvec_get_sample(const fvec_t *s, uint_t position) {
   AUBIO_ASSERT_NOT_NULL(s);
@@ -88,364 +88,117 @@ smpl_t fvec_get_sample(const fvec_t *s, uint_t position) {
 }
 ```
 
-**Behavior:**
-- **Debug:** Aborts with error message if pointer is NULL
-- **Release:** No-op (compiled out)
+### AUBIO_ASSERT_RANGE(val, min, max)
 
-#### AUBIO_ASSERT_RANGE(val, min, max)
+Fails when `val` is outside `[min, max]`. Nothing uses it: no function of the
+library checks the range of a value this way.
 
-**Purpose:** Validates that a value is within an expected range.
+## Which Functions Have Them
 
-**When to use:**
-- For normalized values (e.g., must be in [0, 1])
-- For frequency values that must be positive
-- For parameters with known valid ranges
+`git grep -n AUBIO_ASSERT src` lists every one.
 
-**Example:**
+| File | BOUNDS | LENGTH | ASSERT | NOT_NULL |
+|------|--------|--------|--------|----------|
+| `fvec.c` | `fvec_set_sample`, `fvec_get_sample` | | | `fvec_set_sample`, `fvec_get_sample`, `fvec_get_data`, `fvec_print`, `fvec_set_all`, `fvec_zeros`, `fvec_rev`, `fvec_weight`, `fvec_weighted_copy`, `fvec_copy` |
+| `cvec.c` | `cvec_{norm,phas}_{set,get}_sample` | | | |
+| `fmat.c` | `fmat_{set,get}_sample`, `fmat_get_channel`, `fmat_get_channel_data` | `fmat_vecmul` | | |
+| `lvec.c` | `lvec_{set,get}_sample` | | | |
+| `mathutils.c` | `fvec_peakpick` | `fvec_moving_thres` (behind `fvec_adapt_thres`) | `fvec_peakpick`, `aubio_autocorr` | |
+| `spectral/fft.c` | | `aubio_fft_do_complex`, `aubio_fft_rdo_complex`, `aubio_fft_get_{phas,norm,imag,real}` | | |
+| `spectral/phasevoc.c` | | `aubio_pvoc_frame` (behind `aubio_pvoc_do` and `aubio_pvoc_do_norm`), `aubio_pvoc_rdo` | | |
+| `spectral/specdesc.c` | | the `complex`, `phase` (also behind `wphase`), `specdiff`, `kl`, `mkl`, `specflux` and `superflux` descriptors | | |
+| `spectral/tss.c` | | `aubio_tss_do` | | |
+| `pitch/pitch.c` | | | `aubio_pitch_slideblock` | |
+| `pitch/pitchfcomb.c` | | | `aubio_pitchfcomb_do` | |
+| `pitch/pitchmcomb.c` | | `aubio_pitchmcomb_do` | | |
+| `pitch/pitchschmitt.c` | | | `aubio_pitchschmitt_do` | |
+| `pitch/pitchspecacf.c` | | `aubio_pitchspecacf_do` | | |
+| `pitch/pitchyin.c` | | | `aubio_pitchyin_do` | |
+| `notes/notes.c` | | `aubio_notes_do` | | |
+| `tempo/beattracking.c` | | `aubio_beattracking_do` | | |
+| `tempo/sections.c` | | | `sections_beat`, `prov_features` | |
+| `temporal/filter.c` | | | `aubio_filter_do_filtfilt` | |
+
+## Input Validation
+
+A public function that callers can get wrong with ordinary values should refuse or
+clamp the input, in every build. `fvec_copy` refuses buffers of different
+lengths:
+
 ```c
-void set_threshold(aubio_onset_t *o, smpl_t threshold) {
-  AUBIO_ASSERT_NOT_NULL(o);
-  AUBIO_ASSERT_RANGE(threshold, 0.0, 1.0);
-  o->threshold = threshold;
+if (s->length != t->length) {
+  AUBIO_ERR("trying to copy %d elements to %d elements \n",
+      s->length, t->length);
+  return;
 }
 ```
 
-**Behavior:**
-- **Debug:** Aborts if value is outside [min, max]
-- **Release:** No-op (compiled out)
+A constructor refuses a size it can't work with. From `new_aubio_pitchyin`:
 
-#### AUBIO_ASSERT_LENGTH(buf, expected)
-
-**Purpose:** Validates that a buffer has the expected length.
-
-**When to use:**
-- When functions expect buffers of specific sizes
-- Before operations that assume matching buffer sizes
-- In conjunction with input validation
-
-**Example:**
 ```c
-void process_fft(aubio_fft_t *fft, fvec_t *input, cvec_t *output) {
-  AUBIO_ASSERT_NOT_NULL(fft);
-  AUBIO_ASSERT_NOT_NULL(input);
-  AUBIO_ASSERT_NOT_NULL(output);
-  AUBIO_ASSERT_LENGTH(input, fft->winsize);
-  AUBIO_ASSERT_LENGTH(output, fft->winsize / 2 + 1);
-  // ... perform FFT
+if ((sint_t)bufsize < 2) {
+  AUBIO_ERR ("pitchyin: got buffer_size %d, but can not be < 2\n", bufsize);
+  return NULL;
 }
 ```
 
-**Behavior:**
-- **Debug:** Aborts if buffer length doesn't match expected
-- **Release:** No-op (compiled out)
+## Allocation
 
-## Input Validation Patterns
-
-### Public API Functions
-
-**All public API functions should validate their inputs:**
+Check every allocation. On failure, free what was already made and return
+`NULL`. From `new_aubio_pitchspecacf`, shortened:
 
 ```c
-// Good: Validates inputs
-void aubio_func(fvec_t *input, fvec_t *output) {
-  // 1. Check for NULL pointers
-  if (!input || !output) {
-    AUBIO_ERR("aubio_func: null input\n");
-    return;
-  }
+  p->fft = new_aubio_fft (bufsize);
+  if (!p->fft) goto beach;
+  /* ... the other buffers ... */
+  if (!p->win || !p->winput || !p->fftout || !p->sqrmag || !p->acf) goto beach;
+  /* ... */
+  return p;
 
-  // 2. Validate buffer sizes
-  if (input->length == 0 || output->length == 0) {
-    AUBIO_WRN("aubio_func: empty buffer\n");
-    return;
-  }
-
-  // 3. In debug mode, use assertions for extra checking
-  AUBIO_ASSERT_NOT_NULL(input);
-  AUBIO_ASSERT_NOT_NULL(output);
-
-  // 4. Proceed with actual work
-  // ...
-}
+beach:
+  del_aubio_pitchspecacf (p);
+  return NULL;
 ```
 
-### Array Access Pattern
+Add each new constructor, and each setter that allocates, to
+`tests/src/test-alloc-failures.c`, which makes every one of their allocations
+fail in turn.
 
-**Always validate before accessing arrays:**
+## Loop Bounds
 
-```c
-// Good: Safe array access
-void safe_array_access(fvec_t *vec, uint_t index) {
-  // Runtime check (always active)
-  if (index >= vec->length) {
-    AUBIO_ERR("index out of bounds: %u >= %u\n", index, vec->length);
-    return;
-  }
+A loop that reads `data[i + 1]` stops one element early. Write the condition as
+`i + 1 < length`: `length - 1` wraps around when an unsigned `length` is 0.
 
-  // Debug assertion (only in debug builds)
-  AUBIO_ASSERT_BOUNDS(index, vec->length);
-
-  // Safe to access now
-  vec->data[index] = 0.0;
-}
-```
-
-### Loop Bounds Pattern
-
-**Ensure loops don't go out of bounds:**
-
-```c
-// Good: Safe loop with explicit bounds
-void process_vector(fvec_t *vec) {
-  uint_t i;
-  AUBIO_ASSERT_NOT_NULL(vec);
-
-  for (i = 0; i < vec->length; i++) {
-    // In debug builds, this adds extra validation
-    AUBIO_ASSERT_BOUNDS(i, vec->length);
-    vec->data[i] = process_sample(vec->data[i]);
-  }
-}
-
-// Good: Safe access with lookahead
-void process_with_lookahead(fvec_t *vec) {
-  uint_t i;
-  AUBIO_ASSERT_NOT_NULL(vec);
-
-  // Loop stops early to prevent out-of-bounds access
-  for (i = 0; i < vec->length - 1; i++) {
-    AUBIO_ASSERT_BOUNDS(i + 1, vec->length);
-    vec->data[i] = (vec->data[i] + vec->data[i + 1]) / 2.0;
-  }
-}
-```
-
-## Build Configuration
-
-### Debug Build (Assertions Enabled)
+## Build and Test
 
 ```bash
-# Enable all security assertions
-meson setup builddir -Dbuildtype=debug -Dtests=true
+# Assertions on: a debug build, meson's default
+meson setup builddir -Dtests=true
 meson compile -C builddir
 meson test -C builddir
 ```
 
-### Release Build (Assertions Disabled)
+A release build has them off unless you ask for them, for a test:
 
 ```bash
-# Disable assertions for performance
-meson setup builddir -Dbuildtype=release -Dtests=true
-meson compile -C builddir
+meson setup builddir-release -Dtests=true -Dbuildtype=release -Dassertions=true
+meson compile -C builddir-release
+meson test -C builddir-release
 ```
 
-### Release Build with Security Checks
+With the assertions on, `meson test` also builds and runs
+`tests/src/test-security-assertions.c`, one test per case, named
+`security-assertions-*`. To run only those:
 
 ```bash
-# Keep assertions in release for extra safety
-meson setup builddir \
-  -Dbuildtype=release \
-  -Dc_args='-DAUBIO_SECURITY_CHECKS' \
-  -Dtests=true
+meson test -C builddir 'security-assertions-*'
 ```
 
-## Testing Assertions
+A new assertion gets a row in the `cases` table of that file and its name in the
+list in `tests/meson.build`.
 
-### Manual Testing
-
-A test program is provided to verify assertions work:
-
-```bash
-# Build in debug mode
-meson setup builddir -Dbuildtype=debug -Dtests=true
-meson compile -C builddir
-
-# Test bounds checking (will abort)
-./builddir/tests/test-security-assertions bounds
-
-# Test null pointer checking (will abort)
-./builddir/tests/test-security-assertions null
-```
-
-**Expected behavior:** Program should abort with error message.
-
-### Automated Testing
-
-Include edge case tests that would trigger assertions:
-
-```c
-int test_edge_cases(void) {
-  fvec_t *vec = new_fvec(10);
-
-  // Test valid boundary
-  fvec_set_sample(vec, 1.0, 9);  // OK: last valid index
-  assert(fvec_get_sample(vec, 9) == 1.0);
-
-  // In release builds, this may cause undefined behavior
-  // In debug builds, this will abort with assertion
-  // Don't include in regular test suite!
-
-  del_fvec(vec);
-  return 0;
-}
-```
-
-## Best Practices
-
-### 1. Validate Early, Validate Often
-
-```c
-// Good: Validate at function entry
-void process(fvec_t *in, fvec_t *out, uint_t length) {
-  // Validate inputs first
-  AUBIO_ASSERT_NOT_NULL(in);
-  AUBIO_ASSERT_NOT_NULL(out);
-  AUBIO_ASSERT_LENGTH(in, length);
-  AUBIO_ASSERT_LENGTH(out, length);
-
-  // Proceed with confidence
-  for (uint_t i = 0; i < length; i++) {
-    out->data[i] = in->data[i] * 2.0;
-  }
-}
-```
-
-### 2. Use Assertions for Preconditions
-
-```c
-// Good: Document and check preconditions
-/**
- * Process audio with FFT
- *
- * @pre input must have length equal to fft->winsize
- * @pre output must have length equal to fft->winsize / 2 + 1
- */
-void aubio_fft_do(aubio_fft_t *fft, fvec_t *input, cvec_t *output) {
-  AUBIO_ASSERT_NOT_NULL(fft);
-  AUBIO_ASSERT_NOT_NULL(input);
-  AUBIO_ASSERT_NOT_NULL(output);
-  AUBIO_ASSERT_LENGTH(input, fft->winsize);
-  // ... perform FFT
-}
-```
-
-### 3. Combine with Runtime Checks
-
-```c
-// Good: Assertions for development, checks for production
-void safe_function(fvec_t *vec, uint_t index) {
-  // Runtime check (always active)
-  if (!vec || index >= vec->length) {
-    AUBIO_ERR("invalid input\n");
-    return;
-  }
-
-  // Debug assertion (helps during development)
-  AUBIO_ASSERT_NOT_NULL(vec);
-  AUBIO_ASSERT_BOUNDS(index, vec->length);
-
-  // Safe to proceed
-  vec->data[index] = 0.0;
-}
-```
-
-### 4. Don't Use Assertions for Error Handling
-
-```c
-// Bad: Assertions for user errors
-void bad_function(const char *filename) {
-  AUBIO_ASSERT_NOT_NULL(filename);  // Wrong!
-  FILE *f = fopen(filename, "r");
-  AUBIO_ASSERT_NOT_NULL(f);  // Wrong! User error, not programmer error
-}
-
-// Good: Proper error handling
-void good_function(const char *filename) {
-  if (!filename) {
-    AUBIO_ERR("filename is null\n");
-    return;
-  }
-  FILE *f = fopen(filename, "r");
-  if (!f) {
-    AUBIO_ERR("cannot open file: %s\n", filename);
-    return;
-  }
-  // ... use file
-}
-```
-
-## Performance Considerations
-
-### Assertion Overhead
-
-In debug builds:
-- Assertions add minimal overhead (~1-5%)
-- Essential for development and testing
-- Help catch bugs early
-
-In release builds:
-- Assertions are compiled out
-- Zero runtime overhead
-- Still have runtime error checks for critical cases
-
-### When to Keep Assertions in Release
-
-Consider keeping assertions enabled (`-DAUBIO_SECURITY_CHECKS`) when:
-- Running in security-critical environments
-- Processing untrusted input
-- The <5% performance cost is acceptable
-- Extra safety is worth the trade-off
-
-## Common Patterns in aubio-ledfx
-
-### Vector Operations
-
-```c
-void fvec_set_sample(fvec_t *s, smpl_t data, uint_t position) {
-  AUBIO_ASSERT_NOT_NULL(s);
-  AUBIO_ASSERT_BOUNDS(position, s->length);
-  s->data[position] = data;
-}
-```
-
-### Object Initialization
-
-```c
-aubio_obj_t *new_aubio_obj(uint_t size) {
-  aubio_obj_t *o = AUBIO_NEW(aubio_obj_t);
-  if (!o) {
-    AUBIO_ERR("failed to allocate object\n");
-    return NULL;
-  }
-
-  o->buffer = new_fvec(size);
-  if (!o->buffer) {
-    AUBIO_ERR("failed to allocate buffer\n");
-    AUBIO_FREE(o);
-    return NULL;
-  }
-
-  AUBIO_ASSERT_NOT_NULL(o->buffer);
-  return o;
-}
-```
-
-### Processing Functions
-
-```c
-void aubio_process(aubio_obj_t *o, fvec_t *in, fvec_t *out) {
-  AUBIO_ASSERT_NOT_NULL(o);
-  AUBIO_ASSERT_NOT_NULL(in);
-  AUBIO_ASSERT_NOT_NULL(out);
-  AUBIO_ASSERT_LENGTH(in, o->input_size);
-  AUBIO_ASSERT_LENGTH(out, o->output_size);
-
-  // Safe to process
-  for (uint_t i = 0; i < in->length; i++) {
-    out->data[i] = in->data[i] * o->gain;
-  }
-}
-```
+If another test aborts on an assertion, either a length in the library or its
+test is wrong, or the assertion is in the wrong place.
 
 ## Integration with Other Security Features
 
@@ -461,18 +214,13 @@ Defensive programming works best when combined with:
    - UndefinedBehaviorSanitizer
    - Memory sanitizer
 
-3. **Static Analysis** (planned)
-   - Clang-Tidy
-   - Cppcheck
-   - CodeQL
+3. **Static Analysis**
+   - CodeQL runs on this repository (GitHub's default setup, for C, Python and
+     the workflows): on pull requests, on main and weekly
+   - Clang-Tidy and Cppcheck are planned
 
 ## References
 
 - [Secure Coding in C](https://wiki.sei.cmu.edu/confluence/display/c/SEI+CERT+C+Coding+Standard)
 - [Defensive Programming](https://en.wikipedia.org/wiki/Defensive_programming)
 - [MISRA C Guidelines](https://www.misra.org.uk/)
-
----
-
-**Last Updated:** 2025-11-14
-**Version:** 0.5.0-alpha

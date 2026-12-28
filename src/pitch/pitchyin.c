@@ -160,6 +160,7 @@ aubio_pitchyin_do (aubio_pitchyin_t * o, const fvec_t * input, fvec_t * out)
   sint_t period;
   smpl_t tmp, tmp2 = 0.;
 
+  AUBIO_ASSERT (input->length / 2 == o->yin->length);
   yin_data[0] = 1.;
   for (tau = 1; tau < length; tau++) {
     yin_data[tau] = 0.;

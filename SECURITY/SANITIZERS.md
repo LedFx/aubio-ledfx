@@ -207,7 +207,10 @@ meson setup builddir-tsan \
 
 CI runs the C tests under the sanitizers in the `sanitizers` job of
 [`.github/workflows/build.yml`](../.github/workflows/build.yml). The job has
-three entries: `ASan and UBSan`, `UBSan, release` and `Valgrind`.
+three entries: `ASan and UBSan`, `UBSan, release` and `Valgrind`. They build with
+`-Dassertions=true`, so that the library also aborts on a wrong index or length
+that stays inside a buffer, where the tools can't see it
+([DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)).
 
 It runs when the C tests run, which the `Plan` job decides: changes to the C
 code, its tests, the build files, `mise.toml` or `build.yml`, but not to
@@ -225,15 +228,15 @@ export ASAN_OPTIONS=detect_leaks=1:symbolize=1:abort_on_error=1:detect_stack_use
 export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:report_error_type=1
 
 # ASan and UBSan
-uv run --no-sync meson setup builddir_asan -Dtests=true -Dpython=false -Db_sanitize=address,undefined -Dbuildtype=debugoptimized
+uv run --no-sync meson setup builddir_asan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=address,undefined -Dbuildtype=debugoptimized
 uv run --no-sync meson test -C builddir_asan --print-errorlogs
 
 # UBSan, release
-uv run --no-sync meson setup builddir_ubsan -Dtests=true -Dpython=false -Db_sanitize=undefined -Dbuildtype=release
+uv run --no-sync meson setup builddir_ubsan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=undefined -Dbuildtype=release
 uv run --no-sync meson test -C builddir_ubsan --print-errorlogs
 
 # Valgrind: memory errors fail a test, leaks are only listed in the log
-uv run --no-sync meson setup builddir_valgrind -Dtests=true -Dpython=false -Dbuildtype=debugoptimized
+uv run --no-sync meson setup builddir_valgrind -Dtests=true -Dpython=false -Dassertions=true -Dbuildtype=debugoptimized
 uv run --no-sync meson test -C builddir_valgrind \
   --wrap='valgrind --error-exitcode=1 --track-origins=yes --leak-check=full --show-leak-kinds=definite,possible --errors-for-leak-kinds=none' \
   --timeout-multiplier=4 --print-errorlogs

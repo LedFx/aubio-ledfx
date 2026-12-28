@@ -138,6 +138,7 @@ aubio_pitchspecacf_do (aubio_pitchspecacf_t * p, const fvec_t * input, fvec_t * 
   fvec_t *acf = p->acf;
   output->data[0] = 0.;
   p->confidence = 0.;
+  AUBIO_ASSERT_LENGTH(input, p->win->length);
   // a constant offset would lift the whole autocorrelation above zero
   for (l = 0; l < input->length; l++) {
     mean += p->win->data[l] * input->data[l];

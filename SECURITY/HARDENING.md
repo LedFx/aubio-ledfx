@@ -272,15 +272,17 @@ Security hardening is automatically enabled in the GitHub Actions workflows. To 
 
 Beyond compiler flags, aubio-ledfx implements:
 
-1. **Explicit Bounds Checking:** All array accesses are validated (see `REVIEW.md`)
+1. **Bounds Assertions:** Functions that take an index, or trust the length of a buffer, assert it in debug builds and with `-Dassertions=true` (see `DEFENSIVE_PROGRAMMING.md`)
 
 2. **Safe String Handling:** No use of unsafe functions like `strcpy`, `sprintf`, `gets`
 
-3. **Input Validation:** All public API functions validate input parameters
+3. **Input Validation:** Public functions should refuse or clamp wrong input (see `DEFENSIVE_PROGRAMMING.md`)
 
 4. **Memory Safety:** Proper allocation sizing and null termination for strings
 
-5. **Sanitizers and Valgrind:** The C tests run under ASan, UBSan and Valgrind in CI. There is no static analysis yet
+5. **Sanitizers and Valgrind:** The C tests run under ASan, UBSan and Valgrind in CI
+
+6. **Static Analysis:** CodeQL runs on pull requests, on main and weekly
 
 ## References
 

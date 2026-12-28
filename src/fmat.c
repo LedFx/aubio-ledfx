@@ -68,20 +68,26 @@ void del_fmat (fmat_t *s) {
 }
 
 void fmat_set_sample(fmat_t *s, smpl_t data, uint_t channel, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (channel, s->height);
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   s->data[channel][position] = data;
 }
 
 smpl_t fmat_get_sample(const fmat_t *s, uint_t channel, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (channel, s->height);
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   return s->data[channel][position];
 }
 
 void fmat_get_channel(const fmat_t *s, uint_t channel, fvec_t *output) {
+  AUBIO_ASSERT_BOUNDS (channel, s->height);
   output->data = s->data[channel];
   output->length = s->length;
   return;
 }
 
 smpl_t * fmat_get_channel_data(const fmat_t *s, uint_t channel) {
+  AUBIO_ASSERT_BOUNDS (channel, s->height);
   return s->data[channel];
 }
 
@@ -174,10 +180,8 @@ void fmat_copy(const fmat_t *s, fmat_t *t) {
 
 void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output) {
   uint_t k;
-#if 0
-  assert(s->height == output->length);
-  assert(s->length == scale->length);
-#endif
+  AUBIO_ASSERT_LENGTH(output, s->height);
+  AUBIO_ASSERT_LENGTH(scale, s->length);
 #if !defined(HAVE_ACCELERATE) && !defined(HAVE_BLAS)
   uint_t j;
   fvec_zeros(output);

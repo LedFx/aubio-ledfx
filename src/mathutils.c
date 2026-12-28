@@ -418,6 +418,7 @@ fvec_moving_thres (fvec_t * vec, fvec_t * tmpvec,
   smpl_t *medar = (smpl_t *) tmpvec->data;
   uint_t win_length = post + pre + 1;
   uint_t length = vec->length;
+  AUBIO_ASSERT_LENGTH (tmpvec, win_length);
   /* post part of the buffer does not exist */
   if (pos < post + 1) {
     for (k = 0; k < post + 1 - pos; k++)
@@ -522,6 +523,8 @@ smpl_t fvec_quadratic_peak_mag (fvec_t *x, smpl_t pos) {
 
 uint_t fvec_peakpick(const fvec_t * onset, uint_t pos) {
   uint_t tmp=0;
+  AUBIO_ASSERT (pos > 0);
+  AUBIO_ASSERT_BOUNDS (pos, onset->length - 1);
   tmp = (onset->data[pos] > onset->data[pos-1]
       &&  onset->data[pos] > onset->data[pos+1]
       &&  onset->data[pos] > 0.);
@@ -670,6 +673,7 @@ aubio_autocorr (const fvec_t * input, fvec_t * output)
   uint_t i, j, length = input->length;
   smpl_t *data, *acf;
   smpl_t tmp = 0;
+  AUBIO_ASSERT (output->length >= input->length);
   data = input->data;
   acf = output->data;
   for (i = 0; i < length; i++) {

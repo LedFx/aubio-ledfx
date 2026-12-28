@@ -7,7 +7,7 @@
 > **Audience**: Principal Engineers, Security Teams, Executive Leadership
 > **Purpose**: Synthesize security history, identify patterns, assess current state, plan future work
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`), and there is no static analysis yet.
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`).
 
 ---
 
@@ -20,7 +20,7 @@ This meta-review synthesizes the complete security history of the aubio-ledfx pr
 | Metric | Status | Evidence |
 |--------|--------|----------|
 | **Active Vulnerabilities** | 0 | All 5 identified issues fixed and validated |
-| **Static Analysis** | None yet | CodeQL found nothing in November 2025; it doesn't run in CI |
+| **Static Analysis** | CodeQL | Found nothing in November 2025; runs on pull requests, on main and weekly since December 2026 |
 | **Sanitizer Tests** | 45/45 passing | 100% pass rate with ASAN+UBSAN |
 | **Compiler Hardening** | Enabled | 5 security flags active by default |
 | **Test Coverage** | Comprehensive | All critical paths tested |
@@ -99,7 +99,7 @@ The security documentation corpus has grown from zero to comprehensive:
 |----------|-------|---------|--------|
 | REVIEW.md | 878 | Historical vulnerability fixes | Complete ✅ |
 | STRENGTHENING_SUMMARY.md | 478 | Security posture overview | Complete ✅ |
-| DEFENSIVE_PROGRAMMING.md | 479 | Developer coding guide | Complete ✅ |
+| DEFENSIVE_PROGRAMMING.md | 225 | Developer coding guide | Complete ✅ |
 | HARDENING.md | 310 | Build system security | Complete ✅ |
 | SANITIZERS.md | 500 | Runtime testing guide | Complete ✅ |
 | README.md | 349 | Navigation and overview | Complete ✅ |
@@ -433,7 +433,7 @@ The current security posture implements a **4-layer defense model**:
 - `AUBIO_ASSERT_RANGE(val, min, max)`: Value range validation
 - `AUBIO_ASSERT_LENGTH(buf, expected)`: Buffer size validation
 
-**Effectiveness**: Catches developer errors early in debug builds
+**Effectiveness**: Catches developer errors early in builds with assertions on
 
 ### Layer 4: Process & Review
 
@@ -606,13 +606,13 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 #### Phase 4: Code Quality Improvements
 **Priority: MEDIUM** | **Timeline: 4-6 weeks**
 
-- [ ] Expand defensive assertions to all modules (currently only fvec.c)
+- [ ] Add assertions where they are still missing (see `DEFENSIVE_PROGRAMMING.md`)
 - [ ] Add fuzz testing infrastructure for audio processing
 - [ ] Increase test coverage to 90%+ for security-critical modules
 - [ ] Document expected parameter ranges for all public APIs
 
 **Success Criteria**:
-- All vector operations have assertions
+- All vector functions that take an index have assertions
 - Fuzzing runs 1M+ iterations without crashes
 - Test coverage dashboard shows >90% coverage
 - All public functions documented
@@ -712,7 +712,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 
 **For Development Team**:
 1. **Read all SECURITY/ documentation** - Required for all contributors
-2. **Adopt defensive programming patterns** - Use assertion macros in all new code
+2. **Adopt defensive programming patterns** - Add assertions where they belong (see `DEFENSIVE_PROGRAMMING.md`)
 3. **Run sanitizers before every commit** - Make it a habit
 4. **Review REVIEW.md when modifying similar code** - Learn from past issues
 
@@ -774,7 +774,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 | Metric | Value | Target | Status |
 |--------|-------|--------|--------|
 | Active Vulnerabilities | 0 | 0 | ✅ At target |
-| Static Analysis | None yet | In CI | ⚠️ Below target |
+| Static Analysis | CodeQL, since December 2026 | In CI | ✅ At target |
 | Sanitizer Test Pass Rate | 100% | 100% | ✅ At target |
 | Test Coverage (Security-Critical) | ~75% | 90% | ⚠️ Below target |
 | Security Documentation | 2,500+ lines | Complete | ✅ Exceeds target |
@@ -792,7 +792,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
    - Recurrence rate (target: 0%)
 
 2. **Code Quality Metrics**
-   - Static analysis findings (target: 0), once a tool runs
+   - Static analysis findings (target: 0)
    - Sanitizer failures (target: 0)
    - Test coverage (target: >90%)
 
@@ -841,7 +841,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 |----------|---------|----------|-------|
 | REVIEW.md | Historical fixes | Developers, Auditors | 878 |
 | STRENGTHENING_SUMMARY.md | Status overview | Leadership, Security | 478 |
-| DEFENSIVE_PROGRAMMING.md | Coding guide | Developers | 479 |
+| DEFENSIVE_PROGRAMMING.md | Coding guide | Developers | 225 |
 | HARDENING.md | Build config | DevOps, Developers | 310 |
 | SANITIZERS.md | Testing guide | Developers, CI/CD | 500 |
 | README.md | Navigation | All | 349 |
@@ -861,7 +861,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 - [ ] All array accesses have bounds checks
 - [ ] All allocations checked for NULL
 - [ ] All loops have correct bounds (especially with lookahead)
-- [ ] Defensive assertions added (debug mode)
+- [ ] Assertions added for new indices and trusted buffer lengths
 - [ ] String operations use safe functions (strncpy + null term)
 - [ ] Memory allocation uses proper sizing (strnlen + 1)
 - [ ] Tests pass with ASAN + UBSAN

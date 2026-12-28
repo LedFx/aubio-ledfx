@@ -432,6 +432,8 @@ void aubio_fft_rdo(aubio_fft_t * s, const cvec_t * spectrum, fvec_t * output) {
 
 void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compspec) {
   uint_t i;
+  AUBIO_ASSERT_LENGTH(input, s->winsize);
+  AUBIO_ASSERT_LENGTH(compspec, s->winsize);
 #ifndef HAVE_MEMCPY_HACKS
   for (i=0; i < s->winsize; i++) {
     s->in[i] = input->data[i];
@@ -517,6 +519,8 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
 
 void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * output) {
   uint_t i;
+  AUBIO_ASSERT_LENGTH(compspec, s->winsize);
+  AUBIO_ASSERT_LENGTH(output, s->winsize);
 #ifdef HAVE_FFTW3
   const smpl_t renorm = 1 / (smpl_t)s->winsize;
 #ifdef HAVE_COMPLEX_H
@@ -620,6 +624,7 @@ void aubio_fft_get_realimag(const cvec_t * spectrum, fvec_t * compspec) {
 
 void aubio_fft_get_phas(const fvec_t * compspec, cvec_t * spectrum) {
   uint_t i;
+  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
   if (compspec->data[0] < 0) {
     spectrum->phas[0] = SMPL_PI;
   } else {
@@ -667,6 +672,7 @@ void aubio_fft_get_phas(const fvec_t * compspec, cvec_t * spectrum) {
 
 void aubio_fft_get_norm(const fvec_t * compspec, cvec_t * spectrum) {
   uint_t i = 0;
+  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
   spectrum->norm[0] = ABS(compspec->data[0]);
   for (i=1; i < spectrum->length - 1; i++) {
     spectrum->norm[i] = SQRT(SQR(compspec->data[i])
@@ -689,6 +695,7 @@ void aubio_fft_get_norm(const fvec_t * compspec, cvec_t * spectrum) {
 
 void aubio_fft_get_imag(const cvec_t * spectrum, fvec_t * compspec) {
   uint_t i;
+  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
   for (i = 1; i < ( compspec->length + 1 ) / 2 /*- 1 + 1*/; i++) {
     compspec->data[compspec->length - i] =
       spectrum->norm[i]*SIN(spectrum->phas[i]);
@@ -697,6 +704,7 @@ void aubio_fft_get_imag(const cvec_t * spectrum, fvec_t * compspec) {
 
 void aubio_fft_get_real(const cvec_t * spectrum, fvec_t * compspec) {
   uint_t i;
+  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
   for (i = 0; i < compspec->length / 2 + 1; i++) {
     compspec->data[i] =
       spectrum->norm[i]*COS(spectrum->phas[i]);

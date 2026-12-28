@@ -53,18 +53,22 @@ void del_cvec(cvec_t *s) {
 }
 
 void cvec_norm_set_sample (cvec_t *s, smpl_t data, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   s->norm[position] = data;
 }
 
 void cvec_phas_set_sample (cvec_t *s, smpl_t data, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   s->phas[position] = data;
 }
 
 smpl_t cvec_norm_get_sample (cvec_t *s, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   return s->norm[position];
 }
 
 smpl_t cvec_phas_get_sample (cvec_t *s, uint_t position) {
+  AUBIO_ASSERT_BOUNDS (position, s->length);
   return s->phas[position];
 }
 

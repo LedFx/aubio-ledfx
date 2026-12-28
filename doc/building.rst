@@ -37,7 +37,8 @@ Build and install
     $ meson compile -C builddir
     $ sudo meson install -C builddir
 
-Meson builds a debug version unless you give ``--buildtype=release``.
+Meson builds a debug version unless you give ``--buildtype=release``. A debug
+version also has assertions: it aborts on a wrong index or buffer length.
 ``-Dpython=false`` leaves out the Python module, which is built and installed by
 default and needs numpy.
 
@@ -163,6 +164,10 @@ is used if found when ``auto``, and must be found when ``enabled``.
    * - ``tests``
      - ``false``
      - Build the C tests.
+   * - ``assertions``
+     - ``false``
+     - Abort on a wrong index or buffer length: for tests, not for releases. A
+       debug version always has this.
    * - ``python``
      - ``true``
      - Build the Python module.

@@ -5,13 +5,13 @@
 > **Audience**: Project Managers, Security Teams, Stakeholders
 > **Purpose**: Track overall security posture and improvements
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`), and there is no static analysis yet.
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`).
 
 ## Status at a Glance
 
 | Metric | Value | Status |
 |--------|-------|--------|
-| **Static Analysis** | None yet | ⚠️ Open |
+| **Static Analysis** | CodeQL | ✅ Active |
 | **Sanitizer Tests** | 45/45 passing | ✅ 100% |
 | **Vulnerabilities Fixed** | 5 (4 HIGH, 1 MED) | ✅ All fixed |
 | **Compiler Hardening** | Enabled | ✅ Active |
@@ -117,7 +117,7 @@ meson test -C builddir
 
 ### 3. Defensive Programming Patterns
 
-**Implementation:** `src/aubio_priv.h` lines 407-460
+**Implementation:** the end of `src/aubio_priv.h`
 **Documentation:** `DEFENSIVE_PROGRAMMING.md`
 **Status:** ✅ Complete
 
@@ -128,13 +128,11 @@ meson test -C builddir
 - `AUBIO_ASSERT_LENGTH(buf, expected)` - Buffer length validation
 
 **Behavior:**
-- **Debug builds:** Active (abort with error message on violation)
-- **Release builds:** No-op (zero overhead)
-- **Opt-in release:** Can enable with `-DAUBIO_SECURITY_CHECKS`
+- **On:** In debug builds, which meson makes when no build type is named, and in any build type with `-Dassertions=true` (abort with error message on violation)
+- **Off:** In other builds, also in the wheels (the macros compile to nothing)
 
 **Applied To:**
-- `src/fvec.c` - All vector operations now have defensive checks
-- Additional coverage planned for other modules
+- See the table in `DEFENSIVE_PROGRAMMING.md`
 
 **Example:**
 ```c
@@ -226,11 +224,8 @@ The required check `CI passed` waits for these jobs, so a failure stops a merge.
 ### Available Build Modes
 
 ```bash
-# Standard build (with security hardening)
+# Default build: a debug build, with security hardening and assertions
 meson setup builddir -Dtests=true
-
-# Debug build (with assertions)
-meson setup builddir -Dbuildtype=debug -Dtests=true
 
 # Release build (optimized, assertions disabled)
 meson setup builddir -Dbuildtype=release -Dtests=true
@@ -238,10 +233,10 @@ meson setup builddir -Dbuildtype=release -Dtests=true
 # Sanitizer build
 meson setup builddir -Db_sanitize=address,undefined -Dtests=true
 
-# Maximum security (release + assertions + PIE)
+# Release build with assertions and PIE, for tests (not for releases)
 meson setup builddir \
   -Dbuildtype=release \
-  -Dc_args='-DAUBIO_SECURITY_CHECKS' \
+  -Dassertions=true \
   -Db_pie=true \
   -Dtests=true
 ```
@@ -276,7 +271,7 @@ meson setup builddir \
 |--------|------------------------|
 | fvec.c | 10 functions |
 | mathutils.c | 1 function (fvec_quadratic_peak_mag) |
-| More modules | Planned |
+| Other modules | See `DEFENSIVE_PROGRAMMING.md` |
 
 ### Performance Impact
 
@@ -412,7 +407,7 @@ Development → Linting → Building → Testing → CI/CD
 
 1. **Sanitizer Configuration** - Required understanding of meson's built-in support
 2. **PIE Linker Flags** - Learned to use meson's b_pie option instead of manual flags
-3. **Assertion Design** - Balanced thoroughness with performance (debug-only by default)
+3. **Assertion Design** - Balanced thoroughness with performance (on in debug builds, off in releases)
 
 ### Best Practices Established
 

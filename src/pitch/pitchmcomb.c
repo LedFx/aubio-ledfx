@@ -111,6 +111,7 @@ aubio_pitchmcomb_do (aubio_pitchmcomb_t * p, const cvec_t * fftgrain, fvec_t * o
   smpl_t instfreq;
   fvec_t *newmag = (fvec_t *) p->newmag;
   //smpl_t hfc; //fe=instfreq(theta1,theta,ops); //theta1=theta;
+  AUBIO_ASSERT_LENGTH(fftgrain, p->theta->length);
   /* copy incoming grain to newmag */
   for (j = 0; j < newmag->length; j++)
     newmag->data[j] = fftgrain->norm[j];
