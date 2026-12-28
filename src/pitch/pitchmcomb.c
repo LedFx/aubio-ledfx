@@ -366,10 +366,16 @@ aubio_pitchmcomb_sort_cand_freq (aubio_spectralcandidate_t ** candidates,
 aubio_pitchmcomb_t *
 new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
 {
-  aubio_pitchmcomb_t *p = AUBIO_NEW (aubio_pitchmcomb_t);
+  aubio_pitchmcomb_t *p;
   uint_t i, j;
   uint_t spec_size;
 
+  if (hopsize < 1) {
+    AUBIO_ERR ("pitchmcomb: got hop_size %d, but can not be < 1\n", hopsize);
+    return NULL;
+  }
+
+  p = AUBIO_NEW (aubio_pitchmcomb_t);
   if (!p) {
     return NULL;
   }
@@ -388,8 +394,9 @@ new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
   p->phasefreq = (smpl_t)((double)bufsize / hopsize / TWO_PI);
   p->phasediff = (smpl_t)(TWO_PI * hopsize / bufsize);
   spec_size = bufsize / p->spec_partition + 1;
-  // the adaptive threshold reads win_post + win_pre + 1 bins around each bin
-  // of the spectrum (fvec_moving_thres): a shorter spectrum is read past its end
+  // the adaptive threshold is the median of win_post + win_pre + 1 bins around
+  // each bin (fvec_moving_thres): a spectrum shorter than that would be compared
+  // with the zeros that stand for the missing bins
   if (spec_size < p->win_post + p->win_pre + 1) {
     AUBIO_ERR ("pitchmcomb: got buffer_size %d, but can not be < %d\n",
         bufsize, (p->win_post + p->win_pre) * p->spec_partition);

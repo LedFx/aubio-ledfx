@@ -49,12 +49,12 @@ typedef struct _aubio_onset_t aubio_onset_t;
 
 /** create onset detection object
 
-  \param method onset detection type as specified in specdesc.h
+  \param method onset detection type as specified in specdesc.h, not NULL
   \param buf_size buffer size for phase vocoder
   \param hop_size hop size for phase vocoder
   \param samplerate sampling rate of the input signal
 
-  \return newly created ::aubio_onset_t
+  \return newly created ::aubio_onset_t if successful, `NULL` otherwise
 
 */
 aubio_onset_t * new_aubio_onset (const char_t * method,
@@ -360,6 +360,9 @@ uint_t aubio_onset_get_low_latency (const aubio_onset_t * o);
   \param onset_mode detection mode to adjust
 
   This function is called at the end of new_aubio_onset().
+
+  \return 0 if successful, non-zero otherwise: an unknown mode sets general
+  defaults, and NULL is refused and changes nothing
 
  */
 uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * onset_mode);

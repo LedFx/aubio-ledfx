@@ -4,6 +4,7 @@
 // see src/pitch/pitch.h and tests/src/pitch/test-pitch.c
 
 #include <aubio.h>
+#include "utils_tests.h"
 
 int main (void)
 {
@@ -22,6 +23,20 @@ int main (void)
   del_aubio_pitchschmitt(o);
   del_fvec(in);
   del_fvec(out);
+
+  // size 0 is refused, size 1 is the smallest one
+  EXPECT_LOGGED (if (new_aubio_pitchschmitt(0)) return 1);
+  o = new_aubio_pitchschmitt(1);
+  in = new_fvec(1);
+  out = new_fvec(1);
+  if (!o || !in || !out) return 1;
+  in->data[0] = .5;
+  aubio_pitchschmitt_do (o, in, out);
+  if (!isfinite(out->data[0])) return 1;
+  del_aubio_pitchschmitt(o);
+  del_fvec(in);
+  del_fvec(out);
+
   aubio_cleanup();
 
   return 0;

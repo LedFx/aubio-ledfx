@@ -1021,7 +1021,10 @@ aubio_tempo_t * new_aubio_tempo (const char_t * tempo_mode,
 
   o->samplerate = samplerate;
   // check parameters are valid
-  if ((sint_t)hop_size < 1) {
+  if (tempo_mode == NULL) {
+    AUBIO_ERR("tempo: can not use NULL for the tempo method\n");
+    goto beach;
+  } else if ((sint_t)hop_size < 1) {
     AUBIO_ERR("tempo: got hop size %d, but can not be < 1\n", hop_size);
     goto beach;
   } else if ((sint_t)buf_size < 2) {

@@ -31,6 +31,7 @@ test_sources = files(
   'src/pitch/test-pitchschmitt.c',
   'src/pitch/test-pitchspecacf.c',
   'src/pitch/test-pitchyin.c',
+  'src/pitch/test-pitchyinfast.c',
   'src/pitch/test-pitchyinfft.c',
   'src/pitch/test-pitchpyinfft.c',
   'src/pitch/test-pitchpyinfft-triangle.c',

@@ -4,6 +4,8 @@
 static int test_level_independent (const char_t *method, smpl_t power);
 static int test_superflux (void);
 static int test_flatness (void);
+static int test_no_result (void);
+static int test_null_method (void);
 
 int main (void)
 {
@@ -72,6 +74,8 @@ int main (void)
   err |= test_level_independent ("superflux", 0.);
   err |= test_superflux ();
   err |= test_flatness ();
+  err |= test_no_result ();
+  err |= test_null_method ();
 
   aubio_cleanup ();
 
@@ -238,4 +242,69 @@ test_flatness (void)
   del_cvec (in);
   del_fvec (out);
   return err;
+}
+
+// a descriptor of the spectrum of buf_size / 2 + 1 bins that starts with the
+// n values of norm and is 0 above them
+static int
+check_value (const char_t *method, uint_t buf_size, const smpl_t *norm,
+    uint_t n, smpl_t expected)
+{
+  uint_t j;
+  int err = 0;
+  cvec_t *in = new_cvec (buf_size);
+  fvec_t *out = new_fvec (1);
+  aubio_specdesc_t *o = new_aubio_specdesc (method, buf_size);
+  if (!in || !out || !o) {
+    PRINT_ERR ("%s, buf_size %d: not created\n", method, buf_size);
+    err = 1;
+  } else {
+    for (j = 0; j < n; j++) {
+      in->norm[j] = norm[j];
+    }
+    aubio_specdesc_do (o, in, out);
+    // false for NaN
+    if (!(fabs (out->data[0] - expected) <= 1e-6)) {
+      PRINT_ERR ("%s, buf_size %d, %d bins set: found %g, expected %g\n",
+          method, buf_size, n, out->data[0], expected);
+      err = 1;
+    }
+  }
+  if (o) del_aubio_specdesc (o);
+  if (in) del_cvec (in);
+  if (out) del_fvec (out);
+  return err;
+}
+
+// slope and decrease give 0 where they have no defined result
+static int
+test_no_result (void)
+{
+  const smpl_t dc[1] = { 1. };
+  const smpl_t vanishing[2] = { 1., (smpl_t)1e-30 };
+  const smpl_t ramp[4] = { 4., 3., 2., 1. };
+  int err = 0;
+  // a single bin
+  err |= check_value ("slope", 1, dc, 1, 0.);
+  err |= check_value ("decrease", 1, dc, 1, 0.);
+  // no energy above bin 0, or too little to show in the sum
+  err |= check_value ("decrease", 1024, dc, 1, 0.);
+  err |= check_value ("decrease", 1024, vanishing, 2, 0.);
+  // silence
+  err |= check_value ("slope", 6, ramp, 0, 0.);
+  err |= check_value ("decrease", 6, ramp, 0, 0.);
+  // 4 bins, sum 10, sum of j * norm 10, sum of j 6, sum of j^2 14:
+  // slope = (4 * 10 - 6 * 10) / (4 * 14 - 6 * 6) / 10 = -20 / 20 / 10
+  err |= check_value ("slope", 6, ramp, 4, (smpl_t)-0.1);
+  // decrease = ((3 - 4) / 1 + (2 - 4) / 2 + (1 - 4) / 3) / (3 + 2 + 1)
+  //   = -3 / 6
+  err |= check_value ("decrease", 6, ramp, 4, (smpl_t)-0.5);
+  return err;
+}
+
+static int
+test_null_method (void)
+{
+  EXPECT_LOGGED (if (new_aubio_specdesc (NULL, 512)) return 1);
+  return 0;
 }

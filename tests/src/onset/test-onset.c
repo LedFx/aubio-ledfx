@@ -86,6 +86,9 @@ int test_wrong_params(void)
   // specdesc creation failed
   EXPECT_LOGGED(if (new_aubio_onset("abcd", win_size, win_size/2, samplerate)) return 1);
 
+  // no method
+  EXPECT_LOGGED(if (new_aubio_onset(NULL, win_size, win_size/2, samplerate)) return 1);
+
   aubio_onset_t *o;
 
   // pv creation might fail
@@ -94,6 +97,23 @@ int test_wrong_params(void)
 
   o = new_aubio_onset("default", win_size, hop_size, samplerate);
   EXPECT_LOGGED(if (!aubio_onset_set_default_parameters(o, "wrong_type")) return 1);
+
+  // no method: refused, and every parameter is kept
+  if (aubio_onset_set_low_latency(o, 1)) return 1;
+  aubio_onset_set_minioi(o, 1234);
+  aubio_onset_set_delay(o, 2345);
+  aubio_onset_set_silence(o, -33.);
+  aubio_onset_set_awhitening(o, 1);
+  aubio_onset_set_compression(o, 3.);
+  aubio_onset_set_threshold(o, (smpl_t)0.625);
+  EXPECT_LOGGED(if (!aubio_onset_set_default_parameters(o, NULL)) return 1);
+  if (aubio_onset_get_low_latency(o) != 1) return 1;
+  if (aubio_onset_get_minioi(o) != 1234) return 1;
+  if (aubio_onset_get_delay(o) != 2345) return 1;
+  if (aubio_onset_get_silence(o) != -33.) return 1;
+  if (aubio_onset_get_awhitening(o) != 1.) return 1;
+  if (aubio_onset_get_compression(o) != 3.) return 1;
+  if (aubio_onset_get_threshold(o) != (smpl_t)0.625) return 1;
   del_aubio_onset(o);
 
   if (test_past_2_32_samples()) return 1;

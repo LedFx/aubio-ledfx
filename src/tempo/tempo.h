@@ -41,7 +41,7 @@ typedef struct _aubio_tempo_t aubio_tempo_t;
 
 /** create tempo detection object
 
-  \param method onset detection function the beats are tracked on:
+  \param method onset detection function the beats are tracked on, not NULL:
   "default" (spectral flux), any method of new_aubio_specdesc(), or
   "beatnn", a small causal network (124k weights, with its own 1024-point
   FFT and 48-band mel filterbank) that outputs at every hop the probability

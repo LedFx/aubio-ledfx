@@ -196,6 +196,75 @@ int test_quadratic_peak_mag_last_half_sample (void)
   return 0;
 }
 
+/* the moving median, worked out by sorting: post elements before pos, pos
+   itself and pre elements after it. 0 stands for the elements that the vector
+   doesn't have, and for its first one, which the function never counts. */
+static smpl_t sorted_moving_thres (const smpl_t *data, uint_t length,
+    uint_t post, uint_t pre, uint_t pos)
+{
+  smpl_t window[16];
+  uint_t i, j, win_length = post + pre + 1;
+  assert(win_length <= 16);
+  for (i = 0; i < win_length; i++) {
+    sint_t at = (sint_t)(pos + i) - (sint_t)post;
+    smpl_t value = (at > 0 && at < (sint_t)length) ? data[at] : 0;
+    for (j = i; j > 0 && window[j - 1] > value; j--) {
+      window[j] = window[j - 1];
+    }
+    window[j] = value;
+  }
+  return window[(win_length - 1) / 2];
+}
+
+int test_moving_thres_any_length (void)
+{
+  // elements before and after the position: 8 and 7 are those of pitchmcomb
+  const uint_t windows[][2] = {{8, 7}, {7, 8}, {5, 1}, {1, 5}, {3, 0}, {0, 3},
+    {1, 1}, {0, 0}};
+  uint_t w, i, length;
+  for (w = 0; w < sizeof(windows) / sizeof(windows[0]); w++) {
+    uint_t post = windows[w][0], pre = windows[w][1];
+    fvec_t *tmp = new_fvec(post + pre + 1);
+    assert(tmp);
+    // shorter than the window, as long, and longer
+    for (length = 1; length <= 40; length++) {
+      fvec_t *vec = new_fvec(length), *expected = new_fvec(length);
+      // the same vector as the start of a larger buffer: what follows it must
+      // not count
+      fvec_t *buffer = new_fvec(length + 16), start;
+      assert(vec && expected && buffer);
+      fvec_set_all(buffer, 1000);
+      start.length = length;
+      start.data = buffer->data;
+      for (i = 0; i < length; i++) {
+        vec->data[i] = (smpl_t)((i * 7 + 5) % 11) - 3;
+        start.data[i] = expected->data[i] = vec->data[i];
+      }
+      for (i = 0; i < length; i++) {
+        smpl_t thres = sorted_moving_thres(vec->data, length, post, pre, i);
+        assert(fvec_moving_thres(vec, tmp, post, pre, i) == thres);
+        assert(fvec_moving_thres(&start, tmp, post, pre, i) == thres);
+      }
+      // each result is stored before the next one is worked out
+      for (i = 0; i < length; i++) {
+        expected->data[i] -=
+          sorted_moving_thres(expected->data, length, post, pre, i);
+      }
+      fvec_adapt_thres(vec, tmp, post, pre);
+      fvec_adapt_thres(&start, tmp, post, pre);
+      for (i = 0; i < length; i++) {
+        assert(vec->data[i] == expected->data[i]);
+        assert(start.data[i] == expected->data[i]);
+      }
+      del_fvec(vec);
+      del_fvec(expected);
+      del_fvec(buffer);
+    }
+    del_fvec(tmp);
+  }
+  return 0;
+}
+
 int main (void)
 {
   test_next_power_of_two();
@@ -204,5 +273,6 @@ int main (void)
   test_aubio_window();
   test_quadratic_peak_mag_boundary();
   test_quadratic_peak_mag_last_half_sample();
+  test_moving_thres_any_length();
   return 0;
 }

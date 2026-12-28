@@ -387,10 +387,16 @@ aubio_specdesc_do (aubio_specdesc_t *o, const cvec_t * fftgrain,
  */
 aubio_specdesc_t *
 new_aubio_specdesc (const char_t * onset_mode, uint_t size){
-  aubio_specdesc_t * o = AUBIO_NEW(aubio_specdesc_t);
+  aubio_specdesc_t * o;
   uint_t rsize = size/2+1;
   aubio_specdesc_type onset_type;
 
+  if (onset_mode == NULL) {
+    AUBIO_ERR("specdesc: can not use NULL for the descriptor type\n");
+    return NULL;
+  }
+
+  o = AUBIO_NEW(aubio_specdesc_t);
   if (!o) {
     return NULL;
   }

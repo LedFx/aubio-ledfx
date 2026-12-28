@@ -31,5 +31,14 @@ int main (void)
   assert (new_aubio_window("parzen", -1) == NULL);
   EXPECT_LOGGED(assert (new_aubio_window(NULL, length) == NULL));
   EXPECT_LOGGED(assert (new_aubio_window("\0", length) == NULL));
+  {
+    // no window type: refused, and the vector is kept
+    fvec_t *window = new_fvec(2);
+    assert (window);
+    fvec_set_all(window, 3.);
+    EXPECT_LOGGED(assert (fvec_set_window(window, NULL) != 0));
+    assert (window->data[0] == 3. && window->data[1] == 3.);
+    del_fvec(window);
+  }
   return 0;
 }

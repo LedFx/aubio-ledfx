@@ -165,7 +165,8 @@ aubio_pitch_t *new_aubio_pitch (const char_t * method,
 
   mode can be one of "Hz", "midi", "cent", or "bin". Defaults to "Hz".
 
-  \return 0 if successful, non-zero otherwise
+  \return 0 if successful, non-zero otherwise: an unknown mode sets the default,
+  and NULL is refused and changes nothing
 
 */
 uint_t aubio_pitch_set_unit (aubio_pitch_t * o, const char_t * mode);

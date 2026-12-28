@@ -149,12 +149,14 @@
   \b \p slope : Spectral slope
 
   The spectral slope represents decreasing rate of the spectral amplitude,
-  computed using a linear regression.
+  computed using a linear regression. It is 0 for silence and for a spectrum
+  of a single bin.
 
   \b \p decrease : Spectral decrease
 
   The spectral decrease is another representation of the decreasing rate,
-  based on perceptual criteria.
+  based on perceptual criteria. It is 0 when the bins above the first have no
+  energy, or too little to change the sum of all bins.
 
   \b \p rolloff : Spectral roll-off
 
@@ -198,8 +200,11 @@ void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
 
 /** creation of a spectral description object
 
-  \param method spectral description method
+  \param method spectral description method, not NULL
   \param buf_size length of the input spectrum frame
+
+  \return a new object, or NULL if \p method or \p buf_size is refused or memory
+  can't be allocated
 
   The parameter \p method is a string that can be any of:
 

@@ -4,9 +4,12 @@
 /* aubio_fft against the DFT in double precision, for every power of two
    from 2 to 8192: sizes under 32 run on ooura, larger ones on pffft where
    it's built in. Under 32, a size the build's backend refuses is skipped:
-   Accelerate takes 16 and up, Intel IPP 8 and up. Checks the layout of the complex spectrum, [ r0, r1, ...,
-   rN/2, iN/2-1, ..., i1 ] with the e^-j sign, its inverse, and input whose
-   data isn't aligned for SIMD. */
+   Accelerate takes 16 and up, Intel IPP 8 and up. Odd sizes run in the builds
+   with FFTW, the only backend that takes them. Checks the layout of the
+   complex spectrum, [ r0, r1, ..., rN/2, iN/2-1, ..., i1 ] with the e^-j sign
+   (an odd size has no bin at half the rate, and its last bin an imaginary
+   part: [ r0, ..., rN/2, iN/2, ..., i1 ]), its inverse, and input whose data
+   isn't aligned for SIMD. */
 
 static int check (uint_t n, uint_t offset)
 {
@@ -42,7 +45,7 @@ static int check (uint_t n, uint_t offset)
       im += in.data[i] * sin (a);
     }
     gr = spec->data[k];
-    gi = (k == 0 || k == n / 2) ? 0. : spec->data[n - k];
+    gi = (k == 0 || 2 * k == n) ? 0. : spec->data[n - k];
     err = sqrt ((gr - re) * (gr - re) + (gi - im) * (gi - im));
     if (err > maxerr) maxerr = err;
     if (sqrt (re * re + im * im) > maxmag) maxmag = sqrt (re * re + im * im);
@@ -73,5 +76,11 @@ int main (void)
     failed |= check (n, 0);
     failed |= check (n, 1);
   }
+#ifdef HAVE_FFTW3
+  for (n = 3; n <= 1025; n = n < 33 ? n + 2 : 2 * n - 1) {
+    failed |= check (n, 0);
+    failed |= check (n, 1);
+  }
+#endif
   return failed;
 }

@@ -447,7 +447,10 @@ aubio_onset_t * new_aubio_onset (const char_t * onset_mode,
 
 
   /* check parameters are valid */
-  if ((sint_t)hop_size < 1) {
+  if (onset_mode == NULL) {
+    AUBIO_ERR("onset: can not use NULL for the onset detection method\n");
+    goto beach;
+  } else if ((sint_t)hop_size < 1) {
     AUBIO_ERR("onset: got hop_size %d, but can not be < 1\n", hop_size);
     goto beach;
   } else if ((sint_t)buf_size < 2) {
@@ -538,6 +541,10 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
    * half the reports away from any onset. energy and wphase gained nothing
    * from it and keep the default picker, as does old_default */
   uint_t low_latency = 1;
+  if (onset_mode == NULL) {
+    AUBIO_ERR("onset: can not use NULL for the onset detection method\n");
+    return AUBIO_FAIL;
+  }
   /* set some default parameter */
   aubio_onset_set_minioi_ms (o, 50.);
   aubio_onset_set_silence (o, -70.);
