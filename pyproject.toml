@@ -142,7 +142,7 @@ select = ["E9", "F63", "F7", "F82"]
 [dependency-groups]
 wheel-build = ["cibuildwheel==4.3.5"]
 # hk's ruff step (hk.pkl) runs this one, from uv.lock.
-dev = ["ruff==0.17.6"]
+dev = ["ruff==0.17.7"]
 # Type checking. pyrefly ([tool.pyrefly]) runs from this group in hk
 # and in CI. CI's Typing job (build.yml) also builds the extension (meson,
 # meson-python, ninja) and checks the type stubs against it with stubtest,
