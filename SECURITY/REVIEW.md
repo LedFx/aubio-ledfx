@@ -813,7 +813,7 @@ No additional issues detected by CodeQL static analysis.
 3. ✅ **DONE:** Apply PR #318 fix for spectral rolloff
 4. ✅ **DONE:** Fix pitchschmitt.c loop bounds
 5. ⚠️ **TODO:** Verify fvec_quadratic_peak_mag call sites
-6. ⚠️ **TODO:** Add fuzz testing for audio processing edge cases
+6. ✅ **DONE:** Add fuzz testing for audio processing edge cases ([SANITIZERS.md](SANITIZERS.md#fuzzing))
 
 ### Short-term Improvements (Medium Priority)
 1. Enable AddressSanitizer (ASAN) in CI/CD pipeline
@@ -823,7 +823,7 @@ No additional issues detected by CodeQL static analysis.
 
 ### Long-term Strategy (Low Priority)
 1. Migrate to safer array access patterns (iterators, range-for)
-2. Add comprehensive fuzz testing infrastructure
+2. Fuzz more of the API: `tests/fuzz` covers onset, pitch, tempo and the spectral descriptors
 3. Implement defense-in-depth bounds checking
 4. Consider memory-safe alternatives for critical paths
 5. Regular security audits with automated tooling

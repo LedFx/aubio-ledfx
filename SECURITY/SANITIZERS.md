@@ -31,8 +31,9 @@ meson test -C builddir --print-errorlogs
    - [MemorySanitizer (MSAN)](#memorysanitizer-msan)
    - [ThreadSanitizer (TSAN)](#threadsanitizer-tsan)
 4. [CI/CD Integration](#cicd-integration)
-5. [Interpreting Results](#interpreting-results)
-6. [Troubleshooting](#troubleshooting)
+5. [Fuzzing](#fuzzing)
+6. [Interpreting Results](#interpreting-results)
+7. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -267,6 +268,69 @@ CC=clang CFLAGS="-Qunused-arguments -fsanitize-memory-track-origins" \
 MSAN_SYMBOLIZER_PATH=$(clang --print-prog-name=llvm-symbolizer) \
   uv run --no-sync meson test -C builddir_msan --timeout-multiplier=3 --print-errorlogs
 ```
+
+## Fuzzing
+
+The libFuzzer harnesses in [`tests/fuzz`](../tests/fuzz) make up arguments and
+audio and give them to the library, built with ASan and UBSan. There are four:
+`specdesc` (spectral descriptors), `onset`, `pitch` and `tempo`.
+[`.github/workflows/fuzz.yml`](../.github/workflows/fuzz.yml) runs each for 10
+minutes once a week, and when started by hand
+(`gh workflow run Fuzzing`).
+
+To build and run one (Linux, with clang):
+
+```sh
+uv sync --locked --no-editable --group typing --managed-python --python 3.12
+CC=clang uv run --no-sync meson setup builddir_fuzz -Dfuzzing=true -Dpython=false -Dassertions=true -Db_sanitize=address,undefined -Db_lundef=false -Dbuildtype=debugoptimized
+uv run --no-sync meson compile -C builddir_fuzz
+
+ASAN_OPTIONS=quarantine_size_mb=32 builddir_fuzz/tests/fuzz/fuzz-pitch -seed=1 -max_total_time=600 -use_cmp=0 -len_control=0 -max_len=4096 -timeout=10 -rss_limit_mb=1024 -malloc_limit_mb=64
+```
+
+`uv run --no-sync meson test -C builddir_fuzz --suite fuzz` runs all four for a
+few seconds each.
+
+The limits:
+
+- `-len_control=0 -max_len=4096`: inputs of up to 4 KB from the start.
+  libFuzzer otherwise begins with a few bytes, which leave nothing for the audio.
+- `-timeout=10`, `-rss_limit_mb=1024`, `-malloc_limit_mb=64` and
+  `quarantine_size_mb=32`: an input that takes too long or too much memory is a
+  finding, and does not take the computer down with it.
+
+Clang's `undefined` includes two checks that GCC's leaves out: conversions of a
+float that doesn't fit the integer type, and calls through a function pointer of
+another type. A fuzzer can stop at one of these where the C tests, built with
+GCC, pass.
+
+### A failed weekly run
+
+The log of a run is public, so it shows only the harness and the seed, and no
+input, stack or file is kept. To find the fault again, check out the run's
+commit, build as above and run the same command with that harness and seed.
+A seed repeats a run only with `-use_cmp=0`, which keeps compared values,
+addresses among them, out of new inputs; the build leaves out libFuzzer's stack
+depth coverage for the same reason. Use the clang version that the run's Build
+step names, as another one can take another path. On a slower computer, give a
+larger `-max_total_time`.
+
+libFuzzer prints the report and writes the input to a file such as
+`crash-<hash>` (or `timeout-`, `oom-`, `leak-`) in the current directory. To run
+one input again:
+
+```sh
+ASAN_OPTIONS=quarantine_size_mb=32 builddir_fuzz/tests/fuzz/fuzz-pitch -timeout=10 -rss_limit_mb=1024 -malloc_limit_mb=64 crash-<hash>
+```
+
+**A crash can be a security fault. Do not open an issue or a pull request about
+it.** Report it privately: on GitHub, **Security**, then
+[**Report a vulnerability**](https://github.com/LedFx/aubio-ledfx/security/advisories/new).
+Each fault gets a C test together with its fix.
+
+To add a harness, write `tests/fuzz/fuzz-NAME.c` with the helpers of `fuzz.h`,
+and add `NAME` to `fuzz_harnesses` in `tests/fuzz/meson.build` and to the matrix
+in `fuzz.yml`.
 
 ## Interpreting Results
 
