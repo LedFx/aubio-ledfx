@@ -161,7 +161,7 @@ void fvec_set_sample(fvec_t *s, smpl_t data, uint_t position) {
 - Pull requests and pushes to main that run the C tests (the `Plan` job decides)
 - Release tags, the weekly run and manual runs
 
-The required check `CI passed` waits for these jobs, so a failure stops a merge.
+The required check `CI passed` waits for these jobs, so a failure on a pull request stops a merge.
 
 **Results:** All jobs passing ✅
 
@@ -371,7 +371,7 @@ This work complements existing security measures:
 
 1. **Sanitizer Jobs** (`sanitizers` in `build.yml`)
    - ASan with UBSan, UBSan alone, Valgrind, and MemorySanitizer
-   - Run when the C tests run; a failure stops a merge
+   - Run when the C tests run, but not in a merge queue; a failure on a pull request stops a merge
 
 2. **Existing Code Quality**
    - No unsafe string functions (strcpy, sprintf, gets)

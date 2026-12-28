@@ -62,8 +62,8 @@ commit and adds what only this repository needs.
 The clang-tidy check fails when a file has more, or fewer, findings of a check
 than `clang_tidy_findings.json` says. After fixing some, or moving or renaming
 code, add `--update-baseline` to the command and commit the file. Do the same
-when `main` fails because two pull requests changed the same number. When
-clang-tidy is wrong about a new finding, mark its line with
+when the merge queue or `main` fails because two pull requests changed the same
+number. When clang-tidy is wrong about a new finding, mark its line with
 `// NOLINT(check-name)` and the reason. The check builds the default Linux
 configuration, so it doesn't cover the FFTW, IPP, Accelerate and Windows
 sources, nor the tests and the fuzzers.
@@ -128,7 +128,17 @@ An update of a linter, a type checker, clang-tidy, gcovr or Sphinx alone builds
 no wheels.
 The weekly run and runs by hand build everything. So do release tags, except for
 the documentation, which is published after the release. Pull requests leave out
-the 32-bit Arm wheels, which take the longest: they are built after the merge.
+the 32-bit Arm wheels, which can take the longest: they are built after the merge.
+
+With a [merge queue](https://github.com/LedFx/.github/blob/main/docs/merge-queue.md)
+on `main`, a pull request still runs all of this. To stay short, the queue runs
+only what two pull requests most easily break together: the checks and, where the
+changes call for them, the release build of the C tests, clang-tidy, the type
+stubs, and the Linux x86_64 and Windows wheels. The push to `main` of a commit the
+queue tested leaves out the jobs that passed there. It runs the rest that its
+changes call for: the sanitizers, Valgrind, the other builds of the C tests, the
+documentation, the 64-bit and 32-bit Arm wheels for Linux and, as on a pull
+request, macOS wheels. So a failure there shows on `main`, after the merge.
 
 ## Speed
 
@@ -210,9 +220,11 @@ the LedFx [security policy](https://github.com/LedFx/.github/blob/main/SECURITY.
   the `fix:`/`feat:` titles on `main`. Merging it tags the release, and CI
   publishes the wheels to PyPI and the GitHub release. Pull requests and pushes
   to `main` build macOS wheels only for macOS-relevant changes (GitHub's macOS
-  runners are scarce), so before merging the release PR run CI on `main` by
-  hand (`gh workflow run CI --ref main`), which builds every platform, and
-  merge only once it passes.
+  runners are scarce). The merge queue builds none. So before merging the
+  release PR run CI on `main` by hand (`gh workflow run CI --ref main`), which
+  builds every platform, and merge only once it passes. With the merge queue, add
+  it when the queue is empty: what is queued ahead of it would be in the release
+  but not in its notes.
 - **Dependencies** (GitHub Actions, `uv.lock`, the tools in `mise.toml`, the
   shared checks) are kept current by Renovate with the shared
   [LedFx policy](https://github.com/LedFx/renovate-config).
