@@ -135,7 +135,8 @@ typedef struct {
   size_t start;     /* where the samples begin in the input */
   uint8_t way;
   uint32_t noise;
-  uint32_t time;
+  float phase;
+  float step;       /* of the tone, in radians a sample */
 } fuzz_signal_t;
 
 /* the signal is made of everything that is left of the input */
@@ -143,9 +144,12 @@ static inline void fuzz_signal_init (fuzz_signal_t *s, fuzz_input_t *in)
 {
   s->in = in;
   s->way = fuzz_byte (in) % 4;
+  /* One tone for the whole input, for pitch detection to find: from half the
+   * sample rate down over twelve octaves, with as many values in each. */
+  s->step = 3.14159265f * powf (2.f, -12.f * (float)fuzz_uint16 (in) / 65535);
   s->start = in->pos;
   s->noise = 1;
-  s->time = 0;
+  s->phase = 0;
 }
 
 /* Used up input starts over, so that a short input still gives a long, periodic
@@ -175,13 +179,15 @@ static inline void fuzz_signal_fill (fuzz_signal_t *s, smpl_t *data,
     fuzz_signal_rewind (s);
     b = fuzz_byte (in);
     level = (smpl_t)(b >> 1) / 127;
-    for (i = 0; i < length; i++, s->time++) {
+    for (i = 0; i < length; i++) {
       if (b & 1) {
         s->noise = s->noise * 1664525u + 1013904223u;
         data[i] = level * ((smpl_t)(s->noise >> 16) / 32768 - 1);
       } else {
-        data[i] = level * (smpl_t)sinf (0.3f * (float)(s->time % 1024));
+        data[i] = level * (smpl_t)sinf (s->phase);
       }
+      s->phase += s->step;
+      if (s->phase > 6.2831853f) s->phase -= 6.2831853f;
     }
     return;
   }
