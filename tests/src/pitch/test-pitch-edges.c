@@ -54,15 +54,8 @@ check_tone (const char_t * method, double freq, smpl_t found)
           "%d Hz\n", method, freq, found, RATE / 2);
       return 1;
     }
-  } else if (!strcmp (method, "specacf")) {
-    // specacf is not held to a value on these tones, only to a positive one
-    if (!(found > 0.)) {
-      PRINT_ERR ("%s on %.1f Hz: found %f Hz, expected above 0\n", method, freq,
-          found);
-      return 1;
-    }
   } else {
-    // yin, yinfast and yinfft look for a period in samples. Periods
+    // yin, yinfast, yinfft and specacf look for a period in samples. Periods
     // of 2 to 2.2 samples fall between the lags, so what they return is the
     // period or a whole multiple of it (a subharmonic, such as 2205 Hz for
     // 19845 Hz); which one depends on rounding. A parabola through three lags
