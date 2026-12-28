@@ -52,6 +52,7 @@ jobs:
   # a push to main they are the files that changed since the last commit of main
   # whose run passed, so nothing is left unbuilt where a run was cancelled or
   # failed (ci/plan_base.py):
+  # - a release's version bump (version-scope): lint only;
   # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
   #   (but for the documentation job, see below);
   # - uv.lock and pyproject.toml, where only a linter, a type checker, gcovr,
@@ -100,8 +101,8 @@ jobs:
   # lint, the release build of the C tests, clang-tidy and typing (each holds a
   # list in the repository against the C code), and the Linux x86_64 and Windows
   # wheels, each if the files ask for it. It leaves the rest to main, to stay
-  # short, and builds nothing for macOS. A release PR counts by its files there
-  # too: the pinned version-scope gives no answer in the queue.
+  # short, and builds nothing for macOS. A release's version bump builds nothing,
+  # on a pull request or in the queue.
   # The push to main of a commit it tested leaves out each job that passed in
   # that run, by its name, and nothing else: its own base may be older than
   # what the queue compared with.
@@ -163,12 +164,12 @@ jobs:
           install_args: uv
           cache: false
       - id: wheels
-        uses: LedFx/release-ci/actions/plan@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
-      # A release-please PR bumps the version in five files plus the changelog
+        uses: LedFx/release-ci/actions/plan@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
+      # A release-please PR bumps the version in four files plus the changelog
       # and manifest; no compiled artifact can differ. Renovate dependency or
       # lock changes leave other lines behind and still build everything.
       - id: version_scope
-        uses: LedFx/release-ci/actions/version-scope@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/version-scope@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           package-name: aubio-ledfx
           versioned-manifests: |
@@ -992,7 +993,7 @@ jobs:
         id: prepare
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           phase: prepare
           project: release-tools
@@ -1011,7 +1012,7 @@ jobs:
         id: upload
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           phase: check-upload
           project: release-tools
@@ -1033,7 +1034,7 @@ jobs:
       - name: Verify provenance and finalize existing GitHub draft
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@1bed663727b7594455291a8c983126d02c821aa5 # v0.6.0
         with:
           phase: finalize
           project: release-tools

@@ -125,7 +125,8 @@ A pull request builds what its changes can affect. A push to `main` builds what
 changed since the last commit there whose CI passed. The `Plan` job in
 `.github/workflows/build.yml` decides, and its comments say why.
 An update of a linter, a type checker, clang-tidy, gcovr or Sphinx alone builds
-no wheels.
+no wheels. A release's version bump runs lint alone (on `main`, when nothing
+before it is left to build).
 The weekly run and runs by hand build everything. So do release tags, except for
 the documentation, which is published after the release. Pull requests leave out
 the 32-bit Arm wheels, which can take the longest: they are built after the merge.
@@ -138,7 +139,8 @@ stubs, and the Linux x86_64 and Windows wheels. The push to `main` of a commit t
 queue tested leaves out the jobs that passed there. It runs the rest that its
 changes call for: the sanitizers, Valgrind, the other builds of the C tests, the
 documentation, the 64-bit and 32-bit Arm wheels for Linux and, as on a pull
-request, macOS wheels. So a failure there shows on `main`, after the merge.
+request, macOS wheels (for a release, nothing). So a failure there shows on
+`main`, after the merge.
 
 ## Speed
 
