@@ -186,4 +186,3 @@ pkg-config --list-all | grep -E "fftw3"
 - [Meson Build System](https://mesonbuild.com/)
 - [meson-python](https://meson-python.readthedocs.io/)
 - [aubio-ledfx Build Documentation](../doc/building.rst)
-- [aubio-ledfx Meson Reference](../doc/meson_reference.rst)

@@ -20,7 +20,7 @@ def note2midi(note):
     - note roots: `C`, `D`, `E`, `F`, `G`, `A`, `B`,
     - modifiers: `b`, `#`, as well as unicode characters
       `𝄫`, `♭`, `♮`, `♯` and `𝄪`,
-    - octave numbers: `-1` -> `11`.
+    - octave numbers: `-1` -> `9`.
 
     Parameters
     ----------
@@ -101,7 +101,7 @@ def midi2note(midi):
 
     Parameters
     ----------
-    midi : int [0, 128]
+    midi : int [0, 127]
         input midi note number
 
     Returns
@@ -121,7 +121,7 @@ def midi2note(midi):
     TypeError
         If `midi` was not an integer.
     ValueError
-        If `midi` is out of the range `[0, 128]`.
+        If `midi` is out of the range `[0, 127]`.
 
     See Also
     --------
@@ -142,7 +142,7 @@ def freq2note(freq):
 
     Parameters
     ----------
-    freq : float [0, 23000[
+    freq : float [0, 12910]
         input frequency, in Hz
 
     Returns
@@ -176,10 +176,10 @@ def note2freq(note):
 
     Example
     -------
-    >>> aubio.note2freq('A4')
-    440
-    >>> aubio.note2freq('A3')
-    220.1
+    >>> float(aubio.note2freq('A4'))
+    440.0
+    >>> float(aubio.note2freq('A3'))
+    220.0
     """
     midi = note2midi(note)
     return miditofreq(midi)

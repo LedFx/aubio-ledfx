@@ -22,7 +22,7 @@
 
   Streaming probabilistic YIN (pYIN) on the yin function of yinfft
 
-  Each frame, the spectrally weighted yin function of \ref pitchyinfft.h is
+  Each frame, the spectrally weighted yin function of pitchyinfft.h is
   turned into pitch candidates and their probabilities with the observation
   model of pYIN: a beta(2, 18) prior over the yin threshold and a Boltzmann
   prior favouring the shortest periods. A hidden Markov model over 841 pitch

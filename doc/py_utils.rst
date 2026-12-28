@@ -34,6 +34,10 @@ Frequency conversion
 
 .. autofunction:: hztomel
 
+.. autofunction:: meltohz_htk
+
+.. autofunction:: hztomel_htk
+
 .. python/ext/aubiomodule.c
 
 .. autofunction:: bintomidi

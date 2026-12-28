@@ -12,8 +12,8 @@ How to use the documentation
 ----------------------------
 
 Documentation of the python module is available as docstrings provided
-within the code, and a reference guide available online from `the
-aubio homepage <https://aubio.org/documentation>`_.
+within the code, and a reference guide is in `the manual
+<https://ledfx.github.io/aubio-ledfx/>`_.
 
 The docstrings examples are written assuming `aubio` and `numpy` have been
 imported with:

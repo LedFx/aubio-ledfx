@@ -11,6 +11,7 @@
 # All configuration values have a default; values that are commented out
 # serve to show the default.
 
+import ast
 import os
 
 # If extensions (or modules to document with autodoc) are in another directory,
@@ -25,16 +26,66 @@ import os
 
 # Add any Sphinx extension module names here, as strings. They can be extensions
 # coming with Sphinx (named 'sphinx.ext.*') or your custom ones.
-extensions = ['sphinx.ext.viewcode', 'sphinx.ext.autodoc',
-        'sphinx.ext.napoleon', 'sphinx.ext.intersphinx']
+extensions = ['sphinx.ext.autodoc', 'sphinx.ext.napoleon', 'sphinx.ext.intersphinx']
 
 autodoc_member_order = 'groupwise'
+# the sidebar has no room for "onset.get_thresholded_descriptor()"
+toc_object_entries_show_parents = 'hide'
+
+# Sphinx 9.1's new autodoc fails on _signature_from_stub (below) for a method
+# that has no signature of its own; the older one takes it
+autodoc_use_legacy_class_based = True
 
 # numpy.org not answering is a warning, which would fail a build with -W:
 # "sphinx-build -t offline" leaves the links to numpy out
 intersphinx_mapping = {}
 if not tags.has('offline'):  # noqa: F821 (Sphinx defines tags)
     intersphinx_mapping['numpy'] = ('https://numpy.org/doc/stable/', None)
+
+# The classes that python/lib/gen_code.py writes have no docstrings on their
+# methods, so that autodoc can't tell what they take: "set_silence()". The type
+# stubs can, and CI compares them with the module (stubtest).
+_stub_methods = {}
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
+                       'python', 'lib', 'aubio', '_aubio.pyi'),
+          encoding='utf-8') as _file:
+    for _class in ast.parse(_file.read()).body:
+        if isinstance(_class, ast.ClassDef):
+            for _method in _class.body:
+                if isinstance(_method, ast.FunctionDef):
+                    _stub_methods[_class.name, _method.name] = _method
+
+
+def _stub_method(what, name):
+    return _stub_methods.get(tuple(name.split('.')[-2:])) if what == 'method' else None
+
+
+def _signature_from_stub(app, what, name, obj, options, signature, returns):
+    method = _stub_method(what, name)
+    if method is None or signature not in (None, '', '()'):
+        return None
+    args = [arg.arg.rstrip('_') + ': ' + ast.unparse(arg.annotation)
+            for arg in method.args.posonlyargs + method.args.args
+            if arg.arg != 'self']
+    result = '(' + ', '.join(args) + ')', ast.unparse(method.returns)
+    # the stubs' own names for arrays of float_type, of one and two dimensions
+    return tuple(part.replace('_FVec', 'fvec').replace('_FMat', 'numpy.ndarray')
+                 for part in result)
+
+
+def _text_from_stub(app, what, name, obj, options, lines):
+    # the attributes of the generated classes carry this text in the module
+    if lines and lines[0] == 'TODO documentation':
+        del lines[:]
+    method = _stub_method(what, name)
+    if method is not None and not any(lines):
+        lines[:] = (ast.get_docstring(method) or '').splitlines()
+
+
+def setup(app):
+    app.connect('autodoc-process-signature', _signature_from_stub)
+    app.connect('autodoc-process-docstring', _text_from_stub)
+
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']
@@ -49,8 +100,8 @@ source_suffix = '.rst'
 master_doc = 'index'
 
 # General information about the project.
-project = u'aubio'
-copyright = u'2018, Paul Brossier'
+project = u'aubio-ledfx'
+copyright = u'2003-2018 Paul Brossier, 2025-2026 the aubio-ledfx contributors'
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
@@ -81,16 +132,7 @@ release = '{}.{}{}'.format(version, _numbers['AUBIO_PATCH_VERSION'],
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
-exclude_patterns = ['_build',
-        'statuslinks.rst',
-        'download.rst',
-        'binaries.rst',
-        'debian_packages.rst',
-        'building.rst',
-        'android.rst',
-        'xcode_frameworks.rst',
-        'requirements.rst',
-        ]
+exclude_patterns = ['_build']
 
 # The reST default role (used for this markup: `text`) to use for all documents.
 #default_role = None
@@ -269,6 +311,3 @@ texinfo_documents = [
 
 # How to display URL addresses: 'footnote', 'no', or 'inline'.
 #texinfo_show_urls = 'footnote'
-
-def setup(app):
-    if release.endswith('~alpha'): app.tags.add('devel')

@@ -24,7 +24,7 @@ static char Py_filterbank_doc[] = ""
 ">>> f.set_mel_coeffs(44100, 0, 10000)\n"
 ">>> c = aubio.cvec(1024)\n"
 ">>> f(c).shape\n"
-"(128, )\n"
+"(128,)\n"
 "";
 
 static char Py_filterbank_set_triangle_bands_doc[] =""

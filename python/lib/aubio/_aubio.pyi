@@ -8,7 +8,7 @@ Vectors are numpy arrays of ``float_type``, float32 in the published wheels
 wheels). Inputs must be 1-D arrays of that type (2-D for filterbank
 coefficients); a call raises ValueError for anything else.
 
-Objects that analyse audio return the same output array on every call and
+Objects that analyze audio return the same output array on every call and
 overwrite it on the next one. Copy it to keep it. The multi-value outputs
 (drums, sections, notes) also have getters that name each value, and index
 constants (``drums.KICK``, ``sections.DROP``, ...) for code that keeps the
@@ -58,7 +58,7 @@ class fft:
 
 @final
 class pvoc:
-    def __init__(self, win_s: int = 512, hop_s: int = 256) -> None: ...
+    def __init__(self, win_s: int = 1024, hop_s: int = 512) -> None: ...
     @property
     def win_s(self) -> int: ...
     @property

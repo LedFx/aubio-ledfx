@@ -1,44 +1,32 @@
 Welcome
 =======
 
-aubio is a collection of algorithms and tools to label and transform music and
-sounds. It scans or `listens` to audio signals and attempts to detect musical
-events. For instance, when a drum is hit, at which frequency is a note, or at
-what tempo is a rhythmic melody.
+aubio is a collection of algorithms to label and transform music and sounds.
+It scans or `listens` to audio signals and attempts to detect musical events.
+For instance, when a drum is hit, at which frequency is a note, or at what
+tempo is a rhythmic melody.
 
-aubio features include onset and pitch detection, tapping the beat and
-producing midi streams from live audio.
+This is the manual of **aubio-ledfx**, a fork of aubio that the
+`LedFx <https://github.com/LedFx>`_ team maintains. aubio itself is the work of
+Paul Brossier and its contributors, and we thank them for it. The original
+project is at https://aubio.org and https://github.com/aubio/aubio.
 
 Quick links
 ===========
 
+* :ref:`python-install`
 * :ref:`python`
-* :ref:`develop`
 * :ref:`building`
-
-.. only:: devel
-
-    .. include:: statuslinks.rst
+* :ref:`develop`
+* `C reference <https://ledfx.github.io/aubio-ledfx/api/>`_
 
 Project pages
 =============
 
-* `Project homepage`_: https://aubio.org
-* `aubio on github`_: https://github.com/aubio/aubio
-* `aubio on pypi`_: https://pypi.python.org/pypi/aubio
-* `Doxygen documentation`_: https://aubio.org/doc/latest/
-* `Mailing lists`_: https://lists.aubio.org
-
-.. _Project homepage: https://aubio.org
-.. _aubio on github: https://github.com/aubio/aubio
-.. _aubio on pypi: https://pypi.python.org/pypi/aubio
-.. _Doxygen documentation: https://aubio.org/doc/latest/
-.. _Mailing lists: https://lists.aubio.org/
-
-* `Travis Continuous integration page <https://travis-ci.org/aubio/aubio>`_
-* `Appveyor Continuous integration page <https://ci.appveyor.com/project/piem/aubio>`_
-* `Landscape python code validation <https://landscape.io/github/aubio/aubio/master>`_
-* `ReadTheDocs documentation <https://aubio.readthedocs.io/en/latest/>`_
+* `Source code on GitHub <https://github.com/LedFx/aubio-ledfx>`_
+* `aubio-ledfx on PyPI <https://pypi.org/project/aubio-ledfx/>`_
+* `Changelog <https://github.com/LedFx/aubio-ledfx/blob/main/CHANGELOG.md>`_
+* `Issue tracker <https://github.com/LedFx/aubio-ledfx/issues>`_
 
 Features
 ========
@@ -46,14 +34,22 @@ Features
 aubio provides several algorithms and routines, including:
 
 - several onset detection methods
+- kick, snare and hi-hat onsets
 - different pitch detection methods
-- tempo tracking and beat detection
+- note detection, for melodies and for chords
+- tempo tracking and beat detection, with the position in the bar
+- song sections of electronic dance music: buildup, drop and breakdown
+- chroma (the energy of each of the 12 pitch classes)
 - MFCC (mel-frequency cepstrum coefficients)
-- FFT and phase vocoder
-- digital filters (low pass, high pass, and more)
-- spectral filtering
+- FFT, DCT and phase vocoder
+- digital filters (biquad, A-weighting, C-weighting and others)
+- spectral filtering, mel filterbanks, spectral descriptors and whitening
+- PCEN (per-channel energy normalization)
 - transient/steady-state separation
 - various mathematics utilities for music applications
+
+aubio analyzes audio that you give it, as arrays of samples. It does not read
+or write files, and it has no command line programs.
 
 The name aubio comes from *audio* with a typo: some errors are likely to be
 found in the results.
@@ -64,9 +60,8 @@ Content
 .. toctree::
    :maxdepth: 2
 
-   installing
-   meson_reference
    python_module
    python
+   building
    develop
    about
