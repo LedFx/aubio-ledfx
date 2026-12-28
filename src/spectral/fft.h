@@ -47,7 +47,16 @@ typedef struct _aubio_fft_t aubio_fft_t;
 
 /** create new FFT computation object
 
-  \param size length of the FFT
+  \param size length of the FFT, from 2 to 2147483647. Which sizes in that
+  range are accepted depends on the FFT aubio was built with:
+    - PFFFT and Ooura (the default, except on macOS): powers of two
+    - Accelerate (the default on macOS): f * 2^n, where f is 1, 3, 5 or 15 and n
+    is at least 4
+    - FFTW3: any size
+    - Intel IPP: powers of two, from 8
+
+  \return a new object, or NULL: for any other size, with the reason logged, or
+  if memory can't be allocated
 
 */
 aubio_fft_t * new_aubio_fft (uint_t size);

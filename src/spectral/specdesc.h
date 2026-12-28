@@ -201,7 +201,8 @@ void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
 /** creation of a spectral description object
 
   \param method spectral description method, not NULL
-  \param buf_size length of the input spectrum frame
+  \param buf_size length of the FFT that made the spectrum (the \p win_s of
+  new_aubio_pvoc()), not its number of bins
 
   \return a new object, or NULL if \p method or \p buf_size is refused or memory
   can't be allocated
@@ -213,6 +214,14 @@ void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
 
     - spectral descriptors: `centroid`, `decrease`, `flatness`, `kurtosis`,
     `rolloff`, `skewness`, `slope`, `spread`.
+
+  `default` and `old_default` are `hfc`, and `complexdomain` is `complex`.
+
+  \p buf_size must be a size new_aubio_fft() accepts. Only `superflux` checks it,
+  and only refuses 0 and sizes over 2147483647.
+
+  The spectrum given to aubio_specdesc_do() must have buf_size / 2 + 1 bins, as
+  one made by new_cvec() with the same \p buf_size has. This is not checked.
 
 */
 aubio_specdesc_t *new_aubio_specdesc (const char_t * method, uint_t buf_size);
@@ -227,9 +236,11 @@ void del_aubio_specdesc (aubio_specdesc_t * o);
 /** set the sampling rate of the analysed signal
 
   \param o spectral descriptor object as returned by new_aubio_specdesc()
-  \param samplerate sampling rate, in Hz
+  \param samplerate sampling rate, in Hz, from 1 to 2147483647. `superflux`
+  also needs more than 60, so that half of it is above its 30 Hz lowest band.
 
-  \return 0 if successful, non-zero otherwise
+  \return 0 if successful, non-zero if \p samplerate is refused, which leaves
+  the rate as it was
 
   Only `superflux` uses it, to place its mel bands; it is 44100 until set.
   aubio_onset_t sets it to its own sampling rate.
