@@ -65,7 +65,14 @@ aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * input,
     fvec_t * output)
 {
   uint_t j, nans = 0;
-  AUBIO_ASSERT (input->length <= p->blockSize);
+  /* p->buf holds blockSize samples. Fewer are fine: they are gathered until
+   * there is a block of them */
+  if (input->length > p->blockSize) {
+    AUBIO_ERR ("pitchschmitt: expected an input of at most %d, got %d\n",
+        p->blockSize, input->length);
+    output->data[0] = 0;
+    return;
+  }
   for (j = 0; j < input->length; j++) {
     // to 16 bits, clipping: a full-scale 1. would overflow a short
     smpl_t v = input->data[j] * 32768;

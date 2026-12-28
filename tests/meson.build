@@ -127,8 +127,8 @@ if assertions
       'fft-rdo-compspec', 'fft-rdo-output', 'fft-phas', 'fft-norm', 'fft-imag',
       'fft-real', 'pvoc-rdo', 'complex', 'phase', 'wphase', 'specdiff', 'kl',
       'mkl', 'specflux', 'superflux', 'tss-input', 'tss-trans', 'tss-stead',
-      'filtfilt', 'beattracking', 'notes', 'pitch-slideblock', 'pitchfcomb',
-      'pitchmcomb', 'pitchschmitt', 'pitchspecacf', 'pitchyin',
+      'filtfilt', 'notes', 'pitch-slideblock', 'pitchfcomb',
+      'pitchmcomb', 'pitchspecacf', 'pitchyin',
       'vecmul-output', 'vecmul-scale', 'moving-thres', 'autocorr']
     test('security-assertions-' + name, security_exe, args: [name])
   endforeach

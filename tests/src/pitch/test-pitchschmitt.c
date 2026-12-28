@@ -61,6 +61,20 @@ int main (void)
     del_fvec (nan);
   }
 
+  // an input longer than the size of the object is refused: it used to be
+  // written past the end of a buffer of that size
+  {
+    fvec_t *longer = new_fvec (4 * win_s), *period = new_fvec (1);
+    aubio_pitchschmitt_t *s = new_aubio_pitchschmitt (win_s);
+    if (!longer || !period || !s) return 1;
+    fvec_set_all (period, 1);
+    EXPECT_LOGGED (aubio_pitchschmitt_do (s, longer, period));
+    if (period->data[0] != 0) return 1;
+    del_aubio_pitchschmitt (s);
+    del_fvec (longer);
+    del_fvec (period);
+  }
+
   aubio_cleanup();
 
   return 0;

@@ -212,7 +212,14 @@ aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframe,
 
   smpl_t largest = 0, scale = 1;
 
-  AUBIO_ASSERT_LENGTH(dfframe, winlen);
+  /* everything below reads and writes winlen values */
+  if (dfframe->length != winlen) {
+    AUBIO_ERR ("beattracking: expected a frame of %d, got %d\n", winlen,
+        dfframe->length);
+    fvec_zeros (output);
+    return;
+  }
+
   /* copy dfframe and revert, the most recent value first */
   fvec_copy (dfframe, bt->dfrev);
   fvec_rev (bt->dfrev);

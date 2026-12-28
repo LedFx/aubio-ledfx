@@ -111,11 +111,9 @@ library checks the range of a value this way.
 | `pitch/pitch.c` | | | `aubio_pitch_slideblock` | |
 | `pitch/pitchfcomb.c` | | | `aubio_pitchfcomb_do` | |
 | `pitch/pitchmcomb.c` | | `aubio_pitchmcomb_do` | | |
-| `pitch/pitchschmitt.c` | | | `aubio_pitchschmitt_do` | |
 | `pitch/pitchspecacf.c` | | `aubio_pitchspecacf_do` | | |
 | `pitch/pitchyin.c` | | | `aubio_pitchyin_do` | |
 | `notes/notes.c` | | `aubio_notes_do` | | |
-| `tempo/beattracking.c` | | `aubio_beattracking_do` | | |
 | `tempo/sections.c` | | | `sections_beat`, `prov_features` | |
 | `temporal/filter.c` | | | `aubio_filter_do_filtfilt` | |
 

@@ -91,6 +91,39 @@ static int test_frames_not_finite (void)
   return err;
 }
 
+// a frame of another length than the tracker's window is refused: a longer one
+// used to be written past the end of the autocorrelation, and a shorter one
+// read past its own end with fast response
+static int test_frame_length (void)
+{
+  const uint_t lengths[] = { 2000, 513, 511, 100, 1 };
+  fvec_t *out = new_fvec (128), *good = new_fvec (512);
+  uint_t i, fast;
+  if (!out || !good) return 1;
+  for (fast = 0; fast < 2; fast++) {
+    aubio_beattracking_t *o = new_aubio_beattracking (512, 512, 44100);
+    if (!o) return 1;
+    aubio_beattracking_set_fast_response (o, fast);
+    for (i = 0; i < sizeof (lengths) / sizeof (lengths[0]); i++) {
+      fvec_t *frame = new_fvec (lengths[i]);
+      if (!frame) return 1;
+      fvec_ones (frame);
+      fvec_ones (out);
+      EXPECT_LOGGED (aubio_beattracking_do (o, frame, out));
+      if (out->data[0] != 0 || aubio_beattracking_get_period (o) != 0) return 1;
+      del_fvec (frame);
+    }
+    // the right length still works
+    for (i = 0; i < good->length; i++) good->data[i] = i % 43 == 0;
+    for (i = 0; i < 10; i++) aubio_beattracking_do (o, good, out);
+    if (!(aubio_beattracking_get_bpm (o) > 0)) return 1;
+    del_aubio_beattracking (o);
+  }
+  del_fvec (out);
+  del_fvec (good);
+  return 0;
+}
+
 int main (void)
 {
   uint_t i = 0;
@@ -101,6 +134,10 @@ int main (void)
   }
   if (test_frames_not_finite ()) {
     fprintf(stderr, "a frame that is not finite broke the tracker\n");
+    return 1;
+  }
+  if (test_frame_length ()) {
+    fprintf(stderr, "a frame of another length\n");
     return 1;
   }
   uint_t win_s = 1024; // window size
