@@ -5,19 +5,19 @@ Developing with aubio
 
 Here is a brief overview of the C library.
 
-For a more detailed list of available functions, see the `API documentation
-<https://aubio.org/doc/latest/>`_.
-
-To report issues, ask questions, and request new features, use `Github Issues
-<https://github.com/aubio/aubio/issues>`_
+For the list of available functions, see the :ref:`API documentation
+<doxygen-documentation>`.
 
 Design Basics
 -------------
 
 The library is written in C and is optimised for speed and portability.
 
-All memory allocations take place in the `new_` methods. Each successful call
-to `new_` should have a matching call to `del_` to deallocate the object.
+Objects are created by the `new_` methods, which allocate their memory. Each
+successful call to `new_` should have a matching call to `del_` to deallocate
+the object. The `_do` methods do not allocate. Some other methods do, for
+instance `aubio_filterbank_set_mel_coeffs` and
+`aubio_tempo_set_fast_response`: call them before the processing starts.
 
 .. code-block:: C
 
@@ -31,7 +31,8 @@ The main computations are done in the `_do` methods.
 .. code-block:: C
 
    // _do to process output = foobar(input)
-   audio_foobar_do (aubio_foobar_t * foobar, fvec_t * input, cvec_t * output);
+   void aubio_foobar_do (aubio_foobar_t * foobar, const fvec_t * input,
+       cvec_t * output);
 
 Most parameters can be read and written at any time:
 
@@ -42,12 +43,12 @@ Most parameters can be read and written at any time:
    // _set_param to set foobar.param
    uint_t aubio_foobar_set_a_parameter (aubio_foobar_t * foobar, smpl_t a_parameter);
 
-In some case, more functions are available:
+In some cases, more functions are available:
 
 .. code-block:: C
 
-   // non-real time functions
-   uint_t aubio_foobar_reset(aubio_foobar_t * t);
+   // forget the past, to start on a new signal
+   void aubio_foobar_reset (aubio_foobar_t * foobar);
 
 Basic Types
 -----------
@@ -71,11 +72,12 @@ Basic Types
 
     // complex data
     cvec_t * fftgrain = new_cvec(n);
-    vec->norm[0] = 1.;             // vec->norm has n/2+1 elements
-    vec->phas[n/2] = 3.1415;       // vec->phas as well
+    fftgrain->norm[0] = 1.;        // fftgrain->norm has n/2+1 elements
+    fftgrain->phas[n/2] = 3.1415;  // fftgrain->phas as well
     del_cvec(fftgrain);
 
     // matrix
+    uint_t height = 2, length = 8;
     fmat_t * mat = new_fmat (height, length);
     mat->data[height-1][0] = 1;    // mat->data has height rows
     mat->data[0][length-1] = 10;   // mat->data[0] has length columns
@@ -117,13 +119,14 @@ See the complete example: :download:`test-phasevoc.c
 Doxygen documentation
 ---------------------
 
-The latest version of the API documentation is built using `Doxygen
-<http://www.doxygen.org/>`_ and is available at:
+The API documentation of the C library is built from the headers with `Doxygen
+<https://www.doxygen.nl/>`_ and is available at:
 
-    https://aubio.org/doc/latest/
+    https://ledfx.github.io/aubio-ledfx/api/
 
 Contribute
 ----------
 
-Please report any issue and feature request at the `Github issue tracker
-<https://github.com/aubio/aubio/issues>`_. Patches and pull-requests welcome!
+Please report issues and feature requests at the `issue tracker
+<https://github.com/LedFx/aubio-ledfx/issues>`_. Patches are welcome: see
+`Contributing <https://github.com/LedFx/aubio-ledfx#contributing>`_.
