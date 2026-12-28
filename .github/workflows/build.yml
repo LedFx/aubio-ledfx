@@ -584,7 +584,7 @@ jobs:
           install_args: uv
           cache: false
       - name: Build the documentation
-        run: uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -t offline -b html doc "$RUNNER_TEMP/html"
+        run: uv run --locked --no-editable --python 3.14 --group docs sphinx-build -E -W --keep-going -t offline -b html doc "$RUNNER_TEMP/html"
       # The C reference as pages.yml builds it, so that a broken comment fails
       # a pull request and not the publication at a release.
       - name: Install Doxygen

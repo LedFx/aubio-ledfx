@@ -141,7 +141,7 @@ mise run docs
 or with [uv](https://docs.astral.sh/uv/) alone:
 
 ```sh
-uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
+uv run --isolated --locked --no-editable --python 3.14 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
 ```
 
 Both compile the Python module first, so they need a C compiler. The pages start
