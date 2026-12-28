@@ -22,6 +22,8 @@ The assertion macros are defined at the end of `src/aubio_priv.h`.
 
 - They are on in debug builds. That is what meson makes when you name no build type.
 - They are on in any other build type with `-Dassertions=true`.
+- CI turns them on where it runs the C tests under the sanitizers and Valgrind (the
+  `sanitizers` job in `.github/workflows/build.yml`).
 - They are off otherwise, also in the wheels. The macros then compile to nothing.
 
 When they are on, a wrong index or length logs a message with the file and line,

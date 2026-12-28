@@ -369,6 +369,8 @@ jobs:
   # release build (optimized code can behave differently), and under Valgrind.
   # They are in this workflow, not one of their own, so that "CI passed" waits
   # for them: a failed run stops a merge.
+  # -Dassertions=true: the library also aborts on a wrong index or length, which
+  # the tools can't see when it stays inside a buffer.
   sanitizers:
     name: Sanitizers (${{ matrix.name }})
     needs: [plan, lint]
@@ -411,7 +413,7 @@ jobs:
           uv venv -q --python 3.12
           uv pip install -q "meson>=1.9.0" ninja numpy
           # shellcheck disable=SC2086
-          uv run --no-project meson setup builddir -Dtests=true -Dpython=false $SETUP
+          uv run --no-project meson setup builddir -Dtests=true -Dpython=false -Dassertions=true $SETUP
           uv run --no-project meson compile -C builddir
       - name: Test
         if: matrix.name != 'Valgrind'

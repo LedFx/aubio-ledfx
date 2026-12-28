@@ -275,7 +275,8 @@ echo "Check output for ASAN/UBSAN errors"
 
 PRs that change the C library, its tests or its build files run:
 - The C tests under ASan with UBSan, under UBSan alone, and under Valgrind (the
-  `sanitizers` job in `build.yml`). A failure stops a merge.
+  `sanitizers` job in `build.yml`), with the library's assertions on. A failure
+  stops a merge.
 - Builds of the platforms that the change can affect (`build.yml`)
 
 There is no static analysis of the C code yet.
