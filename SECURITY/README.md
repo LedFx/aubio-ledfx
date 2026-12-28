@@ -279,7 +279,8 @@ PRs that change the C library, its tests or its build files run:
   stops a merge.
 - Builds of the platforms that the change can affect (`build.yml`)
 
-There is no static analysis of the C code yet.
+CodeQL analyzes C, Python and the workflows (GitHub's default setup): on pull
+requests, on main and weekly.
 
 **See**: [SANITIZERS.md](SANITIZERS.md#cicd-integration) to run them locally
 
@@ -325,7 +326,7 @@ For security vulnerabilities:
 
 | Metric | Status |
 |--------|--------|
-| Static Analysis | None yet |
+| Static Analysis | ✅ CodeQL |
 | Sanitizer Tests | ✅ 45/45 passing |
 | Compiler Hardening | ✅ Enabled |
 | Security Assertions | ✅ Implemented |

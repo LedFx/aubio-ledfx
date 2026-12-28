@@ -5,13 +5,13 @@
 > **Audience**: Project Managers, Security Teams, Stakeholders
 > **Purpose**: Track overall security posture and improvements
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL doesn't run in this repository. CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`), and there is no static analysis yet.
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan and Valgrind (the `sanitizers` job in `.github/workflows/build.yml`).
 
 ## Status at a Glance
 
 | Metric | Value | Status |
 |--------|-------|--------|
-| **Static Analysis** | None yet | ⚠️ Open |
+| **Static Analysis** | CodeQL | ✅ Active |
 | **Sanitizer Tests** | 45/45 passing | ✅ 100% |
 | **Vulnerabilities Fixed** | 5 (4 HIGH, 1 MED) | ✅ All fixed |
 | **Compiler Hardening** | Enabled | ✅ Active |
