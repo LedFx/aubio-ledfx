@@ -48,10 +48,31 @@ both `aubio` and `numpy`_ have been imported:
     >>> import aubio
     >>> import numpy as np
 
-`Changed in 0.4.8` :  Prior to this version, almost no documentation was
-provided with the python module. This version adds documentation for some
-classes, including :class:`fvec`, :class:`cvec`, :class:`source`, and
-:class:`sink`.
+Where the audio comes from
+--------------------------
+
+Since aubio-ledfx 1.0, aubio reads and writes no files: you give it the
+samples as arrays of :data:`float_type`, one channel, a hop at a time. To
+read them from a file, use a library such as `soundfile
+<https://pypi.org/project/soundfile/>`_ (``pip install soundfile``):
+
+.. code-block:: python
+
+    import aubio
+    import soundfile as sf
+
+    hop_size = 512
+    tempo = aubio.tempo("default", 1024, hop_size, 44100)
+    for block in sf.blocks("song.wav", blocksize=hop_size, fill_value=0,
+                           dtype="float32", always_2d=True):
+        tempo(block.mean(axis=1))
+        if tempo.is_beat():
+            print(tempo.get_last_s())
+
+The file must have the sampling rate the objects were made with (44100 Hz
+here): resample it first, for instance with `soxr
+<https://pypi.org/project/soxr/>`_, when it does not. With a build in double
+precision, read with ``dtype="float64"``.
 
 Type checking
 -------------
@@ -91,4 +112,4 @@ For the arrays you pass or get back, and for :func:`min_removal`,
 numpy's rule holds: do not write to an array in one thread while another uses
 it, and do not resize it.
 
-.. _numpy: https://www.numpy.org
+.. _numpy: https://numpy.org/

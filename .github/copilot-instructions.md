@@ -164,7 +164,7 @@ Configured via `meson_options.txt`, detected in `meson.build` lines 229-255.
 - `./waf install` → `meson install -C builddir`
 - `python setup.py build` → `pip install .`
 
-See `doc/meson_reference.rst` for comprehensive command reference.
+See `doc/building.rst` for comprehensive command reference.
 
 ## When Editing C Code
 
@@ -295,7 +295,7 @@ See `/SECURITY/README.md` for comprehensive security documentation overview.
 
 - Meson docs: https://mesonbuild.com/
 - meson-python: https://meson-python.readthedocs.io/
-- aubio docs: https://aubio.org/documentation
+- aubio-ledfx manual: https://ledfx.github.io/aubio-ledfx/
 
 ## Questions to Clarify
 

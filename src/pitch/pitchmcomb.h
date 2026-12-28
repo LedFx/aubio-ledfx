@@ -27,8 +27,8 @@
 
   This method was designed by Juan P. Bello and described in:
 
-  Juan-Pablo Bello. ``Towards the Automated Analysis of Simple Polyphonic
-  Music''.  PhD thesis, Centre for Digital Music, Queen Mary University of
+  Juan-Pablo Bello. "Towards the Automated Analysis of Simple Polyphonic
+  Music".  PhD thesis, Centre for Digital Music, Queen Mary University of
   London, London, UK, 2003.
 
   \example pitch/test-pitchmcomb.c

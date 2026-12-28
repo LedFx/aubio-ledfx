@@ -1,14 +1,13 @@
 aubio-ledfx
 ===========
 
-[![Documentation](https://readthedocs.org/projects/aubio/badge/?version=latest)](http://aubio.readthedocs.io/en/latest/?badge=latest "Latest documentation")
 [![DOI](https://zenodo.org/badge/396389.svg)](https://zenodo.org/badge/latestdoi/396389)
 
 > **Note:** This is a fork of the original [aubio project](https://github.com/aubio/aubio) maintained by the [LedFx](https://github.com/LedFx) team.
 >
 > **Why this fork exists:**
 > - The original aubio project is no longer actively maintained and released
-> - We need Python 3.13 support with pre-built wheels on PyPI
+> - We need pre-built wheels on PyPI for current Pythons (3.11 to 3.15)
 > - We require the latest fixes and improvements from the main branch of aubio
 > - LedFx depends on aubio and needs a reliable, up-to-date release
 >
@@ -25,10 +24,7 @@ aubio is a library to label music and sounds. It listens to audio signals and
 attempts to detect events. For instance, when a drum is hit, at which frequency
 is a note, or at what tempo is a rhythmic melody.
 
-Its features include onset and pitch detection, tapping the beat and
-producing midi streams from live audio.
-
-aubio provide several algorithms and routines, including:
+aubio provides several algorithms and routines, including:
 
   - several onset detection methods
   - different pitch detection methods
@@ -48,7 +44,7 @@ Python module
 
 A python module for aubio is provided. For more information on how to use it,
 please see the file [`python/README.md`](python/README.md) and the
-[manual](https://aubio.org/manual/latest/) .
+[manual](https://ledfx.github.io/aubio-ledfx/).
 
 ## 1.0: analysis only, no file input or output
 
@@ -56,8 +52,8 @@ From 1.0, aubio-ledfx has no file input or output. The source and sink
 classes, the effects built on Rubber Band, the synthesis classes and the
 command line tools have been removed. These were the only parts that needed
 libsndfile, libsamplerate, FFmpeg, Vorbis, FLAC or Rubber Band. Without them
-the wheels have no bundled libraries: the Linux x86_64 wheel is 0.79 MB
-(14.5 MB in 0.6.0). The analysis API (onset, pitch, tempo, notes, pvoc,
+the wheels have no bundled libraries: the Linux x86_64 wheel went from 14.5 MB
+in 0.6.0 to 2.2 MB in 1.0.0. The analysis API (onset, pitch, tempo, notes, pvoc,
 filterbank, mfcc, pcen, digital_filter and the other classes and functions)
 is unchanged.
 
@@ -96,17 +92,12 @@ first (soxr) when it is not.
 Documentation
 -------------
 
-  - [manual](https://aubio.org/manual/latest/), generated with sphinx
-  - [developer documentation](https://aubio.org/doc/latest/), generated with Doxygen
-
-The latest version of the documentation can be found at:
-
-  https://aubio.org/documentation
+  - [manual](https://ledfx.github.io/aubio-ledfx/), generated with Sphinx
+  - [C reference](https://ledfx.github.io/aubio-ledfx/api/), generated with Doxygen
 
 ### Building the documentation
 
-The pages above are the original project's. This fork's manual isn't published,
-but you can build it, with [mise](https://mise.jdx.dev):
+To build the manual yourself, use [mise](https://mise.jdx.dev):
 
 ```sh
 mise run docs
@@ -124,21 +115,22 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 Quick Start - Building aubio
 ----------------------------
 
-aubio uses the [Meson build system](https://mesonbuild.com/) and needs no external libraries. It compiles on Linux, macOS, Windows, and iOS.
+aubio uses the [Meson build system](https://mesonbuild.com/) and needs no external libraries. It compiles on Linux, macOS, and Windows.
 
 ### Prerequisites
 
-- **Meson** >= 1.9.0: `pip install "meson>=1.9.0"` or `apt install meson`
+- **Meson** >= 1.9.0: `pip install "meson>=1.9.0"` (some distributions have an
+  older one)
 - **Ninja**: `pip install ninja` or `apt install ninja-build`
 - **C compiler**: GCC, Clang, or MSVC
-- **Python** >= 3.11 (for Python bindings)
-- **NumPy** (for Python bindings): `pip install numpy`
+- **Python 3**, which the build runs; 3.11 or later for the Python module
+- **NumPy** (for the Python module): `pip install numpy`
 
 ### Building the C Library
 
 ```bash
-# Configure the build
-meson setup builddir
+# Configure the build, without the Python module
+meson setup builddir --buildtype=release -Dpython=false
 
 # Compile
 meson compile -C builddir
@@ -183,33 +175,28 @@ Common build options (use with `meson setup -Doption=value builddir`):
 
 Example:
 ```bash
-meson setup builddir -Dtests=true
+meson setup builddir -Dtests=true -Dpython=false
 meson compile -C builddir
 meson test -C builddir
 ```
 
 ### Platform-Specific Notes
 
-**Windows:** Requires MSVC or MinGW-w64. The shared library is not built on Windows by default (only static library and Python extension).
+**Windows:** Requires MSVC or MinGW-w64. Only a static library and the Python extension are built, no shared library, and `meson install` leaves the static one in `builddir/src`.
 
 **macOS:** Automatically detects and uses the Accelerate framework for optimized FFT operations.
 
 **Linux:** `libfftw3-dev` is the one optional dependency, for the FFTW3 FFT
 implementation (`-Dfftw3f=enabled`, or `-Dfftw3=enabled` in double precision).
 
-### Documentation
-
-For comprehensive build documentation, see:
-- [`doc/building.rst`](doc/building.rst) - Complete build guide
-- [`doc/meson_reference.rst`](doc/meson_reference.rst) - Quick reference for common tasks
+For all the build options and how to link the library, see
+[Building the C library](https://ledfx.github.io/aubio-ledfx/building.html).
 
 Citation
 --------
 
-Please use the DOI link above to cite this release in your publications. For
-more information, see also the [about
-page](https://aubio.org/manual/latest/about.html) in [aubio
-manual](https://aubio.org/manual/latest/).
+The DOI above is the original aubio project's. The manual says [how to cite
+aubio](https://ledfx.github.io/aubio-ledfx/about.html#citation).
 
 Homepage
 --------

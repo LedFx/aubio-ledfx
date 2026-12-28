@@ -37,7 +37,8 @@ jobs:
   # wait forever, and skipped jobs count as passed. Also checks that the tag,
   # pyproject.toml, meson.build and VERSION agree on the version.
   #
-  # Tags, the weekly run and manual runs build everything. A pull request, and
+  # Tags (but for the documentation), the weekly run and manual runs build
+  # everything. A pull request, and
   # a push to main, builds what its changed files can affect ("the C tests"
   # includes their runs under the sanitizers and Valgrind):
   # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
@@ -62,11 +63,13 @@ jobs:
   # platform) must pass; the tag run builds every platform again and publishes
   # nothing unless all of them pass.
   # The documentation job has its own list, beside the one above: doc/,
-  # .readthedocs.yaml, the headers and bindings it reads, test-phasevoc.c
-  # (doc/develop.rst shows it), meson.build, meson_options.txt, VERSION,
+  # .readthedocs.yaml, the headers and bindings it reads, the C test programs
+  # (the C reference shows them as examples, and doc/develop.rst shows parts of
+  # test-phasevoc.c), meson.build, meson_options.txt, VERSION,
   # uv.lock, mise.toml, mise.lock, this workflow, and pyproject.toml outside
   # its per-platform cibuildwheel tables. A stacked pull request builds it like
-  # any other.
+  # any other. A tag doesn't build it, so that the documentation can't stop a
+  # release: pages.yml builds and publishes it once the release is out.
   # Stacked pull requests: one with another open PR on top of it builds only
   # Linux x86_64 (its tree is tested by the top of the stack); the top of a
   # stack (based on another PR's branch) plans from everything the stack
@@ -186,6 +189,7 @@ jobs:
           fi
 
           c_tests=true linux=true windows=true macos=true docs=true
+          if [[ "$REF" == refs/tags/v* ]]; then docs=false; fi
           base=""
           if [ -n "$PR" ] && [ "$BASE_REF" != main ]; then
             # The top of a stack (based on another PR's branch): its tree is
@@ -215,7 +219,7 @@ jobs:
               # the file does to the other jobs; pyproject.toml is below.
               case "$f" in
                 doc/*|.readthedocs.yaml|src/*.h|python/ext/*|python/lib/*|python/meson.build \
-                  |tests/src/spectral/test-phasevoc.c|meson.build|meson_options.txt|VERSION \
+                  |tests/src/*|meson.build|meson_options.txt|VERSION \
                   |uv.lock|mise.toml|mise.lock|.github/workflows/build.yml) docs=true ;;
               esac
               case "$f" in
@@ -509,7 +513,7 @@ jobs:
   # The pages in doc/, built with every warning an error. The Python reference
   # comes from the docstrings of the built extension, so this compiles the
   # module first. "-t offline" leaves out the links to numpy's documentation
-  # (doc/conf.py): numpy.org not answering must not stop a merge or a release.
+  # (doc/conf.py): numpy.org not answering must not stop a merge.
   docs:
     name: Documentation
     needs: [plan, lint]
@@ -527,6 +531,21 @@ jobs:
           cache: false
       - name: Build the documentation
         run: uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -t offline -b html doc "$RUNNER_TEMP/html"
+      # The C reference as pages.yml builds it, so that a broken comment fails
+      # a pull request and not the publication at a release.
+      - name: Install Doxygen
+        run: |
+          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends doxygen
+      - name: Build the C reference
+        working-directory: doc
+        run: |
+          # shellcheck disable=SC1091
+          AUBIO_VERSION=$(. ../VERSION && echo "$AUBIO_MAJOR_VERSION.$AUBIO_MINOR_VERSION.$AUBIO_PATCH_VERSION$AUBIO_VERSION_STATUS")
+          export AUBIO_VERSION
+          { cat web.cfg; echo "OUTPUT_DIRECTORY = $RUNNER_TEMP/html"; echo "HTML_OUTPUT = api"; } | doxygen -
 
   # The Python tests against a double-precision build (-Ddouble=true), which
   # no wheel ships and the C tests' double job builds without Python. smpl_t

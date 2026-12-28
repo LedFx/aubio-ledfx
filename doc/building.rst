@@ -1,129 +1,295 @@
-.. highlight:: bash
+.. highlight:: console
 
 .. _building:
 
-Building aubio
-==============
+Building the C library
+======================
 
-.. note::
-    To download a prebuilt version of aubio, see :ref:`download`.
+aubio is built with `Meson <https://mesonbuild.com/>`_ (see its `manual
+<https://mesonbuild.com/Manual.html>`_ for what is not specific to aubio). To
+use aubio from Python, see :ref:`python-install` instead.
 
-aubio uses `waf`_ to configure, compile, and test the source.
-A copy of waf is included in aubio tarball, so all you need is a terminal,
-a compiler, and a recent version of python installed.
+What you need
+-------------
 
-.. note::
-    Make sure you have all the :ref:`requirements` you want before building.
+- a C99 compiler (GCC, Clang or MSVC)
+- meson 1.9.0 or later, and ninja
+- Python 3, which the build runs
+- numpy, only to build the Python module too
 
-Latest release
---------------
+Some distributions have an older meson. ``pip install "meson>=1.9.0" ninja``
+gets a recent one.
 
-The **latest stable release** can be downloaded from https://aubio.org/download::
+The source
+----------
 
-        $ curl -O http://aubio.org/pub/aubio-<version>.tar.bz2
-        $ tar xf aubio-<version>.tar.bz2
-        $ cd aubio-<version>/
+::
 
-Git repository
---------------
+    $ git clone https://github.com/LedFx/aubio-ledfx
+    $ cd aubio-ledfx
 
-The **latest git branch** can be obtained with::
-
-        $ git clone git://git.aubio.org/git/aubio
-        $ cd aubio/
-
-The following command will fetch the correct `waf`_ version (not included in
-aubio's git)::
-
-        $ ./scripts/get_waf.sh
-
-.. note::
-
-  Windows users without `Git Bash`_ installed will want to use the following
-  commands instead:
-
-  .. code:: bash
-
-        $ curl -fsS -o waf https://waf.io/waf-1.8.22
-        $ curl -fsS -o waf.bat https://raw.githubusercontent.com/waf-project/waf/master/utils/waf.bat
-
-
-Compiling
----------
-
-To compile the C library, examples programs, and tests, run::
-
-        $ ./waf configure
-
-Check out the available options using ``./waf configure --help``. Once
-you are done with configuration, you can start building::
-
-        $ ./waf build
-
-To install the freshly built C library and tools, simply run the following
-command::
-
-        $ sudo ./waf install
-
-.. note::
-  Windows users should simply run ``waf``, without the leading ``./``. For
-  instance:
-
-  .. code:: bash
-
-       $ waf configure build
-
-
-Running as a user
+Build and install
 -----------------
 
-To use aubio without actually installing, for instance if you don't have root
-access to install libaubio on your system,
+::
 
-On Linux or macOS, sourcing the script ``scripts/setenv_local.sh`` should help::
+    $ meson setup builddir --buildtype=release -Dpython=false
+    $ meson compile -C builddir
+    $ sudo meson install -C builddir
 
-       $ source ./scripts/setenv_local.sh
+Meson builds a debug version unless you give ``--buildtype=release``.
+``-Dpython=false`` leaves out the Python module, which is built and installed by
+default and needs numpy.
 
-This script sets ``LD_LIBRARY_PATH``, for libaubio, and ``PYTHONPATH`` for the
-python module.
+On Linux, run ``sudo ldconfig`` afterwards, so that programs find the new
+library. Fedora and some others don't search ``/usr/local/lib64``, where meson
+installs it there: add that folder to a file in ``/etc/ld.so.conf.d/`` first.
 
-On Linux, you should be able to set ``LD_LIBRARY_PATH`` with::
+``meson setup`` ends with a summary of the precision, the FFT implementation and
+the libraries it uses. To install somewhere else, without ``sudo``, give a
+prefix:
 
-        $ export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$PWD/build/src
+::
 
-On Mac OS X, a copy or a symlink can be made in ``~/lib``::
+    $ meson setup builddir --buildtype=release -Dpython=false --prefix="$HOME/aubio" --libdir=lib
+    $ meson compile -C builddir
+    $ meson install -C builddir
 
-        $ mkdir -p ~/lib
-        $ ln -sf $PWD/build/src/libaubio*.dylib ~/lib/
+Meson has no uninstall command, but ninja can remove what was installed from
+this build folder (with ``sudo`` if you installed with it):
 
-Note on Mac OS X systems older than El Capitan (10.11), the ``DYLD_LIBRARY_PATH``
-variable can be set as follows::
+::
 
-        $ export DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH:$PWD/build/src
+    $ ninja -C builddir uninstall
 
-Cleaning
---------
+Using the library
+-----------------
 
-If you wish to uninstall the files installed by the ``install`` command, use
-``uninstall``::
+The install includes a ``pkg-config`` file named ``aubio``. This program,
+``example.c``, prints the pitch of a 440 Hz sine:
 
-        $ sudo ./waf uninstall
+.. code-block:: c
 
-To clean the source directory, use the ``clean`` command::
+    #include <math.h>
+    #include <stdio.h>
+    #include <aubio.h>
 
-        $ ./waf clean
+    int main (void)
+    {
+      uint_t samplerate = 44100, win_size = 2048, hop_size = 512;
+      uint_t i, n;
+      fvec_t *input = new_fvec (hop_size);
+      fvec_t *output = new_fvec (1);
+      aubio_pitch_t *pitch = new_aubio_pitch ("default", win_size, hop_size,
+          samplerate);
 
-To also forget the options previously passed to the last ``./waf configure``
-invocation, use the ``distclean`` command::
+      for (n = 0; n < 8; n++) {
+        for (i = 0; i < hop_size; i++) {
+          input->data[i] = sin (2. * 3.14159265 * 440.
+              * (n * hop_size + i) / samplerate);
+        }
+        aubio_pitch_do (pitch, input, output);
+      }
+      printf ("%.1f Hz\n", output->data[0]);
 
-        $ ./waf distclean
+      del_aubio_pitch (pitch);
+      del_fvec (output);
+      del_fvec (input);
+      aubio_cleanup ();
+      return 0;
+    }
 
-.. _waf: https://waf.io/
+Compile and run it:
 
-.. _Git Bash: https://git-for-windows.github.io/
+::
 
-.. _xcode-frameworks-label:
+    $ cc example.c -o example $(pkg-config --cflags --libs aubio) -lm
+    $ ./example
 
-.. include:: xcode_frameworks.rst
+With the prefix above, tell ``pkg-config`` where the file is, and on Linux tell
+the loader where the library is:
 
-.. include:: android.rst
+::
+
+    $ export PKG_CONFIG_PATH="$HOME/aubio/lib/pkgconfig"
+    $ cc example.c -o example $(pkg-config --cflags --libs aubio) -lm
+    $ LD_LIBRARY_PATH="$HOME/aubio/lib" ./example
+
+.. _requirements:
+
+Build options
+-------------
+
+aubio needs no external libraries. Give options to ``meson setup`` as
+``-Dname=value``, or change them later with ``meson configure builddir
+-Dname=value``. An option with the values ``auto``, ``enabled`` and ``disabled``
+is used if found when ``auto``, and must be found when ``enabled``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 15 60
+
+   * - Option
+     - Default
+     - Effect
+   * - ``double``
+     - ``false``
+     - Double precision, see :ref:`doubleprecision`.
+   * - ``complex``
+     - ``false``
+     - Use the C99 ``complex.h`` types, in FFTW builds.
+   * - ``fftw3f``
+     - ``disabled``
+     - FFT with FFTW, in single precision.
+   * - ``fftw3``
+     - ``disabled``
+     - FFT with FFTW, in double precision (``-Ddouble=true``).
+   * - ``pffft``
+     - ``auto``
+     - FFT with the bundled pffft, in single precision without FFTW,
+       Accelerate or Intel IPP.
+   * - ``accelerate``
+     - ``auto``
+     - Apple's Accelerate framework (macOS only), for FFT and vector math.
+   * - ``intelipp``
+     - ``auto``
+     - Intel IPP, for FFT and vector math.
+   * - ``blas``
+     - ``disabled``
+     - BLAS, for some vector math. See below.
+   * - ``memcpy``
+     - ``true``
+     - Copy and clear vectors with ``memcpy`` and ``memset``.
+   * - ``tests``
+     - ``false``
+     - Build the C tests.
+   * - ``python``
+     - ``true``
+     - Build the Python module.
+   * - ``security_hardening``
+     - ``true``
+     - Compiler flags such as ``-fstack-protector-strong`` and
+       ``-D_FORTIFY_SOURCE=2``.
+
+FFT implementations
+~~~~~~~~~~~~~~~~~~~
+
+A build uses the first of these that applies:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Implementation
+     - Used when
+     - Window sizes
+   * - FFTW
+     - ``-Dfftw3f=enabled``, or ``-Dfftw3=enabled`` in double precision
+     - any
+   * - Accelerate
+     - on macOS
+     - f * 2\ :sup:`n`, with f 1, 3, 5 or 15 and n at least 4
+   * - Intel IPP
+     - its headers and libraries are found
+     - powers of two above 4
+   * - pffft
+     - in single precision
+     - powers of two (sizes under 32 run on ooura)
+   * - ooura
+     - otherwise
+     - powers of two
+
+pffft and ooura are part of aubio. FFTW is found with ``pkg-config`` (on Debian
+and Ubuntu, install ``libfftw3-dev``).
+
+BLAS
+~~~~
+
+Leave ``blas`` disabled. Accelerate already provides BLAS on macOS, and without
+Accelerate a build with ``-Dblas=enabled`` currently fails to compile, because
+the BLAS headers are not detected.
+
+.. _doubleprecision:
+
+Double precision
+~~~~~~~~~~~~~~~~
+
+aubio stores samples as ``smpl_t``. Some computations, such as recursive
+filters, use the longer ``lsmp_t``. ``-Ddouble=true`` changes both:
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - single (default)
+     - double
+   * - ``smpl_t``
+     - ``float``
+     - ``double``
+   * - ``lsmp_t``
+     - ``double``
+     - ``long double``
+
+Code that uses the library must be compiled with the same precision. The flags
+from ``pkg-config`` take care of this.
+
+Platform notes
+--------------
+
+Linux
+  CI builds and runs the C tests on x86_64, in single and double precision and
+  with FFTW. The Python wheels are built for x86_64, ARM64 and ARMv7.
+
+macOS
+  Accelerate is used by default. CI builds and tests the Python wheels on Intel
+  and Apple Silicon.
+
+Windows
+  Build with MSVC or MinGW-w64. From a shell without the compiler set up, add
+  ``--vsenv`` to ``meson setup`` to use MSVC. Only a static library is built,
+  and ``meson install`` does not install it: link your program with
+  ``builddir/src/libaubio.a`` itself, not through ``pkg-config``. CI builds and
+  tests the Python wheels on AMD64.
+
+iOS, Android and Emscripten are not built or tested here.
+
+C tests
+-------
+
+::
+
+    $ meson setup builddir -Dtests=true -Dpython=false
+    $ meson compile -C builddir
+    $ meson test -C builddir
+
+To run one test, give its name, the file name without ``test-``. ``--gdb`` runs
+it under the debugger:
+
+::
+
+    $ meson test -C builddir fvec
+    $ meson test -C builddir fvec --gdb
+
+.. _build_docs:
+
+Building this manual
+--------------------
+
+The meson build doesn't build the documentation.
+
+This manual is built with `Sphinx <https://www.sphinx-doc.org>`_, which `uv
+<https://docs.astral.sh/uv/>`_ installs. From the source directory:
+
+::
+
+    $ uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
+
+This compiles the Python module first, so it needs a C compiler. The pages start
+at ``doc/_build/html/index.html``. A warning fails the build.
+
+The :ref:`doxygen-documentation` is built with `Doxygen
+<https://www.doxygen.nl>`_, and starts at ``doc/web/html/index.html``:
+
+::
+
+    $ cd doc
+    $ doxygen web.cfg
