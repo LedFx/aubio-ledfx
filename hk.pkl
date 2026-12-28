@@ -1,4 +1,4 @@
-amends "hk:/git/github.com/LedFx/.github@ea319282feba6d8beb66dce629dbac1736f7eb19/hk/base.pkl"
+amends "hk:/git/github.com/LedFx/.github@837e0ca47825300cbad8c1bf6a15e634fa450e33/hk/base.pkl"
 
 // Test sounds are data, not text to tidy; bundled third-party code (pffft)
 // stays as upstream wrote it.
