@@ -22,7 +22,7 @@ TYPES = {
     "perf": ("a performance improvement", "patch bump, listed"),
     "revert": ("reverting an earlier commit", "patch bump, listed"),
     "refactor": ("code changes that neither fix nor add", "not listed"),
-    "docs": ("documentation only", "not listed"),
+    "docs": ("documentation only", "patch bump, listed under Documentation"),
     "test": ("tests only", "not listed"),
     "build": ("packaging, installers, dependencies' build", "not listed"),
     "ci": ("GitHub Actions and other CI config", "not listed"),

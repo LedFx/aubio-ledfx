@@ -99,27 +99,9 @@ matrix:
    endif
    ```
 
-### Testing Locally
+### Checks and Tests
 
-```bash
-# C tests
-meson setup builddir -Dtests=true
-meson test -C builddir
-
-# Python tests
-pip install -e . --no-build-isolation
-pytest python/tests/
-```
-
-### Running the Checks
-
-```bash
-mise run check   # every check of CI's Lint job: ruff, Pyrefly, actionlint, zizmor, ...
-mise run fix     # repairs what can be repaired
-```
-
-The README's "Checks and tests" has the commands for uv alone. The checks are in
-`hk.pkl`, their tools in `mise.toml`.
+See [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ### Debugging Build Issues
 
