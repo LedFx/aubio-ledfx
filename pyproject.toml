@@ -165,6 +165,11 @@ typing = [
 coverage = ["gcovr==8.9"]
 # The documentation in doc/ (mise run docs, .readthedocs.yaml).
 docs = ["sphinx>=9"]
+# tools/clang_tidy_check.py, which says how to run it, uses these. The version
+# is exact because another one finds other things: a new version comes with a
+# new baseline (clang_tidy_findings.json). From PyPI, so a new runner image
+# can't change it.
+clang-tidy = ["clang-tidy==23.1.6", "meson>=1.9.0", "ninja"]
 
 # Without this, uv.lock also has the older Sphinx and docutils that Python 3.11
 # and 3.12 would get, which nothing here uses.

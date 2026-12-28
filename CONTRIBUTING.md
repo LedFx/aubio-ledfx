@@ -50,11 +50,23 @@ uv run --no-sync meson test -C builddir_tests
 # Lint and types
 uv run --frozen --only-group dev ruff check --fix
 uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --error-stale-baseline
+
+# clang-tidy on the C library (Linux only; mise run check leaves it out)
+uv run --isolated --locked --python 3.12 --only-group clang-tidy python tools/clang_tidy_check.py
 ```
 
 CI runs the other checks (actionlint, zizmor, ...). Most of the checks come from
 [LedFx/.github](https://github.com/LedFx/.github#checks); `hk.pkl` names its
 commit and adds what only this repository needs.
+
+The clang-tidy check fails when a file has more, or fewer, findings of a check
+than `clang_tidy_findings.json` says. After fixing some, or moving or renaming
+code, add `--update-baseline` to the command and commit the file. Do the same
+when `main` fails because two pull requests changed the same number. When
+clang-tidy is wrong about a new finding, mark its line with
+`// NOLINT(check-name)` and the reason. The check builds the default Linux
+configuration, so it doesn't cover the FFTW, IPP, Accelerate and Windows
+sources, nor the tests and the fuzzers.
 
 For a change in C, on Linux or macOS, also run the C tests with AddressSanitizer
 and UndefinedBehaviorSanitizer (if mise is not active in your shell, write
