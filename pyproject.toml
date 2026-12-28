@@ -154,7 +154,7 @@ typing = [
     "mypy==2.5.0",
     "ninja",
     "numpy>=1.26.4",
-    "pyrefly==1.5.2",
+    "pyrefly==1.5.3",
     "pytest",
 ]
 
