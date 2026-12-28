@@ -58,22 +58,21 @@ Upstream = "https://github.com/aubio/aubio"
 # not built: free-threading was experimental there, and cibuildwheel no longer
 # builds it.
 build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp314t-*", "cp315-*", "cp315t-*"]
-before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
+before-build = "uv pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
 # Skip 32-bit x86 and musllinux wheels. 32-bit Arm (armv7l) is built: see the
 # override below for why it has no CPython 3.15 or 3.15t wheel.
 skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l", "cp315t-manylinux_armv7l"]
 
 # Test the wheels - ensure they're portable by verifying imports work
-test-requires = ["pytest", "numpy>=1.26.4"]
+test-requires = ["pytest", "pytest-xdist", "numpy>=1.26.4"]
 # First test: Verify aubio can be imported (ensures DLLs are bundled on Windows)
-# Second test: Run pytest suite. A failure fails the build.
-test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest {project}/python/tests"
+# Second test: Run pytest suite, one process for each CPU. A failure fails the build.
+test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest -n auto {project}/python/tests"
 
-# Disable build isolation so environment variables (like PKG_CONFIG_PATH) are passed through
-build-frontend = { name = "pip", args = ["--no-build-isolation"] }
-# Show meson's configure output, including its feature summary, in the CI
-# logs: pip hides the build backend's output by default.
-build-verbosity = 1
+# uv, which has to be on PATH, makes the build and test environments of each
+# Python several times faster than pip. Disable build isolation so environment
+# variables (like PKG_CONFIG_PATH) are passed through
+build-frontend = { name = "build[uv]", args = ["--no-isolation"] }
 
 [tool.cibuildwheel.linux]
 # armv7l (32-bit Raspberry Pi OS on a Pi 2 to 5 or Zero 2 W, and other ARMv7
@@ -81,9 +80,13 @@ build-verbosity = 1
 # Bullseye and later and Ubuntu 20.04 and later. manylinux has no armv6l
 # (Pi 1, Zero); piwheels builds those.
 manylinux-armv7l-image = "manylinux_2_31"
+# ci/armv7l-numpy.sh picks a compiler that the runner's processor executes.
+environment-pass = ["RUNNER_ARCH"]
 
 # numpy publishes no armv7l wheels, so the armv7l builds compile numpy from
-# source, with the image's GCC 9. numpy 2.5.1 and later need GCC 10.3, so
+# source: on GitHub's runners with a compiler that needs no emulation
+# (ci/armv7l-numpy.sh), elsewhere with the image's GCC 9. aubio is always
+# compiled with that GCC. numpy 2.5.1 and later need GCC 10.3, so
 # build and test with numpy 2.5.0 (2.4.6 on CPython 3.11): a pip constraint,
 # since the test step installs the wheel and its numpy before test-requires
 # (/project is the checkout in the container). The wheel built
@@ -92,15 +95,14 @@ manylinux-armv7l-image = "manylinux_2_31"
 # and builds with GCC 9, hence no cp315 or cp315t armv7l wheel; LedFx supports
 # up to 3.14.
 #
-# The tests run in parallel here. Under QEMU the suite takes 17 minutes for
-# each CPython in one process and 10 in parallel, numpy's build 26 to 28 more,
-# and the job's limit is 300 minutes; the runner has 4 cores. test-requires
-# and test-command replace the global ones.
+# pip and not uv makes the environments here: ci/armv7l-numpy.sh leaves numpy in
+# pip's cache. build-verbosity shows meson's output, which pip hides.
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
-test-requires = ["pytest", "pytest-xdist", "numpy>=1.26.4"]
-test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest -n auto --dist loadfile {project}/python/tests"
+before-build = "pip install \"meson>=1.9.0\" meson-python ninja && sh {project}/ci/armv7l-numpy.sh"
+build-frontend = { name = "pip", args = ["--no-build-isolation"] }
+build-verbosity = 1
 
 [tool.cibuildwheel.windows]
 # Build with MSVC, like CPython. Without --vsenv meson takes the first C
@@ -249,9 +251,9 @@ runner = "ubuntu-24.04-arm"
 [[tool.release-ci.targets]]
 platform = "linux"
 arch = "armv7l"
-# Under QEMU (build.yml sets it up): GitHub's arm64 runners cannot run 32-bit
-# Arm code ("exec format error" from the armv7l image).
-runner = "ubuntu-latest"
+# Most arm64 runners execute 32-bit Arm code themselves; build.yml sets up QEMU
+# on those that don't.
+runner = "ubuntu-24.04-arm"
 
 [[tool.release-ci.targets]]
 platform = "windows"

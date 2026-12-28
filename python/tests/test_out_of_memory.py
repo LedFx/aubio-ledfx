@@ -123,7 +123,7 @@ NAMES = [
 def test_out_of_memory_raises(name: str) -> None:
     run = subprocess.run([sys.executable, "-W", "ignore", "-c", SCRIPT, name],
                          capture_output=True, text=True, timeout=300)
-    # only where the tests run under qemu, as they do for armv7l: a skip
+    # only where the tests run under qemu, as some of armv7l do: a skip
     # anywhere else would hide that nothing is tested
     if run.returncode == 77 and platform.machine() not in NATIVE:
         pytest.skip("the memory can't be limited here")
