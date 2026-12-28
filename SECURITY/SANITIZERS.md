@@ -263,11 +263,12 @@ uv run --no-sync meson test -C builddir_valgrind \
   --timeout-multiplier=10 --print-errorlogs
 grep -A 12 -E 'are (definitely|possibly) lost' builddir_valgrind/meson-logs/testlog-valgrind.txt || echo "none found"
 
-# MemorySanitizer
+# MemorySanitizer, which also compiles the fuzzing harnesses
 CC=clang CFLAGS="-Qunused-arguments -fsanitize-memory-track-origins" \
-  uv run --no-sync meson setup builddir_msan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized
+  uv run --no-sync meson setup builddir_msan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized -Dfuzzing=true
+uv run --no-sync meson compile -C builddir_msan
 MSAN_SYMBOLIZER_PATH=$(clang --print-prog-name=llvm-symbolizer) \
-  uv run --no-sync meson test -C builddir_msan --timeout-multiplier=3 --print-errorlogs
+  uv run --no-sync meson test -C builddir_msan --no-suite fuzz --timeout-multiplier=3 --print-errorlogs
 ```
 
 ## Fuzzing
