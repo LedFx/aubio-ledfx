@@ -64,10 +64,10 @@ before-build = "pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
 skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l", "cp315t-manylinux_armv7l"]
 
 # Test the wheels - ensure they're portable by verifying imports work
-test-requires = ["pytest", "numpy>=1.26.4"]
+test-requires = ["pytest", "pytest-xdist", "numpy>=1.26.4"]
 # First test: Verify aubio can be imported (ensures DLLs are bundled on Windows)
-# Second test: Run pytest suite. A failure fails the build.
-test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest {project}/python/tests"
+# Second test: Run pytest suite, one process for each CPU. A failure fails the build.
+test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest -n auto {project}/python/tests"
 
 # Disable build isolation so environment variables (like PKG_CONFIG_PATH) are passed through
 build-frontend = { name = "pip", args = ["--no-build-isolation"] }
@@ -91,16 +91,9 @@ manylinux-armv7l-image = "manylinux_2_31"
 # compatible). No numpy release both supports CPython 3.15 (2.5.2 and later)
 # and builds with GCC 9, hence no cp315 or cp315t armv7l wheel; LedFx supports
 # up to 3.14.
-#
-# The tests run in parallel here. Under QEMU the suite takes 17 minutes for
-# each CPython in one process and 10 in parallel, numpy's build 26 to 28 more,
-# and the job's limit is 300 minutes; the runner has 4 cores. test-requires
-# and test-command replace the global ones.
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
-test-requires = ["pytest", "pytest-xdist", "numpy>=1.26.4"]
-test-command = "python -c \"import aubio; print('aubio version:', aubio.version); print('Portable wheel test: PASS')\" && pytest -n auto --dist loadfile {project}/python/tests"
 
 [tool.cibuildwheel.windows]
 # Build with MSVC, like CPython. Without --vsenv meson takes the first C
