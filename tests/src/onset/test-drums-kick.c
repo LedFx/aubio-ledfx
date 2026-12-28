@@ -376,6 +376,46 @@ test_other_sizes (void)
   return 0;
 }
 
+// a window millions of times longer than the sample rate puts every low bin
+// of the kick features past the spectrum, so they all read its last bin. The
+// last one is at bin 4294980468.75, which used not to be limited before its
+// conversion to a uint_t: where that saturates (ARM) it gave an index out of
+// bounds, where it wraps (x86-64) bin 13172 with a weight of 4294967296.75
+static int
+test_long_window (void)
+{
+  const uint_t win = 14660200, hop = 512, last = win / 2;
+  aubio_drums_t *o = new_aubio_drums (win, hop, 1);
+  cvec_t *spec = new_cvec (win);
+  fvec_t *in = new_fvec (hop), *out = new_fvec (AUBIO_DRUMS_KICK_NOUT);
+  fvec_t *feat = new_fvec (AUBIO_DRUMS_KICK_NFEAT);
+  // the low features follow the band features of 4 frames and 1 difference
+  const uint_t low = 5 * 9, nlow = 4 * 10;
+  uint_t n, i, hit = 0, err = 0;
+  if (!o || !spec || !in || !out || !feat) return 1;
+  // a step where the wrapped bin was read, far from any bin of a band
+  spec->norm[13173] = 1.;
+  for (n = 0; n < 7; n++) {
+    spec->norm[last] = n == 3 ? (smpl_t)1000. : (smpl_t)1.;
+    aubio_drums_do_kick (o, spec, in, out);
+    if (out->data[6] > 0) hit = 1;
+  }
+  aubio_drums_get_kick_features (o, feat);
+  // the low bins all read the same bin: none is below their maximum, and
+  // each rose by as much at the hit
+  for (i = low; i < low + nlow - 10; i++)
+    if (feat->data[i] != 0) err = 1;
+  for (i = low + nlow - 9; i < low + nlow; i++)
+    if (feat->data[i] != feat->data[low + nlow - 10]) err = 1;
+  if (!hit) err = 1;
+  del_aubio_drums (o);
+  del_cvec (spec);
+  del_fvec (in);
+  del_fvec (out);
+  del_fvec (feat);
+  return err;
+}
+
 int main (void)
 {
   int err = 0;
@@ -385,6 +425,7 @@ int main (void)
   if (test_threshold_and_reset ()) { PRINT_ERR ("threshold\n"); err = 1; }
   if (test_invalid ()) { PRINT_ERR ("invalid\n"); err = 1; }
   if (test_other_sizes ()) { PRINT_ERR ("other sizes\n"); err = 1; }
+  if (test_long_window ()) { PRINT_ERR ("long window\n"); err = 1; }
   if (test_kick_or_bass (30000, 500, 1024)) { PRINT_ERR ("30k\n"); err = 1; }
   aubio_cleanup ();
   return err;

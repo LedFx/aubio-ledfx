@@ -80,7 +80,10 @@ static int check (const double *beats, uint_t n, double seconds, double bpm0,
     bpm = aubio_tempo_get_bpm (t);
     if (now < WARMUP) continue;
     off = fabs (bpm / (bpm0 + (bpm1 - bpm0) * now / seconds) - 1.);
-    if (!(off <= worst)) worst = off;
+    /* NaN fails the test for good: kept in worst, the next value would take
+     * its place */
+    if (!isfinite (off)) err = 1;
+    else if (off > worst) worst = off;
     if (out->data[0] == 0) continue;
     at = aubio_tempo_get_last_s (t);
     found++;

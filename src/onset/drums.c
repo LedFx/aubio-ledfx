@@ -194,8 +194,10 @@ new_aubio_drums (uint_t buf_size, uint_t hop_size, uint_t samplerate)
   if (!o->rattle) goto beach;
   for (i = 0; i < DRUMS_NFUNC; i++) {
     double df = (double)samplerate / buf_size;
-    uint_t lo = (uint_t)ceil (drums_lo[i] / df);
-    uint_t hi = (uint_t)floor (drums_hi[i] / df) + 1;
+    /* limited before they are converted: with a window of many seconds a
+       bin number does not fit a uint_t */
+    uint_t lo = (uint_t)MIN (ceil (drums_lo[i] / df), (double)nbins);
+    uint_t hi = (uint_t)MIN (floor (drums_hi[i] / df), (double)nbins) + 1;
     if (lo < 1) lo = 1;
     if (hi > nbins) hi = nbins;
     if (lo >= hi) {   /* a band narrower than a bin, or above Nyquist */
@@ -461,10 +463,14 @@ drums_kick_setup (aubio_drums_t *o)
   }
   for (i = 0; i < DRUMS_KICK_NLOW; i++) {
     double f = (i + 1) * DRUMS_KICK_LOW_DF, b = f / df;
-    uint_t k = (uint_t)floor (b);
-    if (k + 1 >= nbins) {
+    uint_t k;
+    /* compared before the conversion: a b of 2^32 or more would wrap, or
+       saturate so that k + 1 is 0, and pass for a bin inside the spectrum */
+    if (b >= (double)(nbins - 1)) {
       k = nbins - 2;
       b = (double)(nbins - 1);
+    } else {
+      k = (uint_t)floor (b);
     }
     o->klow_hz[i] = f;
     o->klow_bin[i] = k;
@@ -474,9 +480,11 @@ drums_kick_setup (aubio_drums_t *o)
   o->pscale = (1024. / o->buf_size) * (1024. / o->buf_size);
   o->ref_alpha = o->hop_size / (DRUMS_KICK_REF_S * sr);
   if (o->ref_alpha > 1.) o->ref_alpha = 1.;
-  o->nblocks = (uint_t)floor (o->hop_size / (DRUMS_KICK_BLOCK_S * sr) + .5);
+  /* at most a block a sample, limited before the conversion: a huge hop at a
+     tiny rate gives more blocks than a uint_t holds */
+  o->nblocks = (uint_t)MIN (floor (o->hop_size / (DRUMS_KICK_BLOCK_S * sr) + .5),
+      (double)o->hop_size);
   if (o->nblocks < 1) o->nblocks = 1;
-  if (o->nblocks > o->hop_size) o->nblocks = o->hop_size;
   drums_butter2 (&o->lp, MIN (DRUMS_KICK_LP_HZ, nyq), sr, 0);
   drums_butter2 (&o->hp, MIN (DRUMS_KICK_HP_HZ, nyq), sr, 1);
   o->nodf = (uint_t)floor (DRUMS_KICK_ODF_S * sr / o->hop_size + .5);

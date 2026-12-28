@@ -266,13 +266,6 @@ static void case_filtfilt(void)
   aubio_filter_do_filtfilt(f, vec(HOP), vec(HOP - 1));
 }
 
-static void case_beattracking(void)
-{
-  aubio_beattracking_t *bt = new_aubio_beattracking(WIN, HOP, 44100);
-  if (!bt) return;
-  aubio_beattracking_do(bt, vec(WIN - 1), vec(WIN / 4));
-}
-
 static void case_notes(void)
 {
   aubio_notes_t *o = new_aubio_notes("default", WIN, HOP, 44100);
@@ -300,13 +293,6 @@ static void case_pitchmcomb(void)
   aubio_pitchmcomb_t *o = new_aubio_pitchmcomb(WIN, HOP);
   if (!o) return;
   aubio_pitchmcomb_do(o, grain(WIN - 2), vec(1));
-}
-
-static void case_pitchschmitt(void)
-{
-  aubio_pitchschmitt_t *o = new_aubio_pitchschmitt(WIN);
-  if (!o) return;
-  aubio_pitchschmitt_do(o, vec(WIN + 1), vec(1));
 }
 
 static void case_pitchspecacf(void)
@@ -427,8 +413,6 @@ static const struct {
     "length check failed: got 512, expected 513 at ", "tss.c:" },
   { "filtfilt", case_filtfilt,
     "assertion failed: tmp->length >= in->length at ", "filter.c:" },
-  { "beattracking", case_beattracking,
-    "length check failed: got 1023, expected 1024 at ", "beattracking.c:" },
   { "notes", case_notes,
     "length check failed: got 2, expected 3 at ", "notes.c:" },
   { "pitch-slideblock", case_pitch_slideblock,
@@ -437,8 +421,6 @@ static const struct {
     "assertion failed: input->length <= p->fftSize at ", "pitchfcomb.c:" },
   { "pitchmcomb", case_pitchmcomb,
     "length check failed: got 512, expected 513 at ", "pitchmcomb.c:" },
-  { "pitchschmitt", case_pitchschmitt,
-    "assertion failed: input->length <= p->blockSize at ", "pitchschmitt.c:" },
   { "pitchspecacf", case_pitchspecacf,
     "length check failed: got 1025, expected 1024 at ", "pitchspecacf.c:" },
   { "pitchyin", case_pitchyin,

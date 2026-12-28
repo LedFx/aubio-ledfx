@@ -145,6 +145,8 @@ smpl_t aubio_tempo_get_silence(aubio_tempo_t * o);
 
   \return `0` if successful, non-zero otherwise
 
+  Any finite value is accepted; NaN and infinity are refused.
+
 */
 uint_t aubio_tempo_set_threshold(aubio_tempo_t * o, smpl_t threshold);
 
@@ -514,15 +516,21 @@ uint_t aubio_tempo_set_delay(aubio_tempo_t * o, sint_t delay);
 
   \return `0` if successful, non-zero otherwise
 
+  The time may be negative. It is refused when it is not finite or, in
+  samples, does not fit a sint_t.
+
  */
 uint_t aubio_tempo_set_delay_s(aubio_tempo_t * o, smpl_t delay);
 
 /** set current delay
 
   \param o beat tracking object
-  \param delay delay to set tempo to, in samples
+  \param delay delay to set tempo to, in milliseconds
 
   \return `0` if successful, non-zero otherwise
+
+  The time may be negative. It is refused when it is not finite or, in
+  samples, does not fit a sint_t.
 
  */
 uint_t aubio_tempo_set_delay_ms(aubio_tempo_t * o, smpl_t delay);

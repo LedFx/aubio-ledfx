@@ -213,6 +213,9 @@ uint_t aubio_onset_set_minioi(aubio_onset_t * o, uint_t minioi);
   \param minioi minimum interval between two consecutive onsets (in
   seconds)
 
+  Refused when the time is negative, not finite or, in samples, does not fit
+  a uint_t.
+
 */
 uint_t aubio_onset_set_minioi_s(aubio_onset_t * o, smpl_t minioi);
 
@@ -221,6 +224,9 @@ uint_t aubio_onset_set_minioi_s(aubio_onset_t * o, smpl_t minioi);
   \param o onset detection object as returned by new_aubio_onset()
   \param minioi minimum interval between two consecutive onsets (in
   milliseconds)
+
+  Refused when the time is negative, not finite or, in samples, does not fit
+  a uint_t.
 
 */
 uint_t aubio_onset_set_minioi_ms(aubio_onset_t * o, smpl_t minioi);
@@ -240,6 +246,9 @@ uint_t aubio_onset_set_delay(aubio_onset_t * o, uint_t delay);
   \param delay constant system delay to take back from detection time
   (in seconds)
 
+  Refused when the time is negative, not finite or, in samples, does not fit
+  a uint_t.
+
 */
 uint_t aubio_onset_set_delay_s(aubio_onset_t * o, smpl_t delay);
 
@@ -248,6 +257,9 @@ uint_t aubio_onset_set_delay_s(aubio_onset_t * o, smpl_t delay);
   \param o onset detection object as returned by new_aubio_onset()
   \param delay constant system delay to take back from detection time
   (in milliseconds)
+
+  Refused when the time is negative, not finite or, in samples, does not fit
+  a uint_t.
 
 */
 uint_t aubio_onset_set_delay_ms(aubio_onset_t * o, smpl_t delay);

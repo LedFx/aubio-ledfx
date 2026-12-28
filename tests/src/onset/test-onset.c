@@ -13,6 +13,7 @@ int test_digital_silence(void);
 int test_quiet_start(void);
 int test_after_pop(void);
 int test_after_louder_music(void);
+int test_times_that_do_not_fit(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
     smpl_t *hops_late);
 
@@ -122,6 +123,7 @@ int test_wrong_params(void)
   if (test_quiet_start()) return 1;
   if (test_after_pop()) return 1;
   if (test_after_louder_music()) return 1;
+  if (test_times_that_do_not_fit()) return 1;
 
   return test_on_signal();
 }
@@ -526,5 +528,43 @@ int test_after_louder_music(void)
     del_fvec(in);
     del_fvec(out);
   }
+  return err;
+}
+
+// Times that do not fit a uint_t in samples are refused, and the value in
+// place is kept. They used to be converted anyway.
+int test_times_that_do_not_fit(void)
+{
+  // a power of two, so that 131072 s are exactly 2^32 samples
+  const uint_t samplerate = 32768;
+  const smpl_t bad[] = { (smpl_t)131072., (smpl_t)1e30, (smpl_t)INFINITY,
+    (smpl_t)NAN };
+  // the largest float below 131072
+  const smpl_t fits = (smpl_t)131071.9921875;
+  aubio_onset_t *o = new_aubio_onset("default", 1024, 512, samplerate);
+  uint_t i, ret = 0, err = 0;
+  if (!o) return 1;
+  if (aubio_onset_set_minioi_s(o, fits) || aubio_onset_set_delay_s(o, fits)
+      || aubio_onset_get_minioi(o) != 4294967040u
+      || aubio_onset_get_delay(o) != 4294967040u) {
+    PRINT_ERR("the longest time that fits was not taken\n");
+    err = 1;
+  }
+  for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+    EXPECT_LOGGED(ret = aubio_onset_set_minioi_s(o, bad[i]));
+    if (ret == 0) err = 1;
+    EXPECT_LOGGED(ret = aubio_onset_set_minioi_ms(o, bad[i] * 1000));
+    if (ret == 0) err = 1;
+    EXPECT_LOGGED(ret = aubio_onset_set_delay_s(o, bad[i]));
+    if (ret == 0) err = 1;
+    EXPECT_LOGGED(ret = aubio_onset_set_delay_ms(o, bad[i] * 1000));
+    if (ret == 0) err = 1;
+    if (aubio_onset_get_minioi(o) != 4294967040u
+        || aubio_onset_get_delay(o) != 4294967040u) {
+      PRINT_ERR("%g s changed the value\n", (double)bad[i]);
+      err = 1;
+    }
+  }
+  del_aubio_onset(o);
   return err;
 }

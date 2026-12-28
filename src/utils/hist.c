@@ -77,45 +77,45 @@ void del_aubio_hist(aubio_hist_t *s) {
   AUBIO_FREE(s);
 }
 
+/* count value in its bin, if it has one. The range is checked before the
+ * conversion, as NaN, infinity and huge values have no integer to convert to.
+ * (smpl_t)nelems can round up or down, so the integer is checked too. */
+static void aubio_hist_count (aubio_hist_t *s, smpl_t value) {
+  if (value >= 0 && value <= (smpl_t)s->nelems) {
+    uint_t bin = (uint_t)value;
+    if (bin < s->nelems) s->hist->data[bin] += 1;
+  }
+}
+
 /***
  * do it
  */
 void aubio_hist_do (aubio_hist_t *s, fvec_t *input) {
   uint_t j;
-  sint_t tmp = 0;
   aubio_scale_do(s->scaler, input);
   /* reset data */
   fvec_zeros(s->hist);
   /* run accum */
   for (j=0;  j < input->length; j++)
   {
-    tmp = (sint_t)FLOOR(input->data[j]);
-    if ((tmp >= 0) && (tmp < (sint_t)s->nelems)) {
-      s->hist->data[tmp] += 1;
-    }
+    aubio_hist_count (s, input->data[j]);
   }
 }
 
 void aubio_hist_do_notnull (aubio_hist_t *s, fvec_t *input) {
   uint_t j;
-  sint_t tmp = 0;
   aubio_scale_do(s->scaler, input);
   /* reset data */
   fvec_zeros(s->hist);
   /* run accum */
   for (j=0;  j < input->length; j++) {
-    if (input->data[j] != 0) {
-      tmp = (sint_t)FLOOR(input->data[j]);
-      if ((tmp >= 0) && (tmp < (sint_t)s->nelems))
-        s->hist->data[tmp] += 1;
-    }
+    if (input->data[j] != 0) aubio_hist_count (s, input->data[j]);
   }
 }
 
 
 void aubio_hist_dyn_notnull (aubio_hist_t *s, fvec_t *input) {
   uint_t i;
-  sint_t tmp = 0;
   smpl_t ilow = fvec_min(input);
   smpl_t ihig = fvec_max(input);
   smpl_t step = (ihig-ilow)/(smpl_t)(s->nelems);
@@ -135,11 +135,7 @@ void aubio_hist_dyn_notnull (aubio_hist_t *s, fvec_t *input) {
   fvec_zeros(s->hist);
   /* run accum */
   for (i=0;  i < input->length; i++) {
-    if (input->data[i] != 0) {
-      tmp = (sint_t)FLOOR(input->data[i]);
-      if ((tmp >= 0) && (tmp < (sint_t)s->nelems))
-        s->hist->data[tmp] += 1;
-    }
+    if (input->data[i] != 0) aubio_hist_count (s, input->data[i]);
   }
 }
 

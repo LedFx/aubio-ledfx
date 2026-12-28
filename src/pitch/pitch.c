@@ -102,6 +102,24 @@ static void aubio_pitch_do_yinfast (aubio_pitch_t * p, const fvec_t * ibuf, fvec
 static void aubio_pitch_do_specacf (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * obuf);
 static void aubio_pitch_do_pyinfft (aubio_pitch_t * p, const fvec_t * ibuf, fvec_t * obuf);
 
+/* The confidence of each method, as functions of the type of conf_cb: a call
+ * through a pointer to another type of function is undefined. */
+static smpl_t aubio_pitch_conf_yin (void * p) {
+  return aubio_pitchyin_get_confidence (p);
+}
+static smpl_t aubio_pitch_conf_yinfft (void * p) {
+  return aubio_pitchyinfft_get_confidence (p);
+}
+static smpl_t aubio_pitch_conf_yinfast (void * p) {
+  return aubio_pitchyinfast_get_confidence (p);
+}
+static smpl_t aubio_pitch_conf_specacf (void * p) {
+  return aubio_pitchspecacf_get_confidence (p);
+}
+static smpl_t aubio_pitch_conf_pyinfft (void * p) {
+  return aubio_pitchpyinfft_get_confidence (p);
+}
+
 /* internal functions for frequency conversion */
 static smpl_t freqconvbin (smpl_t f, uint_t samplerate, uint_t bufsize);
 static smpl_t freqconvmidi (smpl_t f, uint_t samplerate, uint_t bufsize);
@@ -177,7 +195,7 @@ new_aubio_pitch (const char_t * pitch_mode,
       p->p_object = new_aubio_pitchyin (bufsize);
       if (!p->buf || !p->p_object) goto beach;
       p->detect_cb = aubio_pitch_do_yin;
-      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchyin_get_confidence;
+      p->conf_cb = aubio_pitch_conf_yin;
       aubio_pitchyin_set_tolerance (p->p_object, (smpl_t)0.15);
       break;
     case aubio_pitcht_mcomb:
@@ -207,7 +225,7 @@ new_aubio_pitch (const char_t * pitch_mode,
       p->p_object = new_aubio_pitchyinfft (samplerate, bufsize);
       if (!p->buf || !p->p_object) goto beach;
       p->detect_cb = aubio_pitch_do_yinfft;
-      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchyinfft_get_confidence;
+      p->conf_cb = aubio_pitch_conf_yinfft;
       aubio_pitchyinfft_set_tolerance (p->p_object, (smpl_t)0.85);
       break;
     case aubio_pitcht_yinfast:
@@ -215,7 +233,7 @@ new_aubio_pitch (const char_t * pitch_mode,
       p->p_object = new_aubio_pitchyinfast (bufsize);
       if (!p->buf || !p->p_object) goto beach;
       p->detect_cb = aubio_pitch_do_yinfast;
-      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchyinfast_get_confidence;
+      p->conf_cb = aubio_pitch_conf_yinfast;
       aubio_pitchyinfast_set_tolerance (p->p_object, (smpl_t)0.15);
       break;
     case aubio_pitcht_specacf:
@@ -223,7 +241,7 @@ new_aubio_pitch (const char_t * pitch_mode,
       p->p_object = new_aubio_pitchspecacf (bufsize);
       if (!p->buf || !p->p_object) goto beach;
       p->detect_cb = aubio_pitch_do_specacf;
-      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchspecacf_get_confidence;
+      p->conf_cb = aubio_pitch_conf_specacf;
       aubio_pitchspecacf_set_tolerance (p->p_object, (smpl_t)0.85);
       break;
     case aubio_pitcht_pyinfft:
@@ -231,7 +249,7 @@ new_aubio_pitch (const char_t * pitch_mode,
       p->p_object = new_aubio_pitchpyinfft (samplerate, bufsize, hopsize);
       if (!p->buf || !p->p_object) goto beach;
       p->detect_cb = aubio_pitch_do_pyinfft;
-      p->conf_cb = (aubio_pitch_get_conf_t)aubio_pitchpyinfft_get_confidence;
+      p->conf_cb = aubio_pitch_conf_pyinfft;
       break;
     default:
       break;

@@ -47,8 +47,9 @@ typedef struct _aubio_pitchschmitt_t aubio_pitchschmitt_t;
 /** execute pitch detection on an input buffer
 
   \param p pitch detection object as returned by new_aubio_pitchschmitt
-  \param samples_in input signal vector (length as specified at creation time)
-  \param cands_out pitch period estimates, in samples
+  \param samples_in input signal vector (length as specified at creation time;
+  a longer one is refused, with an error in the log)
+  \param cands_out pitch period estimates, in samples; 0 if the input is refused
 
 */
 void aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * samples_in,

@@ -493,7 +493,7 @@ smpl_t fvec_median (fvec_t * input) {
 }
 
 smpl_t fvec_quadratic_peak_pos (const fvec_t * x, uint_t pos) {
-  smpl_t s0, s1, s2; uint_t x0, x2;
+  smpl_t s0, s1, s2, curve; uint_t x0, x2;
   if (pos == 0 || pos == x->length - 1) return (smpl_t)pos;
   x0 = (pos < 1) ? pos : pos - 1;
   x2 = (pos + 1 < x->length) ? pos + 1 : pos;
@@ -502,13 +502,18 @@ smpl_t fvec_quadratic_peak_pos (const fvec_t * x, uint_t pos) {
   s0 = x->data[x0];
   s1 = x->data[pos];
   s2 = x->data[x2];
-  return (smpl_t)pos + (s0 - s2) / (2 * (s0 - 2 * s1 + s2));
+  curve = s0 - 2 * s1 + s2;
+  /* values on a line, three equal ones too, have no vertex to find */
+  if (curve == 0) return (smpl_t)pos;
+  return (smpl_t)pos + (s0 - s2) / (2 * curve);
 }
 
 smpl_t fvec_quadratic_peak_mag (fvec_t *x, smpl_t pos) {
   smpl_t x0, x1, x2;
-  uint_t index = (uint_t)(pos - (smpl_t)0.5) + 1;
-  if (pos >= (smpl_t)x->length || pos < 0) return 0;
+  uint_t index;
+  /* checked before the conversion below: NaN fails both comparisons */
+  if (!(pos >= 0 && pos < (smpl_t)x->length)) return 0;
+  index = (uint_t)(pos - (smpl_t)0.5) + 1;
   if ((smpl_t)index == pos) return x->data[index];
   // no sample right of index to interpolate with: return the nearest one.
   // index is x->length when pos is in the last sample's half, so it must

@@ -30,7 +30,7 @@
 /** function pointer to thresholding function */
 typedef smpl_t (*aubio_thresholdfn_t)(fvec_t *input);
 /** function pointer to peak-picking function */
-typedef uint_t (*aubio_pickerfn_t)(fvec_t *input, uint_t pos);
+typedef uint_t (*aubio_pickerfn_t)(const fvec_t *input, uint_t pos);
 
 /** set peak picker thresholding function */
 uint_t aubio_peakpicker_set_thresholdfn(aubio_peakpicker_t * p, aubio_thresholdfn_t thresholdfn);
@@ -444,8 +444,8 @@ new_aubio_peakpicker (void)
   t->win_post = 5;
   t->win_pre = 1;
 
-  t->thresholdfn = (aubio_thresholdfn_t) (fvec_median); /* (fvec_mean); */
-  t->pickerfn = (aubio_pickerfn_t) (fvec_peakpick);
+  t->thresholdfn = fvec_median; /* fvec_mean */
+  t->pickerfn = fvec_peakpick;
 
   t->scratch = new_fvec (t->win_post + t->win_pre + 1);
   t->onset_keep = new_fvec (t->win_post + t->win_pre + 1);

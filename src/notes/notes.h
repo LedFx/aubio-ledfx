@@ -104,6 +104,9 @@ smpl_t aubio_notes_get_minioi_ms(const aubio_notes_t *o);
 
   \return 0 on success, non-zero otherwise
 
+  Refused when the time is negative, not finite or, in samples, does not fit
+  a uint_t.
+
 */
 uint_t aubio_notes_set_minioi_ms (aubio_notes_t *o, smpl_t minioi_ms);
 

@@ -217,9 +217,11 @@ aubio_notes_get_latest_note (aubio_notes_t *o)
 static smpl_t
 aubio_notes_set_note_on (fvec_t * notes, smpl_t pitch, smpl_t level)
 {
-  smpl_t velocity = (smpl_t)(127 + (int) FLOOR (level));
+  /* not converted to an int: very loud input has an infinite level, and
+   * input with NaN in it a NaN one, which is sent as 1 */
+  smpl_t velocity = 127 + FLOOR (level);
   notes->data[0] = MAX (0, MIN (127, pitch));
-  notes->data[1] = MAX (1, MIN (127, velocity));
+  notes->data[1] = velocity >= 1 ? MIN (127, velocity) : 1;
   return notes->data[0];
 }
 

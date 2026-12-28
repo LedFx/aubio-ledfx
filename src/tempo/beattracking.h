@@ -60,7 +60,8 @@ aubio_beattracking_t * new_aubio_beattracking(uint_t winlen, uint_t hop_size,
 
   \param bt beat tracking object
   \param dfframes current input detection function frame, smoothed by
-  adaptive median threshold.
+  adaptive median threshold, of \p winlen values: another length is refused,
+  with an error in the log and no beats
   \param out stored detected beat locations
 
 */
