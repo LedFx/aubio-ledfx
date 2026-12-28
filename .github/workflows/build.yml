@@ -389,7 +389,8 @@ jobs:
           uv run --no-project meson test -C builddir --print-errorlogs
 
   # The C tests again, under AddressSanitizer and UBSan, under UBSan in a
-  # release build (optimized code can behave differently), and under Valgrind.
+  # release build (optimized code can behave differently), under Valgrind, and
+  # under MemorySanitizer (reads of memory that was never written).
   # They are in this workflow, not one of their own, so that "CI passed" waits
   # for them: a failed run stops a merge.
   # -Dassertions=true: the library also aborts on a wrong index or length, which
@@ -410,6 +411,16 @@ jobs:
             setup: -Db_sanitize=undefined -Dbuildtype=release
           - name: Valgrind
             setup: -Dbuildtype=debugoptimized
+          # Clang, because GCC has no MemorySanitizer. -Db_lundef=false,
+          # because the shared library leaves the sanitizer's runtime functions
+          # undefined: only the test programs carry them. The origin tracking
+          # (where the unwritten memory came from) goes in CFLAGS, and Meson
+          # first tries the compiler with them but without b_sanitize, where
+          # an option without effect is an error: hence -Qunused-arguments.
+          - name: MemorySanitizer
+            setup: -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized
+            cc: clang
+            cflags: -Qunused-arguments -fsanitize-memory-track-origins
     env:
       ASAN_OPTIONS: detect_leaks=1:symbolize=1:abort_on_error=1:detect_stack_use_after_return=1
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1:report_error_type=1
@@ -432,15 +443,26 @@ jobs:
       - name: Build
         env:
           SETUP: ${{ matrix.setup }}
+          # For the entries that name neither: cc is what Meson picks by
+          # itself on this runner, and it treats an empty CFLAGS as none.
+          CC: ${{ matrix.cc || 'cc' }}
+          CFLAGS: ${{ matrix.cflags }}
         run: |
           uv venv -q --python 3.12
           uv pip install -q "meson>=1.9.0" ninja numpy
           # shellcheck disable=SC2086
           uv run --no-project meson setup builddir -Dtests=true -Dpython=false -Dassertions=true $SETUP
           uv run --no-project meson compile -C builddir
+      # The runtime looks for "llvm-symbolizer" on PATH, where Ubuntu has it only
+      # with a version in its name. Without it a report has addresses, no lines.
+      - name: Find the symbolizer
+        if: matrix.name == 'MemorySanitizer'
+        run: echo "MSAN_SYMBOLIZER_PATH=$(clang --print-prog-name=llvm-symbolizer)" >> "$GITHUB_ENV"
+      # MemorySanitizer takes up to 23 s of the 30 s that a test has, on a faster
+      # computer than this runner.
       - name: Test
         if: matrix.name != 'Valgrind'
-        run: uv run --no-project meson test -C builddir --print-errorlogs
+        run: uv run --no-project meson test -C builddir --timeout-multiplier=3 --print-errorlogs
       # One pass finds both the memory errors, which fail a test, and the
       # leaks, which don't (--errors-for-leak-kinds=none). Valgrind runs the
       # tests 30 to 50 times slower: test-tempo takes 19-29 s under it, near

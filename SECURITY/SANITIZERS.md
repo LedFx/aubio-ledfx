@@ -166,16 +166,34 @@ src/mathutils.c:502:31: runtime error: signed integer overflow: 2147483647 + 1 c
 **Detects:**
 - Use of uninitialized memory
 
-**Note:** MSAN requires all libraries to be instrumented, making it complex to use. See advanced section.
+**Note:** MSAN expects all the code in a process to be instrumented. Build
+without the Python module (`-Dpython=false`): the C tests then link only aubio
+and the C and math libraries. It needs Clang, because GCC has no
+MemorySanitizer.
 
 **Setup:**
 ```bash
-# Requires Clang
-CC=clang meson setup builddir-msan \
+CC=clang CFLAGS="-Qunused-arguments -fsanitize-memory-track-origins" \
+  meson setup builddir-msan \
   -Db_sanitize=memory \
+  -Db_lundef=false \
   -Dbuildtype=debugoptimized \
+  -Dpython=false \
   -Dtests=true
+
+meson compile -C builddir-msan
+export MSAN_SYMBOLIZER_PATH=$(clang --print-prog-name=llvm-symbolizer)
+meson test -C builddir-msan --timeout-multiplier=3 --print-errorlogs
 ```
+
+`-Db_lundef=false` is needed because the shared library leaves the sanitizer's
+runtime functions undefined: only the test programs carry them.
+`-fsanitize-memory-track-origins` makes a report say where the unwritten memory
+came from. Meson also tries the compiler with `CFLAGS` but without the
+sanitizer, where that option has no effect and would be an error without
+`-Qunused-arguments`. `MSAN_SYMBOLIZER_PATH` is for systems that have
+`llvm-symbolizer` only with a version in its name, as Ubuntu does: without it, a
+report has addresses instead of lines.
 
 ### ThreadSanitizer (TSAN)
 
@@ -207,10 +225,10 @@ meson setup builddir-tsan \
 
 CI runs the C tests under the sanitizers in the `sanitizers` job of
 [`.github/workflows/build.yml`](../.github/workflows/build.yml). The job has
-three entries: `ASan and UBSan`, `UBSan, release` and `Valgrind`. They build with
-`-Dassertions=true`, so that the library also aborts on a wrong index or length
-that stays inside a buffer, where the tools can't see it
-([DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)).
+four entries: `ASan and UBSan`, `UBSan, release`, `Valgrind` and
+`MemorySanitizer`. They build with `-Dassertions=true`, so that the library
+also aborts on a wrong index or length that stays inside a buffer, where the
+tools can't see it ([DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)).
 
 It runs when the C tests run, which the `Plan` job decides: changes to the C
 code, its tests, the build files, `mise.toml` or `build.yml`, but not to
@@ -220,7 +238,8 @@ stops a merge.
 After a failure, read the job's log. The full test logs are on the run's summary
 page, in the artifact `sanitizer-logs-<entry name>`.
 
-To repeat the entries locally (the Valgrind one needs `valgrind` installed):
+To repeat the entries locally (the Valgrind one needs `valgrind` installed, the
+MemorySanitizer one `clang`):
 
 ```sh
 uv sync --locked --no-editable --group typing --managed-python --python 3.12
@@ -241,6 +260,12 @@ uv run --no-sync meson test -C builddir_valgrind \
   --wrap='valgrind --error-exitcode=1 --track-origins=yes --leak-check=full --show-leak-kinds=definite,possible --errors-for-leak-kinds=none' \
   --timeout-multiplier=10 --print-errorlogs
 grep -A 12 -E 'are (definitely|possibly) lost' builddir_valgrind/meson-logs/testlog-valgrind.txt || echo "none found"
+
+# MemorySanitizer
+CC=clang CFLAGS="-Qunused-arguments -fsanitize-memory-track-origins" \
+  uv run --no-sync meson setup builddir_msan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized
+MSAN_SYMBOLIZER_PATH=$(clang --print-prog-name=llvm-symbolizer) \
+  uv run --no-sync meson test -C builddir_msan --timeout-multiplier=3 --print-errorlogs
 ```
 
 ## Interpreting Results
