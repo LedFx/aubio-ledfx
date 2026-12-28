@@ -1,7 +1,7 @@
 # zizmor configuration for aubio-ledfx workflows.
 #
-# The lint gate runs zizmor with --min-severity high: findings below `high`
-# are advisory, not gate failures.
+# Any finding fails the lint gate. An exception is one rule for one file, with
+# its reason:
 #
 # - dangerous-triggers/lint-notify.yml: the reviewed, safe shape of
 #   workflow_run: the default-branch version always executes, it never checks
@@ -13,7 +13,12 @@
 #   lint-notify.yml and pr-title.yml mint a comment-only token; release-please
 #   mints a contents/PR/issues token for the release PR, tag and draft release.
 #   Publishing stays behind the pypi environment in build.yml.
+# - ref-version-mismatch/autofix.yml: it names a commit of LedFx/.github's main,
+#   which moves on.
 rules:
+  ref-version-mismatch:
+    ignore:
+      - autofix.yml
   dangerous-triggers:
     ignore:
       - lint-notify.yml
