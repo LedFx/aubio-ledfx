@@ -50,7 +50,7 @@ master_doc = 'index'
 
 # General information about the project.
 project = u'aubio'
-copyright = u'2018, Paul Brossier'
+copyright = u'2003-2018 Paul Brossier, 2026 the aubio-ledfx contributors'
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
@@ -81,16 +81,7 @@ release = '{}.{}{}'.format(version, _numbers['AUBIO_PATCH_VERSION'],
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
-exclude_patterns = ['_build',
-        'statuslinks.rst',
-        'download.rst',
-        'binaries.rst',
-        'debian_packages.rst',
-        'building.rst',
-        'android.rst',
-        'xcode_frameworks.rst',
-        'requirements.rst',
-        ]
+exclude_patterns = ['_build']
 
 # The reST default role (used for this markup: `text`) to use for all documents.
 #default_role = None
@@ -269,6 +260,3 @@ texinfo_documents = [
 
 # How to display URL addresses: 'footnote', 'no', or 'inline'.
 #texinfo_show_urls = 'footnote'
-
-def setup(app):
-    if release.endswith('~alpha'): app.tags.add('devel')

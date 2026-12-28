@@ -201,7 +201,6 @@ implementation (`-Dfftw3f=enabled`, or `-Dfftw3=enabled` in double precision).
 
 For comprehensive build documentation, see:
 - [`doc/building.rst`](doc/building.rst) - Complete build guide
-- [`doc/meson_reference.rst`](doc/meson_reference.rst) - Quick reference for common tasks
 
 Citation
 --------

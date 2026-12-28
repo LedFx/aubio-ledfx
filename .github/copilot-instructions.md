@@ -164,7 +164,7 @@ Configured via `meson_options.txt`, detected in `meson.build` lines 229-255.
 - `./waf install` → `meson install -C builddir`
 - `python setup.py build` → `pip install .`
 
-See `doc/meson_reference.rst` for comprehensive command reference.
+See `doc/building.rst` for comprehensive command reference.
 
 ## When Editing C Code
 

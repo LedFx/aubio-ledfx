@@ -365,7 +365,7 @@ For security vulnerabilities:
 ## Related Documentation
 
 - **Main README**: `/README.md` - Project overview
-- **Build System**: `/doc/meson_reference.rst` - Build system details
+- **Build System**: `/doc/building.rst` - Build system details
 - **vcpkg Integration**: `/doc/vcpkg_integration.md` - Dependency management
 - **Copilot Instructions**: `/.github/copilot-instructions.md` - AI coding guidelines
 
