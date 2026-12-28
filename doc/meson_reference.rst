@@ -228,9 +228,8 @@ Python Testing
 
 ::
 
-    # Run Python tests
-    $ cd builddir
-    $ python -c "import sys; sys.path.insert(0, 'python'); import aubio.test; aubio.test.run()"
+    # Build the module and run the Python tests, from the source directory
+    $ uv run --locked --no-editable --group typing pytest python/tests
 
 Continuous Integration
 ----------------------

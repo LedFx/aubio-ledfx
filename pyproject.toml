@@ -160,6 +160,10 @@ typing = [
 # Coverage of the C code ([tool.gcovr]). CI's Coverage job (build.yml) and
 # README's commands use it beside typing, which has the build tools and pytest.
 coverage = ["gcovr==8.9"]
+# The documentation in doc/ (mise run docs, .readthedocs.yaml). No exact
+# version: the newest Sphinx doesn't support every Python this package does.
+# uv.lock has the versions.
+docs = ["sphinx>=9"]
 
 # What CI and people report coverage with. gcovr runs from the repository root
 # and doesn't create the coverage/ directory itself.

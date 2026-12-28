@@ -239,7 +239,7 @@ uv run --no-sync meson test -C builddir_ubsan --print-errorlogs
 uv run --no-sync meson setup builddir_valgrind -Dtests=true -Dpython=false -Dassertions=true -Dbuildtype=debugoptimized
 uv run --no-sync meson test -C builddir_valgrind \
   --wrap='valgrind --error-exitcode=1 --track-origins=yes --leak-check=full --show-leak-kinds=definite,possible --errors-for-leak-kinds=none' \
-  --timeout-multiplier=4 --print-errorlogs
+  --timeout-multiplier=10 --print-errorlogs
 grep -A 12 -E 'are (definitely|possibly) lost' builddir_valgrind/meson-logs/testlog-valgrind.txt || echo "none found"
 ```
 

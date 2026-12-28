@@ -226,6 +226,8 @@
     "samplerate : int\n"\
     "    sampling rate of the audio\n"\
     "\n"\
+    "Notes\n"\
+    "-----\n"\
     "Methods `set_time_constant`, `set_smoothing` (librosa's `b`),\n"\
     "`set_gain`, `set_bias`, `set_power`, `set_eps` and the matching\n"\
     "`get_*` methods change and read each parameter.\n"\

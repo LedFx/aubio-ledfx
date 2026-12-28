@@ -306,14 +306,21 @@ when looking for additional options.
 Building the docs
 -----------------
 
-If the following command line tools are found, the documentation will be built
-built:
+The meson build doesn't build the documentation.
 
- - `doxygen <http://doxygen.org>`_ to build the :ref:`doxygen-documentation`.
- - `sphinx <http://sphinx-doc.org>`_ to build this document
+This document is built with `Sphinx <https://www.sphinx-doc.org>`_, which `uv
+<https://docs.astral.sh/uv/>`_ installs. From the source directory:
 
-These tools are searched for in the current ``PATH`` environment variable.
-By default, the documentation is built only if the tools are found.
+.. code-block:: console
 
-To disable the documentation, configure with ``--disable-docs``. To build with
-the documentation, configure with ``--enable-docs``.
+    $ uv run --locked --no-editable --python 3.12 --group docs sphinx-build -E -W --keep-going -b html doc doc/_build/html
+
+The pages start at ``doc/_build/html/index.html``. A warning fails the build.
+
+The :ref:`doxygen-documentation` is built with `Doxygen
+<https://www.doxygen.nl>`_, and starts at ``doc/web/html/index.html``:
+
+.. code-block:: console
+
+    $ cd doc
+    $ doxygen web.cfg

@@ -100,10 +100,9 @@ foreach test_src : test_sources
     install: false,
   )
 
-  # fft-sizes sweeps every FFT size: 64-86 s under valgrind (build.yml's
-  # sanitizers job, --timeout-multiplier=4) on a fast runner, 116-120 s on a
-  # slow one, against 4 x 30 s; it gets 4 x 75 s there, and 75 s anywhere
-  # else.
+  # Under Valgrind (build.yml's sanitizers job) the slowest tests took 64 to 126 s
+  # each, by the runner: --timeout-multiplier=10 gives them 300 s. fft-sizes,
+  # which sweeps every FFT size, needs more than 30 s in other builds too.
   test(test_name, test_exe,
     timeout: test_name == 'fft-sizes' ? 75 : 30)
 endforeach
