@@ -36,6 +36,16 @@ intersphinx_mapping = {}
 if not tags.has('offline'):  # noqa: F821 (Sphinx defines tags)
     intersphinx_mapping['numpy'] = ('https://numpy.org/doc/stable/', None)
 
+def _drop_placeholder(app, what, name, obj, options, lines):
+    # the attributes of the generated classes carry this text in the module
+    if lines and lines[0] == 'TODO documentation':
+        del lines[:]
+
+
+def setup(app):
+    app.connect('autodoc-process-docstring', _drop_placeholder)
+
+
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']
 

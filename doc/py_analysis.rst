@@ -4,21 +4,30 @@
 Analysis
 --------
 
-.. members of generated classes are not shown
+Methods without a description read or change the parameter they are named
+after: ``get_silence()`` returns it, ``set_silence(value)`` changes it.
 
 .. autoclass:: onset
+  :members:
+  :undoc-members:
 
 .. autoclass:: drums
   :members:
 
 .. autoclass:: pitch
+  :members:
+  :undoc-members:
 
 .. autoclass:: tempo
+  :members:
+  :undoc-members:
 
 .. autoclass:: sections
   :members:
 
 .. autoclass:: notes
+  :members:
+  :undoc-members:
 
 .. autoclass:: notefinder
   :members:
@@ -40,7 +49,7 @@ already runs, at 4096 points or more:
     for pos, amp, nid in zip(finder.get_positions(), finder.get_amplitudes(),
                              finder.get_ids()):
         if nid > 0:
-            hue = pos / 12              # a colour for each note
+            hue = pos / 12              # a color for each note
             ...
 
 Its default front end, ``"nn"``, is a small causal network trained on
