@@ -35,7 +35,7 @@
 
 This document summarizes the comprehensive security and stability improvements implemented in aubio-ledfx based on the security review documented in `REVIEW.md` and action items in `FUTURE_ACTIONS.md`.
 
-`FUTURE_ACTIONS.md` and `IMPLEMENTATION_PLAN.md`, named here and below, were the plans of that time. They are no longer in the repository: `git show v1.1.0:FUTURE_ACTIONS.md` shows them.
+`FUTURE_ACTIONS.md` and `IMPLEMENTATION_PLAN.md`, named here and below, were the plans of that time. They are no longer in the repository: `git show v1.1.0:FUTURE_ACTIONS.md` and `git show v1.1.0:IMPLEMENTATION_PLAN.md` show them.
 
 **Implementation Date:** 2025-11-14
 **Scope:** Systematic security hardening across build system, runtime checks, and development practices
