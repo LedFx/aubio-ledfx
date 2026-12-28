@@ -6,11 +6,12 @@
 # publishing.
 #
 # It re-runs only when every failed job is such a cancellation, apart from
-# the "CI passed" gate that fails because of them, so a real failure is never
-# retried; at most five times for one run (run_attempt 1 to 5); and only the
-# newest CI run of its branch or tag. A re-run joins CI's concurrency group
-# again, so re-running an older run would cancel a newer one waiting there
-# (2026-12-16: a re-run of an old weekly run cancelled main's pending run).
+# the "CI passed" gate that fails because of them and the Coverage job that
+# only informs, so a real failure is never retried; at most five times for one
+# run (run_attempt 1 to 5); and only the newest CI run of its branch or tag. A
+# re-run joins CI's concurrency group again, so re-running an older run would
+# cancel a newer one waiting there (2026-12-16: a re-run of an old weekly run
+# cancelled main's pending run).
 #
 # workflow_run, so the default-branch version of this file runs. It checks
 # out nothing and sends only run and job ids to the API. workflow_dispatch
@@ -75,6 +76,9 @@ jobs:
             if [ "$name" = "CI passed" ]; then
               continue # the gate fails whenever another job did
             fi
+            if [ "$name" = "Coverage" ]; then
+              continue # only informs: nothing waits for it
+            fi
             notes=""
             if [ "$conclusion" = cancelled ]; then
               notes="$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')"
@@ -88,7 +92,7 @@ jobs:
             fi
           done <<< "$jobs"
           if [ "$missed" -eq 0 ]; then
-            echo "Only the gate failed; nothing to re-run."
+            echo "Only the gate or Coverage failed; nothing to re-run."
             exit 0
           fi
           echo "Re-running the failed jobs of run $RUN_ID (attempt $attempt)."
