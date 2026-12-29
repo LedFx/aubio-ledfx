@@ -23,11 +23,7 @@ doc/*.1
 **/cachegrind.out.[0-9]*
 **/callgrind.out.[0-9]*
 
-# waf stuff
-.lock-waf*
-.waf-*
-waf
-waflib
+# builds
 build/
 
 # doxygen
