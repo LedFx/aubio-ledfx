@@ -39,10 +39,9 @@ jobs:
         env:
           CC: clang # for libFuzzer
         run: |
-          uv venv -q --python 3.12
-          uv pip install -q "meson>=1.9.0" ninja numpy
-          uv run --no-project meson setup builddir -Dfuzzing=true -Dpython=false -Dassertions=true -Db_sanitize=address,undefined -Db_lundef=false -Dbuildtype=debugoptimized
-          uv run --no-project meson compile -C builddir
+          uv sync -q --frozen --python 3.12 --only-group c-tests
+          uv run --no-sync meson setup builddir -Dfuzzing=true -Dpython=false -Dassertions=true -Db_sanitize=address,undefined -Db_lundef=false -Dbuildtype=debugoptimized
+          uv run --no-sync meson compile -C builddir
       # THE LOG OF THIS RUN IS PUBLIC, and a crash can be a security fault that
       # nobody may see before it is fixed. libFuzzer's output shows the input
       # and where it failed, so keep it that way: it goes to a file that is
