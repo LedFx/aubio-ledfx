@@ -25,7 +25,7 @@ steps {
   }
   // Types, as LedFx checks them: pyrefly strict ([tool.pyrefly] in
   // pyproject.toml) over the package and its stubs (read from the source tree:
-  // nothing is built), the tests, demos, scripts and tools, whatever changed.
+  // nothing is built), the tests, demos, scripts, tools and ci, whatever changed.
   // Type-coverage ratchet: pyrefly_errors.json holds the baseline; new errors
   // fail CI (--error-stale-baseline). Routine pay-down: fix errors, then prune
   // the baseline with `uv run --isolated --locked --python 3.12 --only-group
