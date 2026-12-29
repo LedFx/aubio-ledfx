@@ -170,12 +170,9 @@ static int test_yinfft_bass(void) {
   return 0;
 }
 
-// mcomb reads the first hop_size samples of a block. It used to filter the
-// whole block into a buffer of hop_size samples that nothing read, and a
-// longer block logged "trying to copy N elements to M elements"
+// mcomb uses the first hop_size samples of a block, and a longer one is no
+// error
 static int test_mcomb_long_block(void) {
-// with the assertions on, the phase vocoder aborts for such a block
-#ifndef AUBIO_SECURITY_CHECKS
   const uint_t win_s = 4096, hop_s = 512, samplerate = 44100;
   uint_t n, i, t = 0, err = 0;
   uint_t logged_before = aubio_tests_logged;
@@ -202,6 +199,8 @@ static int test_mcomb_long_block(void) {
       err = 1;
   }
   aubio_log_reset();
+  if (!(out->data[0] > 0))
+    err = 1;
   if (err)
     PRINT_ERR("mcomb on long blocks: %f, on their start %f\n", out->data[0],
               twin_out->data[0]);
@@ -217,9 +216,6 @@ static int test_mcomb_long_block(void) {
   del_fvec(head);
   del_fvec(block);
   return err;
-#else
-  return 0;
-#endif
 }
 
 int main(void) {

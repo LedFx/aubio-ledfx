@@ -37,7 +37,7 @@ struct _aubio_mfcc_t {
   uint_t win_s;           /** grain length */
   uint_t samplerate;      /** sample rate (needed?) */
   aubio_filterbank_t *fb; /** filter bank */
-  fvec_t *in_dct;         /** input buffer for dct * [fb->n_filters] */
+  fvec_t *in_dct;         /** input buffer for dct * [n_filters] */
   aubio_dct_t *dct;       /** dct object */
   fvec_t *output;         /** dct output */
   smpl_t scale;

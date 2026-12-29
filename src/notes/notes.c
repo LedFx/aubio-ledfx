@@ -31,7 +31,7 @@
 // precision of 10 cents, or to 100. for 1 cent
 #define AUBIO_DEFAULT_CENT_PRECISION ((smpl_t)1)
 #define AUBIO_DEFAULT_NOTES_MINIOI_MS 30.
-// a note is the median pitch of this many hops, the onset's the first
+// a note is the median of the last pitches, this many
 #define AUBIO_NOTES_MEDIAN 6
 
 struct _aubio_notes_t {
