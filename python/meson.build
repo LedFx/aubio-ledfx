@@ -12,7 +12,8 @@ numpy_inc_result = run_command(py,
 )
 
 if numpy_inc_result.returncode() == 0
-  numpy_inc = include_directories(numpy_inc_result.stdout().strip())
+  # system: numpy's headers are not ours to report warnings in
+  numpy_inc = include_directories(numpy_inc_result.stdout().strip(), is_system: true)
 else
   error('NumPy is required for building Python bindings. Please install numpy: pip install numpy')
 endif
@@ -83,6 +84,15 @@ pyaubio_c_args = [
 ]
 # the public headers pick smpl_t: the bindings must agree with the library
 pyaubio_c_args += aubio_public_c_args
+
+# strict_c_args (meson.build) but for -Wwrite-strings: CPython's API takes
+# char ** for the names of arguments. Not numeric_c_args: Python's floats are
+# double.
+foreach arg : strict_c_args
+  if arg != '-Wwrite-strings'
+    pyaubio_c_args += [arg]
+  endif
+endforeach
 
 # Python.h defines _POSIX_C_SOURCE itself (200809L up to 3.14, 202405L from
 # 3.15) and every extension source includes it first, through aubio-types.h.

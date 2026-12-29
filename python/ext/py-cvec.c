@@ -169,7 +169,7 @@ fail:
   return result;
 }
 
-PyObject *Py_cvec_get_norm(Py_cvec *self, void *Py_UNUSED(closure)) {
+static PyObject *Py_cvec_get_norm(Py_cvec *self, void *Py_UNUSED(closure)) {
   PyObject *array;
   // a new reference: self->norm must still exist after our caller returns it
   Py_BEGIN_CRITICAL_SECTION(self);
@@ -178,7 +178,7 @@ PyObject *Py_cvec_get_norm(Py_cvec *self, void *Py_UNUSED(closure)) {
   return array;
 }
 
-PyObject *Py_cvec_get_phas(Py_cvec *self, void *Py_UNUSED(closure)) {
+static PyObject *Py_cvec_get_phas(Py_cvec *self, void *Py_UNUSED(closure)) {
   PyObject *array;
   // a new reference: self->phas must still exist after our caller returns it
   Py_BEGIN_CRITICAL_SECTION(self);

@@ -232,7 +232,7 @@ static inline void PyAubio_ReleaseCvec(PyAubio_CvecArrays *arrays) {
   Py_CLEAR(arrays->phas);
 }
 
-extern PyObject *PyAubio_CFmatToArray(fmat_t *self);
+extern PyObject *PyAubio_CFmatToArray(const fmat_t *self);
 extern int PyAubio_ArrayToCFmat(PyObject *input, fmat_t *out);
 extern int PyAubio_ArrayToCFmatIn(PyObject *input, fmat_t *out,
                                   PyObject **owner);
@@ -268,6 +268,24 @@ typedef struct {
 
 extern int PyAubio_AddTypeConstants(PyTypeObject *type,
                                     const PyAubio_TypeConstant *constants);
+
+// the module functions of py-musicutils.c
+extern PyObject *Py_aubio_window(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_level_lin(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_db_spl(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_silence_detection(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_level_detection(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_shift(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_ishift(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_hztomel(PyObject *self, PyObject *args,
+                                  PyObject *kwds);
+extern PyObject *Py_aubio_meltohz(PyObject *self, PyObject *args,
+                                  PyObject *kwds);
+extern PyObject *Py_aubio_hztomel_htk(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_meltohz_htk(PyObject *self, PyObject *args);
+
+// ufuncs.c
+extern void add_ufuncs(PyObject *m);
 
 // hand written wrappers
 extern PyTypeObject Py_filterType;

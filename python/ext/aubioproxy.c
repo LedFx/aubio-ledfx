@@ -158,7 +158,7 @@ int PyAubio_ArrayToCFvec(PyObject *input, fvec_t *out) {
   return 1;
 }
 
-PyObject *PyAubio_CFmatToArray(fmat_t *input) {
+PyObject *PyAubio_CFmatToArray(const fmat_t *input) {
   // the array first: numpy can detach while it allocates, or while it copies
   // many values, and another call can then write into aubio's matrix. So the
   // rows are copied here, with nothing in between that could detach.
