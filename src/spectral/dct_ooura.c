@@ -109,4 +109,4 @@ void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input,
   fvec_copy(s->input, output);
 }
 
-#endif //! defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3)
+#endif // !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3)
