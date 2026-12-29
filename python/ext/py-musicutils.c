@@ -172,7 +172,7 @@ PyObject *Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
 
-  if (!PyArg_ParseTuple(args, "O:shift", &input)) {
+  if (!PyArg_ParseTuple(args, "O:ishift", &input)) {
     return NULL;
   }
 

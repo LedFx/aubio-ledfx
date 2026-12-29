@@ -279,7 +279,6 @@ static PyObject *Py_filter_set_biquad(Py_filter *self, PyObject *args) {
 }
 
 static PyMemberDef Py_filter_members[] = {
-    // TODO remove READONLY flag and define getter/setter
     {"order", T_INT, offsetof(Py_filter, order), READONLY,
      "order of the filter"},
     {0} /* Sentinel */

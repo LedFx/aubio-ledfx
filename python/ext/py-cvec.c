@@ -260,7 +260,6 @@ static int Py_cvec_set_phas(Py_cvec *vec, PyObject *input,
 }
 
 static PyMemberDef Py_cvec_members[] = {
-    // TODO remove READONLY flag and define getter/setter
     {"length", T_INT, offsetof(Py_cvec, length), READONLY,
      "int: Length of `norm` and `phas` vectors."},
     {0} /* Sentinel */
