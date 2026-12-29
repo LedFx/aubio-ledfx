@@ -240,7 +240,8 @@ smpl_t aubio_pitch_get_silence(aubio_pitch_t *o);
 
   \param o pitch detection object as returned by new_aubio_pitch()
 
-  \return the confidence of the last aubio_pitch_do(), about 0 to 1:
+  \return the confidence of the last block aubio_pitch_do() accepted, about 0 to
+  1:
     - `yin`, `yinfast`, `yinfft`: 1 minus the difference function at the chosen
     period (0 when `yinfft` finds no period)
     - `specacf`: see aubio_pitchspecacf_get_confidence()

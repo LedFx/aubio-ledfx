@@ -86,8 +86,8 @@ aubio_onset_t *new_aubio_onset(const char_t *method, uint_t buf_size,
     t = total_frames + offset * hop_size - delay
   \endcode
 
-  where `total_frames` counts the samples of the earlier calls (`t` is 0 if the
-  result is negative), and
+  where `total_frames` is hop_size times the number of earlier blocks that were
+  accepted (`t` is 0 if the result is negative), and
   `delay` is the current delay of the onset object, as returned by
   aubio_onset_get_delay().
 

@@ -295,8 +295,8 @@ uint_t aubio_sections_get_provisional(const aubio_sections_t *o);
   - ::aubio_sections_provisional_confirmed, on the hop of the drop start
     (the output of aubio_sections_do()) that confirms it;
   - ::aubio_sections_provisional_withdrawn, after 6 beats without a drop
-    start; or, if the beats stop, once the time of 8 beats has passed since the
-    provisional one; or once the input has been silent for a second;
+    start; or once the time of 8 beats has passed since the provisional one, if
+    the beats stop or slow down; or once the input has been silent for a second;
 
   unless aubio_sections_reset() or aubio_sections_set_provisional() makes it
   forget. So an effect can start on the first, carry on with the second and

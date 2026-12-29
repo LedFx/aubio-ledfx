@@ -48,7 +48,8 @@ void del_aubio_hist(aubio_hist_t *s);
 /** compute the histogram; input is overwritten with its scaled values */
 void aubio_hist_do(aubio_hist_t *s, fvec_t *input);
 /** compute the histogram, leaving out the elements that are scaled to 0, those
- * equal to flow; input is overwritten */
+ * equal to the lower limit (flow, or the minimum that aubio_hist_dyn_notnull()
+ * last set); input is overwritten */
 void aubio_hist_do_notnull(aubio_hist_t *s, fvec_t *input);
 /** compute the sum of the histogram columns divided by their number */
 smpl_t aubio_hist_mean(const aubio_hist_t *s);

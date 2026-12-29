@@ -221,8 +221,9 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
   the period changes, so it can drive an animation directly. The beats of
   aubio_tempo_do() are where it wraps from 1 to 0. It is advanced by the
   time set with aubio_tempo_set_phase_advance_s(), 0 by default. With
-  "beatnn", the three bands and the low band are not used: the phase comes from
-  the network alone, mixed with the spectral flux (see new_aubio_tempo()).
+  "beatnn", the three bands and the low band are not used: the phase comes only
+  from the network's probability mixed with the spectral flux (see
+  new_aubio_tempo()).
 
   \param o tempo detection object as returned by new_aubio_tempo()
 

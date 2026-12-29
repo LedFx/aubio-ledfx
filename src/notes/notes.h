@@ -62,7 +62,7 @@ void del_aubio_notes(aubio_notes_t *o);
   \param output output notes, fvec of length 3
 
   The notes output is a vector of length 3, with 0 for none. A note comes 5
-  blocks after its onset was detected, and the first note to turn off is -1,
+  or 6 blocks after its onset was detected, and the first note to turn off is -1,
   which is no note. It contains:
    - 0. the midi note found
    - 1. the note velocity
