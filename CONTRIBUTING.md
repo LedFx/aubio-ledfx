@@ -66,8 +66,8 @@ code, add `--update-baseline` to the command and commit the file. Do the same
 when the merge queue or `main` fails because two pull requests changed the same
 number. When clang-tidy is wrong about a new finding, mark its line with
 `// NOLINT(check-name)` and the reason. The check builds the default Linux
-configuration, so it doesn't cover the FFTW, IPP, Accelerate and Windows
-sources, nor the tests and the fuzzers.
+configuration, so it doesn't cover the FFTW, IPP and Accelerate sources, nor
+the tests and the fuzzers.
 
 For a change in C, also run the C tests with AddressSanitizer and
 UndefinedBehaviorSanitizer. [tests/README.md](tests/README.md#sanitizers) has the

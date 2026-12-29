@@ -64,11 +64,6 @@ aubio_sources += files(
   'spectral/dct_ooura.c',
 )
 
-# Windows-specific sources
-if host_system == 'windows'
-  aubio_sources += files('utils/windll.c')
-endif
-
 # Include directories
 aubio_inc = include_directories('.')
 
@@ -112,48 +107,29 @@ aubio_lib_objects = static_library('aubio_objects',
   install: false,
 )
 
-# Determine which library types to build
-build_shared = true
-build_static = true
+# Build static library
+libaubio_static = static_library('aubio',
+  objects: aubio_lib_objects.extract_all_objects(recursive: true),
+  include_directories: [aubio_inc, config_inc],
+  dependencies: dependencies,
+  install: false,  # Never install static library
+)
 
 if host_system == 'windows'
   # On Windows, don't build the shared library since we can't create
   # a proper import library without explicit dllexport declarations.
-  # The Python extension and examples link against the static library.
-  build_shared = false
-  build_static = true
-endif
-
-# Build shared library
-if build_shared
-  # On Windows, don't install the shared library since we can't create
-  # an import library without explicit dllexport declarations.
-  install_shared = host_system != 'windows'
-
+  # The Python extension and the tests link against the static library.
+  libaubio = libaubio_static
+else
   libaubio = shared_library('aubio',
     objects: aubio_lib_objects.extract_all_objects(recursive: true),
     include_directories: [aubio_inc, config_inc],
     dependencies: dependencies,
     version: lib_version,
     soversion: version_data.get('lt_cur').to_string(),
-    install: install_shared,
+    install: true,
     gnu_symbol_visibility: 'default',
   )
-endif
-
-# Build static library
-if build_static
-  libaubio_static = static_library('aubio',
-    objects: aubio_lib_objects.extract_all_objects(recursive: true),
-    include_directories: [aubio_inc, config_inc],
-    dependencies: dependencies,
-    install: false,  # Never install static library
-  )
-
-  # If we didn't build a shared library, make libaubio point to static
-  if not build_shared
-    libaubio = libaubio_static
-  endif
 endif
 
 # Install headers
