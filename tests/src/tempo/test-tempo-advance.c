@@ -212,16 +212,14 @@ static void click_hop(fvec_t *in, uint_t n, double bpm) {
   }
 }
 
-/* No tatum comes before the first beat of 16 s of clicks, and once the tempo
-   is found every one is checked: the k-th tatum
-   after a beat is at beat + k * period / signature, rounded to a sample, is
-   reported at the end of the hop that it falls in, and with a tatum longer than
-   a hop there are signature - 1 of them between two beats. The period may
-   change between two beats, and a tatum just before the end of a hop at the old
-   period then only shows at the new one a hop later: SLACK is for that and for
-   rounding, as the period of these clicks moves by up to 23 samples from one
-   estimate to the next. With a tatum shorter than a hop, only the latest one of
-   each hop is reported. */
+/* 16 s of clicks. No tatum comes before the first beat, and once the tempo is
+   found every one is checked. The k-th tatum after a beat is at beat + k *
+   period / signature, rounded to a sample, and reported at the end of the hop
+   that it falls in. There are signature - 1 of them between two beats; when a
+   tatum is shorter than a hop, only the latest one of each hop is reported.
+   When the period changes between two beats, a tatum near the end of a hop may
+   show a hop later: SLACK is for that and for rounding, as the period of these
+   clicks moves by up to 23 samples from one estimate to the next. */
 #define SLACK 25
 static int test_tatum_times(double bpm, uint_t sig, sint_t delay,
                             smpl_t advance_s) {
@@ -275,11 +273,11 @@ static int test_tatum_times(double bpm, uint_t sig, sint_t delay,
   PRINT_MSG("%.0f bpm, signature %d, delay %d, advance %.1f s: %d beats, %d "
             "tatums, reported %.0f to %.0f samples late, %.1f off\n",
             bpm, sig, delay, advance_s, beats, ntatums, earliest, latest, off);
-  /* half a sample of rounding on either side */
   if (before) {
     PRINT_ERR("%d tatums before the first beat\n", before);
     err = 1;
   }
+  /* half a sample of rounding on either side */
   if (beats < 20 || ntatums < beats || earliest < -.5 ||
       latest >= HOP + SLACK || off > .5 + 1e-6)
     err = 1;
@@ -353,6 +351,39 @@ static int test_tatum_twice(void) {
   return err;
 }
 
+/* 12 s of clicks at 120 bpm with 64 tatums in a beat, then silence. With 4
+   tatums from 16 s on, the tatums go on at the new signature, though no beat
+   comes any more: 3 in each of 20 periods, none in the place of a beat */
+static int test_tatum_new_signature(void) {
+  uint_t n, ntatums = 0;
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
+  if (!in || !out || !o)
+    return 1;
+  err |= aubio_tempo_set_tatum_signature(o, 64) != 0;
+  for (n = 0; n + HOP <= 26 * SR; n += HOP) {
+    if (n < 12 * SR)
+      click_hop(in, n, 120.);
+    else
+      fvec_zeros(in);
+    if (n == 16 * SR)
+      err |= aubio_tempo_set_tatum_signature(o, 4) != 0;
+    aubio_tempo_do(o, in, out);
+    if (n >= 16 * SR)
+      ntatums += aubio_tempo_was_tatum(o) == 1;
+    else
+      aubio_tempo_was_tatum(o);
+  }
+  PRINT_MSG("%d tatums in the 10 s after the signature changed\n", ntatums);
+  if (ntatums < 58 || ntatums > 62)
+    err = 1;
+  del_aubio_tempo(o);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
 static int test_params(void) {
   int err = 0;
   aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
@@ -409,6 +440,7 @@ int main(void) {
   err |= test_tatum_beats(1, 0);
   err |= test_tatum_beats(1, (smpl_t).1);
   err |= test_tatum_twice();
+  err |= test_tatum_new_signature();
   aubio_cleanup();
   return err;
 }
