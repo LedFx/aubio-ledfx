@@ -251,7 +251,7 @@ static smpl_t sorted_moving_thres(const smpl_t *data, uint_t length,
   return window[(win_length - 1) / 2];
 }
 
-int test_moving_thres_any_length(void) {
+static int test_moving_thres_any_length(void) {
   // elements before and after the position: 8 and 7 are those of pitchmcomb
   const uint_t windows[][2] = {{8, 7}, {7, 8}, {5, 1}, {1, 5},
                                {3, 0}, {0, 3}, {1, 1}, {0, 0}};

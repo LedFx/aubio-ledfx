@@ -1,14 +1,16 @@
 #include <aubio.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include "aubio_priv.h"
 
+// uintptr_t below: aubio takes the data as void *, logging() only reads it
 const char_t *hdr = "CUSTOM HEADER: ";
 const char_t *hdr2 = "OTHER HEADER: ";
 
 /* an example of logging function that adds a custom header and prints
  * aubio debug messages on stdout instead of stderr */
-void logging(int level, const char_t *message, void *data) {
+static void logging(int level, const char_t *message, void *data) {
   FILE *out;
   // fprintf(stdout, "using custom logging function\n");
   if (level == AUBIO_LOG_ERR) {
@@ -29,7 +31,7 @@ void logging(int level, const char_t *message, void *data) {
 static int nested_depth = 0;
 static int nested_ok = 1;
 
-void nested_logging(int level, const char_t *message, void *data) {
+static void nested_logging(int level, const char_t *message, void *data) {
   (void)level;
   (void)data;
   if (nested_depth == 0) {
@@ -56,7 +58,7 @@ int main(void) {
   AUBIO_DBG("testing normal AUBIO_LOG_DBG\n");
 
   fprintf(stdout, "### testing with one custom function\n");
-  aubio_log_set_function(logging, (void *)hdr);
+  aubio_log_set_function(logging, (void *)(uintptr_t)hdr);
   AUBIO_ERR("testing custom set_function AUBIO_LOG_ERR\n");
   AUBIO_INF("testing custom set_function AUBIO_LOG_INF\n");
   AUBIO_WRN("testing custom set_function AUBIO_LOG_WRN\n");
@@ -72,9 +74,9 @@ int main(void) {
   AUBIO_DBG("testing again normal AUBIO_LOG_DBG\n");
 
   fprintf(stdout, "### testing per level customization\n");
-  aubio_log_set_level_function(AUBIO_LOG_ERR, logging, (void *)hdr2);
+  aubio_log_set_level_function(AUBIO_LOG_ERR, logging, (void *)(uintptr_t)hdr2);
   aubio_log_set_level_function(AUBIO_LOG_WRN, logging, NULL);
-  aubio_log_set_level_function(AUBIO_LOG_MSG, logging, (void *)hdr);
+  aubio_log_set_level_function(AUBIO_LOG_MSG, logging, (void *)(uintptr_t)hdr);
   AUBIO_ERR("testing custom set_level_function AUBIO_LOG_ERR\n");
   AUBIO_INF("testing again normal AUBIO_LOG_INF\n");
   AUBIO_WRN("testing custom set_level_function AUBIO_LOG_WRN with data=NULL\n");

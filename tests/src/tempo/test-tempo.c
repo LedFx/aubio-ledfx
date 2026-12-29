@@ -284,7 +284,7 @@ int test_past_2_32_samples(void) {
 // silent hop before its click and was dropped (0 of 23 at 30000/500), while
 // aubio_tempo_get_last moved on regardless.
 int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate) {
-  uint_t i, j, n = 0, clicks = 0, beats = 0, ghosts = 0, after = 0;
+  uint_t j, n = 0, clicks = 0, beats = 0, ghosts = 0, after = 0;
   uint_t period = samplerate / 2, first = samplerate / 2;
   uint_t len = 12 * samplerate, end = 16 * samplerate;
   uint_t click_len = 3 * samplerate / 100;
@@ -296,7 +296,7 @@ int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate) {
   if (!t || !in || !out)
     return 1;
   last = aubio_tempo_get_last(t);
-  for (i = 0; n + hop_size <= end; i++) {
+  while (n + hop_size <= end) {
     for (j = 0; j < hop_size; j++, n++) {
       in->data[j] = 0.;
       if (n >= first && n < len) {
@@ -453,7 +453,7 @@ int test_fast_response(void) {
 // max(cos(2 pi phase), 0), and on clicks at 120 bpm it is near 0 at the end
 // of each hop a click starts in, once the tempo is found
 int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate) {
-  uint_t i, j, n = 0, period = samplerate / 2, clicks = 0, near = 0;
+  uint_t j, n = 0, period = samplerate / 2, clicks = 0, near = 0;
   uint_t click_len = 3 * samplerate / 100;
   aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size, samplerate);
   fvec_t *in = new_fvec(hop_size);
@@ -464,7 +464,7 @@ int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate) {
   aubio_tempo_do(t, in, out);
   if (aubio_tempo_get_phase(t) != 0 || aubio_tempo_get_pulse(t) != 0)
     return 1;
-  for (i = 0; n + hop_size <= 16 * samplerate; i++) {
+  while (n + hop_size <= 16 * samplerate) {
     uint_t onset = 0;
     double ph, d;
     for (j = 0; j < hop_size; j++, n++) {
