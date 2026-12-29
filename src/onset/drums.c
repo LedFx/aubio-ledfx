@@ -70,6 +70,9 @@ static const double drums_gap[DRUMS_NCLASS] = {0.08, 0.08, 0.05};
 #define DRUMS_STEADY_S 0.75
 #define DRUMS_STEADY_SPREAD 4.5
 #define DRUMS_NORM_EPS ((smpl_t)1e-3)
+/* larger magnitudes, infinity included, are read as this one: an infinity
+   would stay in the running means */
+#define DRUMS_MAGNITUDE_MAX 1e30
 
 /* kick or bass: the features of a kick hit, each frame's own measures kept
    for the frames from 2 before a hit to DRUMS_KICK_DELAY after it. The
@@ -286,8 +289,8 @@ static double drums_pow(smpl_t m, double scale) {
   double v = (double)m;
   if (!(v > 0.))
     v = 0.; /* also NaN */
-  if (!(v < 1e30))
-    v = 1e30;
+  if (!(v < DRUMS_MAGNITUDE_MAX))
+    v = DRUMS_MAGNITUDE_MAX;
   return v * v * scale + 1e-12;
 }
 
@@ -300,6 +303,8 @@ static smpl_t drums_flux(aubio_drums_t *o, const cvec_t *g, uint_t f) {
     smpl_t m = g->norm[j], l, p;
     if (!(m > 0))
       m = 0.; /* also NaN */
+    if (m > (smpl_t)DRUMS_MAGNITUDE_MAX)
+      m = (smpl_t)DRUMS_MAGNITUDE_MAX;
     l = DRUMS_LOG1P(lam * m);
     /* the largest of the three neighbours in the previous frame */
     p = o->prev->data[j];

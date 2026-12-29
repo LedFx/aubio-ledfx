@@ -219,6 +219,92 @@ static int test_reset(uint_t win, uint_t hop, uint_t sr) {
   return err || !hits;
 }
 
+// hop n of a kick with a falling pitch and a click every half second, over
+// hiss, at 30000 Hz
+static void kick_pattern(fvec_t *in, uint_t n, uint_t *seed) {
+  const double two_pi = 6.283185307179586;
+  uint_t i;
+  for (i = 0; i < in->length; i++) {
+    uint_t k = (n * in->length + i) % 15000;
+    double u = k / 30000.;
+    double s = .8 * sin(two_pi * (50. * u + 3. * (1. - exp(-40. * u)))) *
+               exp(-12. * u);
+    double noise = utils_lcg_noise(seed);
+    s += (k < 60 ? 0.3 : 1e-3) * noise;
+    in->data[i] = (smpl_t)s;
+  }
+}
+
+// one frame of huge or infinite magnitudes does not stay: from half a second
+// after it, the hits are found as without it, by aubio_drums_do() and by
+// aubio_drums_do_kick()
+static int test_huge_magnitude(void) {
+  const uint_t win = 1024, hop = 500, bad = 247, after = 247 + 30;
+  const smpl_t values[] = {(smpl_t)INFINITY, (smpl_t)1e38};
+  uint_t v, kick, n, i, seed, err = 0;
+  fvec_t *in = new_fvec(hop);
+  cvec_t *spec = new_cvec(win), *spoilt = new_cvec(win);
+  if (!in || !spec || !spoilt)
+    return 1;
+  for (v = 0; v < 2; v++)
+    for (kick = 0; kick < 2; kick++) {
+      fvec_t *out = new_fvec(kick ? AUBIO_DRUMS_KICK_NOUT : 6);
+      fvec_t *ref_out = new_fvec(kick ? AUBIO_DRUMS_KICK_NOUT : 6);
+      aubio_pvoc_t *pv = new_aubio_pvoc(win, hop);
+      aubio_drums_t *o = new_aubio_drums(win, hop, 30000);
+      aubio_drums_t *ref = new_aubio_drums(win, hop, 30000);
+      uint_t hits = 0, ref_hits = 0, filtered = 0, ref_filtered = 0, unlike = 0;
+      seed = 1;
+      for (n = 0; n < 960; n++) {
+        kick_pattern(in, n, &seed);
+        aubio_pvoc_do(pv, in, spec);
+        for (i = 0; i < spec->length; i++) {
+          spoilt->norm[i] = n == bad ? values[v] : spec->norm[i];
+          spoilt->phas[i] = spec->phas[i];
+        }
+        if (kick) {
+          aubio_drums_do_kick(o, spoilt, in, out);
+          aubio_drums_do_kick(ref, spec, in, ref_out);
+        } else {
+          aubio_drums_do(o, spoilt, out);
+          aubio_drums_do(ref, spec, ref_out);
+        }
+        for (i = 0; i < out->length; i++)
+          if (!isfinite(out->data[i]))
+            err = 1;
+        if (n < after)
+          continue;
+        hits += out->data[0] > 0;
+        ref_hits += ref_out->data[0] > 0;
+        unlike += (out->data[0] > 0) != (ref_out->data[0] > 0);
+        unlike += (out->data[2] > 0) != (ref_out->data[2] > 0);
+        // the snare's test for steady noise looks 0.75 s back
+        if (n >= bad + 45)
+          unlike += (out->data[1] > 0) != (ref_out->data[1] > 0);
+        if (kick) {
+          filtered += out->data[7] > 0;
+          ref_filtered += ref_out->data[7] > 0;
+          unlike += (out->data[7] > 0) != (ref_out->data[7] > 0);
+        }
+      }
+      PRINT_MSG("after a frame of %g, %s: %d of %d kick hits, %d of %d "
+                "filtered kicks, %d frames unlike\n",
+                (double)values[v], kick ? "do_kick" : "do", hits, ref_hits,
+                filtered, ref_filtered, unlike);
+      if (unlike || ref_hits < 20 || (kick && ref_filtered < 20))
+        err = 1;
+      del_aubio_drums(o);
+      del_aubio_drums(ref);
+      del_aubio_pvoc(pv);
+      del_fvec(out);
+      del_fvec(ref_out);
+    }
+  del_fvec(in);
+  del_cvec(spec);
+  del_cvec(spoilt);
+  return err;
+}
+
 int main(void) {
   uint_t win = 1024, hop = 500, sr = 30000, n, i, seed = 1;
   uint_t hits[3] = {0, 0, 0}, early[3] = {0, 0, 0};
@@ -289,6 +375,7 @@ int main(void) {
   err |= test_thresholds(win, hop, sr);
   err |= test_steady_noise();
   err |= test_reset(win, hop, sr);
+  err |= test_huge_magnitude();
   // a low rate: the hi-hat band is above Nyquist, still a valid object
   o = new_aubio_drums(win, hop, 8000);
   if (!o)
