@@ -87,6 +87,14 @@ uint_t fvec_set_window(fvec_t *win, const char_t *window_type) {
     AUBIO_ERR("unknown window type `%s`.\n", window_type);
     return 1;
   }
+  // one element is the middle of these symmetric windows, where they are 1; the
+  // formulas below would divide 0 by 0
+  if (size == 1 &&
+      (wintype == aubio_win_blackman || wintype == aubio_win_blackman_harris ||
+       wintype == aubio_win_gaussian)) {
+    w[0] = 1;
+    return 0;
+  }
   switch (wintype) {
   case aubio_win_ones:
     fvec_ones(win);
@@ -236,7 +244,7 @@ uint_t fvec_min_elem(fvec_t *s) {
 uint_t fvec_max_elem(fvec_t *s) {
 #ifndef HAVE_ACCELERATE
   uint_t j, pos = 0;
-  smpl_t tmp = 0.0;
+  smpl_t tmp = s->data[0];
   for (j = 0; j < s->length; j++) {
     pos = (tmp > s->data[j]) ? pos : j;
     tmp = (tmp > s->data[j]) ? tmp : s->data[j];
@@ -297,11 +305,12 @@ void fvec_push(fvec_t *in, smpl_t new_elem) {
 
 void fvec_clamp(fvec_t *in, smpl_t absmax) {
   uint_t i;
+  const smpl_t limit = ABS(absmax);
   for (i = 0; i < in->length; i++) {
-    if (in->data[i] > 0 && in->data[i] > ABS(absmax)) {
-      in->data[i] = absmax;
-    } else if (in->data[i] < 0 && in->data[i] < -ABS(absmax)) {
-      in->data[i] = -absmax;
+    if (in->data[i] > 0 && in->data[i] > limit) {
+      in->data[i] = limit;
+    } else if (in->data[i] < 0 && in->data[i] < -limit) {
+      in->data[i] = -limit;
     }
   }
 }
@@ -552,7 +561,7 @@ smpl_t aubio_miditobin(smpl_t midi, smpl_t samplerate, smpl_t fftsize) {
 }
 
 uint_t aubio_is_power_of_two(uint_t a) {
-  if ((a & (a - 1)) == 0) {
+  if (a != 0 && (a & (a - 1)) == 0) {
     return 1;
   } else {
     return 0;

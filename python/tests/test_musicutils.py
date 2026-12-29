@@ -25,6 +25,10 @@ class aubio_window(TestCase):
         numpy_window = .5 - .5 * np.cos(2. * np.pi * np.arange(size) / size)
         assert_almost_equal(aubio_window, numpy_window)
 
+    def test_one_element_symmetric_is_one(self):
+        for name in ["blackman", "blackman_harris", "gaussian"]:
+            assert_equal(window(name, 1), [1.])
+
 class aubio_level_lin(TestCase):
     def test_accept_fvec(self):
         level_lin(fvec(1024))
