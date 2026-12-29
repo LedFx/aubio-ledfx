@@ -56,7 +56,8 @@ extern "C" {
   the filterbank norm is set (see aubio_filterbank_set_norm()).
 
   `freqs` holds `n_filters + 2` values. With fewer, the last filters stay at
-  0, and with more, the extra bands are not used; both log a warning.
+  0, and with more, the extra bands are not used; both log a warning. Give them
+  from low to high, and none below 0.
 
 */
 uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,

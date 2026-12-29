@@ -299,8 +299,8 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   if (winsize <= 4 || aubio_is_power_of_two(winsize) != 1) {
     AUBIO_ERR("intel IPP fft: can only create with sizes > 4 and power of two, "
               "requested %d,"
-              " try recompiling aubio with FFTW (-Dfftw3f=enabled, or"
-              " -Dfftw3=enabled in double precision)\n",
+              " try recompiling aubio with FFTW (-Dintelipp=disabled and"
+              " -Dfftw3f=enabled, or -Dfftw3=enabled in double precision)\n",
               winsize);
     goto beach;
   }
