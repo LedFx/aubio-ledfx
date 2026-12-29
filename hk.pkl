@@ -1,4 +1,5 @@
 amends "hk:/git/github.com/LedFx/.github@837e0ca47825300cbad8c1bf6a15e634fa450e33/hk/base.pkl"
+import "hk:/Builtins.pkl"
 
 // Test sounds are data, not text to tidy; bundled third-party code (pffft)
 // stays as upstream wrote it.
@@ -16,6 +17,8 @@ steps {
     // pyrefly writes its baseline without a final newline.
     exclude = List("pyrefly_errors.json")
   }
+  // The scripts in ci/. actionlint gives shellcheck only what workflows hold.
+  ["shellcheck"] = Builtins.shellcheck
   // The C style (.clang-format). .clang-format-ignore names the third-party and
   // generated files.
   ["clang-format"] {
