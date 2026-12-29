@@ -40,13 +40,13 @@ extern "C" {
 typedef struct {
   uint_t length; /**< length of matrix */
   uint_t height; /**< height of matrix */
-  smpl_t **data; /**< data array of size [length] * [height] */
+  smpl_t **data; /**< data array of [height] rows of [length] values */
 } fmat_t;
 
 /** fmat_t buffer creation function
 
-  \param length the length of the matrix to create
   \param height the height of the matrix to create
+  \param length the length of the matrix to create
 
 */
 fmat_t *new_fmat(uint_t height, uint_t length);
@@ -81,7 +81,8 @@ void fmat_set_sample(fmat_t *s, smpl_t data, uint_t channel, uint_t position);
 
   \param s vector to read from
   \param channel channel to read from
-  \param output ::fvec_t to output to
+  \param output ::fvec_t to output to. Nothing is copied: its data is set to
+  the row in s, and its length to the length of s
 
 */
 void fmat_get_channel(const fmat_t *s, uint_t channel, fvec_t *output);
@@ -110,7 +111,7 @@ void fmat_print(const fmat_t *s);
 
 /** set all elements to a given value
 
-  \param s vector to modify
+  \param s matrix to modify
   \param val value to set elements to
 
 */
@@ -118,32 +119,33 @@ void fmat_set(fmat_t *s, smpl_t val);
 
 /** set all elements to zero
 
-  \param s vector to modify
+  \param s matrix to modify
 
 */
 void fmat_zeros(fmat_t *s);
 
 /** set all elements to ones
 
-  \param s vector to modify
+  \param s matrix to modify
 
 */
 void fmat_ones(fmat_t *s);
 
-/** revert order of vector elements
+/** revert order of the elements in each row
 
-  \param s vector to revert
+  \param s matrix to revert
 
 */
 void fmat_rev(fmat_t *s);
 
-/** apply weight to vector
+/** apply weight to each row of a matrix
 
-  If the weight vector is longer than s, only the first elements are used. If
-  the weight vector is shorter than s, the last elements of s are not weighted.
+  The coefficients are the first row of weight. If it is longer than the rows of
+  s, only its first elements are used. If it is shorter, the last elements of
+  each row are not weighted.
 
-  \param s vector to weight
-  \param weight weighting coefficients
+  \param s matrix to weight
+  \param weight matrix whose first row holds the weighting coefficients
 
 */
 void fmat_weight(fmat_t *s, const fmat_t *weight);

@@ -46,18 +46,18 @@ extern "C" {
 
   uint_t buffer_size = 1024;
 
-  // create a vector of 512 values
+  // create a vector of 1024 values
   fvec_t * input = new_fvec (buffer_size);
 
   // set some values of the vector
   input->data[23] = 2.;
   // ..
 
-  // compute the mean of the vector
-  mean = fvec_mean(a_vector);
+  // compute the level of the vector, the mean of its squared values
+  smpl_t level = aubio_level_lin(input);
 
   // destroy the vector
-  del_fvec(a_vector);
+  del_fvec(input);
 
   \endcode
 

@@ -97,11 +97,13 @@ aubio_filter_t *new_aubio_filter_a_weighting(uint_t samplerate);
 
 /** set feedback and feedforward coefficients of a A-weighting filter
 
-  \param f filter object to get coefficients from
+  \param f filter object of order 7 to set the coefficients of
   \param samplerate sampling frequency of the signal to filter. Should be one of
   8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, and
   192000 Hz; any other samplerate gets a filter designed the same way, and
   logs a warning
+
+  \return 0 if successful, 1 otherwise
 
 */
 uint_t aubio_filter_set_a_weighting(aubio_filter_t *f, uint_t samplerate);

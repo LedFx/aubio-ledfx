@@ -49,7 +49,7 @@ smpl_t fvec_mean(fvec_t *s);
 
   \param s vector to get the max from
 
-  \return the value of the minimum of v
+  \return the value of the maximum of v
 
 */
 smpl_t fvec_max(fvec_t *s);
@@ -58,7 +58,7 @@ smpl_t fvec_max(fvec_t *s);
 
   \param s vector to get the min from
 
-  \return the value of the maximum of v
+  \return the value of the minimum of v
 
 */
 smpl_t fvec_min(fvec_t *s);
@@ -86,11 +86,11 @@ uint_t fvec_max_elem(fvec_t *s);
   This function swaps the left part of the signal with the right part of the
 signal. Therefore
 
-  \f$ a[0], a[1], ..., a[\frac{N}{2}], a[\frac{N}{2}+1], ..., a[N-1], a[N] \f$
+  \f$ a[0], a[1], ..., a[N-1] \f$
 
-  becomes
+  becomes, with \f$ h = \lceil N/2 \rceil \f$,
 
-  \f$ a[\frac{N}{2}+1], ..., a[N-1], a[N], a[0], a[1], ..., a[\frac{N}{2}] \f$
+  \f$ a[h], ..., a[N-1], a[0], ..., a[h-1] \f$
 
   This operation, known as 'fftshift' in the Matlab Signal Processing Toolbox,
 can be used before computing the FFT to simplify the phase relationship of the
@@ -104,11 +104,11 @@ void fvec_shift(fvec_t *v);
   This function swaps the left part of the signal with the right part of the
 signal. Therefore
 
-  \f$ a[0], a[1], ..., a[\frac{N}{2}], a[\frac{N}{2}+1], ..., a[N-1], a[N] \f$
+  \f$ a[0], a[1], ..., a[N-1] \f$
 
-  becomes
+  becomes, with \f$ h = \lfloor N/2 \rfloor \f$,
 
-  \f$ a[\frac{N}{2}+1], ..., a[N-1], a[N], a[0], a[1], ..., a[\frac{N}{2}] \f$
+  \f$ a[h], ..., a[N-1], a[0], ..., a[h-1] \f$
 
   This operation, known as 'ifftshift' in the Matlab Signal Processing Toolbox,
 can be used after computing the inverse FFT to simplify the phase relationship
@@ -152,14 +152,15 @@ smpl_t fvec_local_hfc(fvec_t *v);
 
   Computes the p-norm of a vector for \f$ p = \alpha \f$
 
-  \f$ L^p = ||x||_p = (|x_1|^p + |x_2|^p + ... + |x_n|^p ) ^ \frac{1}{p} \f$
+  \f$ L^p = \left(\frac{|x_1|^p + |x_2|^p + ... + |x_n|^p}{n}\right)
+  ^ \frac{1}{p} \f$
 
-  If p = 1, the result is the Manhattan distance.
+  If p = 1, the result is the mean of the absolute values.
 
-  If p = 2, the result is the Euclidean distance.
+  If p = 2, the result is the root mean square.
 
-  As p tends towards large values, \f$ L^p \f$ tends towards the maximum of the
-input vector.
+  As p tends towards large values, \f$ L^p \f$ tends towards the largest
+absolute value of the input vector.
 
   References:
 
@@ -195,7 +196,7 @@ void fvec_add(fvec_t *v, smpl_t c);
 
 /** multiply each elements of a vector by a scalar
 
-  \param v vector to add constant to
+  \param v vector to scale
   \param s constant to scale v with
 
 */
@@ -251,9 +252,10 @@ ISBN 0-521-43108-5
 Devillard's implementation, available at http://ndevilla.free.fr/median/median/
 and in the Public Domain.
 
-  \param v vector to get median from
+  \param v vector to get median from; its elements are reordered
 
-  \return the median of v
+  \return the median of v, the lower of the two middle values if the length of
+  v is even
 
 */
 smpl_t fvec_median(fvec_t *v);
@@ -282,11 +284,14 @@ smpl_t fvec_quadratic_peak_pos(const fvec_t *x, uint_t p);
   by Julius O. Smith III
 
   \param x vector to get the magnitude of the interpolated peak position from
-  \param p position of the peak in vector `x` (can be fractional)
+  \param p position of the peak in vector `x` (can be fractional). The
+  magnitude is that of a parabola at its vertex, so `p` should be the position
+  of the vertex, as fvec_quadratic_peak_pos() gives it
   \return magnitude of interpolated peak, or 0 if p is out of bounds or NaN
 
-  \note The function returns the value at index if p is at a boundary or
-        interpolation is not possible. Input validation ensures no out-of-bounds access.
+  \note For a whole p other than 0, the function returns the value there, and
+        where the sample nearest to p is the last one, the value of that
+        sample. Input validation ensures no out-of-bounds access.
 
 */
 smpl_t fvec_quadratic_peak_mag(fvec_t *x, smpl_t p);
@@ -335,8 +340,12 @@ uint_t aubio_power_of_two_order(uint_t a);
 
 /** compute normalised autocorrelation function
 
+  \f$ r[i] = \frac{1}{N-i} \sum_{j=i}^{N-1} x[j-i] x[j] \f$, where N is the
+  length of input
+
   \param input vector to compute autocorrelation from
-  \param output vector to store autocorrelation function to
+  \param output vector to store autocorrelation function to, at least as long as
+  input
 
 */
 void aubio_autocorr(const fvec_t *input, fvec_t *output);

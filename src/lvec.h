@@ -92,7 +92,7 @@ void lvec_print(const lvec_t *s);
 /** set all elements to a given value
 
   \param s vector to modify
-  \param val value to set elements to
+  \param val value to set elements to, passed as ::smpl_t
 
 */
 void lvec_set_all(lvec_t *s, smpl_t val);

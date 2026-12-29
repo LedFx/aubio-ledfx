@@ -32,7 +32,8 @@ extern "C" {
 #endif
 
 #ifndef HAVE_AUBIO_DOUBLE
-/** defined to 1 if aubio is compiled in double precision */
+/** defined to 1 if aubio is compiled in double precision. A program using such
+ * a build must define it too, as the flags of aubio.pc do */
 #define HAVE_AUBIO_DOUBLE 0
 #endif
 
@@ -43,17 +44,17 @@ typedef float smpl_t;
 #define AUBIO_SMPL_FMT "%f"
 #else
 typedef double smpl_t;
-/** print format for double in single precision */
+/** print format for sample in double precision */
 #define AUBIO_SMPL_FMT "%lf"
 #endif
 /** long sample format (64 bits or more) */
 #if !HAVE_AUBIO_DOUBLE
 typedef double lsmp_t;
-/** print format for sample in double precision */
+/** print format for long sample in single precision builds */
 #define AUBIO_LSMP_FMT "%lf"
 #else
 typedef long double lsmp_t;
-/** print format for double in double precision */
+/** print format for long sample in double precision builds */
 #define AUBIO_LSMP_FMT "%Lf"
 #endif
 /** unsigned integer */

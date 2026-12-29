@@ -42,11 +42,12 @@ fvec_t *new_aubio_window(const char_t *window_type, uint_t size);
   \param window exsting ::fvec_t to use
   \param window_type type of the window to create
 
-  List of available window types: "rectangle", "hamming", "hanning",
+  List of available window types: "ones", "rectangle", "hamming", "hanning",
   "hanningz", "blackman", "blackman_harris", "gaussian", "welch", "parzen",
   "default".
 
-  "default" is equivalent to "hanningz".
+  "default" is equivalent to "hanningz", and "hanning" gives the same values.
+  "ones" is 1 everywhere, and "rectangle" is 0.5 everywhere.
 
   With one element, "blackman", "blackman_harris" and "gaussian" are 1.
 
@@ -60,6 +61,8 @@ the International Conference on Digital Audio Effects (DAFx-00), pages 37–44,
 Uni- versity of Verona, Italy, 2000.
   (<a href="http://www.cs.princeton.edu/courses/archive/spr09/cos325/Bernardini.pdf">
   pdf</a>)
+
+  \return 0 if successful, 1 if window_type is NULL or not in the list
 
  */
 uint_t fvec_set_window(fvec_t *window, const char_t *window_type);
@@ -99,9 +102,11 @@ smpl_t aubio_freqtobin(smpl_t freq, smpl_t samplerate, smpl_t fftsize);
 
   If \f$ f < 1000 \f$, \f$ m = 3 f / 200 \f$.
 
-  If \f$ f >= 1000 \f$, \f$ m = 1000 + 27 \frac{{ln}(f) - ln(1000))}
-  {{ln}(6400) - ln(1000)}
+  If \f$ f \geq 1000 \f$, \f$ m = 15 + 27 \frac{ln(f) - ln(1000)}
+  {ln(6400) - ln(1000)}
   \f$
+
+  A negative frequency logs a warning and gives 0.
 
   See also
   --------
@@ -120,10 +125,12 @@ smpl_t aubio_hztomel(smpl_t freq);
   Converts a scalar from the mel scale to the frequency domain using Slaney
   Auditory Toolbox's implementation:
 
-  If \f$ f < 1000 \f$, \f$ f = 200 m/3 \f$.
+  If \f$ m < 15 \f$, \f$ f = 200 m/3 \f$.
 
-  If \f$ f \geq 1000 \f$, \f$ f = 1000 + \left(\frac{6400}{1000}\right)
-  ^{\frac{m - 1000}{27}} \f$
+  If \f$ m \geq 15 \f$, \f$ f = 1000 \left(\frac{6400}{1000}\right)
+  ^{\frac{m - 15}{27}} \f$
+
+  A negative mel value logs a warning and gives 0.
 
   See also
   --------
@@ -149,7 +156,9 @@ smpl_t aubio_meltohz(smpl_t mel);
   equation defined by O'Shaughnessy, as implemented in the HTK speech
   recognition toolkit:
 
-  \f$ m = 1127 + ln(1 + \frac{f}{700}) \f$
+  \f$ m = 1127 \, ln(1 + \frac{f}{700}) \f$
+
+  A negative frequency logs a warning and gives 0.
 
   See also
   --------
@@ -177,7 +186,9 @@ smpl_t aubio_hztomel_htk(smpl_t freq);
   equation defined by O'Shaughnessy, as implemented in the HTK speech
   recognition toolkit:
 
-  \f$ f = 700 * {e}^\left(\frac{f}{1127} - 1\right) \f$
+  \f$ f = 700 \left(e^{\frac{m}{1127}} - 1\right) \f$
+
+  A negative mel value logs a warning and gives 0.
 
   See also
   --------
@@ -187,10 +198,10 @@ smpl_t aubio_hztomel_htk(smpl_t freq);
 */
 smpl_t aubio_meltohz_htk(smpl_t mel);
 
-/** convert frequency (Hz) to midi value (0-128) */
+/** convert frequency (Hz) to midi value, or 0 below 2 Hz and above 100000 Hz */
 smpl_t aubio_freqtomidi(smpl_t freq);
 
-/** convert midi value (0-128) to frequency (Hz) */
+/** convert midi value to frequency (Hz), or 0 for a midi value above 140 */
 smpl_t aubio_miditofreq(smpl_t midi);
 
 /** clean up cached memory at the end of program
@@ -260,7 +271,10 @@ smpl_t aubio_level_detection(const fvec_t *v, smpl_t threshold);
 /** clamp the values of a vector within the range [-abs(max), abs(max)]
 
   \param in vector to clamp
-  \param absmax maximum value over which input vector elements should be clamped
+  \param absmax maximum value over which input vector elements should be
+  clamped; NaN changes nothing
+
+  NaN elements of the vector stay NaN.
 
 */
 void fvec_clamp(fvec_t *in, smpl_t absmax);

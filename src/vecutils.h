@@ -68,12 +68,16 @@ void fvec_sqrt(fvec_t *s);
 
 /** compute the \f$log10(x)\f$ of each vector elements
 
+  An element below 2e-42, zero and negative values too, counts as 2e-42.
+
   \param s vector to modify
 
 */
 void fvec_log10(fvec_t *s);
 
 /** compute the \f$log(x)\f$ of each vector elements
+
+  An element below 2e-42, zero and negative values too, counts as 2e-42.
 
   \param s vector to modify
 
@@ -95,6 +99,8 @@ void fvec_floor(fvec_t *s);
 void fvec_ceil(fvec_t *s);
 
 /** compute the \f$round(x)\f$ of each vector elements
+
+  This is \f$floor(x + 0.5)\f$: -2.5 becomes -2.
 
   \param s vector to modify
 

@@ -46,7 +46,8 @@ typedef struct _aubio_parameter_t aubio_parameter_t;
   \param steps the number of steps to interpolate from the old value to the
   target value, at least 1
 
-  \return the newly created ::aubio_parameter_t, or NULL if steps is 0
+  \return the newly created ::aubio_parameter_t, or NULL if steps is 0. Its
+  value starts at min_value
 
 */
 aubio_parameter_t *new_aubio_parameter(smpl_t min_value, smpl_t max_value,
@@ -57,7 +58,8 @@ aubio_parameter_t *new_aubio_parameter(smpl_t min_value, smpl_t max_value,
   \param param parameter, created by ::new_aubio_parameter
   \param value new target value
 
-  \return 0 if successful, 1 otherwise
+  \return 0 if successful, 1 if value was outside the minimum and maximum, and
+  the nearer of the two was used instead
 
 */
 uint_t aubio_parameter_set_target_value(aubio_parameter_t *param, smpl_t value);
@@ -85,7 +87,8 @@ smpl_t aubio_parameter_get_current_value(const aubio_parameter_t *param);
   \param param parameter, created by ::new_aubio_parameter
   \param value new parameter value
 
-  \return 0 if successful, 1 otherwise
+  \return 0 if successful, 1 if value was outside the minimum and maximum, and
+  the nearer of the two was used instead
 
 */
 uint_t aubio_parameter_set_current_value(aubio_parameter_t *param,
@@ -113,6 +116,8 @@ uint_t aubio_parameter_get_steps(const aubio_parameter_t *param);
 
 /** set minimum value of this parameter
 
+  The current and target values are not changed.
+
   \param param parameter, created by ::new_aubio_parameter
   \param min_value new minimum value
 
@@ -132,6 +137,8 @@ uint_t aubio_parameter_set_min_value(aubio_parameter_t *param,
 smpl_t aubio_parameter_get_min_value(const aubio_parameter_t *param);
 
 /** set maximum value of this parameter
+
+  The current and target values are not changed.
 
   \param param parameter, created by ::new_aubio_parameter
   \param max_value new maximum value

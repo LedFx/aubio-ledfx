@@ -29,8 +29,8 @@
   It contains the following data:
     - \f$ n*1 b_i \f$ feedforward coefficients
     - \f$ n*1 a_i \f$ feedback coefficients
-    - \f$ n*c x_i \f$ input signal
-    - \f$ n*c y_i \f$ output signal
+    - \f$ n*1 x_i \f$ last input samples
+    - \f$ n*1 y_i \f$ last output samples
 
   For convenience, the samplerate of the input signal is also stored in the
   object.
@@ -92,7 +92,7 @@ void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in, fvec_t *out);
 
   \param f ::aubio_filter_t object as returned by new_aubio_filter()
   \param in ::fvec_t input vector to filter
-  \param tmp memory space to use for computation
+  \param tmp memory space to use for computation, at least as long as in
 
 */
 void aubio_filter_do_filtfilt(aubio_filter_t *f, fvec_t *in, fvec_t *tmp);
@@ -128,17 +128,19 @@ uint_t aubio_filter_get_order(const aubio_filter_t *f);
 
   \param f filter to get sampling rate from
 
-  \return the sampling rate of the filter, in Hz
+  \return the sampling rate of the filter, in Hz, or 0 if none was set
 
 */
 uint_t aubio_filter_get_samplerate(const aubio_filter_t *f);
 
-/** get sampling rate of the filter
+/** set sampling rate of the filter
 
-  \param f filter to get sampling rate from
+  Only the stored value changes: the coefficients stay as they are.
+
+  \param f filter to set the sampling rate of
   \param samplerate sample rate to set the filter to
 
-  \return the sampling rate of the filter, in Hz
+  \return 0
 
 */
 uint_t aubio_filter_set_samplerate(aubio_filter_t *f, uint_t samplerate);
@@ -155,9 +157,9 @@ void aubio_filter_do_reset(aubio_filter_t *f);
   This function creates a new ::aubio_filter_t object, given the order of the
   filter.
 
-  \param order order of the filter (number of coefficients)
+  \param order order of the filter (number of coefficients), from 1 to 512
 
-  \return the newly created filter object
+  \return the newly created filter object, or NULL if order is out of range
 
 */
 aubio_filter_t *new_aubio_filter(uint_t order);
