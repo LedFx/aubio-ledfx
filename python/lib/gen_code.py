@@ -418,6 +418,13 @@ Py_{shortname}_init (Py_{shortname} * self, PyObject * Py_UNUSED(args),
     return -1;
   }}
 """.format(paramchars = paramchars, paramvals = paramvals, **self.__dict__)
+        out += """
+  // a warning turned into an exception
+  if (PyErr_Occurred()) {{
+    {del_fn}(o);
+    return -1;
+  }}
+""".format(del_fn = get_name(self.del_proto))
         output_create = ""
         for o in self.outputs:
             output_create += """

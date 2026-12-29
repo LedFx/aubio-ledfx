@@ -246,8 +246,11 @@ static PyObject *Pyaubio_pvoc_set_window(Py_pvoc *self, PyObject *args) {
   err = aubio_pvoc_set_window(self->o, window);
 
   if (err > 0 || PyErr_Occurred() != NULL) {
-    PyErr_Clear();
-    PyErr_SetString(PyExc_ValueError, "error running aubio_pvoc_set_window");
+    if (PyErr_Occurred() == NULL) {
+      PyErr_SetString(PyExc_ValueError, "error running aubio_pvoc_set_window");
+    } else {
+      PyAubio_RaiseAsValueError();
+    }
     return NULL;
   }
   Py_RETURN_NONE;

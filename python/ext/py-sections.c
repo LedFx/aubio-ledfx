@@ -93,6 +93,11 @@ static int Py_sections_init(Py_sections *self, PyObject *Py_UNUSED(args),
       PyErr_Format(PyExc_RuntimeError, "failed creating sections");
     return -1;
   }
+  // a warning turned into an exception
+  if (PyErr_Occurred()) {
+    del_aubio_sections(o);
+    return -1;
+  }
   // the object is set last: numpy can detach while it allocates the arrays,
   // and other calls must find the object complete or not at all
   output = new_py_fvec(AUBIO_SECTIONS_NOUT);
@@ -294,8 +299,12 @@ static PyObject *Py_sections_set_silence(Py_sections *self, PyObject *args) {
     return NULL;
   }
   if (aubio_sections_set_silence(self->o, silence) != 0) {
-    PyErr_SetString(PyExc_ValueError,
-                    "the silence threshold must be at most 0 dB");
+    if (PyErr_Occurred() == NULL) {
+      PyErr_SetString(PyExc_ValueError,
+                      "the silence threshold must be at most 0 dB");
+    } else {
+      PyAubio_RaiseAsValueError();
+    }
     return NULL;
   }
   Py_RETURN_NONE;
