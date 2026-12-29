@@ -294,18 +294,22 @@ static double drums_pow(smpl_t m, double scale) {
   return v * v * scale + 1e-12;
 }
 
+/* a bin's magnitude, compressed */
+static smpl_t drums_log_magnitude(smpl_t m, smpl_t lambda) {
+  if (!(m > 0))
+    m = 0.; /* also NaN */
+  if (m > (smpl_t)DRUMS_MAGNITUDE_MAX)
+    m = (smpl_t)DRUMS_MAGNITUDE_MAX;
+  return DRUMS_LOG1P(lambda * m);
+}
+
 /* the band flux of function f on this frame, from the previous frame's log
    magnitudes; the caller updates prev afterwards */
 static smpl_t drums_flux(aubio_drums_t *o, const cvec_t *g, uint_t f) {
   uint_t j, last = g->length - 1;
   smpl_t lam = o->lambda[f], acc = 0.;
   for (j = o->lo[f]; j < o->hi[f]; j++) {
-    smpl_t m = g->norm[j], l, p;
-    if (!(m > 0))
-      m = 0.; /* also NaN */
-    if (m > (smpl_t)DRUMS_MAGNITUDE_MAX)
-      m = (smpl_t)DRUMS_MAGNITUDE_MAX;
-    l = DRUMS_LOG1P(lam * m);
+    smpl_t l = drums_log_magnitude(g->norm[j], lam), p;
     /* the largest of the three neighbours in the previous frame */
     p = o->prev->data[j];
     if (j > 0 && o->prev->data[j - 1] > p)
@@ -349,12 +353,8 @@ static void drums_detect(aubio_drums_t *o, const cvec_t *fftgrain,
   for (i = 0; i < DRUMS_NFUNC; i++) {
     uint_t a = o->lo[i] > 0 ? o->lo[i] - 1 : 0;
     uint_t b = MIN(o->hi[i] + 1, fftgrain->length);
-    for (j = a; j < b; j++) {
-      smpl_t m = fftgrain->norm[j];
-      if (!(m > 0))
-        m = 0.;
-      o->prev->data[j] = DRUMS_LOG1P(o->lambda[i] * m);
-    }
+    for (j = a; j < b; j++)
+      o->prev->data[j] = drums_log_magnitude(fftgrain->norm[j], o->lambda[i]);
   }
   o->has_prev = 1;
   for (i = 0; i < DRUMS_NFUNC + DRUMS_NCLASS; i++)
