@@ -77,7 +77,7 @@ struct _aubio_tempo_t {
   sint_t delay;           /** delay to remove to last beat, in samples */
   smpl_t latency;         /** analysis latency taken back, in frames */
   uint64_t last_tatum;    /** time of latest detected tatum, in samples */
-  uint64_t tatum_beat;    /** the beat the tatums are counted from */
+  uint64_t tatum_beat;    /** the beat they are counted from, 0: none yet */
   uint_t tatum;           /** this hop: 2 a beat, 1 a tatum, 0 neither */
   uint_t tatum_signature; /** number of tatum between each beats */
   uint_t reads_phase;     /** the descriptor reads fftgrain->phas */

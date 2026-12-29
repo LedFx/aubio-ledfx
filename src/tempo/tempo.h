@@ -458,9 +458,11 @@ uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature);
 /** check whether a tatum was detected in the current frame
 
    Tatums divide the time from a beat to the next one, at the period of the
-   tempo, and each is reported at the end of the hop that it falls in. None
-   comes before the first beat. Call this after each aubio_tempo_do(); calling
-   it again in the same hop gives the same answer.
+   tempo, and each is reported at the end of the hop that it falls in: only the
+   latest one when several fall in one hop. One may come later when the tempo
+   changes between two beats. None comes before the first beat. Call this after
+   each aubio_tempo_do(); calling it again in the same hop gives the same
+   answer.
 
    \param o beat tracking object
 
