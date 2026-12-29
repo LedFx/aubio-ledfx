@@ -5,8 +5,8 @@
 compares the two files there with those of the current directory and prints any
 of these words: "all" (whatever builds or tests), "linux", "windows", "macos"
 (that platform's wheels), "typing", "coverage" and "docs" (the Typing, Coverage
-and Documentation jobs). Nothing at all means that the lint job, which always
-runs, is enough.
+and Documentation jobs), "clang-tidy" (the C tests, as its job runs with them).
+Nothing at all means that the lint job, which always runs, is enough.
 
 Only a change that touches nothing but the tools below is let off. A tool this
 file doesn't know, a package that a build needs too, or a file it can't read
@@ -27,6 +27,7 @@ TOOLS = {
     "typing": {"mypy", "pyrefly"},
     "coverage": {"gcovr"},
     "docs": {"sphinx"},
+    "clang-tidy": {"clang-tidy"},
 }
 PLATFORMS = ("linux", "windows", "macos")
 

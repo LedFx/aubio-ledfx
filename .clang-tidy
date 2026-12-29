@@ -1,0 +1,19 @@
+# For tools/clang_tidy_check.py, which compares what this finds with
+# clang_tidy_findings.json.
+#
+# bugprone-easily-swappable-parameters is off: it reports every function with
+# two parameters of one type side by side, as (buf_size, hop_size) in the public
+# API, which can't change.
+Checks: >-
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  -bugprone-easily-swappable-parameters
+# The library's own headers too: compile commands reach them through the build
+# directory (../../src/cvec.h). The script drops what is not ours.
+HeaderFilterRegex: 'src/'
+CheckOptions:
+  # Public headers name the library's structs _aubio_<name>_t, which is
+  # reserved in C, and renaming them would break callers. Anchored because the
+  # check searches for the pattern anywhere in the name.
+  bugprone-reserved-identifier.AllowedIdentifiers: '^_aubio_[a-z0-9_]+_t$'

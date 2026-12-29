@@ -8,6 +8,8 @@ import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from plan_scope import TOOLS
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -80,12 +82,16 @@ def test_planned_jobs_follow_the_plan() -> None:
 
     gate = job("ci-passed")
     planned = {"c-tests": "c-tests", "sanitizers": "c-tests", "typing": "typing"}
-    for name, output in {**planned, "docs": "docs", "coverage": "coverage"}.items():
+    planned |= {"clang-tidy": "c-tests", "docs": "docs", "coverage": "coverage"}
+    for name, output in planned.items():
         assert f"if: needs.plan.outputs.{output} == 'true'" in job(name), name
         # Coverage only informs, so nothing may wait for it.
         assert (f"needs.{name}.result" in gate) == (name != "coverage"), name
         assert ("continue-on-error" in job(name)) == (name == "coverage"), name
     assert "coverage" not in gate
+    # Without a case of its own, a word of ci/plan_scope.py would build nothing.
+    for group in TOOLS.keys() - {"dev"}:
+        assert f"\n                {group}) " in job("plan"), group
     # One result for all of them: the gate sees when any of these fails.
     names = re.findall(r"- name: (.+)\n +setup: ", job("sanitizers"))
     assert {"Valgrind", "MemorySanitizer"} < set(names), names

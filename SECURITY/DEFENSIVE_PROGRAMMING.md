@@ -215,7 +215,10 @@ Defensive programming works best when combined with:
 3. **Static Analysis**
    - CodeQL runs on this repository (GitHub's default setup, for C, Python and
      the workflows): on pull requests, on main and weekly
-   - Clang-Tidy and Cppcheck are planned
+   - clang-tidy checks the C library in CI (`tools/clang_tidy_check.py`).
+     `clang_tidy_findings.json` counts the findings that were there before; a
+     change that adds one fails
+   - Cppcheck is planned
 
 ## References
 

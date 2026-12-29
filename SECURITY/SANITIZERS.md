@@ -233,9 +233,9 @@ tools can't see it ([DEFENSIVE_PROGRAMMING.md](DEFENSIVE_PROGRAMMING.md)). The
 last one also compiles the [fuzzing](#fuzzing) harnesses, without running them.
 
 It runs when the C tests run, which the `Plan` job decides: changes to the C
-code, its tests, the build files, `mise.toml` or `build.yml`, but not to
-`python/` alone. The required check `CI passed` waits for it, so a failure
-stops a merge.
+code, its tests, the build files, the clang-tidy check and its version,
+`mise.toml` or `build.yml`, but not to `python/` alone. The required check
+`CI passed` waits for it, so a failure stops a merge.
 
 After a failure, read the job's log. The full test logs are on the run's summary
 page, in the artifact `sanitizer-logs-<entry name>`.
@@ -263,11 +263,12 @@ uv run --no-sync meson test -C builddir_valgrind \
   --timeout-multiplier=10 --print-errorlogs
 grep -A 12 -E 'are (definitely|possibly) lost' builddir_valgrind/meson-logs/testlog-valgrind.txt || echo "none found"
 
-# MemorySanitizer
+# MemorySanitizer, which also compiles the fuzzing harnesses
 CC=clang CFLAGS="-Qunused-arguments -fsanitize-memory-track-origins" \
-  uv run --no-sync meson setup builddir_msan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized
+  uv run --no-sync meson setup builddir_msan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=memory -Db_lundef=false -Dbuildtype=debugoptimized -Dfuzzing=true
+uv run --no-sync meson compile -C builddir_msan
 MSAN_SYMBOLIZER_PATH=$(clang --print-prog-name=llvm-symbolizer) \
-  uv run --no-sync meson test -C builddir_msan --timeout-multiplier=3 --print-errorlogs
+  uv run --no-sync meson test -C builddir_msan --no-suite fuzz --timeout-multiplier=3 --print-errorlogs
 ```
 
 ## Fuzzing

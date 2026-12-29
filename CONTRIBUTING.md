@@ -50,11 +50,23 @@ uv run --no-sync meson test -C builddir_tests
 # Lint and types
 uv run --frozen --only-group dev ruff check --fix
 uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --error-stale-baseline
+
+# clang-tidy on the C library (Linux only; mise run check leaves it out)
+uv run --isolated --locked --python 3.12 --only-group clang-tidy python tools/clang_tidy_check.py
 ```
 
 CI runs the other checks (actionlint, zizmor, ...). Most of the checks come from
 [LedFx/.github](https://github.com/LedFx/.github#checks); `hk.pkl` names its
 commit and adds what only this repository needs.
+
+The clang-tidy check fails when a file has more, or fewer, findings of a check
+than `clang_tidy_findings.json` says. After fixing some, or moving or renaming
+code, add `--update-baseline` to the command and commit the file. Do the same
+when `main` fails because two pull requests changed the same number. When
+clang-tidy is wrong about a new finding, mark its line with
+`// NOLINT(check-name)` and the reason. The check builds the default Linux
+configuration, so it doesn't cover the FFTW, IPP, Accelerate and Windows
+sources, nor the tests and the fuzzers.
 
 For a change in C, on Linux or macOS, also run the C tests with AddressSanitizer
 and UndefinedBehaviorSanitizer (if mise is not active in your shell, write
@@ -98,6 +110,7 @@ CI must pass before a pull request is merged. It runs:
 - The same checks. autofix.ci pushes what they can repair to the pull request.
 - The C tests, and the C tests again under the sanitizers and Valgrind (the
   `Sanitizers (...)` jobs).
+- clang-tidy on the C library, where a new finding fails.
 - The Python tests in double precision, and the type stubs
   (`python/lib/aubio/*.pyi`) against the built module.
 - Wheel builds, which run the Python tests on every platform and fail on any
@@ -111,7 +124,8 @@ workflow (see [Speed](#speed)). The
 A pull request builds what its changes can affect. A push to `main` builds what
 changed since the last commit there whose CI passed. The `Plan` job in
 `.github/workflows/build.yml` decides, and its comments say why.
-An update of a linter, a type checker, gcovr or Sphinx alone builds no wheels.
+An update of a linter, a type checker, clang-tidy, gcovr or Sphinx alone builds
+no wheels.
 The weekly run and runs by hand build everything. So do release tags, except for
 the documentation, which is published after the release. Nothing else builds the
 32-bit Arm wheels, which take the longest.

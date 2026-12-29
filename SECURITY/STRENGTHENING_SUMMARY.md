@@ -5,13 +5,13 @@
 > **Audience**: Project Managers, Security Teams, Stakeholders
 > **Purpose**: Track overall security posture and improvements
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan, Valgrind and MemorySanitizer (the `sanitizers` job in `.github/workflows/build.yml`).
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan, Valgrind and MemorySanitizer (the `sanitizers` job in `.github/workflows/build.yml`), and clang-tidy on the C library.
 
 ## Status at a Glance
 
 | Metric | Value | Status |
 |--------|-------|--------|
-| **Static Analysis** | CodeQL | ✅ Active |
+| **Static Analysis** | CodeQL and clang-tidy | ✅ Active |
 | **Sanitizer Tests** | 45/45 passing | ✅ 100% |
 | **Vulnerabilities Fixed** | 5 (4 HIGH, 1 MED) | ✅ All fixed |
 | **Compiler Hardening** | Enabled | ✅ Active |
@@ -293,7 +293,7 @@ meson setup builddir \
 Based on `IMPLEMENTATION_PLAN.md`:
 
 1. **Phase 4: Static Analysis** (In Progress)
-   - [ ] Set up Clang-Tidy
+   - [x] Set up Clang-Tidy
    - [ ] Configure Cppcheck
    - [ ] Add to pre-commit hooks
 

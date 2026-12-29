@@ -282,7 +282,7 @@ Beyond compiler flags, aubio-ledfx implements:
 
 5. **Sanitizers and Valgrind:** The C tests run under ASan, UBSan, Valgrind and MemorySanitizer in CI
 
-6. **Static Analysis:** CodeQL runs on pull requests, on main and weekly
+6. **Static Analysis:** CodeQL runs on pull requests, on main and weekly. clang-tidy checks the C library in CI, and a change that adds a finding fails
 
 ## References
 

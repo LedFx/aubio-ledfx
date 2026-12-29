@@ -7,7 +7,7 @@
 > **Audience**: Principal Engineers, Security Teams, Executive Leadership
 > **Purpose**: Synthesize security history, identify patterns, assess current state, plan future work
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan, Valgrind and MemorySanitizer (the `sanitizers` job in `.github/workflows/build.yml`).
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan, Valgrind and MemorySanitizer (the `sanitizers` job in `.github/workflows/build.yml`), and clang-tidy on the C library.
 
 ---
 
@@ -20,7 +20,7 @@ This meta-review synthesizes the complete security history of the aubio-ledfx pr
 | Metric | Status | Evidence |
 |--------|--------|----------|
 | **Active Vulnerabilities** | 0 | All 5 identified issues fixed and validated |
-| **Static Analysis** | CodeQL | Found nothing in November 2025; runs on pull requests, on main and weekly since December 2026 |
+| **Static Analysis** | CodeQL and clang-tidy | CodeQL found nothing in November 2025; since December 2026 it runs on pull requests, on main and weekly, and clang-tidy runs in CI |
 | **Sanitizer Tests** | 45/45 passing | 100% pass rate with ASAN+UBSAN |
 | **Compiler Hardening** | Enabled | 5 security flags active by default |
 | **Test Coverage** | Comprehensive | All critical paths tested |
@@ -620,7 +620,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 #### Phase 5: Static Analysis Expansion
 **Priority: MEDIUM** | **Timeline: 2-4 weeks**
 
-- [ ] Set up Clang-Tidy with security checks
+- [x] Set up Clang-Tidy with security checks
 - [ ] Configure Cppcheck for C code analysis
 - [ ] Add pre-commit hooks for automated checks
 - [ ] Create security checklist for PR reviews
@@ -742,7 +742,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 
 #### 3. Expand Static Analysis Coverage
 **Rationale**: Catch issues before they reach runtime
-**Action**: Integrate Clang-Tidy, Cppcheck into workflow
+**Action**: Integrate Cppcheck into workflow, next to CodeQL and clang-tidy
 **Owner**: Development Team
 
 #### 4. Implement Continuous Fuzzing
@@ -774,7 +774,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
 | Metric | Value | Target | Status |
 |--------|-------|--------|--------|
 | Active Vulnerabilities | 0 | 0 | ✅ At target |
-| Static Analysis | CodeQL, since December 2026 | In CI | ✅ At target |
+| Static Analysis | CodeQL and clang-tidy, since December 2026 | In CI | ✅ At target |
 | Sanitizer Test Pass Rate | 100% | 100% | ✅ At target |
 | Test Coverage (Security-Critical) | ~75% | 90% | ⚠️ Below target |
 | Security Documentation | 2,500+ lines | Complete | ✅ Exceeds target |
@@ -792,7 +792,7 @@ Attack → Layer 1 (Compile) → Layer 2 (Runtime) → Layer 3 (Assertions) → 
    - Recurrence rate (target: 0%)
 
 2. **Code Quality Metrics**
-   - Static analysis findings (target: 0)
+   - New static analysis findings (target: 0)
    - Sanitizer failures (target: 0)
    - Test coverage (target: >90%)
 

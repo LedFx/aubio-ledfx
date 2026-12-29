@@ -5,7 +5,7 @@
 > **Severity**: Contains HIGH severity fixes
 > **Audience**: Developers, Security Reviewers, Auditors
 
-> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan, Valgrind and MemorySanitizer (the `sanitizers` job in `.github/workflows/build.yml`).
+> **Note, December 2026**: The CodeQL results below are those of the review in November 2025. CodeQL has run on this repository since December 2026 (GitHub's default setup, for C, Python and the workflows). CI runs the C tests under ASan, UBSan, Valgrind and MemorySanitizer (the `sanitizers` job in `.github/workflows/build.yml`), and clang-tidy on the C library.
 
 ## Table of Contents
 1. [Executive Summary](#executive-summary)

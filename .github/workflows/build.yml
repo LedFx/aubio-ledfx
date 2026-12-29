@@ -1,12 +1,12 @@
 # Lint, test, build and publish aubio-ledfx.
 #
 # Pull requests and main: lint gate, C test suite (also under sanitizers and
-# Valgrind), a report of the C code the tests reach, sdist and portable wheels
-# for every platform (cibuildwheel runs the Python test suite against each
-# wheel), and the documentation. A v* tag (pushed by release-please.yml when its
-# release PR merges) also publishes: PyPI through Trusted Publishing behind the
-# pypi environment, then the wheels are attached to release-please's draft
-# GitHub release, which is published.
+# Valgrind), a report of the C code the tests reach, clang-tidy, sdist and
+# portable wheels for every platform (cibuildwheel runs the Python test suite
+# against each wheel), and the documentation. A v* tag (pushed by
+# release-please.yml when its release PR merges) also publishes: PyPI through
+# Trusted Publishing behind the pypi environment, then the wheels are attached
+# to release-please's draft GitHub release, which is published.
 #
 # The file keeps its historical name: PyPI's trusted publisher is bound to
 # `build.yml`. The workflow is named "CI" because lint-notify.yml looks it up
@@ -46,18 +46,21 @@ jobs:
   # Tags (but for the documentation), the weekly run and manual runs build
   # everything. A pull request, a merge queue's run and a push to main build what
   # the changed files can affect ("the C tests" includes their runs under the
-  # sanitizers and Valgrind, and the coverage). For the queue these are the files
-  # that differ from main, those of the entries ahead included. For a push to main
-  # they are the files that changed since the last commit of main whose run
-  # passed, so nothing is left unbuilt where a run was cancelled or failed
-  # (ci/plan_base.py):
+  # sanitizers and Valgrind, the coverage and clang-tidy). For the queue these
+  # are the files that differ from main, those of the entries ahead included. For
+  # a push to main they are the files that changed since the last commit of main
+  # whose run passed, so nothing is left unbuilt where a run was cancelled or
+  # failed (ci/plan_base.py):
   # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
   #   (but for the documentation job, see below);
-  # - uv.lock and pyproject.toml, where only a linter, a type checker, gcovr or
-  #   Sphinx moved (ci/plan_scope.py): lint, and the typing, the coverage or the
-  #   documentation job if that is what runs the tool;
+  # - uv.lock and pyproject.toml, where only a linter, a type checker, gcovr,
+  #   Sphinx or clang-tidy moved (ci/plan_scope.py): lint, and the typing, the
+  #   coverage or the documentation job or the C tests if that is what runs the
+  #   tool;
   # - mise.toml and mise.lock, which name the uv that every job uses, and
   #   tests/fuzz, which only the MemorySanitizer job compiles: the C tests;
+  # - the clang-tidy check's configuration, baseline, script and its tests:
+  #   the C tests;
   # - one platform's pyproject.toml [tool.cibuildwheel.<platform>] table or
   #   its platform-only sources: that platform's wheels;
   # - Python bindings and tests: every Linux wheel but armv7l's and every Windows
@@ -83,8 +86,8 @@ jobs:
   # (the C reference shows them as examples, and doc/develop.rst shows parts of
   # test-phasevoc.c), meson.build, meson_options.txt, VERSION, mise.toml,
   # mise.lock, this workflow, and whatever changes in uv.lock and pyproject.toml
-  # but the linters, the type checkers, gcovr and the per-platform cibuildwheel
-  # tables.
+  # but the linters, the type checkers, gcovr, clang-tidy and the per-platform
+  # cibuildwheel tables.
   # A stacked pull request builds it like any other. A tag doesn't build it, so
   # that the documentation can't stop a release: pages.yml builds and publishes
   # it once the release is out.
@@ -272,6 +275,9 @@ jobs:
                 .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
                   |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
                   |.release-please-manifest.json|hk.pkl|.gitignore|.readthedocs.yaml|python/demos/*) ;;
+                # The clang-tidy check runs where the C tests do. Its own files
+                # are in no wheel.
+                .clang-tidy|clang_tidy_findings.json|tools/clang_tidy_check.py|ci/test_clang_tidy_check.py) c_tests=true ;;
                 # A new uv could break the jobs, but not change a wheel.
                 mise.toml|mise.lock) c_tests=true ;;
                 # The harnesses, which no wheel has: a sanitizer job compiles them.
@@ -307,6 +313,8 @@ jobs:
                 typing) typing=true ;;
                 coverage) coverage=true ;;
                 docs) docs=true ;;
+                clang-tidy) c_tests=true ;; # it runs where they do
+                *) build_all; docs=true ;; # a word that this list lacks
               esac
             done
           fi
@@ -587,6 +595,29 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  # clang-tidy over the C library. It fails when a file's number of findings of
+  # a check differs from clang_tidy_findings.json. After fixing some, run the
+  # command below with --update-baseline and commit the file.
+  clang-tidy:
+    name: clang-tidy
+    needs: [plan, lint]
+    if: needs.plan.outputs.c-tests == 'true' && needs.plan.outputs.version_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.7
+          install_args: uv
+          cache: false
+      - name: Test the check script
+        run: uv run --isolated --locked --python 3.12 --only-group clang-tidy python ci/test_clang_tidy_check.py
+      - name: Check
+        run: uv run --isolated --locked --python 3.12 --only-group clang-tidy python tools/clang_tidy_check.py
+
   # The type stubs (python/lib/aubio/*.pyi) against the extension built from
   # this tree: mypy's stubtest fails on any class, method or constant that
   # one of them has and the other lacks, so the stubs cannot drift from the C
@@ -791,7 +822,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [plan, lint, c-tests, sanitizers, typing, docs, python-double, build-sdist, build-wheels]
+    needs: [plan, lint, c-tests, sanitizers, clang-tidy, typing, docs, python-double, build-sdist, build-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -807,6 +838,7 @@ jobs:
           DOCS: ${{ needs.plan.outputs.docs }}
           C_RESULT: ${{ needs.c-tests.result }}
           SANITIZERS_RESULT: ${{ needs.sanitizers.result }}
+          CLANG_TIDY_RESULT: ${{ needs.clang-tidy.result }}
           SDIST_RESULT: ${{ needs.build-sdist.result }}
           TYPING_RESULT: ${{ needs.typing.result }}
           PYTHON_DOUBLE_RESULT: ${{ needs.python-double.result }}
@@ -815,7 +847,7 @@ jobs:
         run: |
           echo "Results: $RESULTS"
           if [[ "$VERSION_ONLY" != "true" ]]; then
-            if [[ "$C_TESTS" == true && ( "$C_RESULT" == skipped || "$SANITIZERS_RESULT" == skipped ) ]] ||
+            if [[ "$C_TESTS" == true && ( "$C_RESULT" == skipped || "$SANITIZERS_RESULT" == skipped || "$CLANG_TIDY_RESULT" == skipped ) ]] ||
                [[ "$TYPING" == true && "$TYPING_RESULT" == skipped ]] ||
                [[ "$DOCS" == true && "$DOCS_RESULT" == skipped ]] ||
                [[ "$WHEELS" != '[]' && ( "$SDIST_RESULT" == skipped || "$WHEELS_RESULT" == skipped || "$PYTHON_DOUBLE_RESULT" == skipped ) ]]; then
