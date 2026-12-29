@@ -492,6 +492,36 @@ def test_spoiled_cvec_output_is_refused(name: str, part: str, how: str):
         call(2)
 
 
+@pytest.mark.parametrize("part", ["norm", "phas"])
+@pytest.mark.parametrize("name", sorted(CVEC_OUTPUTS))
+def test_grown_or_read_only_cvec_output_is_refused(name: str, part: str):
+    _, call = CVEC_OUTPUTS[name]()
+    out = call(0)
+    for cvec in out if isinstance(out, tuple) else (out,):
+        array = getattr(cvec, part)
+        length = array.size
+        array.resize(length + 1, refcheck=False)
+        with pytest.raises(ValueError, match="resized"):
+            call(1)
+        array.resize(length, refcheck=False)
+
+        array.flags.writeable = False
+        before = array.copy()
+        with pytest.raises(ValueError, match="read-only"):
+            call(1)
+        np.testing.assert_array_equal(array, before)
+        array.flags.writeable = True
+        call(2)
+
+
+def test_read_only_cvec_input_is_accepted():
+    spec = spectrum(0)
+    expected = aubio.fft(BUF).rdo(spec)
+    spec.norm.flags.writeable = False
+    spec.phas.flags.writeable = False
+    np.testing.assert_array_equal(aubio.fft(BUF).rdo(spec), expected)
+
+
 @pytest.mark.parametrize("how", SPOILS)
 @pytest.mark.parametrize("part", ["norm", "phas"])
 @pytest.mark.parametrize(

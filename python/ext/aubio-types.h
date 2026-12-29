@@ -230,6 +230,11 @@ typedef struct {
 extern int PyAubio_PyCvecToCCvec(PyObject *input, cvec_t *out,
                                  PyAubio_CvecArrays *arrays);
 
+// the same for a cvec an object keeps and aubio writes into: also refused if
+// norm or phas is read-only or longer than its length
+extern int PyAubio_OutputToCCvec(PyObject *cvec, cvec_t *out,
+                                 PyAubio_CvecArrays *arrays);
+
 static inline void PyAubio_ReleaseCvec(PyAubio_CvecArrays *arrays) {
   Py_CLEAR(arrays->norm);
   Py_CLEAR(arrays->phas);

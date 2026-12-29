@@ -41,9 +41,8 @@ pyfromtype_fn = {
         'fmat_t*': 'PyAubio_CFmatToArray',
         }
 
-# arrays aubio writes into (outputs); inputs use pytoaubio_in_fn
+# inputs whose arrays are held during the call; fvec inputs use pytoaubio_in_fn
 pytoaubio_fn = {
-        'fvec_t*': 'PyAubio_ArrayToCFvec',
         'cvec_t*': 'PyAubio_PyCvecToCCvec',
         #'fmat_t*': 'PyAubio_ArrayToCFmat',
         }
@@ -569,7 +568,7 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
                 args = "%s, &c_%s" % (objoutsize[self.shortname],
                         output_param['name'])
             else:
-                convert = pytoaubio_fn[output_param['type']]
+                convert = "PyAubio_OutputToCCvec"
                 args = "&c_{0}, &arrays_{0}".format(output_param['name'])
             out += """
 
