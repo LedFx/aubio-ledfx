@@ -2430,20 +2430,6 @@
       "severity": "error"
     },
     {
-      "column": 16,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`drum_noise` is missing an annotation for parameter `n`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`drum_noise` is missing an annotation for parameter `seed`",
-      "severity": "error"
-    },
-    {
       "column": 17,
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-parameter",
@@ -2654,20 +2640,6 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `lead`",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
-      "severity": "error"
-    },
-    {
       "column": 25,
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-empty-container",
@@ -2679,13 +2651,6 @@
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
       "severity": "error"
     },
     {
@@ -2728,13 +2693,6 @@
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-parameter",
       "concise_description": "`trance_groove` is missing an annotation for parameter `hat`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
       "severity": "error"
     },
     {
@@ -2787,13 +2745,6 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
-      "severity": "error"
-    },
-    {
       "column": 25,
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-empty-container",
@@ -2833,13 +2784,6 @@
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-parameter",
       "concise_description": "`swing_groove` is missing an annotation for parameter `swung`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
       "severity": "error"
     },
     {
