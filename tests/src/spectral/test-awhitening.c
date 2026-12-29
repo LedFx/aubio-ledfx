@@ -62,6 +62,58 @@ beach:
   return err;
 }
 
+// a negative relaxation time made the peaks grow until nothing but zeros was
+// left, also after a good one was set again
+static int test_refused_relax_time(void) {
+  const smpl_t bad[] = {-1, (smpl_t)NAN, -(smpl_t)INFINITY};
+  int err = 1;
+  uint_t i, n, j;
+  aubio_spectral_whitening_t *o = new_aubio_spectral_whitening(16, 8, 44100);
+  aubio_spectral_whitening_t *ref = new_aubio_spectral_whitening(16, 8, 44100);
+  cvec_t *grain = new_cvec(16);
+  cvec_t *expected = new_cvec(16);
+  if (!o || !ref || !grain || !expected)
+    goto beach;
+  for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+    uint_t refused = 0;
+    EXPECT_LOGGED(refused = aubio_spectral_whitening_set_relax_time(o, bad[i]));
+    if (!refused || aubio_spectral_whitening_get_relax_time(o) != 250)
+      goto beach;
+  }
+  for (n = 0; n < 8; n++) {
+    fill_grain(grain, n);
+    fill_grain(expected, n);
+    aubio_spectral_whitening_do(o, grain);
+    aubio_spectral_whitening_do(ref, expected);
+    for (j = 0; j < grain->length; j++) {
+      if (grain->norm[j] != expected->norm[j])
+        goto beach;
+    }
+  }
+  // with 0, or -0, no peak is kept: each grain is divided by its own norm
+  for (i = 0; i < 2; i++) {
+    if (aubio_spectral_whitening_set_relax_time(o, i ? -(smpl_t)0. : 0) != 0)
+      goto beach;
+    for (n = 0; n < 4; n++) {
+      fill_grain(grain, 3 - n);
+      aubio_spectral_whitening_do(o, grain);
+      for (j = 1; j < grain->length; j++) {
+        if (grain->norm[j] != 1)
+          goto beach;
+      }
+    }
+  }
+  err = 0;
+beach:
+  del_aubio_spectral_whitening(o);
+  del_aubio_spectral_whitening(ref);
+  if (grain)
+    del_cvec(grain);
+  if (expected)
+    del_cvec(expected);
+  return err;
+}
+
 static int test_small_floor(void) {
   int err = 1;
   uint_t j;
@@ -91,7 +143,7 @@ beach:
 
 int main(void) {
   PRINT_MSG("running the built-in tests\n");
-  if (test_refused_floor() || test_small_floor())
+  if (test_refused_floor() || test_refused_relax_time() || test_small_floor())
     return 1;
   return test_wrong_params();
 }
