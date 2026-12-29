@@ -504,3 +504,30 @@ def test_spoiled_cvec_input_is_refused(name: str, part: str, how: str):
     spoil(getattr(spec, part), how)
     with pytest.raises(ValueError, match="cvec"):
         method(spec)
+
+
+# aubio is imported once per process, so each case runs in its own
+@pytest.mark.parametrize("name", ["_ARRAY_API", "_UFUNC_API"])
+def test_import_without_numpy_c_api_raises_import_error(name: str):
+    code = f"""
+import sys
+import numpy
+
+umath = sys.modules.get("numpy._core._multiarray_umath")
+if umath is None:  # numpy 1
+    umath = sys.modules["numpy.core._multiarray_umath"]
+del umath.{name}
+try:
+    import aubio
+except ImportError as e:
+    print(e)
+else:
+    sys.exit("aubio was imported")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
+    assert "numpy's C API" in result.stdout
+    assert name in result.stdout
+    assert result.stderr == ""

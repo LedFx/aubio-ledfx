@@ -272,6 +272,10 @@ typedef struct {
 extern int PyAubio_AddTypeConstants(PyTypeObject *type,
                                     const PyAubio_TypeConstant *constants);
 
+// turns the pending exception, if there is one, into an ImportError that
+// keeps its text. Defined in aubiomodule.c
+extern void PyAubio_RaiseNumpyImportError(void);
+
 // hand written wrappers
 extern PyTypeObject Py_filterType;
 
