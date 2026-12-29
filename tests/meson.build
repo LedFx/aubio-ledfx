@@ -130,7 +130,7 @@ if assertions
       'peakpick-first', 'peakpick-last', 'complex', 'phase',
       'wphase', 'specdiff', 'kl', 'mkl', 'specflux', 'superflux', 'tss-input',
       'tss-trans', 'tss-stead',
-      'filtfilt', 'pitch-slideblock', 'pitchfcomb',
+      'filtfilt', 'pitchfcomb',
       'pitchmcomb', 'pitchspecacf', 'pitchyin',
       'vecmul-output', 'vecmul-scale', 'moving-thres', 'autocorr']
     test('security-assertions-' + name, security_exe, args: [name])

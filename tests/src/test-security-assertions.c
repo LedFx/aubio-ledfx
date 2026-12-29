@@ -184,14 +184,6 @@ static void case_filtfilt(void) {
   aubio_filter_do_filtfilt(f, vec(HOP), vec(HOP - 1));
 }
 
-/* A block longer than the buffer, which the hop is slid into */
-static void case_pitch_slideblock(void) {
-  aubio_pitch_t *o = new_aubio_pitch("yin", WIN, HOP, 44100);
-  if (!o)
-    return;
-  aubio_pitch_do(o, vec(WIN + 1), vec(1));
-}
-
 static void case_pitchfcomb(void) {
   aubio_pitchfcomb_t *o = new_aubio_pitchfcomb(WIN, HOP);
   if (!o)
@@ -293,8 +285,6 @@ static const struct {
      "length check failed: got 512, expected 513 at ", "tss.c:"},
     {"filtfilt", case_filtfilt,
      "assertion failed: tmp->length >= in->length at ", "filter.c:"},
-    {"pitch-slideblock", case_pitch_slideblock,
-     "assertion failed: ibuf->length <= p->buf->length at ", "pitch.c:"},
     {"pitchfcomb", case_pitchfcomb,
      "assertion failed: input->length <= p->fftSize at ", "pitchfcomb.c:"},
     {"pitchmcomb", case_pitchmcomb,

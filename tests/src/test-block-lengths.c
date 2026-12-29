@@ -209,6 +209,60 @@ static int test_notes(void) {
   return 0;
 }
 
+static int refused_pitch(aubio_pitch_t *o, uint_t length) {
+  fvec_t *in = new_fvec(length), *out = new_fvec(1);
+  EXPECT(in && out);
+  fvec_set_all(in, (smpl_t)0.5);
+  out->data[0] = MARK;
+  EXPECT_ONE_ERROR(aubio_pitch_do(o, in, out));
+  EXPECT(out->data[0] == 0);
+  del_fvec(in);
+  del_fvec(out);
+  return 0;
+}
+
+static int test_pitch(const char_t *method) {
+  const uint_t win = 2048;
+  const int slides = strcmp(method, "mcomb") != 0;
+  aubio_pitch_t *a = new_aubio_pitch(method, win, HOP, RATE);
+  aubio_pitch_t *b = new_aubio_pitch(method, win, HOP, RATE);
+  fvec_t *in = new_fvec(HOP), *x = new_fvec(1), *y = new_fvec(1);
+  fvec_t *shorter = new_fvec(HOP / 4), *whole = new_fvec(win);
+  uint_t n, found = 0;
+  EXPECT(a && b && in && x && y && shorter && whole);
+  for (n = 0; n < 100; n++) {
+    fvec_t *block = in;
+    smpl_t p, q;
+    if (slides && n % 11 == 3)
+      block = shorter;
+    else if (slides && n % 11 == 7)
+      block = whole;
+    fill(block, n);
+    EXPECT_NO_ERROR(aubio_pitch_do(a, block, x));
+    EXPECT_NO_ERROR(aubio_pitch_do(b, block, y));
+    EXPECT(SAME(x->data[0], y->data[0]));
+    p = aubio_pitch_get_confidence(a);
+    q = aubio_pitch_get_confidence(b);
+    EXPECT(SAME(p, q));
+    found += x->data[0] != 0;
+    if (n % 7 == 2) {
+      EXPECT(!refused_pitch(a, slides ? win + 1 : HOP - 1));
+      EXPECT(!refused_pitch(a, slides ? 3 * win : 1));
+      p = aubio_pitch_get_confidence(a);
+      EXPECT(SAME(p, q));
+    }
+  }
+  EXPECT(found > 0);
+  del_aubio_pitch(a);
+  del_aubio_pitch(b);
+  del_fvec(in);
+  del_fvec(x);
+  del_fvec(y);
+  del_fvec(shorter);
+  del_fvec(whole);
+  return 0;
+}
+
 /* the values after hop_s are not used, and not written */
 static int test_pvoc_longer(void) {
   aubio_pvoc_t *a = new_aubio_pvoc(WIN, HOP), *b = new_aubio_pvoc(WIN, HOP);
@@ -248,6 +302,10 @@ static int test_pvoc_longer(void) {
 }
 
 int main(void) {
+  static const char_t *const pitches[] = {"yin",     "yinfast", "yinfft",
+                                          "fcomb",   "mcomb",   "schmitt",
+                                          "specacf", "pyinfft"};
+  size_t i;
   int err = 0;
 
   err |= test_pvoc_longer();
@@ -256,6 +314,8 @@ int main(void) {
   err |= test_tempo("default");
   err |= test_tempo("beatnn");
   err |= test_notes();
+  for (i = 0; i < sizeof(pitches) / sizeof(pitches[0]); i++)
+    err |= test_pitch(pitches[i]);
 
   aubio_cleanup();
   return err;
