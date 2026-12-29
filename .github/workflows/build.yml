@@ -53,7 +53,8 @@ jobs:
   # whose run passed, so nothing is left unbuilt where a run was cancelled or
   # failed (ci/plan_base.py):
   # - a release's version bump (version-scope): lint only;
-  # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
+  # - prose, other workflows, bot config, hk.pkl, .clang-format,
+  #   .clang-format-ignore, .readthedocs.yaml: lint only
   #   (but for the documentation job, see below);
   # - uv.lock and pyproject.toml, where only a linter, a type checker, gcovr,
   #   Sphinx or clang-tidy moved (ci/plan_scope.py): lint, and the typing, the
@@ -297,7 +298,7 @@ jobs:
                 pyrefly_errors.json|tools/pyrefly_check.py) ;;
                 # linted, nothing to build
                 .github/*|doc/*|*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
-                  |.release-please-manifest.json|hk.pkl|.gitignore|.readthedocs.yaml|python/demos/*) ;;
+                  |.release-please-manifest.json|hk.pkl|.clang-format|.clang-format-ignore|.gitignore|.readthedocs.yaml|python/demos/*) ;;
                 # The clang-tidy check runs where the C tests do. Its own files
                 # are in no wheel.
                 .clang-tidy|clang_tidy_findings.json|tools/clang_tidy_check.py|ci/test_clang_tidy_check.py) c_tests=true ;;

@@ -32,7 +32,7 @@ commands, and leave the other checks to CI.
 With mise:
 
 ```sh
-mise run check                      # ruff, Pyrefly, actionlint, zizmor, ...
+mise run check                      # ruff, clang-format, Pyrefly, ...
 mise run fix                        # repairs what can be repaired
 mise run test                       # Python tests, then the C library's
 mise run docs                       # builds the manual, a warning fails it
@@ -47,8 +47,9 @@ uv run --locked --no-editable --group typing pytest python/tests
 uv run --no-sync meson setup builddir_tests -Dtests=true -Dpython=false
 uv run --no-sync meson test -C builddir_tests
 
-# Lint and types
+# Lint, the C style and types
 uv run --frozen --only-group dev ruff check --fix
+git ls-files -z 'src/*.[ch]' 'python/ext/*.[ch]' 'tests/*.[ch]' | xargs -0 uv run --frozen --only-group dev clang-format -i
 uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --error-stale-baseline
 
 # clang-tidy on the C library (Linux only; mise run check leaves it out)
@@ -183,6 +184,9 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 
 ## Writing C
 
+- **Style:** the LLVM style, as `.clang-format` sets it. `mise run fix` formats
+  the code. `// clang-format off` and `on` are only for tables whose columns a
+  reader compares.
 - **Input:** where callers can get an argument wrong with ordinary values, a
   public function refuses or clamps it, in every build. A constructor returns
   `NULL` for a size it can't work with. A refusal logs why with `AUBIO_ERR`.

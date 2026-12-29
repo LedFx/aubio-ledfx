@@ -135,6 +135,29 @@ def test_what_only_clang_tidy_needs_runs_the_c_tests() -> None:
     assert scope(before, (pyproject, lock.replace(old, new) + package)) == {"all"}
 
 
+def test_what_only_clang_format_needs_runs_the_lint_job() -> None:
+    pyproject, lock = BASE
+    # It is newer than BASE.
+    dev = 'dev = ["clang-format==23.1.8", '
+    assert 'dev = ["' in pyproject
+    pyproject = pyproject.replace("dev = [", dev, 1)
+    needs = '    { name = "clang-format" },\n'
+    ruff = 'dev = [\n    { name = "ruff" },\n'
+    assert ruff in lock
+    lock = lock.replace(ruff, ruff + needs)
+    header = "[package.metadata.requires-dev]\n"
+    ruff = 'dev = [{ name = "ruff", '
+    assert header in lock and ruff in lock
+    lock = lock.replace(ruff, 'dev = [{ name = "clang-format" }, { name = "ruff", ')
+    package = '\n[[package]]\nname = "clang-format"\nversion = "23.1.8"\nsource = {}\n'
+    before = (pyproject, lock + package)
+    after = (
+        pyproject.replace("clang-format==23.1.8", "clang-format==23.1.9"),
+        lock + package.replace("23.1.8", "23.1.9"),
+    )
+    assert scope(before, after) == NOTHING
+
+
 def test_a_package_shared_with_a_build_builds_everything() -> None:
     pyproject, lock = BASE
     # mypy needs librt: let pytest need it too. pytest needs pluggy: ruff too.
