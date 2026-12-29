@@ -37,7 +37,8 @@
     this network against the one before it (the 168 bands, one GRU): 0.832
     and 0.781, 0.918 and 0.922, 0.891 and 0.880, 0.935 and 0.935.
   - LedFx is non-commercial; its owner approved non-commercial training
-    data for it (2026-12-20), as for beatnn's MTG-Jamendo data.
+    data for it (2026-12-20), as for the sections model's MTG-Jamendo
+    data.
   - This file: scripts/notefinder/export_nn.py. Do not edit it by hand.
 
   Config {"ctx": 1, "hidden": 96, "gru": 64, "layers": 2, "T": 192,
