@@ -21,10 +21,10 @@
 #include "aubio_priv.h"
 #include "fmat.h"
 
-fmat_t * new_fmat (uint_t height, uint_t length) {
-  fmat_t * s;
-  uint_t i,j;
-  if ((sint_t)length <= 0 || (sint_t)height <= 0 ) {
+fmat_t *new_fmat(uint_t height, uint_t length) {
+  fmat_t *s;
+  uint_t i, j;
+  if ((sint_t)length <= 0 || (sint_t)height <= 0) {
     return NULL;
   }
   s = AUBIO_NEW(fmat_t);
@@ -33,12 +33,12 @@ fmat_t * new_fmat (uint_t height, uint_t length) {
   }
   s->height = height;
   s->length = length;
-  s->data = AUBIO_ARRAY(smpl_t*,s->height);
+  s->data = AUBIO_ARRAY(smpl_t *, s->height);
   if (!s->data) {
     AUBIO_FREE(s);
     return NULL;
   }
-  for (i=0; i< s->height; i++) {
+  for (i = 0; i < s->height; i++) {
     s->data[i] = AUBIO_ARRAY(smpl_t, s->length);
     if (!s->data[i]) {
       /* cleanup previously allocated rows */
@@ -50,17 +50,18 @@ fmat_t * new_fmat (uint_t height, uint_t length) {
       AUBIO_FREE(s);
       return NULL;
     }
-    for (j=0; j< s->length; j++) {
-      s->data[i][j]=0.;
+    for (j = 0; j < s->length; j++) {
+      s->data[i][j] = 0.;
     }
   }
   return s;
 }
 
-void del_fmat (fmat_t *s) {
+void del_fmat(fmat_t *s) {
   uint_t i;
-  if (!s) return;
-  for (i=0; i<s->height; i++) {
+  if (!s)
+    return;
+  for (i = 0; i < s->height; i++) {
     AUBIO_FREE(s->data[i]);
   }
   AUBIO_FREE(s->data);
@@ -68,39 +69,37 @@ void del_fmat (fmat_t *s) {
 }
 
 void fmat_set_sample(fmat_t *s, smpl_t data, uint_t channel, uint_t position) {
-  AUBIO_ASSERT_BOUNDS (channel, s->height);
-  AUBIO_ASSERT_BOUNDS (position, s->length);
+  AUBIO_ASSERT_BOUNDS(channel, s->height);
+  AUBIO_ASSERT_BOUNDS(position, s->length);
   s->data[channel][position] = data;
 }
 
 smpl_t fmat_get_sample(const fmat_t *s, uint_t channel, uint_t position) {
-  AUBIO_ASSERT_BOUNDS (channel, s->height);
-  AUBIO_ASSERT_BOUNDS (position, s->length);
+  AUBIO_ASSERT_BOUNDS(channel, s->height);
+  AUBIO_ASSERT_BOUNDS(position, s->length);
   return s->data[channel][position];
 }
 
 void fmat_get_channel(const fmat_t *s, uint_t channel, fvec_t *output) {
-  AUBIO_ASSERT_BOUNDS (channel, s->height);
+  AUBIO_ASSERT_BOUNDS(channel, s->height);
   output->data = s->data[channel];
   output->length = s->length;
   return;
 }
 
-smpl_t * fmat_get_channel_data(const fmat_t *s, uint_t channel) {
-  AUBIO_ASSERT_BOUNDS (channel, s->height);
+smpl_t *fmat_get_channel_data(const fmat_t *s, uint_t channel) {
+  AUBIO_ASSERT_BOUNDS(channel, s->height);
   return s->data[channel];
 }
 
-smpl_t ** fmat_get_data(const fmat_t *s) {
-  return s->data;
-}
+smpl_t **fmat_get_data(const fmat_t *s) { return s->data; }
 
 /* helper functions */
 
 void fmat_print(const fmat_t *s) {
-  uint_t i,j;
-  for (i=0; i< s->height; i++) {
-    for (j=0; j< s->length; j++) {
+  uint_t i, j;
+  for (i = 0; i < s->height; i++) {
+    for (j = 0; j < s->length; j++) {
       AUBIO_MSG(AUBIO_SMPL_FMT " ", s->data[i][j]);
     }
     AUBIO_MSG("\n");
@@ -108,9 +107,9 @@ void fmat_print(const fmat_t *s) {
 }
 
 void fmat_set(fmat_t *s, smpl_t val) {
-  uint_t i,j;
-  for (i=0; i< s->height; i++) {
-    for (j=0; j< s->length; j++) {
+  uint_t i, j;
+  for (i = 0; i < s->height; i++) {
+    for (j = 0; j < s->length; j++) {
       s->data[i][j] = val;
     }
   }
@@ -119,32 +118,30 @@ void fmat_set(fmat_t *s, smpl_t val) {
 void fmat_zeros(fmat_t *s) {
 #ifdef HAVE_MEMCPY_HACKS
   uint_t i;
-  for (i=0; i< s->height; i++) {
+  for (i = 0; i < s->height; i++) {
     memset(s->data[i], 0, s->length * sizeof(smpl_t));
   }
-#else /* HAVE_MEMCPY_HACKS */
+#else  /* HAVE_MEMCPY_HACKS */
   fmat_set(s, 0.);
 #endif /* HAVE_MEMCPY_HACKS */
 }
 
-void fmat_ones(fmat_t *s) {
-  fmat_set(s, 1.);
-}
+void fmat_ones(fmat_t *s) { fmat_set(s, 1.); }
 
 void fmat_rev(fmat_t *s) {
-  uint_t i,j;
-  for (i=0; i< s->height; i++) {
-    for (j=0; j< s->length/2; j++) {
-      ELEM_SWAP(s->data[i][j], s->data[i][s->length-1-j]);
+  uint_t i, j;
+  for (i = 0; i < s->height; i++) {
+    for (j = 0; j < s->length / 2; j++) {
+      ELEM_SWAP(s->data[i][j], s->data[i][s->length - 1 - j]);
     }
   }
 }
 
 void fmat_weight(fmat_t *s, const fmat_t *weight) {
-  uint_t i,j;
+  uint_t i, j;
   uint_t length = MIN(s->length, weight->length);
-  for (i=0; i< s->height; i++) {
-    for (j=0; j< length; j++) {
+  for (i = 0; i < s->height; i++) {
+    for (j = 0; j < length; j++) {
       s->data[i][j] *= weight->data[0][j];
     }
   }
@@ -156,22 +153,21 @@ void fmat_copy(const fmat_t *s, fmat_t *t) {
   uint_t j;
 #endif /* HAVE_MEMCPY_HACKS */
   if (s->height != t->height) {
-    AUBIO_ERR("trying to copy %d rows to %d rows \n",
-            s->height, t->height);
+    AUBIO_ERR("trying to copy %d rows to %d rows \n", s->height, t->height);
     return;
   }
   if (s->length != t->length) {
-    AUBIO_ERR("trying to copy %d columns to %d columns\n",
-            s->length, t->length);
+    AUBIO_ERR("trying to copy %d columns to %d columns\n", s->length,
+              t->length);
     return;
   }
 #ifdef HAVE_MEMCPY_HACKS
-  for (i=0; i< s->height; i++) {
+  for (i = 0; i < s->height; i++) {
     memcpy(t->data[i], s->data[i], t->length * sizeof(smpl_t));
   }
-#else /* HAVE_MEMCPY_HACKS */
-  for (i=0; i< t->height; i++) {
-    for (j=0; j< t->length; j++) {
+#else  /* HAVE_MEMCPY_HACKS */
+  for (i = 0; i < t->height; i++) {
+    for (j = 0; j < t->length; j++) {
       t->data[i][j] = s->data[i][j];
     }
   }
@@ -187,8 +183,7 @@ void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output) {
   fvec_zeros(output);
   for (j = 0; j < s->length; j++) {
     for (k = 0; k < s->height; k++) {
-      output->data[k] += scale->data[j]
-          * s->data[k][j];
+      output->data[k] += scale->data[j] * s->data[k][j];
     }
   }
 #elif defined(HAVE_ACCELERATE)
@@ -197,12 +192,13 @@ void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output) {
   vDSP_mmul (s->data[0], 1, scale->data, 1, output->data, 1, s->height, 1, s->length);
 #else
   for (k = 0; k < s->height; k++) {
-    aubio_vDSP_dotpr( scale->data, 1, s->data[k], 1, &(output->data[k]), s->length);
+    aubio_vDSP_dotpr(scale->data, 1, s->data[k], 1, &(output->data[k]),
+                     s->length);
   }
 #endif
 #elif defined(HAVE_BLAS)
   for (k = 0; k < s->height; k++) {
-    output->data[k] = aubio_cblas_dot( s->length, scale->data, 1, s->data[k], 1);
+    output->data[k] = aubio_cblas_dot(s->length, scale->data, 1, s->data[k], 1);
   }
 #endif
 }

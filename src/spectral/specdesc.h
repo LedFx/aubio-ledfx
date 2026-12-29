@@ -175,7 +175,6 @@
 
 */
 
-
 #ifndef AUBIO_SPECDESC_H
 #define AUBIO_SPECDESC_H
 
@@ -195,8 +194,8 @@ typedef struct _aubio_specdesc_t aubio_specdesc_t;
   \param desc output vector (one sample long, to send to the peak picking)
 
 */
-void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
-    fvec_t * desc);
+void aubio_specdesc_do(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                       fvec_t *desc);
 
 /** creation of a spectral description object
 
@@ -224,14 +223,14 @@ void aubio_specdesc_do (aubio_specdesc_t * o, const cvec_t * fftgrain,
   one made by new_cvec() with the same \p buf_size has. This is not checked.
 
 */
-aubio_specdesc_t *new_aubio_specdesc (const char_t * method, uint_t buf_size);
+aubio_specdesc_t *new_aubio_specdesc(const char_t *method, uint_t buf_size);
 
 /** deletion of a spectral descriptor
 
   \param o spectral descriptor object as returned by new_aubio_specdesc()
 
 */
-void del_aubio_specdesc (aubio_specdesc_t * o);
+void del_aubio_specdesc(aubio_specdesc_t *o);
 
 /** set the sampling rate of the analysed signal
 
@@ -246,8 +245,7 @@ void del_aubio_specdesc (aubio_specdesc_t * o);
   aubio_onset_t sets it to its own sampling rate.
 
 */
-uint_t aubio_specdesc_set_samplerate (aubio_specdesc_t * o,
-    uint_t samplerate);
+uint_t aubio_specdesc_set_samplerate(aubio_specdesc_t *o, uint_t samplerate);
 
 /** get the sampling rate set with aubio_specdesc_set_samplerate()
 
@@ -256,7 +254,7 @@ uint_t aubio_specdesc_set_samplerate (aubio_specdesc_t * o,
   \return sampling rate, in Hz
 
 */
-uint_t aubio_specdesc_get_samplerate (const aubio_specdesc_t * o);
+uint_t aubio_specdesc_get_samplerate(const aubio_specdesc_t *o);
 
 #ifdef __cplusplus
 }

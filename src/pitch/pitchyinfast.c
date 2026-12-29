@@ -34,8 +34,7 @@
 #include "spectral/fft.h"
 #include "pitch/pitchyinfast.h"
 
-struct _aubio_pitchyinfast_t
-{
+struct _aubio_pitchyinfast_t {
   fvec_t *yin;
   smpl_t tol;
   uint_t peak_pos;
@@ -47,24 +46,21 @@ struct _aubio_pitchyinfast_t
   aubio_fft_t *fft;
 };
 
-aubio_pitchyinfast_t *
-new_aubio_pitchyinfast (uint_t bufsize)
-{
-  aubio_pitchyinfast_t *o = AUBIO_NEW (aubio_pitchyinfast_t);
+aubio_pitchyinfast_t *new_aubio_pitchyinfast(uint_t bufsize) {
+  aubio_pitchyinfast_t *o = AUBIO_NEW(aubio_pitchyinfast_t);
 
   if (!o) {
     return NULL;
   }
-  o->yin = new_fvec (bufsize / 2);
-  o->tmpdata = new_fvec (bufsize);
-  o->sqdiff = new_fvec (bufsize / 2);
-  o->kernel = new_fvec (bufsize);
-  o->samples_fft = new_fvec (bufsize);
-  o->kernel_fft = new_fvec (bufsize);
-  o->fft = new_aubio_fft (bufsize);
-  if (!o->yin || !o->tmpdata || !o->sqdiff || !o->kernel
-      || !o->samples_fft || !o->kernel_fft || !o->fft)
-  {
+  o->yin = new_fvec(bufsize / 2);
+  o->tmpdata = new_fvec(bufsize);
+  o->sqdiff = new_fvec(bufsize / 2);
+  o->kernel = new_fvec(bufsize);
+  o->samples_fft = new_fvec(bufsize);
+  o->kernel_fft = new_fvec(bufsize);
+  o->fft = new_aubio_fft(bufsize);
+  if (!o->yin || !o->tmpdata || !o->sqdiff || !o->kernel || !o->samples_fft ||
+      !o->kernel_fft || !o->fft) {
     del_aubio_pitchyinfast(o);
     return NULL;
   }
@@ -73,33 +69,31 @@ new_aubio_pitchyinfast (uint_t bufsize)
   return o;
 }
 
-void
-del_aubio_pitchyinfast (aubio_pitchyinfast_t * o)
-{
-  if (!o) return;
+void del_aubio_pitchyinfast(aubio_pitchyinfast_t *o) {
+  if (!o)
+    return;
   if (o->yin)
-    del_fvec (o->yin);
+    del_fvec(o->yin);
   if (o->tmpdata)
-    del_fvec (o->tmpdata);
+    del_fvec(o->tmpdata);
   if (o->sqdiff)
-    del_fvec (o->sqdiff);
+    del_fvec(o->sqdiff);
   if (o->kernel)
-    del_fvec (o->kernel);
+    del_fvec(o->kernel);
   if (o->samples_fft)
-    del_fvec (o->samples_fft);
+    del_fvec(o->samples_fft);
   if (o->kernel_fft)
-    del_fvec (o->kernel_fft);
+    del_fvec(o->kernel_fft);
   if (o->fft)
-    del_aubio_fft (o->fft);
-  AUBIO_FREE (o);
+    del_aubio_fft(o->fft);
+  AUBIO_FREE(o);
 }
 
 /* all the above in one */
-void
-aubio_pitchyinfast_do (aubio_pitchyinfast_t * o, const fvec_t * input, fvec_t * out)
-{
+void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
+                           fvec_t *out) {
   const smpl_t tol = o->tol;
-  fvec_t* yin = o->yin;
+  fvec_t *yin = o->yin;
   const uint_t length = yin->length;
   uint_t B = o->tmpdata->length;
   uint_t W = o->yin->length; // B / 2
@@ -123,9 +117,9 @@ aubio_pitchyinfast_do (aubio_pitchyinfast_t * o, const fvec_t * input, fvec_t * 
     tmp_slice.length = W;
     o->sqdiff->data[0] = fvec_sum(&tmp_slice);
     for (tau = 1; tau < W; tau++) {
-      o->sqdiff->data[tau] = o->sqdiff->data[tau-1];
-      o->sqdiff->data[tau] -= squares->data[tau-1];
-      o->sqdiff->data[tau] += squares->data[W+tau-1];
+      o->sqdiff->data[tau] = o->sqdiff->data[tau - 1];
+      o->sqdiff->data[tau] -= squares->data[tau - 1];
+      o->sqdiff->data[tau] += squares->data[W + tau - 1];
     }
 #endif
     fvec_add(o->sqdiff, o->sqdiff->data[0]);
@@ -146,27 +140,33 @@ aubio_pitchyinfast_do (aubio_pitchyinfast_t * o, const fvec_t * input, fvec_t * 
     // compute fft(kernel)
     aubio_fft_do_complex(o->fft, o->kernel, o->kernel_fft);
     // compute complex product
-    compmul->data[0]  = o->kernel_fft->data[0] * o->samples_fft->data[0];
+    compmul->data[0] = o->kernel_fft->data[0] * o->samples_fft->data[0];
     for (tau = 1; tau < W; tau++) {
-      compmul->data[tau]    = o->kernel_fft->data[tau] * o->samples_fft->data[tau];
-      compmul->data[tau]   -= o->kernel_fft->data[B-tau] * o->samples_fft->data[B-tau];
+      compmul->data[tau] = o->kernel_fft->data[tau] * o->samples_fft->data[tau];
+      compmul->data[tau] -=
+          o->kernel_fft->data[B - tau] * o->samples_fft->data[B - tau];
     }
-    compmul->data[W]    = o->kernel_fft->data[W] * o->samples_fft->data[W];
+    compmul->data[W] = o->kernel_fft->data[W] * o->samples_fft->data[W];
     for (tau = 1; tau < W; tau++) {
-      compmul->data[B-tau]  = o->kernel_fft->data[B-tau] * o->samples_fft->data[tau];
-      compmul->data[B-tau] += o->kernel_fft->data[tau] * o->samples_fft->data[B-tau];
+      compmul->data[B - tau] =
+          o->kernel_fft->data[B - tau] * o->samples_fft->data[tau];
+      compmul->data[B - tau] +=
+          o->kernel_fft->data[tau] * o->samples_fft->data[B - tau];
     }
     // an odd size has no bin at half the sampling rate: bin W is complex too
     if (B % 2 == 1) {
-      compmul->data[W]    -= o->kernel_fft->data[B-W] * o->samples_fft->data[B-W];
-      compmul->data[B-W]   = o->kernel_fft->data[B-W] * o->samples_fft->data[W];
-      compmul->data[B-W]  += o->kernel_fft->data[W] * o->samples_fft->data[B-W];
+      compmul->data[W] -=
+          o->kernel_fft->data[B - W] * o->samples_fft->data[B - W];
+      compmul->data[B - W] =
+          o->kernel_fft->data[B - W] * o->samples_fft->data[W];
+      compmul->data[B - W] +=
+          o->kernel_fft->data[W] * o->samples_fft->data[B - W];
     }
     // compute inverse fft
     aubio_fft_rdo_complex(o->fft, compmul, rt_of_tau);
     // compute square difference r_t(tau) = sqdiff - 2 * r_t_tau[W-1:-1]
     for (tau = 0; tau < W; tau++) {
-      yin->data[tau] = o->sqdiff->data[tau] - 2 * rt_of_tau->data[tau+W];
+      yin->data[tau] = o->sqdiff->data[tau] - 2 * rt_of_tau->data[tau + W];
     }
   }
 
@@ -184,33 +184,28 @@ aubio_pitchyinfast_do (aubio_pitchyinfast_t * o, const fvec_t * input, fvec_t * 
     if (tau > 4 && (yin->data[period] < tol) &&
         (yin->data[period] < yin->data[period + 1])) {
       o->peak_pos = (uint_t)period;
-      out->data[0] = fvec_quadratic_peak_pos (yin, o->peak_pos);
+      out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
       return;
     }
   }
   // use global minimum
-  o->peak_pos = (uint_t)fvec_min_elem (yin);
-  out->data[0] = fvec_quadratic_peak_pos (yin, o->peak_pos);
+  o->peak_pos = (uint_t)fvec_min_elem(yin);
+  out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
 }
 
-smpl_t
-aubio_pitchyinfast_get_confidence (aubio_pitchyinfast_t * o) {
+smpl_t aubio_pitchyinfast_get_confidence(aubio_pitchyinfast_t *o) {
   return 1 - o->yin->data[o->peak_pos];
 }
 
-uint_t
-aubio_pitchyinfast_set_tolerance (aubio_pitchyinfast_t * o, smpl_t tol)
-{
+uint_t aubio_pitchyinfast_set_tolerance(aubio_pitchyinfast_t *o, smpl_t tol) {
   if (!isfinite(tol)) {
-    AUBIO_ERR ("pitchyinfast: tolerance must be a finite number\n");
+    AUBIO_ERR("pitchyinfast: tolerance must be a finite number\n");
     return AUBIO_FAIL;
   }
   o->tol = tol;
   return AUBIO_OK;
 }
 
-smpl_t
-aubio_pitchyinfast_get_tolerance (aubio_pitchyinfast_t * o)
-{
+smpl_t aubio_pitchyinfast_get_tolerance(aubio_pitchyinfast_t *o) {
   return o->tol;
 }

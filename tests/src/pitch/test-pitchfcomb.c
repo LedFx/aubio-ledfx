@@ -5,19 +5,18 @@
 
 #include <aubio.h>
 
-int main (void)
-{
+int main(void) {
   uint_t i = 0;
-  uint_t win_s = 1024; // window size
-  uint_t hop_s = win_s/4; // hop size
+  uint_t win_s = 1024;      // window size
+  uint_t hop_s = win_s / 4; // hop size
   // create some vectors
-  fvec_t * in = new_fvec (hop_s); // input buffer
-  fvec_t * out = new_fvec (1); // output candidates
+  fvec_t *in = new_fvec(hop_s); // input buffer
+  fvec_t *out = new_fvec(1);    // output candidates
   // create pitch object
-  aubio_pitchfcomb_t * o  = new_aubio_pitchfcomb ( win_s, hop_s);
+  aubio_pitchfcomb_t *o = new_aubio_pitchfcomb(win_s, hop_s);
 
   while (i < 10) {
-    aubio_pitchfcomb_do (o,in, out);
+    aubio_pitchfcomb_do(o, in, out);
     i++;
   };
 

@@ -67,7 +67,7 @@ typedef struct _aubio_chroma_t aubio_chroma_t;
   The range defaults to 80 Hz to 1000 Hz.
 
 */
-aubio_chroma_t *new_aubio_chroma (uint_t buf_size, uint_t samplerate);
+aubio_chroma_t *new_aubio_chroma(uint_t buf_size, uint_t samplerate);
 
 /** compute the chroma of one spectral frame
 
@@ -76,8 +76,7 @@ aubio_chroma_t *new_aubio_chroma (uint_t buf_size, uint_t samplerate);
   \param out output chroma, 12 values in [0, 1]
 
 */
-void aubio_chroma_do (aubio_chroma_t *o, const cvec_t *fftgrain,
-    fvec_t *out);
+void aubio_chroma_do(aubio_chroma_t *o, const cvec_t *fftgrain, fvec_t *out);
 
 /** set the frequency range
 
@@ -89,21 +88,21 @@ void aubio_chroma_do (aubio_chroma_t *o, const cvec_t *fftgrain,
   \return 0 on success, non-zero if the range is not valid
 
 */
-uint_t aubio_chroma_set_range (aubio_chroma_t *o, smpl_t fmin, smpl_t fmax);
+uint_t aubio_chroma_set_range(aubio_chroma_t *o, smpl_t fmin, smpl_t fmax);
 
 /** get the lowest frequency of the range, in Hz
 
   \param o object, as returned by new_aubio_chroma()
 
 */
-smpl_t aubio_chroma_get_fmin (const aubio_chroma_t *o);
+smpl_t aubio_chroma_get_fmin(const aubio_chroma_t *o);
 
 /** get the highest frequency of the range, in Hz
 
   \param o object, as returned by new_aubio_chroma()
 
 */
-smpl_t aubio_chroma_get_fmax (const aubio_chroma_t *o);
+smpl_t aubio_chroma_get_fmax(const aubio_chroma_t *o);
 
 /** set the tuning: the frequency of A4
 
@@ -113,21 +112,21 @@ smpl_t aubio_chroma_get_fmax (const aubio_chroma_t *o);
   \return 0 on success, non-zero if \p a4 is out of range
 
 */
-uint_t aubio_chroma_set_tuning (aubio_chroma_t *o, smpl_t a4);
+uint_t aubio_chroma_set_tuning(aubio_chroma_t *o, smpl_t a4);
 
 /** get the frequency of A4, in Hz
 
   \param o object, as returned by new_aubio_chroma()
 
 */
-smpl_t aubio_chroma_get_tuning (const aubio_chroma_t *o);
+smpl_t aubio_chroma_get_tuning(const aubio_chroma_t *o);
 
 /** delete a chroma object
 
   \param o object, as returned by new_aubio_chroma()
 
 */
-void del_aubio_chroma (aubio_chroma_t *o);
+void del_aubio_chroma(aubio_chroma_t *o);
 
 #ifdef __cplusplus
 }

@@ -21,8 +21,8 @@
 #include "aubio_priv.h"
 #include "cvec.h"
 
-cvec_t * new_cvec(uint_t length) {
-  cvec_t * s;
+cvec_t *new_cvec(uint_t length) {
+  cvec_t *s;
   if ((sint_t)length <= 0) {
     return NULL;
   }
@@ -30,13 +30,13 @@ cvec_t * new_cvec(uint_t length) {
   if (!s) {
     return NULL;
   }
-  s->length = length/2 + 1;
-  s->norm = AUBIO_ARRAY(smpl_t,s->length);
+  s->length = length / 2 + 1;
+  s->norm = AUBIO_ARRAY(smpl_t, s->length);
   if (!s->norm) {
     AUBIO_FREE(s);
     return NULL;
   }
-  s->phas = AUBIO_ARRAY(smpl_t,s->length);
+  s->phas = AUBIO_ARRAY(smpl_t, s->length);
   if (!s->phas) {
     AUBIO_FREE(s->norm);
     AUBIO_FREE(s);
@@ -46,51 +46,48 @@ cvec_t * new_cvec(uint_t length) {
 }
 
 void del_cvec(cvec_t *s) {
-  if (!s) return;
+  if (!s)
+    return;
   AUBIO_FREE(s->norm);
   AUBIO_FREE(s->phas);
   AUBIO_FREE(s);
 }
 
-void cvec_norm_set_sample (cvec_t *s, smpl_t data, uint_t position) {
-  AUBIO_ASSERT_BOUNDS (position, s->length);
+void cvec_norm_set_sample(cvec_t *s, smpl_t data, uint_t position) {
+  AUBIO_ASSERT_BOUNDS(position, s->length);
   s->norm[position] = data;
 }
 
-void cvec_phas_set_sample (cvec_t *s, smpl_t data, uint_t position) {
-  AUBIO_ASSERT_BOUNDS (position, s->length);
+void cvec_phas_set_sample(cvec_t *s, smpl_t data, uint_t position) {
+  AUBIO_ASSERT_BOUNDS(position, s->length);
   s->phas[position] = data;
 }
 
-smpl_t cvec_norm_get_sample (cvec_t *s, uint_t position) {
-  AUBIO_ASSERT_BOUNDS (position, s->length);
+smpl_t cvec_norm_get_sample(cvec_t *s, uint_t position) {
+  AUBIO_ASSERT_BOUNDS(position, s->length);
   return s->norm[position];
 }
 
-smpl_t cvec_phas_get_sample (cvec_t *s, uint_t position) {
-  AUBIO_ASSERT_BOUNDS (position, s->length);
+smpl_t cvec_phas_get_sample(cvec_t *s, uint_t position) {
+  AUBIO_ASSERT_BOUNDS(position, s->length);
   return s->phas[position];
 }
 
-smpl_t * cvec_norm_get_data (const cvec_t *s) {
-  return s->norm;
-}
+smpl_t *cvec_norm_get_data(const cvec_t *s) { return s->norm; }
 
-smpl_t * cvec_phas_get_data (const cvec_t *s) {
-  return s->phas;
-}
+smpl_t *cvec_phas_get_data(const cvec_t *s) { return s->phas; }
 
 /* helper functions */
 
 void cvec_print(const cvec_t *s) {
   uint_t j;
   AUBIO_MSG("norm: ");
-  for (j=0; j< s->length; j++) {
+  for (j = 0; j < s->length; j++) {
     AUBIO_MSG(AUBIO_SMPL_FMT " ", s->norm[j]);
   }
   AUBIO_MSG("\n");
   AUBIO_MSG("phas: ");
-  for (j=0; j< s->length; j++) {
+  for (j = 0; j < s->length; j++) {
     AUBIO_MSG(AUBIO_SMPL_FMT " ", s->phas[j]);
   }
   AUBIO_MSG("\n");
@@ -98,8 +95,8 @@ void cvec_print(const cvec_t *s) {
 
 void cvec_copy(const cvec_t *s, cvec_t *t) {
   if (s->length != t->length) {
-    AUBIO_ERR("trying to copy %d elements to %d elements \n",
-        s->length, t->length);
+    AUBIO_ERR("trying to copy %d elements to %d elements \n", s->length,
+              t->length);
     return;
   }
 #if defined(HAVE_INTEL_IPP)
@@ -110,7 +107,7 @@ void cvec_copy(const cvec_t *s, cvec_t *t) {
   memcpy(t->phas, s->phas, t->length * sizeof(smpl_t));
 #else
   uint_t j;
-  for (j=0; j< t->length; j++) {
+  for (j = 0; j < t->length; j++) {
     t->norm[j] = s->norm[j];
     t->phas[j] = s->phas[j];
   }
@@ -122,7 +119,7 @@ void cvec_norm_set_all(cvec_t *s, smpl_t val) {
   aubio_ippsSet(val, s->norm, (int)s->length);
 #else
   uint_t j;
-  for (j=0; j< s->length; j++) {
+  for (j = 0; j < s->length; j++) {
     s->norm[j] = val;
   }
 #endif
@@ -134,20 +131,18 @@ void cvec_norm_zeros(cvec_t *s) {
 #elif defined(HAVE_MEMCPY_HACKS)
   memset(s->norm, 0, s->length * sizeof(smpl_t));
 #else
-  cvec_norm_set_all (s, 0.);
+  cvec_norm_set_all(s, 0.);
 #endif
 }
 
-void cvec_norm_ones(cvec_t *s) {
-  cvec_norm_set_all (s, 1.);
-}
+void cvec_norm_ones(cvec_t *s) { cvec_norm_set_all(s, 1.); }
 
-void cvec_phas_set_all (cvec_t *s, smpl_t val) {
+void cvec_phas_set_all(cvec_t *s, smpl_t val) {
 #if defined(HAVE_INTEL_IPP)
   aubio_ippsSet(val, s->phas, (int)s->length);
 #else
   uint_t j;
-  for (j=0; j< s->length; j++) {
+  for (j = 0; j < s->length; j++) {
     s->phas[j] = val;
   }
 #endif
@@ -159,13 +154,11 @@ void cvec_phas_zeros(cvec_t *s) {
 #elif defined(HAVE_MEMCPY_HACKS)
   memset(s->phas, 0, s->length * sizeof(smpl_t));
 #else
-  cvec_phas_set_all (s, 0.);
+  cvec_phas_set_all(s, 0.);
 #endif
 }
 
-void cvec_phas_ones(cvec_t *s) {
-  cvec_phas_set_all (s, 1.);
-}
+void cvec_phas_ones(cvec_t *s) { cvec_phas_set_all(s, 1.); }
 
 void cvec_zeros(cvec_t *s) {
   cvec_norm_zeros(s);
@@ -179,7 +172,7 @@ void cvec_logmag(cvec_t *s, smpl_t lambda) {
   aubio_ippsLn(s->norm, s->norm, (int)s->length);
 #else
   uint_t j;
-  for (j=0; j< s->length; j++) {
+  for (j = 0; j < s->length; j++) {
     s->norm[j] = LOG(lambda * s->norm[j] + 1);
   }
 #endif

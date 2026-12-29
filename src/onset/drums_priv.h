@@ -44,7 +44,7 @@ extern "C" {
   after it last did, 0 if not
 
 */
-uint_t aubio_drums_get_untested_snare (const aubio_drums_t *o);
+uint_t aubio_drums_get_untested_snare(const aubio_drums_t *o);
 
 #ifdef __cplusplus
 }

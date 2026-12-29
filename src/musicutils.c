@@ -21,33 +21,27 @@
 #include "aubio_priv.h"
 #include "musicutils.h"
 
-smpl_t
-aubio_hztomel (smpl_t freq)
-{
-  const smpl_t lin_space = (smpl_t)(3./200.);
+smpl_t aubio_hztomel(smpl_t freq) {
+  const smpl_t lin_space = (smpl_t)(3. / 200.);
   const smpl_t split_hz = 1000.;
   const smpl_t split_mel = split_hz * lin_space;
-  const smpl_t log_space = (smpl_t)(27./log(6400/1000.));
+  const smpl_t log_space = (smpl_t)(27. / log(6400 / 1000.));
   if (freq < 0) {
     AUBIO_WRN("hztomel: input frequency should be >= 0\n");
     return 0;
   }
-  if (freq < split_hz)
-  {
+  if (freq < split_hz) {
     return freq * lin_space;
   } else {
-    return split_mel + log_space * LOG (freq / split_hz);
+    return split_mel + log_space * LOG(freq / split_hz);
   }
-
 }
 
-smpl_t
-aubio_meltohz (smpl_t mel)
-{
-  const smpl_t lin_space = (smpl_t)(200./3.);
+smpl_t aubio_meltohz(smpl_t mel) {
+  const smpl_t lin_space = (smpl_t)(200. / 3.);
   const smpl_t split_hz = 1000.;
   const smpl_t split_mel = split_hz / lin_space;
-  const smpl_t logSpacing = (smpl_t)pow(6400/1000., 1/27.);
+  const smpl_t logSpacing = (smpl_t)pow(6400 / 1000., 1 / 27.);
   if (mel < 0) {
     AUBIO_WRN("meltohz: input mel should be >= 0\n");
     return 0;
@@ -59,26 +53,22 @@ aubio_meltohz (smpl_t mel)
   }
 }
 
-smpl_t
-aubio_hztomel_htk (smpl_t freq)
-{
+smpl_t aubio_hztomel_htk(smpl_t freq) {
   const smpl_t split_hz = 700.;
   const smpl_t log_space = 1127.;
   if (freq < 0) {
     AUBIO_WRN("hztomel_htk: input frequency should be >= 0\n");
     return 0;
   }
-  return log_space * LOG (1 + freq / split_hz);
+  return log_space * LOG(1 + freq / split_hz);
 }
 
-smpl_t
-aubio_meltohz_htk (smpl_t mel)
-{
+smpl_t aubio_meltohz_htk(smpl_t mel) {
   const smpl_t split_hz = 700.;
-  const smpl_t log_space = (smpl_t)(1./1127.);
+  const smpl_t log_space = (smpl_t)(1. / 1127.);
   if (mel < 0) {
     AUBIO_WRN("meltohz_htk: input frequency should be >= 0\n");
     return 0;
   }
-  return split_hz * ( EXP ( mel * log_space) - 1);
+  return split_hz * (EXP(mel * log_space) - 1);
 }

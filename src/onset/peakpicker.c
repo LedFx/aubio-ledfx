@@ -33,9 +33,10 @@ typedef smpl_t (*aubio_thresholdfn_t)(fvec_t *input);
 typedef uint_t (*aubio_pickerfn_t)(const fvec_t *input, uint_t pos);
 
 /** set peak picker thresholding function */
-uint_t aubio_peakpicker_set_thresholdfn(aubio_peakpicker_t * p, aubio_thresholdfn_t thresholdfn);
+uint_t aubio_peakpicker_set_thresholdfn(aubio_peakpicker_t *p,
+                                        aubio_thresholdfn_t thresholdfn);
 /** get peak picker thresholding function */
-aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t * p);
+aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t *p);
 
 /* peak picking parameters, default values in brackets
  *
@@ -43,68 +44,67 @@ aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t * p);
  *  .................|.............
  *  time->           ^now
  */
-struct _aubio_peakpicker_t
-{
-        /** thresh: offset threshold [0.033 or 0.01] */
+struct _aubio_peakpicker_t {
+  /** thresh: offset threshold [0.033 or 0.01] */
   smpl_t threshold;
-        /** win_post: median filter window length (causal part) [8] */
+  /** win_post: median filter window length (causal part) [8] */
   uint_t win_post;
-        /** pre: median filter window (anti-causal part) [post-1] */
+  /** pre: median filter window (anti-causal part) [post-1] */
   uint_t win_pre;
-        /** threshfn: name or handle of fn for computing adaptive threshold [median]  */
+  /** threshfn: name or handle of fn for computing adaptive threshold [median]  */
   aubio_thresholdfn_t thresholdfn;
-        /** picker: name or handle of fn for picking event times [peakpick] */
+  /** picker: name or handle of fn for picking event times [peakpick] */
   aubio_pickerfn_t pickerfn;
 
-        /** biquad lowpass filter */
+  /** biquad lowpass filter */
   aubio_filter_t *biquad;
-        /** original onsets */
+  /** original onsets */
   fvec_t *onset_keep;
-        /** modified onsets */
+  /** modified onsets */
   fvec_t *onset_proc;
-        /** peak picked window [3] */
+  /** peak picked window [3] */
   fvec_t *onset_peek;
-        /** thresholded function */
+  /** thresholded function */
   fvec_t *thresholded;
-        /** scratch pad for biquad and median */
+  /** scratch pad for biquad and median */
   fvec_t *scratch;
 
-        /** low-latency mode: decide on each frame as it comes [0] */
+  /** low-latency mode: decide on each frame as it comes [0] */
   uint_t low_latency;
-        /** frames before the current one that it must not be below [2] */
+  /** frames before the current one that it must not be below [2] */
   uint_t pre_max;
-        /** the last pre_avg + 1 input values, the newest last [6 + 1] */
+  /** the last pre_avg + 1 input values, the newest last [6 + 1] */
   fvec_t *history;
-        /** running maximum of the input, to normalise the threshold */
+  /** running maximum of the input, to normalise the threshold */
   smpl_t running_max;
-        /** factor applied to the running maximum at each frame */
+  /** factor applied to the running maximum at each frame */
   smpl_t decay;
 
-        /** a lone spike: frames without a value near the running maximum
-         * before it is forgotten [0, never], frames after a peak that still
-         * hold some of it, and before it that may belong to its attack */
+  /** a lone spike: frames without a value near the running maximum
+   * before it is forgotten [0, never], frames after a peak that still
+   * hold some of it, and before it that may belong to its attack */
   uint_t hold;
   uint_t settle;
   uint_t gap;
-        /** louder music before: frames that must all be much quieter before it
-         * is forgotten [0, never] */
+  /** louder music before: frames that must all be much quieter before it
+   * is forgotten [0, never] */
   uint_t forget;
-        /** the last inputs, at least hold and forget of them, and the power of
-         * the last frames, at least gap + hold + 1 and forget of them, the
-         * newest last */
+  /** the last inputs, at least hold and forget of them, and the power of
+   * the last frames, at least gap + hold + 1 and forget of them, the
+   * newest last */
   fvec_t *recent;
   fvec_t *levels;
-        /** frames since a value came near the running maximum */
+  /** frames since a value came near the running maximum */
   uint_t unmatched;
-        /** the power at the peak that set the running maximum, and before it */
+  /** the power at the peak that set the running maximum, and before it */
   smpl_t peak_level;
   smpl_t before_level;
-        /** the power of the loudest frame since louder music was last
-         * forgotten, and frames since one came near it */
+  /** the power of the loudest frame since louder music was last
+   * forgotten, and frames since one came near it */
   smpl_t loudest;
   uint_t quiet;
 
-        /** \bug should be used to calculate filter coefficients */
+  /** \bug should be used to calculate filter coefficients */
   /* cutoff: low-pass filter cutoff [0.34, 1] */
   /* smpl_t cutoff; */
 
@@ -114,7 +114,6 @@ struct _aubio_peakpicker_t
   /* alpha: normalisation exponent [9] */
   /* smpl_t alpha; */
 };
-
 
 /* Low-latency mode, after librosa.util.peak_pick (Böck, Krebs and Schedl,
  * Evaluating the online capabilities of onset detection methods, ISMIR
@@ -152,30 +151,29 @@ struct _aubio_peakpicker_t
 #define AUBIO_PEAKPICKER_SPIKE_LEVEL ((smpl_t)10.)
 
 /* the largest of n values of v from start on */
-static smpl_t
-aubio_peakpicker_max (const fvec_t * v, uint_t start, uint_t n)
-{
+static smpl_t aubio_peakpicker_max(const fvec_t *v, uint_t start, uint_t n) {
   smpl_t m = 0.;
   uint_t j;
-  for (j = start; j < start + n; j++) m = MAX (m, v->data[j]);
+  for (j = start; j < start + n; j++)
+    m = MAX(m, v->data[j]);
   return m;
 }
 
-static void
-aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
-{
+static void aubio_peakpicker_forget_spike(aubio_peakpicker_t *p, smpl_t x,
+                                          smpl_t level) {
   uint_t n, newest;
-  if (!p->hold) return;
-  fvec_push (p->recent, x);
-  fvec_push (p->levels, level);
+  if (!p->hold)
+    return;
+  fvec_push(p->recent, x);
+  fvec_push(p->levels, level);
   newest = p->levels->length - 1;
   if (x >= p->running_max) {
     /* this frame set it */
     p->unmatched = 0;
-    p->peak_level = aubio_peakpicker_max (p->levels, newest - p->settle,
-        p->settle + 1);
-    p->before_level = aubio_peakpicker_max (p->levels,
-        newest - p->gap - p->hold, p->hold);
+    p->peak_level =
+        aubio_peakpicker_max(p->levels, newest - p->settle, p->settle + 1);
+    p->before_level =
+        aubio_peakpicker_max(p->levels, newest - p->gap - p->hold, p->hold);
     return;
   }
   if (x * AUBIO_PEAKPICKER_SPIKE_RATIO >= p->running_max) {
@@ -185,15 +183,16 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
   /* a spike may last some frames, so that its end is still in the first of
    * these checks. After as long again it was no spike: a pad must not turn
    * into one when it ends */
-  if (p->unmatched >= 2 * p->hold) return;
+  if (p->unmatched >= 2 * p->hold)
+    return;
   p->unmatched++;
   if (p->unmatched >= p->hold) {
     smpl_t limit = p->peak_level / AUBIO_PEAKPICKER_SPIKE_LEVEL, after;
     n = p->hold - p->settle;
-    after = aubio_peakpicker_max (p->levels, newest + 1 - n, n);
+    after = aubio_peakpicker_max(p->levels, newest + 1 - n, n);
     if (after < limit && p->before_level < limit) {
-      p->running_max = aubio_peakpicker_max (p->recent,
-          p->recent->length - n, n);
+      p->running_max =
+          aubio_peakpicker_max(p->recent, p->recent->length - n, n);
       p->unmatched = 0;
       p->peak_level = after;
     }
@@ -220,53 +219,55 @@ aubio_peakpicker_forget_spike (aubio_peakpicker_t * p, smpl_t x, smpl_t level)
  * more below the loud parts, as quiet sounds in a pause are heard too. */
 #define AUBIO_PEAKPICKER_FORGET_LEVEL ((smpl_t)31.6)
 
-static void
-aubio_peakpicker_forget_louder_music (aubio_peakpicker_t * p, smpl_t level)
-{
+static void aubio_peakpicker_forget_louder_music(aubio_peakpicker_t *p,
+                                                 smpl_t level) {
   uint_t n, newest;
   smpl_t largest;
-  if (!p->forget) return;
-  p->loudest = MAX (p->loudest, level);
+  if (!p->forget)
+    return;
+  p->loudest = MAX(p->loudest, level);
   if (level * AUBIO_PEAKPICKER_FORGET_LEVEL >= p->loudest) {
     p->quiet = 0;
     return;
   }
   p->quiet++;
-  if (p->quiet < p->forget) return;
+  if (p->quiet < p->forget)
+    return;
   /* the windows of the first of these frames still hold some louder music */
   n = p->forget - p->settle;
-  largest = aubio_peakpicker_max (p->recent, p->recent->length - n, n);
-  p->running_max = MIN (p->running_max, largest);
+  largest = aubio_peakpicker_max(p->recent, p->recent->length - n, n);
+  p->running_max = MIN(p->running_max, largest);
   /* the same question for these frames: the last of them may be much quieter
    * than the first */
   newest = p->levels->length - 1;
-  p->loudest = aubio_peakpicker_max (p->levels, newest + 1 - p->forget,
-      p->forget);
+  p->loudest =
+      aubio_peakpicker_max(p->levels, newest + 1 - p->forget, p->forget);
   p->quiet = 0;
-  while (p->levels->data[newest - p->quiet] * AUBIO_PEAKPICKER_FORGET_LEVEL
-      < p->loudest) p->quiet++;
+  while (p->levels->data[newest - p->quiet] * AUBIO_PEAKPICKER_FORGET_LEVEL <
+         p->loudest)
+    p->quiet++;
   /* nor does the louder music count as what came before a lone spike */
   p->unmatched = 0;
   p->peak_level = p->loudest;
   p->before_level = 0.;
 }
 
-static void
-aubio_peakpicker_do_low_latency (aubio_peakpicker_t * p, fvec_t * onset,
-    smpl_t input_level, fvec_t * out)
-{
+static void aubio_peakpicker_do_low_latency(aubio_peakpicker_t *p,
+                                            fvec_t *onset, smpl_t input_level,
+                                            fvec_t *out) {
   fvec_t *history = p->history;
   smpl_t x = onset->data[0];
   smpl_t mean, level;
   uint_t j, is_max = 1;
 
-  fvec_push (history, x);
-  p->running_max = MAX (x, p->running_max * p->decay);
-  aubio_peakpicker_forget_spike (p, x, input_level);
-  aubio_peakpicker_forget_louder_music (p, input_level);
-  mean = fvec_mean (history);
+  fvec_push(history, x);
+  p->running_max = MAX(x, p->running_max * p->decay);
+  aubio_peakpicker_forget_spike(p, x, input_level);
+  aubio_peakpicker_forget_louder_music(p, input_level);
+  mean = fvec_mean(history);
   for (j = history->length - 1 - p->pre_max; j < history->length - 1; j++) {
-    if (history->data[j] > x) is_max = 0;
+    if (history->data[j] > x)
+      is_max = 0;
   }
   level = mean + p->threshold * p->running_max;
   p->thresholded->data[0] = x - level;
@@ -276,16 +277,12 @@ aubio_peakpicker_do_low_latency (aubio_peakpicker_t * p, fvec_t * onset,
 /** modified version for real time, moving mean adaptive threshold this method
  * is slightly more permissive than the offline one, and yelds to an increase
  * of false positives. best  */
-void
-aubio_peakpicker_do (aubio_peakpicker_t * p, fvec_t * onset, fvec_t * out)
-{
-  aubio_peakpicker_do_level (p, onset, 0., out);
+void aubio_peakpicker_do(aubio_peakpicker_t *p, fvec_t *onset, fvec_t *out) {
+  aubio_peakpicker_do_level(p, onset, 0., out);
 }
 
-void
-aubio_peakpicker_do_level (aubio_peakpicker_t * p, fvec_t * onset,
-    smpl_t level, fvec_t * out)
-{
+void aubio_peakpicker_do_level(aubio_peakpicker_t *p, fvec_t *onset,
+                               smpl_t level, fvec_t *out) {
   fvec_t *onset_keep = p->onset_keep;
   fvec_t *onset_proc = p->onset_proc;
   fvec_t *onset_peek = p->onset_peek;
@@ -295,7 +292,7 @@ aubio_peakpicker_do_level (aubio_peakpicker_t * p, fvec_t * onset,
   uint_t j = 0;
 
   if (p->low_latency) {
-    aubio_peakpicker_do_low_latency (p, onset, level, out);
+    aubio_peakpicker_do_low_latency(p, onset, level, out);
     return;
   }
 
@@ -305,14 +302,14 @@ aubio_peakpicker_do_level (aubio_peakpicker_t * p, fvec_t * onset,
   fvec_copy(onset_keep, onset_proc);
 
   /* filter this copy */
-  aubio_filter_do_filtfilt (p->biquad, onset_proc, scratch);
+  aubio_filter_do_filtfilt(p->biquad, onset_proc, scratch);
 
   /* calculate mean and median for onset_proc */
-  mean = fvec_mean (onset_proc);
+  mean = fvec_mean(onset_proc);
 
   /* copy to scratch and compute its median */
   fvec_copy(onset_proc, scratch);
-  median = p->thresholdfn (scratch);
+  median = p->thresholdfn(scratch);
 
   /* shift peek array */
   for (j = 0; j < 3 - 1; j++)
@@ -321,8 +318,8 @@ aubio_peakpicker_do_level (aubio_peakpicker_t * p, fvec_t * onset,
   thresholded->data[0] =
       onset_proc->data[p->win_post] - median - mean * p->threshold;
   onset_peek->data[2] = thresholded->data[0];
-  if ((p->pickerfn) (onset_peek, 1)) {
-    out->data[0] = fvec_quadratic_peak_pos (onset_peek, 1);
+  if ((p->pickerfn)(onset_peek, 1)) {
+    out->data[0] = fvec_quadratic_peak_pos(onset_peek, 1);
   } else {
     out->data[0] = 0;
   }
@@ -331,57 +328,48 @@ aubio_peakpicker_do_level (aubio_peakpicker_t * p, fvec_t * onset,
 /** this method returns the current value in the pick peaking buffer
  * after smoothing
  */
-fvec_t *
-aubio_peakpicker_get_thresholded_input (aubio_peakpicker_t * p)
-{
+fvec_t *aubio_peakpicker_get_thresholded_input(aubio_peakpicker_t *p) {
   return p->thresholded;
 }
 
-uint_t
-aubio_peakpicker_set_threshold (aubio_peakpicker_t * p, smpl_t threshold)
-{
+uint_t aubio_peakpicker_set_threshold(aubio_peakpicker_t *p, smpl_t threshold) {
   p->threshold = threshold;
   return AUBIO_OK;
 }
 
-smpl_t
-aubio_peakpicker_get_threshold (aubio_peakpicker_t * p)
-{
+smpl_t aubio_peakpicker_get_threshold(aubio_peakpicker_t *p) {
   return p->threshold;
 }
 
-uint_t
-aubio_peakpicker_set_thresholdfn (aubio_peakpicker_t * p,
-    aubio_thresholdfn_t thresholdfn)
-{
+uint_t aubio_peakpicker_set_thresholdfn(aubio_peakpicker_t *p,
+                                        aubio_thresholdfn_t thresholdfn) {
   p->thresholdfn = thresholdfn;
   return AUBIO_OK;
 }
 
-aubio_thresholdfn_t
-aubio_peakpicker_get_thresholdfn (aubio_peakpicker_t * p)
-{
-  return (aubio_thresholdfn_t) (p->thresholdfn);
+aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t *p) {
+  return (aubio_thresholdfn_t)(p->thresholdfn);
 }
 
-uint_t
-aubio_peakpicker_set_low_latency (aubio_peakpicker_t * p, uint_t enable,
-    uint_t pre_max, uint_t pre_avg, smpl_t decay)
-{
+uint_t aubio_peakpicker_set_low_latency(aubio_peakpicker_t *p, uint_t enable,
+                                        uint_t pre_max, uint_t pre_avg,
+                                        smpl_t decay) {
   fvec_t *history;
   if (!enable) {
     p->low_latency = 0;
     return AUBIO_OK;
   }
   if (pre_avg < 1 || pre_max > pre_avg || !(decay > 0.) || decay > 1.) {
-    AUBIO_ERR ("peakpicker: low latency needs 0 <= pre_max <= pre_avg, "
-        "pre_avg >= 1 and 0 < decay <= 1, got %d, %d and %f\n",
-        pre_max, pre_avg, decay);
+    AUBIO_ERR("peakpicker: low latency needs 0 <= pre_max <= pre_avg, "
+              "pre_avg >= 1 and 0 < decay <= 1, got %d, %d and %f\n",
+              pre_max, pre_avg, decay);
     return AUBIO_FAIL;
   }
-  history = new_fvec (pre_avg + 1);
-  if (!history) return AUBIO_FAIL;
-  if (p->history) del_fvec (p->history);
+  history = new_fvec(pre_avg + 1);
+  if (!history)
+    return AUBIO_FAIL;
+  if (p->history)
+    del_fvec(p->history);
   p->history = history;
   p->pre_max = pre_max;
   p->decay = decay;
@@ -390,27 +378,32 @@ aubio_peakpicker_set_low_latency (aubio_peakpicker_t * p, uint_t enable,
   return AUBIO_OK;
 }
 
-uint_t
-aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
-    uint_t settle, uint_t gap, uint_t forget)
-{
+uint_t aubio_peakpicker_set_spike_recovery(aubio_peakpicker_t *p, uint_t hold,
+                                           uint_t settle, uint_t gap,
+                                           uint_t forget) {
   fvec_t *recent, *levels;
   if (!hold) {
     p->hold = 0;
     p->forget = 0;
     return AUBIO_OK;
   }
-  if (settle >= hold || settle > gap + hold) return AUBIO_FAIL;
-  if (forget && settle >= forget) return AUBIO_FAIL;
-  recent = new_fvec (MAX (hold, forget));
-  levels = new_fvec (MAX (gap + hold + 1, forget));
+  if (settle >= hold || settle > gap + hold)
+    return AUBIO_FAIL;
+  if (forget && settle >= forget)
+    return AUBIO_FAIL;
+  recent = new_fvec(MAX(hold, forget));
+  levels = new_fvec(MAX(gap + hold + 1, forget));
   if (!recent || !levels) {
-    if (recent) del_fvec (recent);
-    if (levels) del_fvec (levels);
+    if (recent)
+      del_fvec(recent);
+    if (levels)
+      del_fvec(levels);
     return AUBIO_FAIL;
   }
-  if (p->recent) del_fvec (p->recent);
-  if (p->levels) del_fvec (p->levels);
+  if (p->recent)
+    del_fvec(p->recent);
+  if (p->levels)
+    del_fvec(p->levels);
   p->recent = recent;
   p->levels = levels;
   p->hold = hold;
@@ -425,33 +418,29 @@ aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p, uint_t hold,
   return AUBIO_OK;
 }
 
-uint_t
-aubio_peakpicker_get_low_latency (const aubio_peakpicker_t * p)
-{
+uint_t aubio_peakpicker_get_low_latency(const aubio_peakpicker_t *p) {
   return p->low_latency;
 }
 
-aubio_peakpicker_t *
-new_aubio_peakpicker (void)
-{
-  aubio_peakpicker_t *t = AUBIO_NEW (aubio_peakpicker_t);
+aubio_peakpicker_t *new_aubio_peakpicker(void) {
+  aubio_peakpicker_t *t = AUBIO_NEW(aubio_peakpicker_t);
 
   if (!t) {
     return NULL;
   }
 
-  t->threshold = (smpl_t)0.1;         /* 0.0668; 0.33; 0.082; 0.033; */
+  t->threshold = (smpl_t)0.1; /* 0.0668; 0.33; 0.082; 0.033; */
   t->win_post = 5;
   t->win_pre = 1;
 
   t->thresholdfn = fvec_median; /* fvec_mean */
   t->pickerfn = fvec_peakpick;
 
-  t->scratch = new_fvec (t->win_post + t->win_pre + 1);
-  t->onset_keep = new_fvec (t->win_post + t->win_pre + 1);
-  t->onset_proc = new_fvec (t->win_post + t->win_pre + 1);
-  t->onset_peek = new_fvec (3);
-  t->thresholded = new_fvec (1);
+  t->scratch = new_fvec(t->win_post + t->win_pre + 1);
+  t->onset_keep = new_fvec(t->win_post + t->win_pre + 1);
+  t->onset_proc = new_fvec(t->win_post + t->win_pre + 1);
+  t->onset_peek = new_fvec(3);
+  t->thresholded = new_fvec(1);
 
   t->low_latency = 0;
   t->history = NULL;
@@ -473,33 +462,32 @@ new_aubio_peakpicker (void)
      149 -> 92, complex 133 -> 67, phase 40 -> 0. Keep these unless the
      thresholds are retuned with it.
    */
-  t->biquad = new_aubio_filter_biquad (0.15998789, 0.31997577, 0.15998789,
-      0.23484048, 0);
+  t->biquad = new_aubio_filter_biquad(0.15998789, 0.31997577, 0.15998789,
+                                      0.23484048, 0);
 
-  if (!t->scratch || !t->onset_keep || !t->onset_proc || !t->onset_peek
-      || !t->thresholded || !t->biquad) {
-    del_aubio_peakpicker (t);
+  if (!t->scratch || !t->onset_keep || !t->onset_proc || !t->onset_peek ||
+      !t->thresholded || !t->biquad) {
+    del_aubio_peakpicker(t);
     return NULL;
   }
 
   return t;
 }
 
-void
-del_aubio_peakpicker (aubio_peakpicker_t * p)
-{
-  if (!p) return;
-  del_aubio_filter (p->biquad);
-  del_fvec (p->onset_keep);
-  del_fvec (p->onset_proc);
-  del_fvec (p->onset_peek);
-  del_fvec (p->thresholded);
-  del_fvec (p->scratch);
+void del_aubio_peakpicker(aubio_peakpicker_t *p) {
+  if (!p)
+    return;
+  del_aubio_filter(p->biquad);
+  del_fvec(p->onset_keep);
+  del_fvec(p->onset_proc);
+  del_fvec(p->onset_peek);
+  del_fvec(p->thresholded);
+  del_fvec(p->scratch);
   if (p->history)
-    del_fvec (p->history);
+    del_fvec(p->history);
   if (p->recent)
-    del_fvec (p->recent);
+    del_fvec(p->recent);
   if (p->levels)
-    del_fvec (p->levels);
-  AUBIO_FREE (p);
+    del_fvec(p->levels);
+  AUBIO_FREE(p);
 }

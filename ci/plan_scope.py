@@ -24,7 +24,7 @@ from typing import NotRequired, TypedDict
 # The tools that no build, test or wheel uses, by their dependency group. The
 # groups have a job of the same name; only for "dev" the lint job is enough.
 TOOLS = {
-    "dev": {"ruff"},
+    "dev": {"clang-format", "ruff"},
     "typing": {"mypy", "pyrefly"},
     "coverage": {"gcovr"},
     "docs": {"sphinx"},

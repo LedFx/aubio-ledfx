@@ -27,33 +27,33 @@ typedef struct _aubio_dct_plain_t aubio_dct_plain_t;
 
 struct _aubio_dct_plain_t {
   uint_t size;
-  fmat_t *dct_coeffs;       /** DCT type II orthonormal transform, size * size */
-  fmat_t *idct_coeffs;      /** DCT type III orthonormal transform, size * size */
+  fmat_t *dct_coeffs;  /** DCT type II orthonormal transform, size * size */
+  fmat_t *idct_coeffs; /** DCT type III orthonormal transform, size * size */
 };
 
-void del_aubio_dct_plain (aubio_dct_plain_t *s);
+void del_aubio_dct_plain(aubio_dct_plain_t *s);
 
-aubio_dct_plain_t * new_aubio_dct_plain (uint_t size) {
-  aubio_dct_plain_t * s = AUBIO_NEW(aubio_dct_plain_t);
+aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
+  aubio_dct_plain_t *s = AUBIO_NEW(aubio_dct_plain_t);
 
   if (!s) {
     return NULL;
   }
   uint_t i, j;
   double scaling;
-  if (aubio_is_power_of_two (size) == 1 && size > 16) {
-    AUBIO_WRN("dct_plain: using plain dct but size %d is a power of two\n", size);
+  if (aubio_is_power_of_two(size) == 1 && size > 16) {
+    AUBIO_WRN("dct_plain: using plain dct but size %d is a power of two\n",
+              size);
   }
   if ((sint_t)size <= 0) {
-    AUBIO_ERR("dct_plain: can only create with size > 0, requested %d\n",
-        size);
+    AUBIO_ERR("dct_plain: can only create with size > 0, requested %d\n", size);
     goto failure;
   }
 
   s->size = size;
 
-  s->dct_coeffs = new_fmat (size, size);
-  s->idct_coeffs = new_fmat (size, size);
+  s->dct_coeffs = new_fmat(size, size);
+  s->idct_coeffs = new_fmat(size, size);
   if (!s->dct_coeffs || !s->idct_coeffs) {
     goto failure;
   }
@@ -61,25 +61,25 @@ aubio_dct_plain_t * new_aubio_dct_plain (uint_t size) {
   /* compute DCT type-II transformation matrix
      dct_coeffs[j][i] = cos ( j * (i+.5) * PI / n_filters )
   */
-  scaling = sqrt (2. / size);
+  scaling = sqrt(2. / size);
   for (i = 0; i < size; i++) {
     for (j = 1; j < size; j++) {
       s->dct_coeffs->data[j][i] =
-          (smpl_t)(scaling * cos (j * (i + 0.5) * PI / size));
+          (smpl_t)(scaling * cos(j * (i + 0.5) * PI / size));
     }
-    s->dct_coeffs->data[0][i] = (smpl_t)(1. / sqrt (size));
+    s->dct_coeffs->data[0][i] = (smpl_t)(1. / sqrt(size));
   }
 
   /* compute DCT type-III transformation matrix
      idct_coeffs[j][i] = cos ( i * (j+.5) * PI / n_filters )
   */
-  scaling = sqrt (2. / size);
+  scaling = sqrt(2. / size);
   for (j = 0; j < size; j++) {
     for (i = 1; i < size; i++) {
       s->idct_coeffs->data[j][i] =
-          (smpl_t)(scaling * cos (i * (j + 0.5) * PI / size));
+          (smpl_t)(scaling * cos(i * (j + 0.5) * PI / size));
     }
-    s->idct_coeffs->data[j][0] = (smpl_t)(1. / sqrt (size));
+    s->idct_coeffs->data[j][0] = (smpl_t)(1. / sqrt(size));
   }
   return s;
 failure:
@@ -87,7 +87,7 @@ failure:
   return NULL;
 }
 
-void del_aubio_dct_plain (aubio_dct_plain_t *s) {
+void del_aubio_dct_plain(aubio_dct_plain_t *s) {
   if (s->dct_coeffs)
     del_fmat(s->dct_coeffs);
   if (s->idct_coeffs)
@@ -95,10 +95,12 @@ void del_aubio_dct_plain (aubio_dct_plain_t *s) {
   AUBIO_FREE(s);
 }
 
-void aubio_dct_plain_do(aubio_dct_plain_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_plain_do(aubio_dct_plain_t *s, const fvec_t *input,
+                        fvec_t *output) {
   fmat_vecmul(s->dct_coeffs, input, output);
 }
 
-void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input,
+                         fvec_t *output) {
   fmat_vecmul(s->idct_coeffs, input, output);
 }

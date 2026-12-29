@@ -41,7 +41,7 @@ extern "C" {
   minutes of analysis; this moves the count there at once.
 
 */
-void aubio_onset_skip (aubio_onset_t *o, uint64_t samples);
+void aubio_onset_skip(aubio_onset_t *o, uint64_t samples);
 
 #ifdef __cplusplus
 }

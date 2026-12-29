@@ -25,7 +25,7 @@
 #include "spectral/fft.h"
 #include "spectral/spectral_priv.h"
 
-#ifdef HAVE_FFTW3             // using FFTW3
+#ifdef HAVE_FFTW3 // using FFTW3
 /* note that <complex.h> is not included here but only in aubio_priv.h, so that
  * c++ projects can still use their own complex definition. */
 #include <fftw3.h>
@@ -63,14 +63,14 @@
 typedef FFTW_TYPE fft_data_t;
 
 #ifdef HAVE_FFTW3F
-#define fftw_malloc            fftwf_malloc
-#define fftw_free              fftwf_free
-#define fftw_execute           fftwf_execute
-#define fftw_plan_dft_r2c_1d   fftwf_plan_dft_r2c_1d
-#define fftw_plan_dft_c2r_1d   fftwf_plan_dft_c2r_1d
-#define fftw_plan_r2r_1d       fftwf_plan_r2r_1d
-#define fftw_plan              fftwf_plan
-#define fftw_destroy_plan      fftwf_destroy_plan
+#define fftw_malloc fftwf_malloc
+#define fftw_free fftwf_free
+#define fftw_execute fftwf_execute
+#define fftw_plan_dft_r2c_1d fftwf_plan_dft_r2c_1d
+#define fftw_plan_dft_c2r_1d fftwf_plan_dft_c2r_1d
+#define fftw_plan_r2r_1d fftwf_plan_r2r_1d
+#define fftw_plan fftwf_plan
+#define fftw_destroy_plan fftwf_destroy_plan
 #endif
 
 #ifdef HAVE_FFTW3F
@@ -78,7 +78,7 @@ typedef FFTW_TYPE fft_data_t;
 #error "Using aubio in double precision with fftw3 in single precision"
 #endif /* HAVE_AUBIO_DOUBLE */
 #define real_t float
-#elif defined (HAVE_FFTW3) /* HAVE_FFTW3F */
+#elif defined(HAVE_FFTW3) /* HAVE_FFTW3F */
 #if !HAVE_AUBIO_DOUBLE
 #error "Using aubio in single precision with fftw3 in double precision"
 #endif /* HAVE_AUBIO_DOUBLE */
@@ -90,74 +90,73 @@ typedef FFTW_TYPE fft_data_t;
 // uses a slim reader/writer lock, which also needs no runtime initialisation.
 #ifdef _WIN32
 static SRWLOCK aubio_fftw_srwlock = SRWLOCK_INIT;
-void aubio_fftw_lock (void) { AcquireSRWLockExclusive (&aubio_fftw_srwlock); }
-void aubio_fftw_unlock (void) { ReleaseSRWLockExclusive (&aubio_fftw_srwlock); }
+void aubio_fftw_lock(void) { AcquireSRWLockExclusive(&aubio_fftw_srwlock); }
+void aubio_fftw_unlock(void) { ReleaseSRWLockExclusive(&aubio_fftw_srwlock); }
 #else
 static pthread_mutex_t aubio_fftw_mutex = PTHREAD_MUTEX_INITIALIZER;
-void aubio_fftw_lock (void) { pthread_mutex_lock (&aubio_fftw_mutex); }
-void aubio_fftw_unlock (void) { pthread_mutex_unlock (&aubio_fftw_mutex); }
+void aubio_fftw_lock(void) { pthread_mutex_lock(&aubio_fftw_mutex); }
+void aubio_fftw_unlock(void) { pthread_mutex_unlock(&aubio_fftw_mutex); }
 #endif
 
-#elif defined HAVE_ACCELERATE        // using ACCELERATE
+#elif defined HAVE_ACCELERATE // using ACCELERATE
 // https://developer.apple.com/library/mac/#documentation/Accelerate/Reference/vDSPRef/Reference/reference.html
 #include <Accelerate/Accelerate.h>
 
 #if !HAVE_AUBIO_DOUBLE
-#define aubio_vDSP_ctoz                vDSP_ctoz
-#define aubio_vDSP_fft_zrip            vDSP_fft_zrip
-#define aubio_vDSP_ztoc                vDSP_ztoc
-#define aubio_vDSP_zvmags              vDSP_zvmags
-#define aubio_vDSP_zvphas              vDSP_zvphas
-#define aubio_vDSP_vsadd               vDSP_vsadd
-#define aubio_vDSP_vsmul               vDSP_vsmul
-#define aubio_DSPComplex               DSPComplex
-#define aubio_DSPSplitComplex          DSPSplitComplex
-#define aubio_vDSP_DFT_Setup           vDSP_DFT_Setup
+#define aubio_vDSP_ctoz vDSP_ctoz
+#define aubio_vDSP_fft_zrip vDSP_fft_zrip
+#define aubio_vDSP_ztoc vDSP_ztoc
+#define aubio_vDSP_zvmags vDSP_zvmags
+#define aubio_vDSP_zvphas vDSP_zvphas
+#define aubio_vDSP_vsadd vDSP_vsadd
+#define aubio_vDSP_vsmul vDSP_vsmul
+#define aubio_DSPComplex DSPComplex
+#define aubio_DSPSplitComplex DSPSplitComplex
+#define aubio_vDSP_DFT_Setup vDSP_DFT_Setup
 #define aubio_vDSP_DFT_zrop_CreateSetup vDSP_DFT_zrop_CreateSetup
-#define aubio_vDSP_DFT_Execute         vDSP_DFT_Execute
-#define aubio_vDSP_DFT_DestroySetup    vDSP_DFT_DestroySetup
-#define aubio_vvsqrt                   vvsqrtf
+#define aubio_vDSP_DFT_Execute vDSP_DFT_Execute
+#define aubio_vDSP_DFT_DestroySetup vDSP_DFT_DestroySetup
+#define aubio_vvsqrt vvsqrtf
 #else
-#define aubio_vDSP_ctoz                vDSP_ctozD
-#define aubio_vDSP_fft_zrip            vDSP_fft_zripD
-#define aubio_vDSP_ztoc                vDSP_ztocD
-#define aubio_vDSP_zvmags              vDSP_zvmagsD
-#define aubio_vDSP_zvphas              vDSP_zvphasD
-#define aubio_vDSP_vsadd               vDSP_vsaddD
-#define aubio_vDSP_vsmul               vDSP_vsmulD
-#define aubio_DSPComplex               DSPDoubleComplex
-#define aubio_DSPSplitComplex          DSPDoubleSplitComplex
-#define aubio_vDSP_DFT_Setup           vDSP_DFT_SetupD
+#define aubio_vDSP_ctoz vDSP_ctozD
+#define aubio_vDSP_fft_zrip vDSP_fft_zripD
+#define aubio_vDSP_ztoc vDSP_ztocD
+#define aubio_vDSP_zvmags vDSP_zvmagsD
+#define aubio_vDSP_zvphas vDSP_zvphasD
+#define aubio_vDSP_vsadd vDSP_vsaddD
+#define aubio_vDSP_vsmul vDSP_vsmulD
+#define aubio_DSPComplex DSPDoubleComplex
+#define aubio_DSPSplitComplex DSPDoubleSplitComplex
+#define aubio_vDSP_DFT_Setup vDSP_DFT_SetupD
 #define aubio_vDSP_DFT_zrop_CreateSetup vDSP_DFT_zrop_CreateSetupD
-#define aubio_vDSP_DFT_Execute         vDSP_DFT_ExecuteD
-#define aubio_vDSP_DFT_DestroySetup    vDSP_DFT_DestroySetupD
-#define aubio_vvsqrt                   vvsqrt
+#define aubio_vDSP_DFT_Execute vDSP_DFT_ExecuteD
+#define aubio_vDSP_DFT_DestroySetup vDSP_DFT_DestroySetupD
+#define aubio_vvsqrt vvsqrt
 #endif /* HAVE_AUBIO_DOUBLE */
 
 #elif defined HAVE_INTEL_IPP // using INTEL IPP
 
 #if !HAVE_AUBIO_DOUBLE
-#define aubio_IppFloat                 Ipp32f
-#define aubio_IppComplex               Ipp32fc
-#define aubio_FFTSpec                  FFTSpec_R_32f
-#define aubio_ippsMalloc_complex       ippsMalloc_32fc
-#define aubio_ippsFFTInit_R            ippsFFTInit_R_32f
-#define aubio_ippsFFTGetSize_R         ippsFFTGetSize_R_32f
-#define aubio_ippsFFTInv_CCSToR        ippsFFTInv_CCSToR_32f
-#define aubio_ippsFFTFwd_RToCCS        ippsFFTFwd_RToCCS_32f
-#define aubio_ippsAtan2                ippsAtan2_32f_A21
+#define aubio_IppFloat Ipp32f
+#define aubio_IppComplex Ipp32fc
+#define aubio_FFTSpec FFTSpec_R_32f
+#define aubio_ippsMalloc_complex ippsMalloc_32fc
+#define aubio_ippsFFTInit_R ippsFFTInit_R_32f
+#define aubio_ippsFFTGetSize_R ippsFFTGetSize_R_32f
+#define aubio_ippsFFTInv_CCSToR ippsFFTInv_CCSToR_32f
+#define aubio_ippsFFTFwd_RToCCS ippsFFTFwd_RToCCS_32f
+#define aubio_ippsAtan2 ippsAtan2_32f_A21
 #else /* HAVE_AUBIO_DOUBLE */
-#define aubio_IppFloat                 Ipp64f
-#define aubio_IppComplex               Ipp64fc
-#define aubio_FFTSpec                  FFTSpec_R_64f
-#define aubio_ippsMalloc_complex       ippsMalloc_64fc
-#define aubio_ippsFFTInit_R            ippsFFTInit_R_64f
-#define aubio_ippsFFTGetSize_R         ippsFFTGetSize_R_64f
-#define aubio_ippsFFTInv_CCSToR        ippsFFTInv_CCSToR_64f
-#define aubio_ippsFFTFwd_RToCCS        ippsFFTFwd_RToCCS_64f
-#define aubio_ippsAtan2                ippsAtan2_64f_A50
+#define aubio_IppFloat Ipp64f
+#define aubio_IppComplex Ipp64fc
+#define aubio_FFTSpec FFTSpec_R_64f
+#define aubio_ippsMalloc_complex ippsMalloc_64fc
+#define aubio_ippsFFTInit_R ippsFFTInit_R_64f
+#define aubio_ippsFFTGetSize_R ippsFFTGetSize_R_64f
+#define aubio_ippsFFTInv_CCSToR ippsFFTInv_CCSToR_64f
+#define aubio_ippsFFTFwd_RToCCS ippsFFTFwd_RToCCS_64f
+#define aubio_ippsAtan2 ippsAtan2_64f_A50
 #endif
-
 
 #else // using OOURA
 // let's use ooura instead
@@ -177,40 +176,40 @@ struct _aubio_fft_t {
   uint_t winsize;
   uint_t fft_size;
 
-#ifdef HAVE_FFTW3             // using FFTW3
+#ifdef HAVE_FFTW3 // using FFTW3
   real_t *in, *out;
   fftw_plan pfw, pbw;
-  fft_data_t * specdata; /* complex spectral data */
+  fft_data_t *specdata; /* complex spectral data */
 
-#elif defined HAVE_ACCELERATE  // using ACCELERATE
+#elif defined HAVE_ACCELERATE // using ACCELERATE
   aubio_vDSP_DFT_Setup fftSetupFwd;
   aubio_vDSP_DFT_Setup fftSetupBwd;
   aubio_DSPSplitComplex spec;
   smpl_t *in, *out;
 
-#elif defined HAVE_INTEL_IPP  // using Intel IPP
+#elif defined HAVE_INTEL_IPP // using Intel IPP
   smpl_t *in, *out;
-  Ipp8u* memSpec;
-  Ipp8u* memInit;
-  Ipp8u* memBuffer;
-  struct aubio_FFTSpec* fftSpec;
-  aubio_IppComplex* complexOut;
-#else                         // using OOURA
+  Ipp8u *memSpec;
+  Ipp8u *memInit;
+  Ipp8u *memBuffer;
+  struct aubio_FFTSpec *fftSpec;
+  aubio_IppComplex *complexOut;
+#else                        // using OOURA
   smpl_t *in, *out;
   smpl_t *w;
   int *ip;
 #ifdef HAVE_PFFFT
-  PFFFT_Setup *pffft;    /* NULL: this size runs on ooura */
-  float *pdata;          /* aligned frame, transformed in place */
-  float *pwork;          /* aligned scratch space */
+  PFFFT_Setup *pffft; /* NULL: this size runs on ooura */
+  float *pdata;       /* aligned frame, transformed in place */
+  float *pwork;       /* aligned scratch space */
 #endif /* HAVE_PFFFT */
 #endif /* using OOURA */
 
-  fvec_t * compspec;
+  fvec_t *compspec;
 };
 
-aubio_fft_t * new_aubio_fft (uint_t winsize) {
-  aubio_fft_t * s = AUBIO_NEW(aubio_fft_t);
+aubio_fft_t *new_aubio_fft(uint_t winsize) {
+  aubio_fft_t *s = AUBIO_NEW(aubio_fft_t);
 
   if (!s) {
     return NULL;
@@ -222,10 +221,10 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
 
 #ifdef HAVE_FFTW3
   uint_t i;
-  s->winsize  = winsize;
+  s->winsize = winsize;
   /* allocate memory */
-  s->in       = AUBIO_ARRAY(real_t,winsize);
-  s->out      = AUBIO_ARRAY(real_t,winsize);
+  s->in = AUBIO_ARRAY(real_t, winsize);
+  s->out = AUBIO_ARRAY(real_t, winsize);
   s->compspec = new_fvec(winsize);
   if (!s->in || !s->out || !s->compspec) {
     goto beach;
@@ -233,18 +232,20 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
   /* create plans */
   aubio_fftw_lock();
 #ifdef HAVE_COMPLEX_H
-  s->fft_size = winsize/2 + 1;
-  s->specdata = (fft_data_t*)fftw_malloc(sizeof(fft_data_t)*s->fft_size);
+  s->fft_size = winsize / 2 + 1;
+  s->specdata = (fft_data_t *)fftw_malloc(sizeof(fft_data_t) * s->fft_size);
   if (s->specdata) {
-    s->pfw = fftw_plan_dft_r2c_1d(winsize, s->in,  s->specdata, FFTW_ESTIMATE);
+    s->pfw = fftw_plan_dft_r2c_1d(winsize, s->in, s->specdata, FFTW_ESTIMATE);
     s->pbw = fftw_plan_dft_c2r_1d(winsize, s->specdata, s->out, FFTW_ESTIMATE);
   }
 #else
   s->fft_size = winsize;
-  s->specdata = (fft_data_t*)fftw_malloc(sizeof(fft_data_t)*s->fft_size);
+  s->specdata = (fft_data_t *)fftw_malloc(sizeof(fft_data_t) * s->fft_size);
   if (s->specdata) {
-    s->pfw = fftw_plan_r2r_1d(winsize, s->in,  s->specdata, FFTW_R2HC, FFTW_ESTIMATE);
-    s->pbw = fftw_plan_r2r_1d(winsize, s->specdata, s->out, FFTW_HC2R, FFTW_ESTIMATE);
+    s->pfw =
+        fftw_plan_r2r_1d(winsize, s->in, s->specdata, FFTW_R2HC, FFTW_ESTIMATE);
+    s->pbw = fftw_plan_r2r_1d(winsize, s->specdata, s->out, FFTW_HC2R,
+                              FFTW_ESTIMATE);
   }
 #endif
   aubio_fftw_unlock();
@@ -259,7 +260,7 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
     s->specdata[i] = 0.;
   }
 
-#elif defined HAVE_ACCELERATE  // using ACCELERATE
+#elif defined HAVE_ACCELERATE // using ACCELERATE
   {
     uint_t radix = winsize;
     uint_t order = 0;
@@ -268,10 +269,12 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
       order++;
     }
     if (order < 4 || (radix != 1 && radix != 3 && radix != 5 && radix != 15)) {
-      AUBIO_ERR("fft: vDSP/Accelerate supports FFT with sizes = "
+      AUBIO_ERR(
+          "fft: vDSP/Accelerate supports FFT with sizes = "
           "f * 2 ** n, where n > 4 and f in [1, 3, 5, 15], but requested %d. "
           "Use the closest power of two, or try recompiling aubio with "
-          "--enable-fftw3.\n", winsize);
+          "--enable-fftw3.\n",
+          winsize);
       goto beach;
     }
   }
@@ -280,33 +283,34 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
   s->compspec = new_fvec(winsize);
   s->in = AUBIO_ARRAY(smpl_t, s->fft_size);
   s->out = AUBIO_ARRAY(smpl_t, s->fft_size);
-  s->spec.realp = AUBIO_ARRAY(smpl_t, s->fft_size/2);
-  s->spec.imagp = AUBIO_ARRAY(smpl_t, s->fft_size/2);
-  s->fftSetupFwd = aubio_vDSP_DFT_zrop_CreateSetup(NULL,
-      s->fft_size, vDSP_DFT_FORWARD);
-  s->fftSetupBwd = aubio_vDSP_DFT_zrop_CreateSetup(s->fftSetupFwd,
-      s->fft_size, vDSP_DFT_INVERSE);
-  if (!s->compspec || !s->in || !s->out || !s->spec.realp || !s->spec.imagp
-      || !s->fftSetupFwd || !s->fftSetupBwd) {
+  s->spec.realp = AUBIO_ARRAY(smpl_t, s->fft_size / 2);
+  s->spec.imagp = AUBIO_ARRAY(smpl_t, s->fft_size / 2);
+  s->fftSetupFwd =
+      aubio_vDSP_DFT_zrop_CreateSetup(NULL, s->fft_size, vDSP_DFT_FORWARD);
+  s->fftSetupBwd = aubio_vDSP_DFT_zrop_CreateSetup(s->fftSetupFwd, s->fft_size,
+                                                   vDSP_DFT_INVERSE);
+  if (!s->compspec || !s->in || !s->out || !s->spec.realp || !s->spec.imagp ||
+      !s->fftSetupFwd || !s->fftSetupBwd) {
     goto beach;
   }
 
-#elif defined HAVE_INTEL_IPP  // using Intel IPP
+#elif defined HAVE_INTEL_IPP // using Intel IPP
   const IppHintAlgorithm qualityHint = ippAlgHintAccurate; // OR ippAlgHintFast;
   const int flags = IPP_FFT_NODIV_BY_ANY; // we're scaling manually afterwards
   int order = aubio_power_of_two_order(winsize);
   int sizeSpec, sizeInit, sizeBuffer;
   IppStatus status;
 
-  if (winsize <= 4 || aubio_is_power_of_two(winsize) != 1)
-  {
-    AUBIO_ERR("intel IPP fft: can only create with sizes > 4 and power of two, requested %d,"
-      " try recompiling aubio with --enable-fftw3\n", winsize);
+  if (winsize <= 4 || aubio_is_power_of_two(winsize) != 1) {
+    AUBIO_ERR("intel IPP fft: can only create with sizes > 4 and power of two, "
+              "requested %d,"
+              " try recompiling aubio with --enable-fftw3\n",
+              winsize);
     goto beach;
   }
 
-  status = aubio_ippsFFTGetSize_R(order, flags, qualityHint,
-      &sizeSpec, &sizeInit, &sizeBuffer);
+  status = aubio_ippsFFTGetSize_R(order, flags, qualityHint, &sizeSpec,
+                                  &sizeInit, &sizeBuffer);
   if (status != ippStsNoErr) {
     AUBIO_ERR("fft: failed to initialize fft. IPP error: %d\n", status);
     goto beach;
@@ -317,34 +321,35 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
   s->out = AUBIO_ARRAY(smpl_t, s->winsize);
   s->memSpec = ippsMalloc_8u(sizeSpec);
   s->memBuffer = ippsMalloc_8u(sizeBuffer);
-  if (sizeInit > 0 ) {
+  if (sizeInit > 0) {
     s->memInit = ippsMalloc_8u(sizeInit);
   }
   s->complexOut = aubio_ippsMalloc_complex(s->fft_size / 2 + 1);
-  if (!s->compspec || !s->in || !s->out || !s->memSpec || !s->complexOut
-      || (sizeBuffer > 0 && !s->memBuffer) || (sizeInit > 0 && !s->memInit)) {
+  if (!s->compspec || !s->in || !s->out || !s->memSpec || !s->complexOut ||
+      (sizeBuffer > 0 && !s->memBuffer) || (sizeInit > 0 && !s->memInit)) {
     goto beach;
   }
-  status = aubio_ippsFFTInit_R(
-    &s->fftSpec, order, flags, qualityHint, s->memSpec, s->memInit);
+  status = aubio_ippsFFTInit_R(&s->fftSpec, order, flags, qualityHint,
+                               s->memSpec, s->memInit);
   if (status != ippStsNoErr) {
     AUBIO_ERR("fft: failed to initialize. IPP error: %d\n", status);
     goto beach;
   }
 
-#else                         // using OOURA
+#else // using OOURA
   if (aubio_is_power_of_two(winsize) != 1) {
     AUBIO_ERR("fft: can only create with sizes power of two, requested %d,"
-        " try recompiling aubio with --enable-fftw3\n", winsize);
+              " try recompiling aubio with --enable-fftw3\n",
+              winsize);
     goto beach;
   }
   s->winsize = winsize;
   s->fft_size = winsize / 2 + 1;
   s->compspec = new_fvec(winsize);
-  s->in    = AUBIO_ARRAY(smpl_t, s->winsize);
-  s->out   = AUBIO_ARRAY(smpl_t, s->winsize);
-  s->ip    = AUBIO_ARRAY(int   , s->fft_size);
-  s->w     = AUBIO_ARRAY(smpl_t, s->fft_size);
+  s->in = AUBIO_ARRAY(smpl_t, s->winsize);
+  s->out = AUBIO_ARRAY(smpl_t, s->winsize);
+  s->ip = AUBIO_ARRAY(int, s->fft_size);
+  s->w = AUBIO_ARRAY(smpl_t, s->fft_size);
   if (!s->compspec || !s->in || !s->out || !s->ip || !s->w) {
     goto beach;
   }
@@ -359,9 +364,12 @@ aubio_fft_t * new_aubio_fft (uint_t winsize) {
     s->pdata = (float *)pffft_aligned_malloc(winsize * sizeof(float));
     s->pwork = (float *)pffft_aligned_malloc(winsize * sizeof(float));
     if (!s->pffft || !s->pdata || !s->pwork) {
-      if (s->pffft) pffft_destroy_setup(s->pffft);
-      if (s->pdata) pffft_aligned_free(s->pdata);
-      if (s->pwork) pffft_aligned_free(s->pwork);
+      if (s->pffft)
+        pffft_destroy_setup(s->pffft);
+      if (s->pdata)
+        pffft_aligned_free(s->pdata);
+      if (s->pwork)
+        pffft_aligned_free(s->pwork);
       s->pffft = NULL;
       s->pdata = NULL;
       s->pwork = NULL;
@@ -377,10 +385,11 @@ beach:
   return NULL;
 }
 
-void del_aubio_fft(aubio_fft_t * s) {
-  if (!s) return;
+void del_aubio_fft(aubio_fft_t *s) {
+  if (!s)
+    return;
   /* destroy data */
-#ifdef HAVE_FFTW3             // using FFTW3
+#ifdef HAVE_FFTW3 // using FFTW3
   aubio_fftw_lock();
   fftw_destroy_plan(s->pfw);
   fftw_destroy_plan(s->pbw);
@@ -390,22 +399,27 @@ void del_aubio_fft(aubio_fft_t * s) {
 #elif defined HAVE_ACCELERATE // using ACCELERATE
   AUBIO_FREE(s->spec.realp);
   AUBIO_FREE(s->spec.imagp);
-  if (s->fftSetupBwd) aubio_vDSP_DFT_DestroySetup(s->fftSetupBwd);
-  if (s->fftSetupFwd) aubio_vDSP_DFT_DestroySetup(s->fftSetupFwd);
+  if (s->fftSetupBwd)
+    aubio_vDSP_DFT_DestroySetup(s->fftSetupBwd);
+  if (s->fftSetupFwd)
+    aubio_vDSP_DFT_DestroySetup(s->fftSetupFwd);
 
-#elif defined HAVE_INTEL_IPP  // using Intel IPP
+#elif defined HAVE_INTEL_IPP // using Intel IPP
   ippFree(s->memSpec);
   ippFree(s->memInit);
   ippFree(s->memBuffer);
   ippFree(s->complexOut);
 
-#else                         // using OOURA
+#else // using OOURA
   AUBIO_FREE(s->w);
   AUBIO_FREE(s->ip);
 #ifdef HAVE_PFFFT
-  if (s->pffft) pffft_destroy_setup(s->pffft);
-  if (s->pdata) pffft_aligned_free(s->pdata);
-  if (s->pwork) pffft_aligned_free(s->pwork);
+  if (s->pffft)
+    pffft_destroy_setup(s->pffft);
+  if (s->pdata)
+    pffft_aligned_free(s->pdata);
+  if (s->pwork)
+    pffft_aligned_free(s->pwork);
 #endif /* HAVE_PFFFT */
 #endif
 
@@ -415,38 +429,39 @@ void del_aubio_fft(aubio_fft_t * s) {
   AUBIO_FREE(s);
 }
 
-void aubio_fft_do(aubio_fft_t * s, const fvec_t * input, cvec_t * spectrum) {
+void aubio_fft_do(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum) {
   aubio_fft_do_complex(s, input, s->compspec);
   aubio_fft_get_spectrum(s->compspec, spectrum);
 }
 
-void aubio_fft_do_norm(aubio_fft_t * s, const fvec_t * input, cvec_t * spectrum) {
+void aubio_fft_do_norm(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum) {
   aubio_fft_do_complex(s, input, s->compspec);
   aubio_fft_get_norm(s->compspec, spectrum);
 }
 
-void aubio_fft_rdo(aubio_fft_t * s, const cvec_t * spectrum, fvec_t * output) {
+void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output) {
   aubio_fft_get_realimag(spectrum, s->compspec);
   aubio_fft_rdo_complex(s, s->compspec, output);
 }
 
-void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compspec) {
+void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
+                          fvec_t *compspec) {
   uint_t i;
   AUBIO_ASSERT_LENGTH(input, s->winsize);
   AUBIO_ASSERT_LENGTH(compspec, s->winsize);
 #ifndef HAVE_MEMCPY_HACKS
-  for (i=0; i < s->winsize; i++) {
+  for (i = 0; i < s->winsize; i++) {
     s->in[i] = input->data[i];
   }
 #else
   memcpy(s->in, input->data, s->winsize * sizeof(smpl_t));
 #endif /* HAVE_MEMCPY_HACKS */
 
-#ifdef HAVE_FFTW3             // using FFTW3
+#ifdef HAVE_FFTW3 // using FFTW3
   fftw_execute(s->pfw);
 #ifdef HAVE_COMPLEX_H
   compspec->data[0] = REAL(s->specdata[0]);
-  for (i = 1; i < s->fft_size -1 ; i++) {
+  for (i = 1; i < s->fft_size - 1; i++) {
     compspec->data[i] = REAL(s->specdata[i]);
     compspec->data[compspec->length - i] = IMAG(s->specdata[i]);
   }
@@ -456,7 +471,7 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
   if (s->winsize % 2 == 1) {
     compspec->data[compspec->length - i] = IMAG(s->specdata[i]);
   }
-#else /* HAVE_COMPLEX_H  */
+#else  /* HAVE_COMPLEX_H  */
   for (i = 0; i < s->fft_size; i++) {
     compspec->data[i] = s->specdata[i];
   }
@@ -464,10 +479,10 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
 
 #elif defined HAVE_ACCELERATE // using ACCELERATE
   // convert real data to even/odd format used in vDSP
-  aubio_vDSP_ctoz((aubio_DSPComplex*)s->in, 2, &s->spec, 1, s->fft_size/2);
+  aubio_vDSP_ctoz((aubio_DSPComplex *)s->in, 2, &s->spec, 1, s->fft_size / 2);
   // compute the FFT
   aubio_vDSP_DFT_Execute(s->fftSetupFwd, s->spec.realp, s->spec.imagp,
-      s->spec.realp, s->spec.imagp);
+                         s->spec.realp, s->spec.imagp);
   // convert from vDSP complex split to [ r0, r1, ..., rN, iN-1, .., i2, i1]
   compspec->data[0] = s->spec.realp[0];
   compspec->data[s->fft_size / 2] = s->spec.imagp[0];
@@ -476,13 +491,14 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
     compspec->data[s->fft_size - i] = s->spec.imagp[i];
   }
   // apply scaling
-  smpl_t scale = 1./2.;
+  smpl_t scale = 1. / 2.;
   aubio_vDSP_vsmul(compspec->data, 1, &scale, compspec->data, 1, s->fft_size);
 
-#elif defined HAVE_INTEL_IPP  // using Intel IPP
+#elif defined HAVE_INTEL_IPP // using Intel IPP
 
   // apply fft
-  aubio_ippsFFTFwd_RToCCS(s->in, (aubio_IppFloat*)s->complexOut, s->fftSpec, s->memBuffer);
+  aubio_ippsFFTFwd_RToCCS(s->in, (aubio_IppFloat *)s->complexOut, s->fftSpec,
+                          s->memBuffer);
   // convert complex buffer to [ r0, r1, ..., rN, iN-1, .., i2, i1]
   compspec->data[0] = s->complexOut[0].re;
   compspec->data[s->fft_size / 2] = s->complexOut[s->fft_size / 2].re;
@@ -491,13 +507,13 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
     compspec->data[s->fft_size - i] = s->complexOut[i].im;
   }
 
-#else                         // using OOURA
+#else // using OOURA
 #ifdef HAVE_PFFFT
   if (s->pffft) {
     // ordered real output: [ r0, rN, r1, i1, ..., rN-1, iN-1 ], e^-j as FFTW
     memcpy(s->pdata, s->in, s->winsize * sizeof(float));
     pffft_transform_ordered(s->pffft, s->pdata, s->pdata, s->pwork,
-        PFFFT_FORWARD);
+                            PFFFT_FORWARD);
     compspec->data[0] = s->pdata[0];
     compspec->data[s->winsize / 2] = s->pdata[1];
     for (i = 1; i < s->fft_size - 1; i++) {
@@ -512,12 +528,13 @@ void aubio_fft_do_complex(aubio_fft_t * s, const fvec_t * input, fvec_t * compsp
   compspec->data[s->winsize / 2] = s->in[1];
   for (i = 1; i < s->fft_size - 1; i++) {
     compspec->data[i] = s->in[2 * i];
-    compspec->data[s->winsize - i] = - s->in[2 * i + 1];
+    compspec->data[s->winsize - i] = -s->in[2 * i + 1];
   }
 #endif /* using OOURA */
 }
 
-void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * output) {
+void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
+                           fvec_t *output) {
   uint_t i;
   AUBIO_ASSERT_LENGTH(compspec, s->winsize);
   AUBIO_ASSERT_LENGTH(output, s->winsize);
@@ -525,22 +542,22 @@ void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * ou
   const smpl_t renorm = 1 / (smpl_t)s->winsize;
 #ifdef HAVE_COMPLEX_H
   s->specdata[0] = compspec->data[0];
-  for (i=1; i < s->fft_size - 1; i++) {
-    s->specdata[i] = compspec->data[i] +
-      I * compspec->data[compspec->length - i];
+  for (i = 1; i < s->fft_size - 1; i++) {
+    s->specdata[i] =
+        compspec->data[i] + I * compspec->data[compspec->length - i];
   }
   s->specdata[i] = compspec->data[i];
   if (s->winsize % 2 == 1) {
     s->specdata[i] += I * compspec->data[compspec->length - i];
   }
 #else
-  for (i=0; i < s->fft_size; i++) {
+  for (i = 0; i < s->fft_size; i++) {
     s->specdata[i] = compspec->data[i];
   }
 #endif
   fftw_execute(s->pbw);
   for (i = 0; i < output->length; i++) {
-    output->data[i] = s->out[i]*renorm;
+    output->data[i] = s->out[i] * renorm;
   }
 
 #elif defined HAVE_ACCELERATE // using ACCELERATE
@@ -553,17 +570,18 @@ void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * ou
     s->out[2 * i + 1] = compspec->data[s->winsize - i];
   }
   // convert to split complex format used in vDSP
-  aubio_vDSP_ctoz((aubio_DSPComplex*)s->out, 2, &s->spec, 1, s->fft_size/2);
+  aubio_vDSP_ctoz((aubio_DSPComplex *)s->out, 2, &s->spec, 1, s->fft_size / 2);
   // compute the FFT
   aubio_vDSP_DFT_Execute(s->fftSetupBwd, s->spec.realp, s->spec.imagp,
-      s->spec.realp, s->spec.imagp);
+                         s->spec.realp, s->spec.imagp);
   // convert result to real output
-  aubio_vDSP_ztoc(&s->spec, 1, (aubio_DSPComplex*)output->data, 2, s->fft_size/2);
+  aubio_vDSP_ztoc(&s->spec, 1, (aubio_DSPComplex *)output->data, 2,
+                  s->fft_size / 2);
   // apply scaling
   smpl_t scale = 1 / (smpl_t)s->winsize;
   aubio_vDSP_vsmul(output->data, 1, &scale, output->data, 1, s->fft_size);
 
-#elif defined HAVE_INTEL_IPP  // using Intel IPP
+#elif defined HAVE_INTEL_IPP // using Intel IPP
 
   // convert from real imag  [ r0, 0, ..., rN, iN-1, .., i2, i1, iN-1] to complex format
   s->complexOut[0].re = compspec->data[0];
@@ -575,11 +593,13 @@ void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * ou
     s->complexOut[i].im = compspec->data[s->fft_size - i];
   }
   // apply fft
-  aubio_ippsFFTInv_CCSToR((const aubio_IppFloat *)s->complexOut, output->data, s->fftSpec, s->memBuffer);
+  aubio_ippsFFTInv_CCSToR((const aubio_IppFloat *)s->complexOut, output->data,
+                          s->fftSpec, s->memBuffer);
   // apply scaling
-  aubio_ippsMulC(output->data, 1 / (smpl_t)s->winsize, output->data, s->fft_size);
+  aubio_ippsMulC(output->data, 1 / (smpl_t)s->winsize, output->data,
+                 s->fft_size);
 
-#else                         // using OOURA
+#else // using OOURA
 #ifdef HAVE_PFFFT
   if (s->pffft) {
     // pffft's inverse is not scaled: it returns winsize times the frame
@@ -591,7 +611,7 @@ void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * ou
       s->pdata[2 * i + 1] = compspec->data[s->winsize - i];
     }
     pffft_transform_ordered(s->pffft, s->pdata, s->pdata, s->pwork,
-        PFFFT_BACKWARD);
+                            PFFFT_BACKWARD);
     for (i = 0; i < s->winsize; i++) {
       output->data[i] = s->pdata[i] * renorm;
     }
@@ -603,26 +623,26 @@ void aubio_fft_rdo_complex(aubio_fft_t * s, const fvec_t * compspec, fvec_t * ou
   s->out[1] = compspec->data[s->winsize / 2];
   for (i = 1; i < s->fft_size - 1; i++) {
     s->out[2 * i] = compspec->data[i];
-    s->out[2 * i + 1] = - compspec->data[s->winsize - i];
+    s->out[2 * i + 1] = -compspec->data[s->winsize - i];
   }
   aubio_ooura_rdft(s->winsize, -1, s->out, s->ip, s->w);
-  for (i=0; i < s->winsize; i++) {
+  for (i = 0; i < s->winsize; i++) {
     output->data[i] = s->out[i] * scale;
   }
 #endif
 }
 
-void aubio_fft_get_spectrum(const fvec_t * compspec, cvec_t * spectrum) {
+void aubio_fft_get_spectrum(const fvec_t *compspec, cvec_t *spectrum) {
   aubio_fft_get_phas(compspec, spectrum);
   aubio_fft_get_norm(compspec, spectrum);
 }
 
-void aubio_fft_get_realimag(const cvec_t * spectrum, fvec_t * compspec) {
+void aubio_fft_get_realimag(const cvec_t *spectrum, fvec_t *compspec) {
   aubio_fft_get_imag(spectrum, compspec);
   aubio_fft_get_real(spectrum, compspec);
 }
 
-void aubio_fft_get_phas(const fvec_t * compspec, cvec_t * spectrum) {
+void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum) {
   uint_t i;
   AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
   if (compspec->data[0] < 0) {
@@ -635,28 +655,28 @@ void aubio_fft_get_phas(const fvec_t * compspec, cvec_t * spectrum) {
   //                     to  [ r0, r1, ..., rN, i0, i1, i2, ..., iN-1]
   for (i = 1; i < spectrum->length / 2; i++) {
     ELEM_SWAP(compspec->data[compspec->length - i],
-        compspec->data[spectrum->length + i - 1]);
+              compspec->data[spectrum->length + i - 1]);
   }
   // all bins but the first, set above, and the last, set below: these two have
   // no imaginary part in compspec
-  aubio_ippsAtan2(compspec->data + spectrum->length,
-      compspec->data + 1, spectrum->phas + 1, spectrum->length - 2);
+  aubio_ippsAtan2(compspec->data + spectrum->length, compspec->data + 1,
+                  spectrum->phas + 1, spectrum->length - 2);
   // revert the imaginary part back again
   for (i = 1; i < spectrum->length / 2; i++) {
     ELEM_SWAP(compspec->data[spectrum->length + i - 1],
-        compspec->data[compspec->length - i]);
+              compspec->data[compspec->length - i]);
   }
 #else
-  for (i=1; i < spectrum->length - 1; i++) {
-    spectrum->phas[i] = ATAN2(compspec->data[compspec->length-i],
-        compspec->data[i]);
+  for (i = 1; i < spectrum->length - 1; i++) {
+    spectrum->phas[i] =
+        ATAN2(compspec->data[compspec->length - i], compspec->data[i]);
   }
 #endif
 #ifdef HAVE_FFTW3
   // for even length only, make sure last element is 0 or PI
   if (2 * (compspec->length / 2) == compspec->length) {
 #endif
-    if (compspec->data[compspec->length/2] < 0) {
+    if (compspec->data[compspec->length / 2] < 0) {
       spectrum->phas[spectrum->length - 1] = SMPL_PI;
     } else {
       spectrum->phas[spectrum->length - 1] = 0.;
@@ -664,49 +684,48 @@ void aubio_fft_get_phas(const fvec_t * compspec, cvec_t * spectrum) {
 #ifdef HAVE_FFTW3
   } else {
     i = spectrum->length - 1;
-    spectrum->phas[i] = ATAN2(compspec->data[compspec->length-i],
-        compspec->data[i]);
+    spectrum->phas[i] =
+        ATAN2(compspec->data[compspec->length - i], compspec->data[i]);
   }
 #endif
 }
 
-void aubio_fft_get_norm(const fvec_t * compspec, cvec_t * spectrum) {
+void aubio_fft_get_norm(const fvec_t *compspec, cvec_t *spectrum) {
   uint_t i = 0;
   AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
   spectrum->norm[0] = ABS(compspec->data[0]);
-  for (i=1; i < spectrum->length - 1; i++) {
-    spectrum->norm[i] = SQRT(SQR(compspec->data[i])
-        + SQR(compspec->data[compspec->length - i]) );
+  for (i = 1; i < spectrum->length - 1; i++) {
+    spectrum->norm[i] = SQRT(SQR(compspec->data[i]) +
+                             SQR(compspec->data[compspec->length - i]));
   }
 #ifdef HAVE_FFTW3
   // for even length, make sure last element is > 0
   if (2 * (compspec->length / 2) == compspec->length) {
 #endif
-    spectrum->norm[spectrum->length-1] =
-      ABS(compspec->data[compspec->length/2]);
+    spectrum->norm[spectrum->length - 1] =
+        ABS(compspec->data[compspec->length / 2]);
 #ifdef HAVE_FFTW3
   } else {
     i = spectrum->length - 1;
-    spectrum->norm[i] = SQRT(SQR(compspec->data[i])
-        + SQR(compspec->data[compspec->length - i]) );
+    spectrum->norm[i] = SQRT(SQR(compspec->data[i]) +
+                             SQR(compspec->data[compspec->length - i]));
   }
 #endif
 }
 
-void aubio_fft_get_imag(const cvec_t * spectrum, fvec_t * compspec) {
+void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec) {
   uint_t i;
   AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
-  for (i = 1; i < ( compspec->length + 1 ) / 2 /*- 1 + 1*/; i++) {
+  for (i = 1; i < (compspec->length + 1) / 2 /*- 1 + 1*/; i++) {
     compspec->data[compspec->length - i] =
-      spectrum->norm[i]*SIN(spectrum->phas[i]);
+        spectrum->norm[i] * SIN(spectrum->phas[i]);
   }
 }
 
-void aubio_fft_get_real(const cvec_t * spectrum, fvec_t * compspec) {
+void aubio_fft_get_real(const cvec_t *spectrum, fvec_t *compspec) {
   uint_t i;
   AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
   for (i = 0; i < compspec->length / 2 + 1; i++) {
-    compspec->data[i] =
-      spectrum->norm[i]*COS(spectrum->phas[i]);
+    compspec->data[i] = spectrum->norm[i] * COS(spectrum->phas[i]);
   }
 }

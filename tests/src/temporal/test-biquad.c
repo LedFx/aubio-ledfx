@@ -1,18 +1,17 @@
 #include <aubio.h>
 
-int main (void)
-{
+int main(void) {
   uint_t win_s = 64; // window size
 
   // create biquad filter with `b0`, `b1`, `b2`, `a1`, `a2`
-  aubio_filter_t * o = new_aubio_filter_biquad(0.3,0.2,0.1,0.2,0.3);
+  aubio_filter_t *o = new_aubio_filter_biquad(0.3, 0.2, 0.1, 0.2, 0.3);
 
-  fvec_t * in_vec  = new_fvec (win_s); // input buffer
-  fvec_t * tmp_vec = new_fvec (win_s); // temporary buffer
-  fvec_t * out_vec = new_fvec (win_s); // output buffer
+  fvec_t *in_vec = new_fvec(win_s);  // input buffer
+  fvec_t *tmp_vec = new_fvec(win_s); // temporary buffer
+  fvec_t *out_vec = new_fvec(win_s); // output buffer
 
   uint_t times = 100;
-  while ( times-- ) {
+  while (times--) {
     // copy to out, then filter out
     aubio_filter_do_outplace(o, in_vec, out_vec);
     // in-place filtering

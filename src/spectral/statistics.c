@@ -22,32 +22,29 @@
 #include "cvec.h"
 #include "spectral/specdesc.h"
 
-void aubio_specdesc_centroid (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
-void aubio_specdesc_spread (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
-void aubio_specdesc_skewness (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
-void aubio_specdesc_kurtosis (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
-void aubio_specdesc_slope (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
-void aubio_specdesc_decrease (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
-void aubio_specdesc_rolloff (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
-void aubio_specdesc_flatness (aubio_specdesc_t * o, const cvec_t * spec,
-    fvec_t * desc);
+void aubio_specdesc_centroid(aubio_specdesc_t *o, const cvec_t *spec,
+                             fvec_t *desc);
+void aubio_specdesc_spread(aubio_specdesc_t *o, const cvec_t *spec,
+                           fvec_t *desc);
+void aubio_specdesc_skewness(aubio_specdesc_t *o, const cvec_t *spec,
+                             fvec_t *desc);
+void aubio_specdesc_kurtosis(aubio_specdesc_t *o, const cvec_t *spec,
+                             fvec_t *desc);
+void aubio_specdesc_slope(aubio_specdesc_t *o, const cvec_t *spec,
+                          fvec_t *desc);
+void aubio_specdesc_decrease(aubio_specdesc_t *o, const cvec_t *spec,
+                             fvec_t *desc);
+void aubio_specdesc_rolloff(aubio_specdesc_t *o, const cvec_t *spec,
+                            fvec_t *desc);
+void aubio_specdesc_flatness(aubio_specdesc_t *o, const cvec_t *spec,
+                             fvec_t *desc);
 
+smpl_t cvec_sum(const cvec_t *s);
+smpl_t cvec_mean(const cvec_t *s);
+smpl_t cvec_centroid(const cvec_t *s);
+smpl_t cvec_moment(const cvec_t *s, uint_t moment);
 
-smpl_t cvec_sum (const cvec_t * s);
-smpl_t cvec_mean (const cvec_t * s);
-smpl_t cvec_centroid (const cvec_t * s);
-smpl_t cvec_moment (const cvec_t * s, uint_t moment);
-
-smpl_t
-cvec_sum (const cvec_t * s)
-{
+smpl_t cvec_sum(const cvec_t *s) {
   uint_t j;
   smpl_t tmp = 0.0;
   for (j = 0; j < s->length; j++) {
@@ -56,38 +53,30 @@ cvec_sum (const cvec_t * s)
   return tmp;
 }
 
-smpl_t
-cvec_mean (const cvec_t * s)
-{
-  return cvec_sum (s) / (smpl_t) (s->length);
-}
+smpl_t cvec_mean(const cvec_t *s) { return cvec_sum(s) / (smpl_t)(s->length); }
 
-smpl_t
-cvec_centroid (const cvec_t * spec)
-{
+smpl_t cvec_centroid(const cvec_t *spec) {
   smpl_t sum = 0., sc = 0.;
   uint_t j;
-  sum = cvec_sum (spec);
+  sum = cvec_sum(spec);
   if (sum == 0.) {
     return 0.;
   } else {
     for (j = 0; j < spec->length; j++) {
-      sc += (smpl_t) j *spec->norm[j];
+      sc += (smpl_t)j * spec->norm[j];
     }
     return sc / sum;
   }
 }
 
-smpl_t
-cvec_moment (const cvec_t * spec, uint_t order)
-{
+smpl_t cvec_moment(const cvec_t *spec, uint_t order) {
   smpl_t sum = 0., centroid = 0., sc = 0.;
   uint_t j;
-  sum = cvec_sum (spec);
+  sum = cvec_sum(spec);
   if (sum == 0.) {
     return 0.;
   } else {
-    centroid = cvec_centroid (spec);
+    centroid = cvec_centroid(spec);
     for (j = 0; j < spec->length; j++) {
       sc += POW((smpl_t)j - centroid, (smpl_t)order) * spec->norm[j];
     }
@@ -95,60 +84,50 @@ cvec_moment (const cvec_t * spec, uint_t order)
   }
 }
 
-void
-aubio_specdesc_centroid (aubio_specdesc_t * o UNUSED, const cvec_t * spec,
-    fvec_t * desc)
-{
-  desc->data[0] = cvec_centroid (spec);
+void aubio_specdesc_centroid(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                             fvec_t *desc) {
+  desc->data[0] = cvec_centroid(spec);
 }
 
-void
-aubio_specdesc_spread (aubio_specdesc_t * o UNUSED, const cvec_t * spec,
-    fvec_t * desc)
-{
-  desc->data[0] = cvec_moment (spec, 2);
+void aubio_specdesc_spread(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                           fvec_t *desc) {
+  desc->data[0] = cvec_moment(spec, 2);
 }
 
-void
-aubio_specdesc_skewness (aubio_specdesc_t * o UNUSED, const cvec_t * spec,
-    fvec_t * desc)
-{
+void aubio_specdesc_skewness(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                             fvec_t *desc) {
   smpl_t spread;
-  spread = cvec_moment (spec, 2);
+  spread = cvec_moment(spec, 2);
   if (spread == 0) {
     desc->data[0] = 0.;
   } else {
-    desc->data[0] = cvec_moment (spec, 3);
-    desc->data[0] /= POW ( SQRT (spread), 3);
+    desc->data[0] = cvec_moment(spec, 3);
+    desc->data[0] /= POW(SQRT(spread), 3);
   }
 }
 
-void
-aubio_specdesc_kurtosis (aubio_specdesc_t * o UNUSED, const cvec_t * spec,
-    fvec_t * desc)
-{
+void aubio_specdesc_kurtosis(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                             fvec_t *desc) {
   smpl_t spread;
-  spread = cvec_moment (spec, 2);
+  spread = cvec_moment(spec, 2);
   if (spread == 0) {
     desc->data[0] = 0.;
   } else {
-    desc->data[0] = cvec_moment (spec, 4);
-    desc->data[0] /= SQR (spread);
+    desc->data[0] = cvec_moment(spec, 4);
+    desc->data[0] /= SQR(spread);
   }
 }
 
-void
-aubio_specdesc_slope (aubio_specdesc_t * o UNUSED, const cvec_t * spec,
-    fvec_t * desc)
-{
+void aubio_specdesc_slope(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                          fvec_t *desc) {
   uint_t j;
   const double n = spec->length;
   // N * sum(j**2) - sum(j)**2, for j in [0, N-1], in closed form:
   // sum(j**2) = (N-1) N (2N-1) / 6 and sum(j) = N (N-1) / 2
-  const smpl_t norm = (smpl_t)(n * (n - 1.) * n * (2. * n - 1.) / 6.
-      - SQR(n * (n - 1.) / 2.));
+  const smpl_t norm =
+      (smpl_t)(n * (n - 1.) * n * (2. * n - 1.) / 6. - SQR(n * (n - 1.) / 2.));
   smpl_t sum = 0;
-  sum = cvec_sum (spec);
+  sum = cvec_sum(spec);
   desc->data[0] = 0.;
   // one bin has no slope, and norm is 0
   if (sum == 0. || spec->length < 2) {
@@ -164,12 +143,11 @@ aubio_specdesc_slope (aubio_specdesc_t * o UNUSED, const cvec_t * spec,
   }
 }
 
-void
-aubio_specdesc_decrease (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
-    fvec_t * desc)
-{
-  uint_t j; smpl_t sum;
-  sum = cvec_sum (spec);
+void aubio_specdesc_decrease(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                             fvec_t *desc) {
+  uint_t j;
+  smpl_t sum;
+  sum = cvec_sum(spec);
   desc->data[0] = 0;
   if (sum == 0.) {
     return;
@@ -186,14 +164,14 @@ aubio_specdesc_decrease (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
   }
 }
 
-void
-aubio_specdesc_rolloff (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
-    fvec_t *desc)
-{
-  uint_t j; smpl_t cumsum, rollsum;
-  cumsum = 0.; rollsum = 0.;
+void aubio_specdesc_rolloff(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                            fvec_t *desc) {
+  uint_t j;
+  smpl_t cumsum, rollsum;
+  cumsum = 0.;
+  rollsum = 0.;
   for (j = 0; j < spec->length; j++) {
-    cumsum += SQR (spec->norm[j]);
+    cumsum += SQR(spec->norm[j]);
   }
   if (cumsum == 0) {
     desc->data[0] = 0.;
@@ -204,10 +182,10 @@ aubio_specdesc_rolloff (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
     // The bound keeps rounding from walking off the end of norm.
     j = 0;
     while (rollsum < cumsum && j < spec->length) {
-      rollsum += SQR (spec->norm[j]);
+      rollsum += SQR(spec->norm[j]);
       j++;
     }
-    desc->data[0] = (smpl_t)(MAX (1, j) - 1);
+    desc->data[0] = (smpl_t)(MAX(1, j) - 1);
   }
 }
 
@@ -215,18 +193,16 @@ aubio_specdesc_rolloff (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
    spectrum over its arithmetic mean, from 0 (one tone) to 1 (white noise).
    As librosa.feature.spectral_flatness: every bin, the power floored at
    1e-10. */
-void
-aubio_specdesc_flatness (aubio_specdesc_t *o UNUSED, const cvec_t * spec,
-    fvec_t *desc)
-{
+void aubio_specdesc_flatness(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
+                             fvec_t *desc) {
   uint_t j;
   double logsum = 0., sum = 0.;
   for (j = 0; j < spec->length; j++) {
     double p = (double)spec->norm[j] * (double)spec->norm[j];
-    if (!(p > 1e-10)) p = 1e-10;   /* also NaN */
-    logsum += log (p);
+    if (!(p > 1e-10))
+      p = 1e-10; /* also NaN */
+    logsum += log(p);
     sum += p;
   }
-  desc->data[0] = (smpl_t)(exp (logsum / spec->length)
-      / (sum / spec->length));
+  desc->data[0] = (smpl_t)(exp(logsum / spec->length) / (sum / spec->length));
 }

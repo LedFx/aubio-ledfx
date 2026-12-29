@@ -37,10 +37,10 @@ struct _aubio_dct_accelerate_t {
 
 typedef struct _aubio_dct_accelerate_t aubio_dct_accelerate_t;
 
-void del_aubio_dct_accelerate (aubio_dct_accelerate_t *s);
+void del_aubio_dct_accelerate(aubio_dct_accelerate_t *s);
 
-aubio_dct_accelerate_t * new_aubio_dct_accelerate (uint_t size) {
-  aubio_dct_accelerate_t * s = AUBIO_NEW(aubio_dct_accelerate_t);
+aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size) {
+  aubio_dct_accelerate_t *s = AUBIO_NEW(aubio_dct_accelerate_t);
 
   if (!s) {
     return NULL;
@@ -48,7 +48,8 @@ aubio_dct_accelerate_t * new_aubio_dct_accelerate (uint_t size) {
 
   if ((sint_t)size < 16 || !aubio_is_power_of_two(size)) {
     AUBIO_ERR("dct: can only create with sizes greater than 16 and"
-        " that are powers of two, requested %d\n", size);
+              " that are powers of two, requested %d\n",
+              size);
     goto beach;
   }
 
@@ -68,39 +69,41 @@ beach:
 }
 
 void del_aubio_dct_accelerate(aubio_dct_accelerate_t *s) {
-  if (s->setup) vDSP_DFT_DestroySetup(s->setup);
-  if (s->setupInv) vDSP_DFT_DestroySetup(s->setupInv);
+  if (s->setup)
+    vDSP_DFT_DestroySetup(s->setup);
+  if (s->setupInv)
+    vDSP_DFT_DestroySetup(s->setupInv);
   AUBIO_FREE(s);
 }
 
-void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s, const fvec_t *input,
+                             fvec_t *output) {
 
   vDSP_DCT_Execute(s->setup, (const float *)input->data, (float *)output->data);
 
   // apply orthonormal scaling
-  output->data[0] *= SQRT(1./s->size);
-  smpl_t scaler = SQRT(2./s->size);
+  output->data[0] *= SQRT(1. / s->size);
+  smpl_t scaler = SQRT(2. / s->size);
 
   aubio_vDSP_vsmul(output->data + 1, 1, &scaler, output->data + 1, 1,
-      output->length - 1);
-
+                   output->length - 1);
 }
 
-void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s, const fvec_t *input,
+                              fvec_t *output) {
 
-  output->data[0] = input->data[0] / SQRT(1./s->size);
-  smpl_t scaler = 1./SQRT(2./s->size);
+  output->data[0] = input->data[0] / SQRT(1. / s->size);
+  smpl_t scaler = 1. / SQRT(2. / s->size);
 
   aubio_vDSP_vsmul(input->data + 1, 1, &scaler, output->data + 1, 1,
-      output->length - 1);
+                   output->length - 1);
 
   vDSP_DCT_Execute(s->setupInv, (const float *)output->data,
-      (float *)output->data);
+                   (float *)output->data);
 
-  scaler = 2./s->size;
+  scaler = 2. / s->size;
 
   aubio_vDSP_vsmul(output->data, 1, &scaler, output->data, 1, output->length);
-
 }
 
-#endif //defined(HAVE_ACCELERATE)
+#endif // defined(HAVE_ACCELERATE)

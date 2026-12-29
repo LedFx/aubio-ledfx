@@ -14,19 +14,18 @@
 #define TEST_SIGNAL_FRAMES 44100
 #define TEST_SIGNAL_FREQ 441.
 
-void test_signal_do (fvec_t *out, uint_t *pos, uint_t *read);
+void test_signal_do(fvec_t *out, uint_t *pos, uint_t *read);
 
 // the next out->length samples from *pos; *read is how many of them are
 // signal, and *pos moves on by as many
-void test_signal_do (fvec_t *out, uint_t *pos, uint_t *read)
-{
+void test_signal_do(fvec_t *out, uint_t *pos, uint_t *read) {
   uint_t i;
   *read = 0;
   for (i = 0; i < out->length; i++) {
     uint_t n = *pos + i;
     if (n < TEST_SIGNAL_FRAMES) {
-      out->data[i] = (smpl_t)(0.7 * sin(2. * M_PI * TEST_SIGNAL_FREQ * n
-            / TEST_SIGNAL_SAMPLERATE));
+      out->data[i] = (smpl_t)(0.7 * sin(2. * M_PI * TEST_SIGNAL_FREQ * n /
+                                        TEST_SIGNAL_SAMPLERATE));
       (*read)++;
     } else {
       out->data[i] = 0.;

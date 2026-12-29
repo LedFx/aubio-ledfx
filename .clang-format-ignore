@@ -1,0 +1,6 @@
+src/spectral/pffft/**
+src/spectral/ooura_fft8g.c
+# generated
+**/*_model.h
+**/*_weights.h
+**/*fixture.h

@@ -55,12 +55,13 @@ extern "C" {
   called. It only acts in low-latency mode, and may be set before it.
 
 */
-uint_t aubio_peakpicker_set_spike_recovery (aubio_peakpicker_t * p,
-    uint_t hold, uint_t settle, uint_t gap, uint_t forget);
+uint_t aubio_peakpicker_set_spike_recovery(aubio_peakpicker_t *p, uint_t hold,
+                                           uint_t settle, uint_t gap,
+                                           uint_t forget);
 
 /** aubio_peakpicker_do, with the power of the input this frame is from */
-void aubio_peakpicker_do_level (aubio_peakpicker_t * p, fvec_t * in,
-    smpl_t level, fvec_t * out);
+void aubio_peakpicker_do_level(aubio_peakpicker_t *p, fvec_t *in, smpl_t level,
+                               fvec_t *out);
 
 #ifdef __cplusplus
 }
