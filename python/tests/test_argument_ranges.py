@@ -129,6 +129,7 @@ def test_zero_size_means_the_default() -> None:
         # Python words an overflow by the value and the platform
         (2**32 + 44100, OverflowError, None),
         (2**31, OverflowError, None),
+        (-(2**32) + 44100, (OverflowError, ValueError), None),
         (-1, ValueError, "samplerate"),
         (0, ValueError, "samplerate"),
     ],
@@ -137,7 +138,7 @@ def test_refused_weighting_keeps_the_filter(
     name: str,
     order: int,
     samplerate: int,
-    error: type[Exception],
+    error: type[Exception] | tuple[type[Exception], ...],
     reason: str | None,
 ) -> None:
     refused = aubio.digital_filter(order)

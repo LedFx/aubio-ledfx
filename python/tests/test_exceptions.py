@@ -1,5 +1,6 @@
 """Warnings turned into errors, and aubio's own reason in what gets raised."""
 
+import sysconfig
 import warnings
 from collections.abc import Callable
 
@@ -8,7 +9,15 @@ import pytest
 
 import aubio
 
-SILENT_CONVERSIONS = ["hztomel", "meltohz", "hztomel_htk", "meltohz_htk"]
+CONVERSIONS = ["hztomel", "meltohz", "hztomel_htk", "meltohz_htk"]
+
+
+# without the GIL a call gives its warnings once it is over, so an __init__
+# that they make fail has replaced the object already
+needs_gil = pytest.mark.skipif(
+    bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
+    reason="warnings are given after the call",
+)
 
 
 def raises_when_strict(
@@ -43,7 +52,7 @@ def test_htk_takes_any_truth_value(name: str, htk: object, expected: bool) -> No
 
 @pytest.mark.parametrize(
     ("name", "kwargs"),
-    [(name, {}) for name in SILENT_CONVERSIONS]
+    [(name, {}) for name in CONVERSIONS]
     + [("hztomel", {"htk": True}), ("meltohz", {"htk": True})],
 )
 def test_conversion_warning_as_error(name: str, kwargs: dict[str, bool]) -> None:
@@ -69,23 +78,26 @@ def test_constructor_warning_as_error(make: Callable[[], object], match: str) ->
         assert make() is not None
 
 
-def test_second_init_of_mfcc_failing_keeps_it_working() -> None:
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+@needs_gil
+def test_second_init_of_mfcc_failing_keeps_the_object() -> None:
+    with pytest.warns(UserWarning):
         mfcc = aubio.mfcc(1024, 40, 13, 8000)
-        twin = aubio.mfcc(1024, 40, 13, 8000)
-    raises_when_strict(mfcc.__init__, UserWarning, "samplerate / 2")
+    mfcc.set_scale(3.0)
     spectrum = aubio.cvec(1024)
     spectrum.norm[:] = np.linspace(0, 1, len(spectrum.norm))
-    assert mfcc(spectrum).tobytes() == twin(spectrum).tobytes()
+    before = mfcc(spectrum).tobytes()
+    raises_when_strict(mfcc.__init__, UserWarning, "samplerate / 2")
+    assert mfcc.get_scale() == 3.0
+    assert mfcc(spectrum).tobytes() == before
 
 
-def test_second_init_of_sections_failing_keeps_it_working() -> None:
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+@needs_gil
+def test_second_init_of_sections_failing_keeps_the_object() -> None:
+    with pytest.warns(UserWarning):
         sections = aubio.sections(4096, 512, 44100)
+    sections.set_silence(-50.0)
     raises_when_strict(sections.__init__, UserWarning, "classifier was trained")
-    assert (sections.buf_size, sections.hop_size) == (4096, 512)
+    assert sections.get_silence() == -50.0
     features = aubio.fvec(aubio.sections.NFEAT)
     assert len(sections.do_features(features)) == aubio.sections.NOUT
 
