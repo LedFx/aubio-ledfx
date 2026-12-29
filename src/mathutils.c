@@ -259,7 +259,7 @@ void fvec_shift(fvec_t *s) {
     ELEM_SWAP(s->data[j], s->data[j + start]);
   }
 #else
-  aubio_cblas_swap(half, s->data, 1, s->data + start, 1);
+  aubio_cblas_swap((int)half, s->data, 1, s->data + start, 1);
 #endif
   if (start != half) {
     for (j = 0; j < half; j++) {
@@ -278,7 +278,7 @@ void fvec_ishift(fvec_t *s) {
     ELEM_SWAP(s->data[j], s->data[j + start]);
   }
 #else
-  aubio_cblas_swap(half, s->data, 1, s->data + start, 1);
+  aubio_cblas_swap((int)half, s->data, 1, s->data + start, 1);
 #endif
   if (start != half) {
     for (j = 0; j < half; j++) {
@@ -314,7 +314,7 @@ smpl_t aubio_level_lin(const fvec_t *f) {
     energy += SQR(f->data[j]);
   }
 #else
-  energy = aubio_cblas_dot(f->length, f->data, 1, f->data, 1);
+  energy = aubio_cblas_dot((int)f->length, f->data, 1, f->data, 1);
 #endif
   return energy / (smpl_t)f->length;
 }

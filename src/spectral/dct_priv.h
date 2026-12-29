@@ -20,13 +20,15 @@
 
 /** \file
 
-  Private: the implementations of the DCT, one of which spectral/dct.c
-  calls. Not installed (see src/meson.build).
+  Private: the implementations of the DCT, which spectral/dct.c calls. A build
+  has the plain one and one of the others. Not installed (see src/meson.build).
 
 */
 
 #ifndef AUBIO_DCT_PRIV_H
 #define AUBIO_DCT_PRIV_H
+
+#include "fvec.h"
 
 typedef struct _aubio_dct_accelerate_t aubio_dct_accelerate_t;
 aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size);

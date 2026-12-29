@@ -236,8 +236,10 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   s->fft_size = winsize / 2 + 1;
   s->specdata = (fft_data_t *)fftw_malloc(sizeof(fft_data_t) * s->fft_size);
   if (s->specdata) {
-    s->pfw = fftw_plan_dft_r2c_1d(winsize, s->in, s->specdata, FFTW_ESTIMATE);
-    s->pbw = fftw_plan_dft_c2r_1d(winsize, s->specdata, s->out, FFTW_ESTIMATE);
+    s->pfw =
+        fftw_plan_dft_r2c_1d((int)winsize, s->in, s->specdata, FFTW_ESTIMATE);
+    s->pbw =
+        fftw_plan_dft_c2r_1d((int)winsize, s->specdata, s->out, FFTW_ESTIMATE);
   }
 #else
   s->fft_size = winsize;
@@ -298,7 +300,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
 #elif defined HAVE_INTEL_IPP // using Intel IPP
   const IppHintAlgorithm qualityHint = ippAlgHintAccurate; // OR ippAlgHintFast;
   const int flags = IPP_FFT_NODIV_BY_ANY; // we're scaling manually afterwards
-  int order = aubio_power_of_two_order(winsize);
+  int order = (int)aubio_power_of_two_order(winsize);
   int sizeSpec, sizeInit, sizeBuffer;
   IppStatus status;
 
@@ -325,7 +327,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   if (sizeInit > 0) {
     s->memInit = ippsMalloc_8u(sizeInit);
   }
-  s->complexOut = aubio_ippsMalloc_complex(s->fft_size / 2 + 1);
+  s->complexOut = aubio_ippsMalloc_complex((int)(s->fft_size / 2 + 1));
   if (!s->compspec || !s->in || !s->out || !s->memSpec || !s->complexOut ||
       (sizeBuffer > 0 && !s->memBuffer) || (sizeInit > 0 && !s->memInit)) {
     goto beach;
@@ -544,12 +546,12 @@ void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
 #ifdef HAVE_COMPLEX_H
   s->specdata[0] = compspec->data[0];
   for (i = 1; i < s->fft_size - 1; i++) {
-    s->specdata[i] =
-        compspec->data[i] + I * compspec->data[compspec->length - i];
+    s->specdata[i] = compspec->data[i] +
+                     (fft_data_t)I * compspec->data[compspec->length - i];
   }
   s->specdata[i] = compspec->data[i];
   if (s->winsize % 2 == 1) {
-    s->specdata[i] += I * compspec->data[compspec->length - i];
+    s->specdata[i] += (fft_data_t)I * compspec->data[compspec->length - i];
   }
 #else
   for (i = 0; i < s->fft_size; i++) {
@@ -598,7 +600,7 @@ void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
                           s->fftSpec, s->memBuffer);
   // apply scaling
   aubio_ippsMulC(output->data, 1 / (smpl_t)s->winsize, output->data,
-                 s->fft_size);
+                 (int)s->fft_size);
 
 #else // using OOURA
 #ifdef HAVE_PFFFT
@@ -661,7 +663,7 @@ void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum) {
   // all bins but the first, set above, and the last, set below: these two have
   // no imaginary part in compspec
   aubio_ippsAtan2(compspec->data + spectrum->length, compspec->data + 1,
-                  spectrum->phas + 1, spectrum->length - 2);
+                  spectrum->phas + 1, (int)(spectrum->length - 2));
   // revert the imaginary part back again
   for (i = 1; i < spectrum->length / 2; i++) {
     ELEM_SWAP(compspec->data[spectrum->length + i - 1],

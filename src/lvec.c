@@ -76,7 +76,7 @@ void lvec_set_all(lvec_t *s, smpl_t val) {
 }
 
 void lvec_zeros(lvec_t *s) {
-#if HAVE_MEMCPY_HACKS
+#ifdef HAVE_MEMCPY_HACKS
   memset(s->data, 0, s->length * sizeof(lsmp_t));
 #else
   lvec_set_all(s, 0.);

@@ -457,7 +457,7 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
   do {                                                                         \
     if ((val) < (min) || (val) > (max)) {                                      \
       AUBIO_ERR("range check failed: value %f not in [%f, %f] at %s:%d\n",     \
-                (smpl_t)(val), (smpl_t)(min), (smpl_t)(max), __FILE__,         \
+                (double)(val), (double)(min), (double)(max), __FILE__,         \
                 __LINE__);                                                     \
       abort();                                                                 \
     }                                                                          \
