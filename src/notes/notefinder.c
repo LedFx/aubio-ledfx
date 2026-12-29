@@ -143,7 +143,7 @@ static smpl_t *nf_weights(const aubio_notefinder_t *o, uint_t *start,
       double f = (double)(start[k] + j) * df;
       double v = f > 0 ? 1. - fabs(BPO * log2(f / fc)) : 0.;
       wk[j] = (smpl_t)(v > 0 ? v : 0);
-      sum += wk[j];
+      sum += (double)wk[j];
     }
     if (sum > 0)
       for (j = 0; j < len[k]; j++)
@@ -180,7 +180,7 @@ static smpl_t *nf_lin_weights(const aubio_notefinder_t *o, uint_t *start,
     for (i = 0; i < len[j]; i++) {
       double v = 1. - fabs((start[j] + i) * df / step - (j + 1));
       wj[i] = (smpl_t)(v > 0 ? v : 0);
-      sum += wj[i];
+      sum += (double)wj[i];
     }
     if (sum > 0)
       for (i = 0; i < len[j]; i++)
@@ -402,9 +402,9 @@ static smpl_t nf_offset(const smpl_t *g, uint_t b) {
   if (!(d < 0))
     return 0.;
   off = (smpl_t)0.5 * (l - r) / d;
-  if (off > 0.5)
+  if ((double)off > 0.5)
     off = 0.5;
-  if (off < -0.5)
+  if ((double)off < -0.5)
     off = -0.5;
   return off;
 }
@@ -564,7 +564,7 @@ static uint_t nf_dsp_candidates(aubio_notefinder_t *o, smpl_t *cpos,
       s = 1;
     if (!(s > 0))
       continue;
-    p = nf_wrap((b + nf_offset(o->g, b)) / 2);
+    p = nf_wrap(((smpl_t)b + nf_offset(o->g, b)) / 2);
     cls = (uint_t)FLOOR(p + (smpl_t)0.5) % NCLASS;
     if (s > o->act[cls])
       o->act[cls] = s;
@@ -624,7 +624,7 @@ static void nf_nn(aubio_notefinder_t *o, const cvec_t *fftgrain, smpl_t *act) {
   }
   aubio_nn_dense(&nfnn_out, h, y);
   for (i = 0; i < NCLASS; i++)
-    act[i] = aubio_nn_sigmoidf(y[i]);
+    act[i] = (smpl_t)aubio_nn_sigmoidf(y[i]);
 }
 
 void aubio_notefinder_do(aubio_notefinder_t *o, const cvec_t *fftgrain,
@@ -739,7 +739,8 @@ uint_t aubio_notefinder_set_range(aubio_notefinder_t *o, smpl_t fmin,
                                   smpl_t fmax) {
   if (!(fmin >= 30) || !(fmax > fmin) || fmax > 4200 ||
       fmax > (smpl_t)o->samplerate / 2) {
-    AUBIO_ERR("notefinder: range %f to %f Hz is not valid\n", fmin, fmax);
+    AUBIO_ERR("notefinder: range %f to %f Hz is not valid\n", (double)fmin,
+              (double)fmax);
     return AUBIO_FAIL;
   }
   o->fmin = fmin;
@@ -758,7 +759,8 @@ smpl_t aubio_notefinder_get_fmax(const aubio_notefinder_t *o) {
 
 uint_t aubio_notefinder_set_tuning(aubio_notefinder_t *o, smpl_t a4) {
   if (!(a4 >= 400) || !(a4 <= 480)) {
-    AUBIO_ERR("notefinder: tuning %f Hz is not between 400 and 480\n", a4);
+    AUBIO_ERR("notefinder: tuning %f Hz is not between 400 and 480\n",
+              (double)a4);
     return AUBIO_FAIL;
   }
   if (nf_tune(o, a4) != AUBIO_OK)
@@ -773,8 +775,9 @@ smpl_t aubio_notefinder_get_tuning(const aubio_notefinder_t *o) {
 
 #define NF_PARAM(name, lo, hi, lo_open)                                        \
   uint_t aubio_notefinder_set_##name(aubio_notefinder_t *o, smpl_t v) {        \
-    if (!(lo_open ? v > (lo) : v >= (lo)) || !(v <= (hi))) {                   \
-      AUBIO_ERR("notefinder: " #name " %f is out of range\n", v);              \
+    if (!(lo_open ? (double)v > (lo) : (double)v >= (lo)) ||                   \
+        !((double)v <= (hi))) {                                                \
+      AUBIO_ERR("notefinder: " #name " %f is out of range\n", (double)v);      \
       return AUBIO_FAIL;                                                       \
     }                                                                          \
     o->name = v;                                                               \

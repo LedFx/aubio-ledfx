@@ -31,9 +31,9 @@
    8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000 and
    192000 Hz this gives the coefficients aubio used to ship as tables; any
    other samplerate works too. */
-static const lsmp_t aubio_weighting_pi = 3.14159265358979323846;
-static const lsmp_t aubio_weighting_f1 = 20.598997;
-static const lsmp_t aubio_weighting_f4 = 12194.217;
+static const lsmp_t aubio_weighting_pi = (lsmp_t)3.14159265358979323846;
+static const lsmp_t aubio_weighting_f1 = (lsmp_t)20.598997;
+static const lsmp_t aubio_weighting_f4 = (lsmp_t)12194.217;
 
 uint_t aubio_filter_set_c_weighting(aubio_filter_t *f, uint_t samplerate) {
   uint_t order;
@@ -57,16 +57,16 @@ uint_t aubio_filter_set_c_weighting(aubio_filter_t *f, uint_t samplerate) {
 
   aubio_filter_set_samplerate(f, samplerate);
   {
-    lsmp_t w1 = 2. * aubio_weighting_pi * aubio_weighting_f1;
-    lsmp_t w4 = 2. * aubio_weighting_pi * aubio_weighting_f4;
+    lsmp_t w1 = 2 * aubio_weighting_pi * aubio_weighting_f1;
+    lsmp_t w4 = 2 * aubio_weighting_pi * aubio_weighting_f4;
     /* H(s) = k s^2 / ((s + w1)^2 (s + w4)^2), coefficients by ascending power
        of s; k gives 0.0619 dB at 1 kHz */
-    lsmp_t num[5] = {0., 0., 0., 0., 0.};
-    lsmp_t den[5] = {0., 0., 0., 0., 0.};
-    lsmp_t q1[3] = {w1 * w1, 2. * w1, 1.};
-    lsmp_t q4[3] = {w4 * w4, 2. * w4, 1.};
+    lsmp_t num[5] = {0, 0, 0, 0, 0};
+    lsmp_t den[5] = {0, 0, 0, 0, 0};
+    lsmp_t q1[3] = {w1 * w1, 2 * w1, 1};
+    lsmp_t q4[3] = {w4 * w4, 2 * w4, 1};
     uint_t i, j;
-    num[2] = w4 * w4 * pow(10., 0.0619 / 20.);
+    num[2] = w4 * w4 * (lsmp_t)pow(10., 0.0619 / 20.);
     for (i = 0; i < 3; i++)
       for (j = 0; j < 3; j++)
         den[i + j] += q1[i] * q4[j];

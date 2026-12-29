@@ -86,7 +86,7 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
     } else if (fn > 0 && freqs->data[fn] == freqs->data[fn - 1]) {
       AUBIO_WRN("filterbank_mel: set_triangle_bands received a list "
                 "with twice the frequency %f\n",
-                freqs->data[fn]);
+                (double)freqs->data[fn]);
     }
   }
 
@@ -152,9 +152,9 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
 
     /* slope step sizes; an edge of zero width has no bin on it */
     riseInc =
-        (center > lower) ? triangle_heights->data[fn] / (center - lower) : 0.;
+        (center > lower) ? triangle_heights->data[fn] / (center - lower) : 0;
     downInc =
-        (upper > center) ? triangle_heights->data[fn] / (upper - center) : 0.;
+        (upper > center) ? triangle_heights->data[fn] / (upper - center) : 0;
 
     for (bin = 0; bin < win_s; bin++) {
       freq = fft_freqs->data[bin];
@@ -200,7 +200,7 @@ uint_t aubio_filterbank_set_mel_coeffs_slaney(aubio_filterbank_t *fb,
   if (isnan(samplerate) || isinf(samplerate) || samplerate <= 0) {
     AUBIO_ERR("filterbank: set_mel_coeffs_slaney samplerate should be a"
               " finite number > 0, got %f\n",
-              samplerate);
+              (double)samplerate);
     return AUBIO_FAIL;
   }
 
@@ -236,19 +236,19 @@ static uint_t aubio_filterbank_check_freqs(aubio_filterbank_t *fb UNUSED,
   if (isnan(samplerate) || isinf(samplerate) || samplerate <= 0) {
     AUBIO_ERR("filterbank: set_mel_coeffs samplerate should be a finite"
               " number > 0, got %f\n",
-              samplerate);
+              (double)samplerate);
     return AUBIO_FAIL;
   }
   if (isnan(*freq_min) || isinf(*freq_min)) {
     AUBIO_ERR("filterbank: set_mel_coeffs freq_min should be a finite"
               " number, got %f\n",
-              *freq_min);
+              (double)*freq_min);
     return AUBIO_FAIL;
   }
   if (isnan(*freq_max) || isinf(*freq_max)) {
     AUBIO_ERR("filterbank: set_mel_coeffs freq_max should be a finite"
               " number, got %f\n",
-              *freq_max);
+              (double)*freq_max);
     return AUBIO_FAIL;
   }
   if (*freq_max < 0) {
@@ -264,7 +264,7 @@ static uint_t aubio_filterbank_check_freqs(aubio_filterbank_t *fb UNUSED,
   if (*freq_min >= *freq_max) {
     AUBIO_ERR("filterbank: set_mel_coeffs freq_min (%f) should be lower"
               " than freq_max (%f)\n",
-              *freq_min, *freq_max);
+              (double)*freq_min, (double)*freq_max);
     return AUBIO_FAIL;
   }
   return AUBIO_OK;
@@ -330,8 +330,8 @@ uint_t aubio_filterbank_set_mel_coeffs_htk(aubio_filterbank_t *fb,
     return AUBIO_FAIL;
   }
 
-  start = aubio_filterbank_hztomel_htk(fmin);
-  end = aubio_filterbank_hztomel_htk(fmax);
+  start = aubio_filterbank_hztomel_htk((double)fmin);
+  end = aubio_filterbank_hztomel_htk((double)fmax);
 
   freqs = new_fvec(n_bands + 2);
   if (!freqs) {

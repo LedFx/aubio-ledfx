@@ -1,7 +1,7 @@
 #include "aubio.h"
 #include "utils_tests.h"
 
-void assert_lvec_all_equal(lvec_t *vec, lsmp_t scalar) {
+static void assert_lvec_all_equal(lvec_t *vec, lsmp_t scalar) {
   uint_t i;
   for (i = 0; i < vec->length; i++) {
     assert(vec->data[i] == scalar);

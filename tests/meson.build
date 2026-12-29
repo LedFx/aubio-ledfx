@@ -1,5 +1,8 @@
 # Tests build file
 
+# The test programs get strict_c_args (meson.build), not numeric_c_args: they
+# compute and print in double all the time, and casts would only be noise.
+
 # Include directories
 tests_inc = include_directories('.', '../src')
 
@@ -97,7 +100,7 @@ foreach test_src : test_sources
     c_args: [
       '-DHAVE_CONFIG_H=1',
       '-DAUBIO_UNSTABLE_API=1',
-    ],
+    ] + strict_c_args,
     install: false,
   )
 
@@ -119,7 +122,7 @@ if assertions
     c_args: [
       '-DHAVE_CONFIG_H=1',
       '-DAUBIO_UNSTABLE_API=1',
-    ],
+    ] + strict_c_args,
     install: false,
   )
   foreach name : ['bounds', 'null', 'length', 'fvec-set', 'cvec-norm-set',
@@ -156,7 +159,7 @@ if host_system == 'linux' and cc.has_multi_link_arguments(wrap_args)
       include_directories: [tests_inc, config_inc, aubio_inc],
       dependencies: dependencies,
       link_with: libaubio_static,
-      c_args: aubio_public_c_args + ['-DHAVE_CONFIG_H=1'],
+      c_args: aubio_public_c_args + ['-DHAVE_CONFIG_H=1'] + strict_c_args,
       link_args: wrap_args,
       install: false,
     ),

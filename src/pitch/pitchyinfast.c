@@ -180,7 +180,7 @@ void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
     } else {
       yin->data[tau] = 1.;
     }
-    period = tau - 3;
+    period = (sint_t)(tau - 3);
     if (tau > 4 && (yin->data[period] < tol) &&
         (yin->data[period] < yin->data[period + 1])) {
       o->peak_pos = (uint_t)period;
