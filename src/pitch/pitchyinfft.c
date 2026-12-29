@@ -28,8 +28,8 @@
 /** pitch yinfft structure */
 struct _aubio_pitchyinfft_t {
   fvec_t *win;      /**< temporal weighting window */
-  fvec_t *winput;   /**< windowed spectrum */
-  fvec_t *sqrmag;   /**< square difference function */
+  fvec_t *winput;   /**< windowed input */
+  fvec_t *sqrmag;   /**< weighted squared magnitude spectrum */
   fvec_t *weight;   /**< spectral weighting window (psychoacoustic model) */
   fvec_t *fftout;   /**< Fourier transform output */
   aubio_fft_t *fft; /**< fft object to compute square difference function */
@@ -321,12 +321,6 @@ void aubio_pitchyinfft_do(aubio_pitchyinfft_t *p, const fvec_t *input,
   // find best candidates
   tau = fvec_min_elem(yin);
   if (yin->data[tau] < p->tol) {
-    // no interpolation, directly return the period as an integer
-    // output->data[0] = tau;
-    // return;
-
-    // 3 point quadratic interpolation
-    // return fvec_quadratic_peak_pos (yin,tau,1);
     /* additional check for (unlikely) octave doubling in higher frequencies */
     if (tau > p->short_period) {
       // prefer the period itself to a multiple of it

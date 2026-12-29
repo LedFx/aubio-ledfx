@@ -25,7 +25,6 @@
 #include "spectral/dct_priv.h"
 
 struct _aubio_dct_plain_t {
-  uint_t size;
   fmat_t *dct_coeffs;  /** DCT type II orthonormal transform, size * size */
   fmat_t *idct_coeffs; /** DCT type III orthonormal transform, size * size */
 };
@@ -47,8 +46,6 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
     goto failure;
   }
 
-  s->size = size;
-
   s->dct_coeffs = new_fmat(size, size);
   s->idct_coeffs = new_fmat(size, size);
   if (!s->dct_coeffs || !s->idct_coeffs) {
@@ -56,7 +53,7 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
   }
 
   /* compute DCT type-II transformation matrix
-     dct_coeffs[j][i] = cos ( j * (i+.5) * PI / n_filters )
+     dct_coeffs[j][i] = cos ( j * (i+.5) * PI / size )
   */
   scaling = sqrt(2. / size);
   for (i = 0; i < size; i++) {
@@ -68,7 +65,7 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
   }
 
   /* compute DCT type-III transformation matrix
-     idct_coeffs[j][i] = cos ( i * (j+.5) * PI / n_filters )
+     idct_coeffs[j][i] = cos ( i * (j+.5) * PI / size )
   */
   scaling = sqrt(2. / size);
   for (j = 0; j < size; j++) {

@@ -23,12 +23,11 @@
 #include "fvec.h"
 #include "pitch/pitchschmitt.h"
 
-smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
-                          signed short int *indata);
+static smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
+                                 signed short int *indata);
 
 struct _aubio_pitchschmitt_t {
   uint_t blockSize;
-  uint_t rate;
   signed short int *schmittBuffer;
   signed short int *schmittPointer;
   signed short int *buf;
@@ -87,8 +86,8 @@ void aubio_pitchschmitt_do(aubio_pitchschmitt_t *p, const fvec_t *input,
   output->data[0] = aubio_schmittS16LE(p, input->length, p->buf);
 }
 
-smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
-                          signed short int *indata) {
+static smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
+                                 signed short int *indata) {
   uint_t i, j;
   uint_t blockSize = p->blockSize;
   signed short int *schmittBuffer = p->schmittBuffer;

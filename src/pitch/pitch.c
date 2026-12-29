@@ -21,12 +21,9 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "cvec.h"
-#include "lvec.h"
 #include "mathutils.h"
 #include "musicutils.h"
 #include "spectral/phasevoc.h"
-#include "temporal/filter.h"
-#include "temporal/c_weighting.h"
 #include "pitch/pitchmcomb.h"
 #include "pitch/pitchyin.h"
 #include "pitch/pitchfcomb.h"
@@ -80,8 +77,6 @@ struct _aubio_pitch_t {
   uint_t samplerate;              /**< samplerate */
   uint_t bufsize;                 /**< buffer size */
   void *p_object;                 /**< pointer to pitch object */
-  aubio_filter_t *filter;         /**< filter */
-  fvec_t *filtered;               /**< filtered input */
   aubio_pvoc_t *pv;               /**< phase vocoder for mcomb */
   cvec_t *fftgrain;               /**< spectral frame for mcomb */
   fvec_t *buf;                    /**< temporary buffer for yin */
@@ -136,7 +131,7 @@ static smpl_t freqconvcent(smpl_t f, uint_t samplerate, uint_t bufsize);
 static smpl_t freqconvpass(smpl_t f, uint_t samplerate, uint_t bufsize);
 
 /* adapter to stack ibuf new samples at the end of buf, and trim `buf` to `bufsize` */
-void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf);
+static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf);
 
 aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
                                uint_t hopsize, uint_t samplerate) {
@@ -207,12 +202,10 @@ aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
     aubio_pitchyin_set_tolerance(p->p_object, (smpl_t)0.15);
     break;
   case aubio_pitcht_mcomb:
-    p->filtered = new_fvec(hopsize);
     p->pv = new_aubio_pvoc(bufsize, hopsize);
     p->fftgrain = new_cvec(bufsize);
     p->p_object = new_aubio_pitchmcomb(bufsize, hopsize);
-    p->filter = new_aubio_filter_c_weighting(samplerate);
-    if (!p->filtered || !p->pv || !p->fftgrain || !p->p_object || !p->filter)
+    if (!p->pv || !p->fftgrain || !p->p_object)
       goto beach;
     p->detect_cb = aubio_pitch_do_mcomb;
     break;
@@ -282,14 +275,10 @@ void del_aubio_pitch(aubio_pitch_t *p) {
     return;
   if (p->buf)
     del_fvec(p->buf);
-  if (p->filtered)
-    del_fvec(p->filtered);
   if (p->pv)
     del_aubio_pvoc(p->pv);
   if (p->fftgrain)
     del_cvec(p->fftgrain);
-  if (p->filter)
-    del_aubio_filter(p->filter);
   if (p->p_object) {
     switch (p->type) {
     case aubio_pitcht_yin:
@@ -323,9 +312,8 @@ void del_aubio_pitch(aubio_pitch_t *p) {
   AUBIO_FREE(p);
 }
 
-void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
+static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
   uint_t overlap_size = p->buf->length - ibuf->length;
-#if 1 // !HAVE_MEMCPY_HACKS
   uint_t j;
   for (j = 0; j < overlap_size; j++) {
     p->buf->data[j] = p->buf->data[j + ibuf->length];
@@ -333,12 +321,6 @@ void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
   for (j = 0; j < ibuf->length; j++) {
     p->buf->data[j + overlap_size] = ibuf->data[j];
   }
-#else
-  smpl_t *data = p->buf->data;
-  smpl_t *newdata = ibuf->data;
-  memmove(data, data + ibuf->length, overlap_size);
-  memcpy(data + overlap_size, newdata, ibuf->length);
-#endif
 }
 
 uint_t aubio_pitch_set_unit(aubio_pitch_t *p, const char_t *pitch_unit) {
@@ -464,7 +446,6 @@ void aubio_pitch_do(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
 
 /* do method for each algorithm */
 void aubio_pitch_do_mcomb(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
-  aubio_filter_do_outplace(p->filter, ibuf, p->filtered);
   aubio_pvoc_do(p->pv, ibuf, p->fftgrain);
   aubio_pitchmcomb_do(p->p_object, p->fftgrain, obuf);
   obuf->data[0] =
@@ -515,7 +496,6 @@ void aubio_pitch_do_specacf(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *out) {
   smpl_t pitch = 0., period;
   aubio_pitch_slideblock(p, ibuf);
   aubio_pitchspecacf_do(p->p_object, p->buf, out);
-  // out->data[0] = aubio_bintofreq (out->data[0], p->samplerate, p->bufsize);
   period = out->data[0];
   if (period > 0) {
     pitch = (smpl_t)p->samplerate / period;

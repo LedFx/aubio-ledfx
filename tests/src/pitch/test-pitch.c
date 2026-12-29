@@ -170,6 +170,54 @@ static int test_yinfft_bass(void) {
   return 0;
 }
 
+// mcomb looks for the pitch in the first hop_size samples of a block, and a
+// longer one is no error
+static int test_mcomb_long_block(void) {
+  const uint_t win_s = 4096, hop_s = 512, samplerate = 44100;
+  uint_t n, i, t = 0, err = 0;
+  uint_t logged_before = aubio_tests_logged;
+  fvec_t *block = new_fvec(2 * hop_s);
+  fvec_t *head = new_fvec(hop_s);
+  fvec_t *out = new_fvec(1);
+  fvec_t *twin_out = new_fvec(1);
+  aubio_pitch_t *o = new_aubio_pitch("mcomb", win_s, hop_s, samplerate);
+  aubio_pitch_t *twin = new_aubio_pitch("mcomb", win_s, hop_s, samplerate);
+  if (!block || !head || !out || !twin_out || !o || !twin)
+    return 1;
+  aubio_tests_capture_log();
+  for (n = 0; n < 4 * win_s / hop_s && !err; n++) {
+    for (i = 0; i < hop_s; i++, t++) {
+      head->data[i] = (smpl_t)(.5 * sin(2. * M_PI * 440. * t / samplerate));
+      block->data[i] = head->data[i];
+      block->data[hop_s + i] =
+          (smpl_t)(.5 * sin(2. * M_PI * 1000. * t / samplerate));
+    }
+    aubio_pitch_do(o, block, out);
+    aubio_pitch_do(twin, head, twin_out);
+    if (memcmp(out->data, twin_out->data, sizeof(smpl_t)) ||
+        aubio_pitch_get_confidence(o) != aubio_pitch_get_confidence(twin))
+      err = 1;
+  }
+  aubio_log_reset();
+  if (!(out->data[0] > 0))
+    err = 1;
+  if (err)
+    PRINT_ERR("mcomb on long blocks: %f, on their start %f\n", out->data[0],
+              twin_out->data[0]);
+  if (aubio_tests_logged != logged_before) {
+    PRINT_ERR("mcomb on long blocks logged %u messages\n",
+              aubio_tests_logged - logged_before);
+    err = 1;
+  }
+  del_aubio_pitch(twin);
+  del_aubio_pitch(o);
+  del_fvec(twin_out);
+  del_fvec(out);
+  del_fvec(head);
+  del_fvec(block);
+  return err;
+}
+
 int main(void) {
   // 1. allocate some memory
   uint_t n = 0;              // frame counter
@@ -296,6 +344,8 @@ int main(void) {
   if (test_units())
     return 1;
   if (test_yinfft_bass())
+    return 1;
+  if (test_mcomb_long_block())
     return 1;
 
   return 0;

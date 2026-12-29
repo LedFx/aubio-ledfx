@@ -315,7 +315,6 @@ jobs:
                   |src/spectral/filterbank.c|src/mathutils.c \
                   |tests/src/spectral/test-fft*.c|tests/src/spectral/test-dct*.c) build_all; macos=true ;;
                 python/tests/test_fft.py|python/tests/test_dct.py|python/tests/test_filterbank.py) build_wheels; macos=true ;;
-                src/utils/windll.c) windows=true ;;
                 pyproject.toml|uv.lock) scope=needed ;; # below
                 python/*) build_wheels ;;
                 *) build_all ;; # the C library, its tests, meson.build, anything new

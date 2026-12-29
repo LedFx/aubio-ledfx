@@ -33,7 +33,6 @@
 
 /** structure to store object state */
 struct _aubio_spectral_whitening_t {
-  uint_t buf_size;
   uint_t hop_size;
   uint_t samplerate;
   smpl_t relax_time;
@@ -78,7 +77,6 @@ aubio_spectral_whitening_t *new_aubio_spectral_whitening(uint_t buf_size,
   if (!o->peak_values) {
     goto beach;
   }
-  o->buf_size = buf_size;
   o->hop_size = hop_size;
   o->samplerate = samplerate;
   o->floor = aubio_spectral_whitening_default_floor;

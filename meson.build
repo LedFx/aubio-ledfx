@@ -130,8 +130,6 @@ endif
 # Configuration data
 conf_data = configuration_data()
 conf_data.set('HAVE_CONFIG_H', 1)
-conf_data.set_quoted('AUBIO_PREFIX', get_option('prefix'))
-conf_data.set_quoted('PACKAGE', 'aubio')
 
 # Build type
 if get_option('buildtype') == 'debug'
@@ -152,11 +150,8 @@ check_headers = [
   'stdio.h',
   'math.h',
   'string.h',
-  'errno.h',
   'limits.h',
   'stdarg.h',
-  'getopt.h',
-  'unistd.h',
 ]
 
 foreach h : check_headers
@@ -164,11 +159,6 @@ foreach h : check_headers
     conf_data.set('HAVE_' + h.to_upper().underscorify(), 1)
   endif
 endforeach
-
-# Platform-specific settings
-if host_system == 'windows'
-  conf_data.set('HAVE_WIN_HACKS', 1)
-endif
 
 # Check for math library
 math_dep = cc.find_library('m', required: false)

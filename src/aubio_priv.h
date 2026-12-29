@@ -46,9 +46,6 @@
 #endif
 
 #include <stdint.h>
-#if !defined(_WIN32)
-#include <sys/types.h> // off_t, for fseeko
-#endif
 
 /* must be included before fftw3.h */
 #ifdef HAVE_COMPLEX_H
@@ -67,19 +64,15 @@
 #include <string.h>
 #endif
 
-#ifdef HAVE_ERRNO_H
-#include <errno.h>
-#endif
-
 #ifdef HAVE_LIMITS_H
-#include <limits.h> // for CHAR_BIT, in C99 standard
+#include <limits.h> // INT_MIN, INT_MAX, UINT_MAX and, on some systems, PATH_MAX
 #endif
 
 #ifdef HAVE_STDARG_H
 #include <stdarg.h>
 #endif
 
-#if defined(HAVE_BLAS) // --enable-blas=true
+#if defined(HAVE_BLAS) // -Dblas=enabled
 // check which cblas header we found
 #if defined(HAVE_ATLAS_CBLAS_H)
 #define HAVE_ATLAS 1
@@ -112,7 +105,6 @@
 #define aubio_vDSP_mmov vDSP_mmov
 #define aubio_vDSP_vmul vDSP_vmul
 #define aubio_vDSP_vsmul vDSP_vsmul
-#define aubio_vDSP_vsadd vDSP_vsadd
 #define aubio_vDSP_vfill vDSP_vfill
 #define aubio_vDSP_meanv vDSP_meanv
 #define aubio_vDSP_sve vDSP_sve
@@ -126,7 +118,6 @@
 #define aubio_vDSP_mmov vDSP_mmovD
 #define aubio_vDSP_vmul vDSP_vmulD
 #define aubio_vDSP_vsmul vDSP_vsmulD
-#define aubio_vDSP_vsadd vDSP_vsaddD
 #define aubio_vDSP_vfill vDSP_vfillD
 #define aubio_vDSP_meanv vDSP_meanvD
 #define aubio_vDSP_sve vDSP_sveD
@@ -188,11 +179,6 @@
 #endif /* HAVE_AUBIO_DOUBLE */
 #endif
 
-#if !defined(HAVE_MEMCPY_HACKS) && !defined(HAVE_ACCELERATE) &&                \
-    !defined(HAVE_ATLAS) && !defined(HAVE_INTEL_IPP)
-#define HAVE_NOOPT 1
-#endif
-
 #include "types.h"
 
 #define AUBIO_UNSTABLE 1
@@ -206,11 +192,8 @@
  */
 
 /* Memory management */
-#define AUBIO_MALLOC(_n) malloc(_n)
-#define AUBIO_REALLOC(_p, _n) realloc(_p, _n)
 #define AUBIO_NEW(_t) (_t *)calloc(1, sizeof(_t))
 #define AUBIO_ARRAY(_t, _n) (_t *)calloc((_n), sizeof(_t))
-#define AUBIO_MEMCPY(_dst, _src, _n) memcpy(_dst, _src, _n)
 #define AUBIO_MEMSET(_dst, _src, _t) memset(_dst, _src, _t)
 #define AUBIO_FREE(_p) free(_p)
 
@@ -223,18 +206,6 @@
 struct _aubio_filter_t;
 uint_t aubio_filter_set_analog(struct _aubio_filter_t *f, const lsmp_t *num,
                                const lsmp_t *den, uint_t degree);
-
-/* strings */
-#define AUBIO_STRLEN(_s) strlen(_s)
-#define AUBIO_STRCMP(_s, _t) strcmp(_s, _t)
-#define AUBIO_STRNCMP(_s, _t, _n) strncmp(_s, _t, _n)
-#define AUBIO_STRCPY(_dst, _src) strcpy(_dst, _src)
-#define AUBIO_STRCHR(_s, _c) strchr(_s, _c)
-#ifdef strdup
-#define AUBIO_STRDUP(s) strdup(s)
-#else
-#define AUBIO_STRDUP(s) AUBIO_STRCPY(AUBIO_MALLOC(AUBIO_STRLEN(s) + 1), s)
-#endif
 
 /* Error reporting */
 typedef enum { AUBIO_OK = 0, AUBIO_FAIL = 1 } aubio_status;
@@ -280,9 +251,6 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 
 #define AUBIO_ERROR AUBIO_ERR
 
-#define AUBIO_QUIT(_s) exit(_s)
-#define AUBIO_SNPRINTF snprintf
-
 /* pi and 2*pi */
 #ifndef M_PI
 #define PI (3.14159265358979323846)
@@ -310,7 +278,6 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 #define LOG logf
 #define FLOOR floorf
 #define CEIL ceilf
-#define ATAN atanf
 #define ATAN2 atan2f
 #else
 #define EXP exp
@@ -323,7 +290,6 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 #define LOG log
 #define FLOOR floor
 #define CEIL ceil
-#define ATAN atan
 #define ATAN2 atan2
 #endif
 #define ROUND(x) FLOOR((x) + (smpl_t)0.5)
@@ -331,58 +297,18 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 /* aliases to complex.h functions */
 #if HAVE_AUBIO_DOUBLE || !defined(HAVE_COMPLEX_H) || defined(WIN32)
 /* mingw32 does not know about c*f functions */
-#define EXPC cexp
-/** complex = CEXPC(complex) */
-#define CEXPC cexp
-/** sample = ARGC(complex) */
-#define ARGC carg
-/** sample = ABSC(complex) norm */
-#define ABSC cabs
 /** sample = REAL(complex) */
 #define REAL creal
 /** sample = IMAG(complex) */
 #define IMAG cimag
 #else
-/** sample = EXPC(complex) */
-#define EXPC cexpf
-/** complex = CEXPC(complex) */
-#define CEXPC cexp
-/** sample = ARGC(complex) */
-#define ARGC cargf
-/** sample = ABSC(complex) norm */
-#define ABSC cabsf
 /** sample = REAL(complex) */
 #define REAL crealf
 /** sample = IMAG(complex) */
 #define IMAG cimagf
 #endif
 
-/* avoid unresolved symbol with msvc 9 */
-#if defined(_MSC_VER) && (_MSC_VER < 1900)
-#define isnan _isnan
-#endif
-
-#if !defined(_WIN32)
-#define AUBIO_STRERROR(errno, buf, len) strerror_r(errno, buf, len)
-#else
-#define AUBIO_STRERROR(errno, buf, len) strerror_s(buf, len, errno)
-#endif
-
-#ifdef HAVE_C99_VARARGS_MACROS
-#define AUBIO_STRERR(...)                                                      \
-  char errorstr[256];                                                          \
-  AUBIO_STRERROR(errno, errorstr, sizeof(errorstr));                           \
-  AUBIO_ERR(__VA_ARGS__)
-#else
-#define AUBIO_STRERR(format, args...)                                          \
-  char errorstr[256];                                                          \
-  AUBIO_STRERROR(errno, errorstr, sizeof(errorstr));                           \
-  AUBIO_ERR(format, ##args)
-#endif
-
 /* handy shortcuts */
-#define DB2LIN(g) (POW((smpl_t)10, (g) * (smpl_t)0.05))
-#define LIN2DB(v) ((smpl_t)20 * LOG10(v))
 #define SQR(_a) ((_a) * (_a))
 
 #ifndef MAX
@@ -452,17 +378,6 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
     }                                                                          \
   } while (0)
 
-/* Range check - validates value is within [min, max] */
-#define AUBIO_ASSERT_RANGE(val, min, max)                                      \
-  do {                                                                         \
-    if ((val) < (min) || (val) > (max)) {                                      \
-      AUBIO_ERR("range check failed: value %f not in [%f, %f] at %s:%d\n",     \
-                (double)(val), (double)(min), (double)(max), __FILE__,         \
-                __LINE__);                                                     \
-      abort();                                                                 \
-    }                                                                          \
-  } while (0)
-
 /* Validate buffer has expected length */
 #define AUBIO_ASSERT_LENGTH(buf, expected)                                     \
   do {                                                                         \
@@ -477,7 +392,6 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 #define AUBIO_ASSERT(x) ((void)0)
 #define AUBIO_ASSERT_BOUNDS(idx, len) ((void)0)
 #define AUBIO_ASSERT_NOT_NULL(ptr) ((void)0)
-#define AUBIO_ASSERT_RANGE(val, min, max) ((void)0)
 #define AUBIO_ASSERT_LENGTH(buf, expected) ((void)0)
 #endif /* AUBIO_SECURITY_CHECKS */
 

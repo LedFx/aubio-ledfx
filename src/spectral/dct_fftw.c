@@ -42,8 +42,6 @@
 #define fftw_malloc fftwf_malloc
 #define fftw_free fftwf_free
 #define fftw_execute fftwf_execute
-#define fftw_plan_dft_r2c_1d fftwf_plan_dft_r2c_1d
-#define fftw_plan_dft_c2r_1d fftwf_plan_dft_c2r_1d
 #define fftw_plan_r2r_1d fftwf_plan_r2r_1d
 #define fftw_plan fftwf_plan
 #define fftw_destroy_plan fftwf_destroy_plan
@@ -112,7 +110,6 @@ void aubio_dct_fftw_do(aubio_dct_fftw_t *s, const fvec_t *input,
   uint_t i;
   fvec_copy(input, s->in);
   fftw_execute(s->pfw);
-  // fvec_copy(s->out, output);
   s->data[0] *= s->scalers[0];
   for (i = 1; i < s->size; i++) {
     s->data[i] *= s->scalers[1];
@@ -124,7 +121,6 @@ void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input,
                         fvec_t *output) {
   uint_t i;
   memcpy(s->data, input->data, input->length * sizeof(smpl_t));
-  // s->data[0] *= .5;
   s->data[0] *= s->scalers[2];
   for (i = 1; i < s->size; i++) {
     s->data[i] *= s->scalers[3];

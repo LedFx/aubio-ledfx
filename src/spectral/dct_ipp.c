@@ -48,7 +48,6 @@
 #endif
 
 struct _aubio_dct_ipp_t {
-  uint_t size;
   Ipp8u *pSpecFwd;
   Ipp8u *pSpecInv;
   Ipp8u *pSpecBuffer;
@@ -64,7 +63,7 @@ aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
     return NULL;
   }
 
-  const IppHintAlgorithm qualityHint = ippAlgHintAccurate; // ippAlgHintFast;
+  const IppHintAlgorithm qualityHint = ippAlgHintAccurate;
   int fwdSpecSize, fwdSpecBufferSize, fwdBufferSize;
   int invSpecSize, invSpecBufferSize, invBufferSize;
   int specBufferSize, bufferSize;
@@ -118,8 +117,6 @@ aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
     AUBIO_ERR("dct: failed to initialize inv dct. IPP error: %d\n", status);
     goto beach;
   }
-
-  s->size = size;
 
   return s;
 

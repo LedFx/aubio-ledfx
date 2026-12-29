@@ -46,8 +46,6 @@ struct _aubio_beatnn_t {
   cvec_t *grain;
   aubio_filterbank_t *fb;
   fvec_t *mel;
-  uint_t hop_size;
-  uint_t samplerate;
   smpl_t alpha;   /* the running mean's pole */
   uint_t started; /* a hop has been seen */
   smpl_t xprev[BEATNN_NB];
@@ -81,8 +79,6 @@ aubio_beatnn_t *new_aubio_beatnn(uint_t hop_size, uint_t samplerate) {
   while (win < hop_size)
     win *= 2;
   fmax = MIN(BEATNN_FMAX, samplerate / 2.);
-  o->hop_size = hop_size;
-  o->samplerate = samplerate;
   o->pv = new_aubio_pvoc(win, hop_size);
   o->grain = new_cvec(win);
   o->fb = new_aubio_filterbank(BEATNN_NB, win);

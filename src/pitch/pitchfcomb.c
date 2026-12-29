@@ -37,7 +37,6 @@ typedef struct {
 struct _aubio_pitchfcomb_t {
   uint_t fftSize;
   uint_t stepSize;
-  uint_t rate;
   fvec_t *winput;
   fvec_t *win;
   cvec_t *fftOut;
@@ -108,7 +107,7 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
     /* compute the k-th partials' true bin */
     bin = (smpl_t)k + tmp;
 
-    if (bin > 0 && magnitude > peaks[0].db) { // && magnitude < 0) {
+    if (bin > 0 && magnitude > peaks[0].db) {
       memmove(peaks + 1, peaks, sizeof(aubio_fpeak_t) * (MAX_PEAKS - 1));
       peaks[0].bin = bin;
       peaks[0].db = magnitude;

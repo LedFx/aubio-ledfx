@@ -30,27 +30,6 @@
 #include "spectral/filterbank.h"
 #include "spectral/filterbank_mel.h"
 
-void aubio_specdesc_energy(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                           fvec_t *onset);
-void aubio_specdesc_hfc(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                        fvec_t *onset);
-void aubio_specdesc_complex(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                            fvec_t *onset);
-void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                          fvec_t *onset);
-void aubio_specdesc_wphase(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                           fvec_t *onset);
-void aubio_specdesc_specdiff(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                             fvec_t *onset);
-void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                       fvec_t *onset);
-void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                        fvec_t *onset);
-void aubio_specdesc_specflux(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                             fvec_t *onset);
-void aubio_specdesc_superflux(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                              fvec_t *onset);
-
 extern void aubio_specdesc_centroid(aubio_specdesc_t *o, const cvec_t *spec,
                                     fvec_t *desc);
 extern void aubio_specdesc_spread(aubio_specdesc_t *o, const cvec_t *spec,
@@ -84,7 +63,7 @@ typedef enum {
   aubio_specmethod_spread,   /**< spectral spread */
   aubio_specmethod_skewness, /**< spectral skewness */
   aubio_specmethod_kurtosis, /**< spectral kurtosis */
-  aubio_specmethod_slope,    /**< spectral kurtosis */
+  aubio_specmethod_slope,    /**< spectral slope */
   aubio_specmethod_decrease, /**< spectral decrease */
   aubio_specmethod_rolloff,  /**< spectral rolloff */
   aubio_specmethod_flatness, /**< spectral flatness */
@@ -140,8 +119,8 @@ static smpl_t aubio_specdesc_norm_threshold(aubio_specdesc_t *o,
 }
 
 /* Energy based onset detection function */
-void aubio_specdesc_energy(aubio_specdesc_t *o UNUSED, const cvec_t *fftgrain,
-                           fvec_t *onset) {
+static void aubio_specdesc_energy(aubio_specdesc_t *o UNUSED,
+                                  const cvec_t *fftgrain, fvec_t *onset) {
   uint_t j;
   onset->data[0] = 0.;
   for (j = 0; j < fftgrain->length; j++) {
@@ -150,8 +129,8 @@ void aubio_specdesc_energy(aubio_specdesc_t *o UNUSED, const cvec_t *fftgrain,
 }
 
 /* High Frequency Content onset detection function */
-void aubio_specdesc_hfc(aubio_specdesc_t *o UNUSED, const cvec_t *fftgrain,
-                        fvec_t *onset) {
+static void aubio_specdesc_hfc(aubio_specdesc_t *o UNUSED,
+                               const cvec_t *fftgrain, fvec_t *onset) {
   uint_t j;
   onset->data[0] = 0.;
   for (j = 0; j < fftgrain->length; j++) {
@@ -160,8 +139,8 @@ void aubio_specdesc_hfc(aubio_specdesc_t *o UNUSED, const cvec_t *fftgrain,
 }
 
 /* Complex Domain Method onset detection function */
-void aubio_specdesc_complex(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                            fvec_t *onset) {
+static void aubio_specdesc_complex(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                                   fvec_t *onset) {
   uint_t j;
   uint_t nbins = fftgrain->length;
   AUBIO_ASSERT_LENGTH(fftgrain, o->theta1->length);
@@ -184,8 +163,8 @@ void aubio_specdesc_complex(aubio_specdesc_t *o, const cvec_t *fftgrain,
 }
 
 /* Phase Based Method onset detection function */
-void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                          fvec_t *onset) {
+static void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                                 fvec_t *onset) {
   uint_t j;
   uint_t nbins = fftgrain->length;
   smpl_t threshold = aubio_specdesc_norm_threshold(o, fftgrain);
@@ -209,12 +188,11 @@ void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
   aubio_hist_weight(o->histog);
   /* its mean is the result */
   onset->data[0] = aubio_hist_mean(o->histog);
-  // onset->data[0] = fvec_mean(o->dev1);
 }
 
 /* weighted phase */
-void aubio_specdesc_wphase(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                           fvec_t *onset) {
+static void aubio_specdesc_wphase(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                                  fvec_t *onset) {
   uint_t i;
   aubio_specdesc_phase(o, fftgrain, onset);
   for (i = 0; i < fftgrain->length; i++) {
@@ -229,8 +207,8 @@ void aubio_specdesc_wphase(aubio_specdesc_t *o, const cvec_t *fftgrain,
 }
 
 /* Spectral difference method onset detection function */
-void aubio_specdesc_specdiff(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                             fvec_t *onset) {
+static void aubio_specdesc_specdiff(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                                    fvec_t *onset) {
   uint_t j;
   uint_t nbins = fftgrain->length;
   smpl_t threshold = aubio_specdesc_norm_threshold(o, fftgrain);
@@ -258,8 +236,8 @@ void aubio_specdesc_specdiff(aubio_specdesc_t *o, const cvec_t *fftgrain,
 /* Kullback Liebler onset detection function
  * note we use ln(1+Xn/(Xn-1+0.1)) to avoid
  * negative (1.+) and infinite values (+0.1) */
-void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                       fvec_t *onset) {
+static void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                              fvec_t *onset) {
   uint_t j;
   AUBIO_ASSERT_LENGTH(fftgrain, o->oldmag->length);
   onset->data[0] = 0.;
@@ -276,8 +254,8 @@ void aubio_specdesc_kl(aubio_specdesc_t *o, const cvec_t *fftgrain,
 /* Modified Kullback Liebler onset detection function
  * note we use ln(1+Xn/(Xn-1+0.1)) to avoid
  * negative (1.+) and infinite values (+0.1) */
-void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                        fvec_t *onset) {
+static void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                               fvec_t *onset) {
   uint_t j;
   AUBIO_ASSERT_LENGTH(fftgrain, o->oldmag->length);
   onset->data[0] = 0.;
@@ -291,8 +269,8 @@ void aubio_specdesc_mkl(aubio_specdesc_t *o, const cvec_t *fftgrain,
 }
 
 /* Spectral flux */
-void aubio_specdesc_specflux(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                             fvec_t *onset) {
+static void aubio_specdesc_specflux(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                                    fvec_t *onset) {
   uint_t j;
   AUBIO_ASSERT_LENGTH(fftgrain, o->oldmag->length);
   onset->data[0] = 0.;
@@ -340,8 +318,8 @@ void aubio_specdesc_specflux(aubio_specdesc_t *o, const cvec_t *fftgrain,
 #define AUBIO_SUPERFLUX_FMIN 30.
 #define AUBIO_SUPERFLUX_FLOOR 1e-10
 
-void aubio_specdesc_superflux(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                              fvec_t *onset) {
+static void aubio_specdesc_superflux(aubio_specdesc_t *o,
+                                     const cvec_t *fftgrain, fvec_t *onset) {
   uint_t j, n_bands = o->melspec->length;
   smpl_t *S = o->melspec->data;
   smpl_t *R = o->past->data + o->past_pos * n_bands;

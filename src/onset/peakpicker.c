@@ -27,17 +27,6 @@
 #include "onset/peakpicker.h"
 #include "onset/peakpicker_priv.h"
 
-/** function pointer to thresholding function */
-typedef smpl_t (*aubio_thresholdfn_t)(fvec_t *input);
-/** function pointer to peak-picking function */
-typedef uint_t (*aubio_pickerfn_t)(const fvec_t *input, uint_t pos);
-
-/** set peak picker thresholding function */
-uint_t aubio_peakpicker_set_thresholdfn(aubio_peakpicker_t *p,
-                                        aubio_thresholdfn_t thresholdfn);
-/** get peak picker thresholding function */
-aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t *p);
-
 /* peak picking parameters, default values in brackets
  *
  *     [<----post----|--pre-->]
@@ -45,17 +34,12 @@ aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t *p);
  *  time->           ^now
  */
 struct _aubio_peakpicker_t {
-  /** thresh: offset threshold [0.033 or 0.01] */
+  /** thresh: offset threshold [0.1] */
   smpl_t threshold;
-  /** win_post: median filter window length (causal part) [8] */
+  /** win_post: median filter window length (causal part) [5] */
   uint_t win_post;
-  /** pre: median filter window (anti-causal part) [post-1] */
+  /** pre: median filter window (anti-causal part) [1] */
   uint_t win_pre;
-  /** threshfn: name or handle of fn for computing adaptive threshold [median]  */
-  aubio_thresholdfn_t thresholdfn;
-  /** picker: name or handle of fn for picking event times [peakpick] */
-  aubio_pickerfn_t pickerfn;
-
   /** biquad lowpass filter */
   aubio_filter_t *biquad;
   /** original onsets */
@@ -103,16 +87,6 @@ struct _aubio_peakpicker_t {
    * forgotten, and frames since one came near it */
   smpl_t loudest;
   uint_t quiet;
-
-  /** \bug should be used to calculate filter coefficients */
-  /* cutoff: low-pass filter cutoff [0.34, 1] */
-  /* smpl_t cutoff; */
-
-  /* not used anymore */
-  /* time precision [512/44100  winlength/samplerate, fs/buffer_size */
-  /* smpl_t tau; */
-  /* alpha: normalisation exponent [9] */
-  /* smpl_t alpha; */
 };
 
 /* Low-latency mode, after librosa.util.peak_pick (Böck, Krebs and Schedl,
@@ -289,7 +263,6 @@ void aubio_peakpicker_do_level(aubio_peakpicker_t *p, fvec_t *onset,
   fvec_t *thresholded = p->thresholded;
   fvec_t *scratch = p->scratch;
   smpl_t mean = 0., median = 0.;
-  uint_t j = 0;
 
   if (p->low_latency) {
     aubio_peakpicker_do_low_latency(p, onset, level, out);
@@ -309,16 +282,13 @@ void aubio_peakpicker_do_level(aubio_peakpicker_t *p, fvec_t *onset,
 
   /* copy to scratch and compute its median */
   fvec_copy(onset_proc, scratch);
-  median = p->thresholdfn(scratch);
+  median = fvec_median(scratch);
 
-  /* shift peek array */
-  for (j = 0; j < 3 - 1; j++)
-    onset_peek->data[j] = onset_peek->data[j + 1];
   /* calculate new tresholded value */
   thresholded->data[0] =
       onset_proc->data[p->win_post] - median - mean * p->threshold;
-  onset_peek->data[2] = thresholded->data[0];
-  if ((p->pickerfn)(onset_peek, 1)) {
+  fvec_push(onset_peek, thresholded->data[0]);
+  if (fvec_peakpick(onset_peek, 1)) {
     out->data[0] = fvec_quadratic_peak_pos(onset_peek, 1);
   } else {
     out->data[0] = 0;
@@ -339,16 +309,6 @@ uint_t aubio_peakpicker_set_threshold(aubio_peakpicker_t *p, smpl_t threshold) {
 
 smpl_t aubio_peakpicker_get_threshold(aubio_peakpicker_t *p) {
   return p->threshold;
-}
-
-uint_t aubio_peakpicker_set_thresholdfn(aubio_peakpicker_t *p,
-                                        aubio_thresholdfn_t thresholdfn) {
-  p->thresholdfn = thresholdfn;
-  return AUBIO_OK;
-}
-
-aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t *p) {
-  return (aubio_thresholdfn_t)(p->thresholdfn);
 }
 
 uint_t aubio_peakpicker_set_low_latency(aubio_peakpicker_t *p, uint_t enable,
@@ -437,12 +397,9 @@ aubio_peakpicker_t *new_aubio_peakpicker(void) {
     return NULL;
   }
 
-  t->threshold = (smpl_t)0.1; /* 0.0668; 0.33; 0.082; 0.033; */
+  t->threshold = (smpl_t)0.1;
   t->win_post = 5;
   t->win_pre = 1;
-
-  t->thresholdfn = fvec_median; /* fvec_mean */
-  t->pickerfn = fvec_peakpick;
 
   t->scratch = new_fvec(t->win_post + t->win_pre + 1);
   t->onset_keep = new_fvec(t->win_post + t->win_pre + 1);

@@ -28,7 +28,6 @@
 
 struct _aubio_dct_accelerate_t {
   uint_t size;
-  fvec_t *tmp;
   vDSP_DFT_Setup setup;
   vDSP_DFT_Setup setupInv;
 };
