@@ -162,6 +162,9 @@ void fmat_copy(const fmat_t *s, fmat_t *t);
    \param scale vector to compute product with
    \param output vector to store restults in
 
+   A \p scale shorter than s->length or an \p output shorter than s->height is
+   refused: an error is logged and \p output is left as it was.
+
 */
 void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output);
 

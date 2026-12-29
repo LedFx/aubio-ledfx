@@ -314,7 +314,6 @@ void del_aubio_pitch(aubio_pitch_t *p) {
 
 static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
   uint_t overlap_size = p->buf->length - ibuf->length;
-  AUBIO_ASSERT(ibuf->length <= p->buf->length);
   uint_t j;
   for (j = 0; j < overlap_size; j++) {
     p->buf->data[j] = p->buf->data[j + ibuf->length];
@@ -425,6 +424,19 @@ smpl_t aubio_pitch_get_silence(aubio_pitch_t *p) { return p->silence; }
 
 /* do method, calling the detection callback, then the conversion callback */
 void aubio_pitch_do(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
+  /* a method takes a block to slide into its buffer, or one hop (mcomb) */
+  if (p->buf && ibuf->length > p->buf->length) {
+    AUBIO_ERR("pitch: expected a block of at most %d samples, got %d\n",
+              p->buf->length, ibuf->length);
+    obuf->data[0] = 0;
+    return;
+  }
+  if (p->pv && ibuf->length < aubio_pvoc_get_hop(p->pv)) {
+    AUBIO_ERR("pitch: expected a block of at least %d samples, got %d\n",
+              aubio_pvoc_get_hop(p->pv), ibuf->length);
+    obuf->data[0] = 0;
+    return;
+  }
   p->detect_cb(p, ibuf, obuf);
   if (aubio_silence_detection(ibuf, p->silence) == 1) {
     obuf->data[0] = 0.;

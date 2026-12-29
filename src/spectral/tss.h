@@ -68,6 +68,10 @@ void del_aubio_tss(aubio_tss_t *o);
   \param trans output transient components
   \param stead output steady state components
 
+  An \p input with more bins than \p o was made for, and a \p trans or \p stead
+  with fewer bins than \p input, are refused: an error is logged, and \p o,
+  \p trans and \p stead are left as they were.
+
 */
 void aubio_tss_do(aubio_tss_t *o, const cvec_t *input, cvec_t *trans,
                   cvec_t *stead);

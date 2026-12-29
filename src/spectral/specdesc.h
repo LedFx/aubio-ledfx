@@ -193,6 +193,11 @@ typedef struct _aubio_specdesc_t aubio_specdesc_t;
   \param fftgrain input signal spectrum as computed by aubio_pvoc_do
   \param desc output vector (one sample long, to send to the peak picking)
 
+  The methods that remember a spectrum (`complex`, `phase`, `wphase`,
+  `specdiff`, `kl`, `mkl`, `specflux` and `superflux`) refuse one with more
+  bins than they were made for: an error is logged, \p desc is 0 and \p o is as
+  it was before the call.
+
 */
 void aubio_specdesc_do(aubio_specdesc_t *o, const cvec_t *fftgrain,
                        fvec_t *desc);
@@ -220,7 +225,8 @@ void aubio_specdesc_do(aubio_specdesc_t *o, const cvec_t *fftgrain,
   and only refuses 0 and sizes over 2147483647.
 
   The spectrum given to aubio_specdesc_do() must have buf_size / 2 + 1 bins, as
-  one made by new_cvec() with the same \p buf_size has. This is not checked.
+  one made by new_cvec() with the same \p buf_size has. aubio_specdesc_do() says
+  which other numbers of bins it refuses.
 
 */
 aubio_specdesc_t *new_aubio_specdesc(const char_t *method, uint_t buf_size);

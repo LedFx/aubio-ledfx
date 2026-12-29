@@ -78,7 +78,11 @@ void aubio_filter_do(aubio_filter_t *f, fvec_t *in) {
 void aubio_filter_do_filtfilt(aubio_filter_t *f, fvec_t *in, fvec_t *tmp) {
   uint_t j;
   uint_t length = in->length;
-  AUBIO_ASSERT(tmp->length >= in->length);
+  if (tmp->length < length) {
+    AUBIO_ERR("filter: expected a tmp of at least %d values, got %d\n", length,
+              tmp->length);
+    return;
+  }
   /* apply filtering */
   aubio_filter_do(f, in);
   aubio_filter_do_reset(f);

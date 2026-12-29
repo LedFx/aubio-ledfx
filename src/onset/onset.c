@@ -166,9 +166,17 @@ static uint_t aubio_onset_peak_is_silent(const aubio_onset_t *o) {
 /* execute onset detection function on iput buffer */
 void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   smpl_t isonset = 0;
-  smpl_t level = aubio_level_lin(input);
+  smpl_t level;
+  uint_t silent;
+  if (input->length < o->hop_size) {
+    AUBIO_ERR("onset: expected a block of at least %d samples, got %d\n",
+              o->hop_size, input->length);
+    onset->data[0] = 0;
+    return;
+  }
+  level = aubio_level_lin(input);
   /* as aubio_silence_detection, which would measure the level again */
-  uint_t silent = 10 * LOG10(level) < o->silence;
+  silent = 10 * LOG10(level) < o->silence;
   if (silent) {
     if (o->silent_hops < UINT_MAX)
       o->silent_hops++;

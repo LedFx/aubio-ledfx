@@ -76,6 +76,8 @@ struct _aubio_specdesc_t {
   /** Pointer to aubio_specdesc_<type> function */
   void (*funcpointer)(aubio_specdesc_t *o, const cvec_t *fftgrain,
                       fvec_t *onset);
+  /** bins of the spectrum that is remembered, 0 for methods without memory */
+  uint_t bins;
   /** minimum norm for phase and specdiff, relative to peak */
   smpl_t threshold;
   fvec_t *oldmag;          /**< previous norm vector */
@@ -375,6 +377,12 @@ uint_t aubio_specdesc_get_samplerate(const aubio_specdesc_t *o) {
 /* Generic function pointing to the choosen one */
 void aubio_specdesc_do(aubio_specdesc_t *o, const cvec_t *fftgrain,
                        fvec_t *onset) {
+  if (o->bins && fftgrain->length > o->bins) {
+    AUBIO_ERR("specdesc: expected a spectrum of at most %d bins, got %d\n",
+              o->bins, fftgrain->length);
+    onset->data[0] = 0;
+    return;
+  }
   o->funcpointer(o, fftgrain, onset);
 }
 
@@ -458,6 +466,7 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
   o->past = NULL;
   o->past_pos = 0;
   o->n_past = 0;
+  o->bins = 0;
 
   switch (onset_type) {
   /* for both energy and hfc, only fftgrain->norm is required */
@@ -532,6 +541,21 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     o->past = new_fvec(AUBIO_SUPERFLUX_N_MELS * AUBIO_SUPERFLUX_LAG);
     if (!o->past)
       goto beach;
+    break;
+  default:
+    break;
+  }
+
+  switch (onset_type) {
+  case aubio_onset_complex:
+  case aubio_onset_phase:
+  case aubio_onset_wphase:
+  case aubio_onset_specdiff:
+  case aubio_onset_kl:
+  case aubio_onset_mkl:
+  case aubio_onset_specflux:
+  case aubio_onset_superflux:
+    o->bins = rsize;
     break;
   default:
     break;
