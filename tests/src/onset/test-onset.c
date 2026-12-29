@@ -763,7 +763,8 @@ int test_huge_compression(void) {
 }
 
 // set_default_parameters also sets back what specflux changes in the
-// whitening: a later method finds the same as in a new object
+// whitening: as no audio came in between, a later method finds the same as in a
+// new object
 int test_defaults_after_specflux(void) {
   const char_t *pairs[][2] = {{"kl", "specflux"}, {"specflux", "kl"}};
   uint_t p;

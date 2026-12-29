@@ -259,8 +259,8 @@ static uint_t test_delay_limits(void) {
   return err;
 }
 
-/* one hop of clicks at 120 bpm for 10 s, then digital silence; returns
-   whether the two objects, given the same input, differ */
+/* clicks at 120 bpm for 10 s, then 4 s of digital silence: whether the two
+   objects, given the same input, differ */
 static uint_t differ(aubio_tempo_t *a, aubio_tempo_t *b) {
   fvec_t *in = new_fvec(HOP), *oa = new_fvec(1), *ob = new_fvec(1);
   uint_t k, n = 0, seed = 1, beats = 0, err = 0;
@@ -375,6 +375,31 @@ static uint_t test_fast_response_long_hop(void) {
   return err;
 }
 
+/* a prior at the edge of the range, which the window without fast_response,
+   some hops shorter here, does not hold: the change is refused, not the prior
+   lost */
+static uint_t test_fast_response_keeps_prior(void) {
+  const smpl_t prior = (smpl_t)40.75;
+  aubio_tempo_t *o = new_aubio_tempo("default", 1024, 160, 8000);
+  uint_t ret = 0, err = 0;
+  if (!o)
+    return 1;
+  if (aubio_tempo_set_prior(o, prior, 1))
+    err = 1;
+  EXPECT_LOGGED(ret = aubio_tempo_set_fast_response(o, 0));
+  if (ret == 0 || aubio_tempo_get_prior(o) != prior ||
+      aubio_tempo_get_fast_response(o) != 1)
+    err = 1;
+  /* with a prior that fits both, it is taken */
+  if (aubio_tempo_set_prior(o, 90, 1) || aubio_tempo_set_fast_response(o, 0) ||
+      aubio_tempo_get_prior(o) != 90)
+    err = 1;
+  if (err)
+    PRINT_ERR("fast_response with a prior of %f bpm\n", (double)prior);
+  del_aubio_tempo(o);
+  return err;
+}
+
 int main(void) {
   static const char_t *methods[2] = {"default", "beatnn"};
   static uint_t clean[NHOPS], got[NHOPS];
@@ -411,6 +436,7 @@ int main(void) {
   err |= test_refused_silence();
   err |= test_refused_settings();
   err |= test_fast_response_long_hop();
+  err |= test_fast_response_keeps_prior();
   err |= test_delay_limits();
   aubio_cleanup();
   return err;

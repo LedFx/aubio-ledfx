@@ -369,7 +369,8 @@ smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
   \param width 1 for the default shape, smaller for a narrower preference,
   larger for a wider one
 
-  \return `0` if successful, non-zero otherwise (the prior is unchanged)
+  \return `0` if successful, non-zero otherwise (the prior is unchanged).
+  Setting the prior already in place always succeeds
 
   A new prior applies from the next tempo estimate, about a second later,
   even when a tempo had already been found. A wrong centre moves octave
@@ -429,7 +430,8 @@ smpl_t aubio_tempo_get_prior_width(aubio_tempo_t *o);
   analysis
 
   \return `0` if successful, non-zero otherwise: it can only be changed
-  before the first call to aubio_tempo_do()
+  before the first call to aubio_tempo_do(), and not when the tempo set with
+  aubio_tempo_set_prior() would then be out of range
 
 */
 uint_t aubio_tempo_set_fast_response(aubio_tempo_t *o, uint_t fast);

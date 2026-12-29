@@ -957,7 +957,8 @@ smpl_t aubio_tempo_get_threshold(aubio_tempo_t *o) { return o->threshold; }
 
 /* (Re)allocate the beat tracker and its buffers, which depend on the step:
  * 1 s with fast, 1.5 s without, see aubio_beattracking_set_fast_response.
- * On failure, the tracker in place is kept. */
+ * On failure, also when the prior doesn't fit the length of the new window, the
+ * tracker in place is kept. */
 static uint_t aubio_tempo_new_tracker(aubio_tempo_t *o, uint_t fast) {
   /* length of observations, worth about 6 seconds: 512 frames at 44100Hz
    * with a hop of 512, the setting the beat tracker was tuned at, and the
@@ -976,7 +977,10 @@ static uint_t aubio_tempo_new_tracker(aubio_tempo_t *o, uint_t fast) {
   dfframe = new_fvec(winlen);
   out = new_fvec(winlen / div);
   bt = new_aubio_beattracking(winlen, o->hop_size, o->samplerate);
-  if (!dfframe || !out || !bt) {
+  if (!dfframe || !out || !bt ||
+      (o->bt && aubio_beattracking_set_prior(
+                    bt, aubio_beattracking_get_prior(o->bt),
+                    aubio_beattracking_get_prior_width(o->bt)))) {
     if (dfframe)
       del_fvec(dfframe);
     if (out)
@@ -986,11 +990,8 @@ static uint_t aubio_tempo_new_tracker(aubio_tempo_t *o, uint_t fast) {
     return AUBIO_FAIL;
   }
   aubio_beattracking_set_fast_response(bt, fast);
-  if (o->bt) {
-    aubio_beattracking_set_prior(bt, aubio_beattracking_get_prior(o->bt),
-                                 aubio_beattracking_get_prior_width(o->bt));
+  if (o->bt)
     del_aubio_beattracking(o->bt);
-  }
   if (o->dfframe)
     del_fvec(o->dfframe);
   if (o->out)
@@ -1278,7 +1279,7 @@ smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o) {
 
 uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature) {
   if (signature < 1 || signature > 64) {
-    AUBIO_ERR("tempo: tatum signature %d is not between 1 and 64\n", signature);
+    AUBIO_ERR("tempo: tatum signature %u is not between 1 and 64\n", signature);
     return AUBIO_FAIL;
   } else {
     o->tatum_signature = signature;

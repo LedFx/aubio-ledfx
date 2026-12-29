@@ -557,7 +557,8 @@ uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
   /* set some default parameter */
   aubio_onset_set_minioi_ms(o, 50.);
   aubio_onset_set_silence(o, -70.);
-  // disable spectral whitening, with its own relax time and floor
+  // disable spectral whitening, with the relax time and floor of a new one, as
+  // in awhitening.c
   aubio_onset_set_awhitening(o, 0);
   aubio_spectral_whitening_set_relax_time(o->spectral_whitening, 250);
   aubio_spectral_whitening_set_floor(o->spectral_whitening, (smpl_t)1.e-4);
