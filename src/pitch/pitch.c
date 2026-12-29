@@ -136,7 +136,7 @@ static smpl_t freqconvcent(smpl_t f, uint_t samplerate, uint_t bufsize);
 static smpl_t freqconvpass(smpl_t f, uint_t samplerate, uint_t bufsize);
 
 /* adapter to stack ibuf new samples at the end of buf, and trim `buf` to `bufsize` */
-void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf);
+static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf);
 
 aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
                                uint_t hopsize, uint_t samplerate) {
@@ -323,7 +323,7 @@ void del_aubio_pitch(aubio_pitch_t *p) {
   AUBIO_FREE(p);
 }
 
-void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
+static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
   uint_t overlap_size = p->buf->length - ibuf->length;
   AUBIO_ASSERT(ibuf->length <= p->buf->length);
   uint_t j;

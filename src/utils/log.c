@@ -26,11 +26,9 @@ static aubio_log_function_t aubio_log_function[AUBIO_LOG_LAST_LEVEL];
 /** array of pointers to closure passed to logging functions, one per level */
 static void *aubio_log_user_data[AUBIO_LOG_LAST_LEVEL];
 
-// no header declares it, but libaubio has always exported it
-void aubio_default_log(sint_t level, const char_t *message, void *data);
-
 /** private function used by default by logging functions */
-void aubio_default_log(sint_t level, const char_t *message, void *data UNUSED) {
+static void aubio_default_log(sint_t level, const char_t *message,
+                              void *data UNUSED) {
   FILE *out;
   out = stdout;
   if (level == AUBIO_LOG_ERR || level == AUBIO_LOG_DBG ||

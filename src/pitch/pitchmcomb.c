@@ -26,12 +26,14 @@
 
 typedef struct _aubio_spectralpeak_t aubio_spectralpeak_t;
 typedef struct _aubio_spectralcandidate_t aubio_spectralcandidate_t;
-uint_t aubio_pitchmcomb_get_root_peak(aubio_spectralpeak_t *peaks,
-                                      uint_t length);
-uint_t aubio_pitchmcomb_quadpick(aubio_spectralpeak_t *spectral_peaks,
-                                 const fvec_t *X);
-void aubio_pitchmcomb_spectral_pp(aubio_pitchmcomb_t *p, const fvec_t *oldmag);
-void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p, const fvec_t *newmag);
+static uint_t aubio_pitchmcomb_get_root_peak(aubio_spectralpeak_t *peaks,
+                                             uint_t length);
+static uint_t aubio_pitchmcomb_quadpick(aubio_spectralpeak_t *spectral_peaks,
+                                        const fvec_t *X);
+static void aubio_pitchmcomb_spectral_pp(aubio_pitchmcomb_t *p,
+                                         const fvec_t *oldmag);
+static void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p,
+                                     const fvec_t *newmag);
 
 struct _aubio_pitchmcomb_t {
   smpl_t threshold;            /**< offset threshold [0.033 or 0.01]     */
@@ -94,7 +96,8 @@ void aubio_pitchmcomb_do(aubio_pitchmcomb_t *p, const cvec_t *fftgrain,
   output->data[0] = ROUND(p->candidates[p->goodcandidate]->ebin) + instfreq;
 }
 
-void aubio_pitchmcomb_spectral_pp(aubio_pitchmcomb_t *p, const fvec_t *newmag) {
+static void aubio_pitchmcomb_spectral_pp(aubio_pitchmcomb_t *p,
+                                         const fvec_t *newmag) {
   fvec_t *mag = (fvec_t *)p->scratch;
   fvec_t *tmp = (fvec_t *)p->scratch2;
   uint_t j;
@@ -123,7 +126,8 @@ void aubio_pitchmcomb_spectral_pp(aubio_pitchmcomb_t *p, const fvec_t *newmag) {
   }
 }
 
-void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p, const fvec_t *newmag) {
+static void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p,
+                                     const fvec_t *newmag) {
   aubio_spectralpeak_t *peaks = (aubio_spectralpeak_t *)p->peaks;
   aubio_spectralcandidate_t **candidate =
       (aubio_spectralcandidate_t **)p->candidates;
@@ -200,8 +204,8 @@ void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p, const fvec_t *newmag) {
 /** T=quadpick(X): return indices of elements of X which are peaks and positive
  * exact peak positions are retrieved by quadratic interpolation
  */
-uint_t aubio_pitchmcomb_quadpick(aubio_spectralpeak_t *spectral_peaks,
-                                 const fvec_t *X) {
+static uint_t aubio_pitchmcomb_quadpick(aubio_spectralpeak_t *spectral_peaks,
+                                        const fvec_t *X) {
   uint_t j, ispeak, count = 0;
   for (j = 1; j < X->length - 1; j++) {
     ispeak = fvec_peakpick(X, j);
@@ -215,8 +219,8 @@ uint_t aubio_pitchmcomb_quadpick(aubio_spectralpeak_t *spectral_peaks,
 }
 
 /* get predominant partial */
-uint_t aubio_pitchmcomb_get_root_peak(aubio_spectralpeak_t *peaks,
-                                      uint_t length) {
+static uint_t aubio_pitchmcomb_get_root_peak(aubio_spectralpeak_t *peaks,
+                                             uint_t length) {
   uint_t i, pos = 0;
   smpl_t tmp = 0.;
   for (i = 0; i < length; i++)

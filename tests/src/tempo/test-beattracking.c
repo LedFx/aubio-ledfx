@@ -4,10 +4,8 @@
 #include <float.h>
 #include <math.h>
 #include <stdio.h>
+#include "tempo/beattracking_priv.h"
 #include "utils_tests.h"
-
-// not in a public header; defined in src/tempo/beattracking.c
-uint_t fvec_gettimesig(fvec_t *acf, uint_t acflen, uint_t gp);
 
 // Every period that fits must stay inside acf (aubio#434): a long period
 // used to read up to 6 * gp + 1. Run under AddressSanitizer

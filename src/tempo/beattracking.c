@@ -22,6 +22,7 @@
 #include "fvec.h"
 #include "mathutils.h"
 #include "tempo/beattracking.h"
+#include "tempo/beattracking_priv.h"
 
 /* A detection function frame whose largest value reaches this is scaled
  * below it, so that the sums made of its squares stay finite: a huge
@@ -34,8 +35,7 @@
  * show in them, and a power of two does not round. */
 #define AUBIO_BEAT_FRAME_LIMIT ((smpl_t)140737488355328.) /* 2^47 */
 
-uint_t fvec_gettimesig(fvec_t *acf, uint_t acflen, uint_t gp);
-void aubio_beattracking_checkstate(aubio_beattracking_t *bt);
+static void aubio_beattracking_checkstate(aubio_beattracking_t *bt);
 
 struct _aubio_beattracking_t {
   /** length of one tempo detection function sample, in audio samples */
@@ -404,7 +404,7 @@ uint_t fvec_gettimesig(fvec_t *acf, uint_t acflen, uint_t gp) {
   return (three_energy > four_energy) ? 3 : 4;
 }
 
-void aubio_beattracking_checkstate(aubio_beattracking_t *bt) {
+static void aubio_beattracking_checkstate(aubio_beattracking_t *bt) {
   uint_t i, j, a, b;
   uint_t flagconst = 0;
   sint_t counter = bt->counter;

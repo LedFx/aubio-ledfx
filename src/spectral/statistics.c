@@ -39,12 +39,7 @@ void aubio_specdesc_rolloff(aubio_specdesc_t *o, const cvec_t *spec,
 void aubio_specdesc_flatness(aubio_specdesc_t *o, const cvec_t *spec,
                              fvec_t *desc);
 
-smpl_t cvec_sum(const cvec_t *s);
-smpl_t cvec_mean(const cvec_t *s);
-smpl_t cvec_centroid(const cvec_t *s);
-smpl_t cvec_moment(const cvec_t *s, uint_t moment);
-
-smpl_t cvec_sum(const cvec_t *s) {
+static smpl_t cvec_sum(const cvec_t *s) {
   uint_t j;
   smpl_t tmp = 0.0;
   for (j = 0; j < s->length; j++) {
@@ -53,9 +48,7 @@ smpl_t cvec_sum(const cvec_t *s) {
   return tmp;
 }
 
-smpl_t cvec_mean(const cvec_t *s) { return cvec_sum(s) / (smpl_t)(s->length); }
-
-smpl_t cvec_centroid(const cvec_t *spec) {
+static smpl_t cvec_centroid(const cvec_t *spec) {
   smpl_t sum = 0., sc = 0.;
   uint_t j;
   sum = cvec_sum(spec);
@@ -69,7 +62,7 @@ smpl_t cvec_centroid(const cvec_t *spec) {
   }
 }
 
-smpl_t cvec_moment(const cvec_t *spec, uint_t order) {
+static smpl_t cvec_moment(const cvec_t *spec, uint_t order) {
   smpl_t sum = 0., centroid = 0., sc = 0.;
   uint_t j;
   sum = cvec_sum(spec);
