@@ -211,6 +211,14 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
   git diff python/tests/snapshot.json
   ```
 
+- A change to the Python bindings that means to keep every result: compare two
+  builds, each in an environment of its own as for [Speed](#speed). If a value
+  differs by even a bit, this prints the first one and exits with 1:
+
+  ```sh
+  python tools/compare_bindings.py /path/to/base/bin/python /path/to/head/bin/python
+  ```
+
 - A change of behavior, options or setup updates its documents in the same pull
   request.
 
