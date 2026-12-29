@@ -42,13 +42,15 @@ def test_the_commit_itself_does_not_count() -> None:
 
 
 def test_only_main_s_own_runs_count() -> None:
-    for changes in (
+    # Typed, since a lone None says nothing about what else it could be.
+    others: tuple[dict[str, str | None], ...] = (
         {"event": "pull_request"},
         {"event": "merge_group"},
         {"head_branch": "v1.1.0"},
         {"conclusion": "failure"},
         {"conclusion": None},
-    ):
+    )
+    for changes in others:
         assert passed_before(SANITIZERS, recorded_with(**changes)) == "3610a1d1"
     for event in ("schedule", "workflow_dispatch"):
         assert passed_before(SANITIZERS, recorded_with(event=event)) == LOCK

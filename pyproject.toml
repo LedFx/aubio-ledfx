@@ -209,6 +209,7 @@ project-includes = [
     "python/demos",
     "scripts",
     "tools",
+    "ci",
 ]
 # Imports resolve as they do at run time. python/lib: the package, so the
 # type stubs (python/lib/aubio/*.pyi) are read from the source tree and
@@ -228,6 +229,7 @@ search-path = [
     "scripts/numerics",
     "scripts/sections",
     "tools",
+    "ci",
 ]
 
 # Type-coverage ratchet: existing errors live in pyrefly_errors.json, checked

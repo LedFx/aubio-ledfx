@@ -17,8 +17,9 @@ needs a clone with the full history.
 import re
 import sys
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import NotRequired, TypedDict
 
 # The tools that no build, test or wheel uses, by their dependency group. The
 # groups have a job of the same name; only for "dev" the lint job is enough.
@@ -31,7 +32,22 @@ TOOLS = {
 }
 PLATFORMS = ("linux", "windows", "macos")
 
-Parts = dict[str, Any]
+Parts = Mapping[str, object]
+
+
+class Requirement(TypedDict):
+    name: str
+
+
+# What needed_by reads of a package in uv.lock.
+Package = TypedDict(
+    "Package",
+    {
+        "name": str,
+        "dependencies": NotRequired[list[Requirement]],
+        "optional-dependencies": NotRequired[dict[str, list[Requirement]]],
+    },
+)
 
 
 def split_pyproject(text: str) -> tuple[Parts, Parts]:
@@ -56,7 +72,7 @@ def split_pyproject(text: str) -> tuple[Parts, Parts]:
     return parts, data
 
 
-def needed_by(roots: set[str], packages: list[dict[str, Any]]) -> set[str]:
+def needed_by(roots: set[str], packages: list[Package]) -> set[str]:
     """The names of the roots and of everything they depend on."""
     found: set[str] = set()
     waiting = list(roots)
