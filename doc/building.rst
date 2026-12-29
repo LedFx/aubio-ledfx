@@ -203,6 +203,11 @@ A build uses the first of these that applies:
      - otherwise
      - powers of two
 
+The DCT, which ``mfcc`` uses, runs on the first of FFTW, Accelerate (in single
+precision only), Intel IPP and ooura that the build has. FFTW and Intel IPP take
+any size, Accelerate the sizes f * 2\ :sup:`n` above, and ooura powers of two.
+Other sizes are computed directly, which is slower.
+
 pffft and ooura are part of aubio. FFTW is found with ``pkg-config`` (on Debian
 and Ubuntu, install ``libfftw3-dev``).
 

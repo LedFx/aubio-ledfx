@@ -21,8 +21,9 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "spectral/dct.h"
+#include "spectral/dct_priv.h"
 
-#if defined(HAVE_INTEL_IPP)
+#ifdef AUBIO_DCT_IPP
 
 #if !HAVE_AUBIO_DOUBLE
 #define aubio_IppFloat Ipp32f
@@ -155,4 +156,4 @@ void aubio_dct_ipp_rdo(aubio_dct_ipp_t *s, const fvec_t *input,
                    (aubio_IppFloat *)output->data, s->pInvDCTSpec, s->pBuffer);
 }
 
-#endif // defined(HAVE_INTEL_IPP)
+#endif // AUBIO_DCT_IPP

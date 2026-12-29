@@ -20,8 +20,11 @@
 
 /** \file
 
-  Private: magnitude-only spectral analysis, for callers whose spectral
-  descriptor never reads the phase. Not installed (see src/meson.build).
+  Private: what the spectral code shares and does not install (see
+  src/meson.build).
+
+  Magnitude-only spectral analysis is for callers whose spectral descriptor
+  never reads the phase.
 
   aubio_fft_get_spectrum computes the phase of every bin with one atan2 per
   bin, the most expensive step of an analysis frame. Most descriptors
@@ -43,6 +46,17 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** 1 if vDSP can set up a DFT or a DCT of this size, else 0: f * 2 ** n, where
+ * n >= 4 and f is 1, 3, 5 or 15 */
+static inline uint_t aubio_is_vdsp_size(uint_t size) {
+  uint_t order = 0;
+  while (size && size % 2 == 0) {
+    size /= 2;
+    order++;
+  }
+  return order >= 4 && (size == 1 || size == 3 || size == 5 || size == 15);
+}
 
 /** forward FFT that fills spectrum->norm only, leaving spectrum->phas as it was */
 void aubio_fft_do_norm(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);

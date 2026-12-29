@@ -310,7 +310,8 @@ jobs:
                 # backend (Accelerate on macOS), and their tests: macOS too.
                 # #137's FFT tests passed on Linux and Windows and failed on
                 # the macOS wheels of the release PR, the first to build them.
-                src/spectral/fft.c|src/spectral/dct*.c|src/spectral/filterbank.c|src/mathutils.c \
+                src/spectral/fft.c|src/spectral/dct*.c|src/spectral/dct_priv.h|src/spectral/spectral_priv.h \
+                  |src/spectral/filterbank.c|src/mathutils.c \
                   |tests/src/spectral/test-fft*.c|tests/src/spectral/test-dct*.c) build_all; macos=true ;;
                 python/tests/test_fft.py|python/tests/test_dct.py|python/tests/test_filterbank.py) build_wheels; macos=true ;;
                 src/utils/windll.c) windows=true ;;
