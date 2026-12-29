@@ -263,7 +263,6 @@ void aubio_peakpicker_do_level(aubio_peakpicker_t *p, fvec_t *onset,
   fvec_t *thresholded = p->thresholded;
   fvec_t *scratch = p->scratch;
   smpl_t mean = 0., median = 0.;
-  uint_t j = 0;
 
   if (p->low_latency) {
     aubio_peakpicker_do_low_latency(p, onset, level, out);
@@ -285,13 +284,10 @@ void aubio_peakpicker_do_level(aubio_peakpicker_t *p, fvec_t *onset,
   fvec_copy(onset_proc, scratch);
   median = fvec_median(scratch);
 
-  /* shift peek array */
-  for (j = 0; j < 3 - 1; j++)
-    onset_peek->data[j] = onset_peek->data[j + 1];
   /* calculate new tresholded value */
   thresholded->data[0] =
       onset_proc->data[p->win_post] - median - mean * p->threshold;
-  onset_peek->data[2] = thresholded->data[0];
+  fvec_push(onset_peek, thresholded->data[0]);
   if (fvec_peakpick(onset_peek, 1)) {
     out->data[0] = fvec_quadratic_peak_pos(onset_peek, 1);
   } else {

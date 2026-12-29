@@ -21,6 +21,7 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "pitch/pitch.h"
+#include "mathutils.h"
 #include "onset/onset.h"
 #include "notes/notes.h"
 
@@ -30,6 +31,8 @@
 // precision of 10 cents, or to 100. for 1 cent
 #define AUBIO_DEFAULT_CENT_PRECISION ((smpl_t)1)
 #define AUBIO_DEFAULT_NOTES_MINIOI_MS 30.
+// a note is the median pitch of this many hops, the onset's the first
+#define AUBIO_NOTES_MEDIAN 6
 
 struct _aubio_notes_t {
 
@@ -39,17 +42,14 @@ struct _aubio_notes_t {
 
   uint_t samplerate;
 
-  uint_t median;
   fvec_t *note_buffer;
   fvec_t *note_buffer2;
 
   aubio_pitch_t *pitch;
   fvec_t *pitch_output;
-  smpl_t pitch_tolerance;
 
   aubio_onset_t *onset;
   fvec_t *onset_output;
-  smpl_t onset_threshold;
 
   smpl_t curnote;
   smpl_t newnote;
@@ -89,12 +89,7 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
   o->pitch_buf_size = buf_size * 4;
   o->hop_size = hop_size;
 
-  o->onset_threshold = 0.;
-  o->pitch_tolerance = 0.;
-
   o->samplerate = samplerate;
-
-  o->median = 6;
 
   o->isready = 0;
 
@@ -109,21 +104,17 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
   /* notes keeps the default peak picker: the low-latency one, the onset
    * default, was measured on onsets alone */
   aubio_onset_set_low_latency(o->onset, 0);
-  if (o->onset_threshold != 0)
-    aubio_onset_set_threshold(o->onset, o->onset_threshold);
   o->onset_output = new_fvec(1);
 
   o->pitch = new_aubio_pitch(pitch_method, o->pitch_buf_size, o->hop_size,
                              o->samplerate);
   if (o->pitch == NULL)
     goto fail;
-  if (o->pitch_tolerance != 0)
-    aubio_pitch_set_tolerance(o->pitch, o->pitch_tolerance);
   aubio_pitch_set_unit(o->pitch, "midi");
   o->pitch_output = new_fvec(1);
 
-  o->note_buffer = new_fvec(o->median);
-  o->note_buffer2 = new_fvec(o->median);
+  o->note_buffer = new_fvec(AUBIO_NOTES_MEDIAN);
+  o->note_buffer2 = new_fvec(AUBIO_NOTES_MEDIAN);
 
   if (!o->onset_output || !o->pitch_output || !o->note_buffer ||
       !o->note_buffer2)
@@ -194,18 +185,8 @@ smpl_t aubio_notes_get_release_drop(const aubio_notes_t *o) {
   return o->release_drop_level;
 }
 
-/** append new note candidate to the note_buffer and return filtered value. we
- * need to copy the input array as fvec_median destroy its input data.*/
-static void note_append(fvec_t *note_buffer, smpl_t curnote) {
-  uint_t i = 0;
-  for (i = 0; i < note_buffer->length - 1; i++) {
-    note_buffer->data[i] = note_buffer->data[i + 1];
-  }
-  note_buffer->data[note_buffer->length - 1] =
-      ROUND(AUBIO_DEFAULT_CENT_PRECISION * curnote);
-  return;
-}
-
+/** the median of the note_buffer. we need to copy the input array as
+ * fvec_median destroy its input data.*/
 static smpl_t aubio_notes_get_latest_note(aubio_notes_t *o) {
   fvec_copy(o->note_buffer, o->note_buffer2);
   return fvec_median(o->note_buffer2) / AUBIO_DEFAULT_CENT_PRECISION;
@@ -234,30 +215,20 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
 
   aubio_pitch_do(o->pitch, input, o->pitch_output);
   new_pitch = o->pitch_output->data[0];
-  if (o->median) {
-    note_append(o->note_buffer, new_pitch);
-  }
+  fvec_push(o->note_buffer, ROUND(AUBIO_DEFAULT_CENT_PRECISION * new_pitch));
 
   /* curlevel is negatif or 1 if silence */
   curlevel = aubio_level_detection(input, o->silence_threshold);
   if (o->onset_output->data[0] != 0) {
     /* test for silence */
     if (curlevel == 1) {
-      if (o->median)
-        o->isready = 0;
+      o->isready = 0;
       /* send note off */
       notes->data[2] = o->curnote;
       // that note is off now: do not send its note-off again
       o->curnote = 0;
     } else {
-      if (o->median) {
-        o->isready = 1;
-      } else {
-        /* kill old note */
-        notes->data[2] = o->curnote;
-        /* get and send new one */
-        o->curnote = aubio_notes_set_note_on(notes, new_pitch, curlevel);
-      }
+      o->isready = 1;
       o->last_onset_level = curlevel;
     }
   } else {
@@ -269,10 +240,10 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
       // reset last_onset_level to silence_threshold
       o->last_onset_level = o->silence_threshold;
       o->curnote = 0;
-    } else if (o->median) {
+    } else {
       if (o->isready > 0)
         o->isready++;
-      if (o->isready == o->median) {
+      if (o->isready == AUBIO_NOTES_MEDIAN) {
         /* kill old note */
         if (o->curnote != 0) {
           notes->data[2] = o->curnote;
@@ -286,7 +257,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
           o->curnote = aubio_notes_set_note_on(notes, o->newnote, curlevel);
         }
       }
-    } // if median
+    }
   }
 }
 
