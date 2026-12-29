@@ -107,6 +107,11 @@ smpl_t aubio_spectral_whitening_get_relax_time(aubio_spectral_whitening_t *o) {
 
 uint_t aubio_spectral_whitening_set_floor(aubio_spectral_whitening_t *o,
                                           smpl_t floor) {
+  if (!isfinite(floor) || floor <= 0) {
+    AUBIO_ERR("spectral_whitening: floor should be finite and > 0, got %g\n",
+              (double)floor);
+    return AUBIO_FAIL;
+  }
   o->floor = floor;
   return AUBIO_OK;
 }

@@ -96,7 +96,10 @@ smpl_t aubio_spectral_whitening_get_relax_time(aubio_spectral_whitening_t *o);
 /** set floor for spectral whitening
 
   \param o spectral whitening object as returned by new_aubio_spectral_whitening()
-  \param floor value (typically between 1.e-6 and .2, defaults to 1.e-4)
+  \param floor value (typically between 1.e-6 and .2, defaults to 1.e-4), must
+  be finite and above 0, anything else is refused and changes nothing
+
+  \return 0 if successful, non-zero if the value was refused
 
   */
 uint_t aubio_spectral_whitening_set_floor(aubio_spectral_whitening_t *o,
