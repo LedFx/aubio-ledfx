@@ -150,15 +150,21 @@ def test_all_sizes(capsys: pytest.CaptureFixture[str]):
             error /= np.max(np.abs(expected))
             assert error <= tolerance, (size, inverse, error)
             largest_error = max(largest_error, error)
-    # one line for the log, also from a worker of "pytest -n"
+    # one line for the log, also from a worker of "pytest -n". Accelerate and
+    # FFTW take 48 for the fft too, the implementations in aubio don't.
+    try:
+        aubio.fft(48)
+        fft_48 = "takes"
+    except RuntimeError:
+        fft_48 = "refuses"
     vdsp_only = sorted(size for size in large if size & (size - 1))
     with capsys.disabled():
         sys.stderr.write(
             "\ndct: %s %s, %s: sizes %s; of them f * 2**n and not a power of "
-            "two: %s; largest error %.3g\n"
+            "two: %s; largest error %.3g; the fft %s size 48\n"
             % (platform.system(), platform.machine(), aubio.float_type,
                as_ranges(sizes), ", ".join(map(str, vdsp_only)),
-               largest_error))
+               largest_error, fft_48))
 
 
 def test_mfcc_filter_counts():

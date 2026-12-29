@@ -264,7 +264,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   if (!aubio_is_vdsp_size(winsize)) {
     AUBIO_ERR(
         "fft: vDSP/Accelerate supports FFT with sizes = "
-        "f * 2 ** n, where n > 4 and f in [1, 3, 5, 15], but requested %d. "
+        "f * 2 ** n, where n >= 4 and f in [1, 3, 5, 15], but requested %d. "
         "Use the closest power of two, or try recompiling aubio with "
         "--enable-fftw3.\n",
         winsize);

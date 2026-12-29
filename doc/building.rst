@@ -216,9 +216,10 @@ BLAS
 
 ``-Dblas=enabled`` uses a BLAS library for a few vector operations, such as
 dot products and copies, among them those of the filterbank. The FFT does not
-use it. It needs a ``pkg-config`` file named ``blas`` and ``cblas.h`` (on
-Debian and Ubuntu, install ``libopenblas-dev``). BLAS can add in another order,
-so results can differ in the last digits.
+use it. It needs a ``pkg-config`` file named ``blas``, whose library has the
+CBLAS functions, and its ``cblas.h`` (on Debian and Ubuntu, install
+``libopenblas-dev``). BLAS can add in another order, so results can differ in the
+last digits.
 
 Accelerate, on macOS, brings its own BLAS: a build that uses it looks for no
 other.
