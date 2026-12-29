@@ -229,7 +229,15 @@ static smpl_t aubio_notes_set_note_on(fvec_t *notes, smpl_t pitch,
 
 void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   smpl_t new_pitch, curlevel;
-  AUBIO_ASSERT_LENGTH(notes, 3);
+  /* the pitch object can not take more than its window */
+  if (input->length < o->hop_size || input->length > o->pitch_buf_size ||
+      notes->length < 3) {
+    AUBIO_ERR("notes: expected a block of %d to %d samples and an output of 3 "
+              "values, got %d and %d\n",
+              o->hop_size, o->pitch_buf_size, input->length, notes->length);
+    fvec_zeros(notes);
+    return;
+  }
   fvec_zeros(notes);
   aubio_onset_do(o->onset, input, o->onset_output);
 

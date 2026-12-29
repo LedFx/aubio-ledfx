@@ -73,6 +73,11 @@ aubio_tempo_t *new_aubio_tempo(const char_t *method, uint_t buf_size,
   (see aubio_tempo_set_silence()) for longer than a beat period, and
   aubio_tempo_get_last() moves only when a beat is reported.
 
+  A block of fewer than hop_size samples is refused: an error is logged, the
+  output is 0 and the object is as it was before the call, so the getters
+  (aubio_tempo_get_last(), aubio_tempo_was_tatum() and the others) still speak
+  of the last block that was accepted.
+
 */
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo);
 

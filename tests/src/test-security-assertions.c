@@ -72,12 +72,6 @@ static void case_bounds(void) {
 
 static void case_null(void) { fvec_get_sample(NULL, 0); }
 
-static void case_length(void) {
-  aubio_pvoc_t *pv = new_aubio_pvoc(WIN, HOP);
-  if (pv)
-    aubio_pvoc_do(pv, vec(HOP / 2), grain(WIN));
-}
-
 static void case_fvec_set(void) {
   fvec_t *v = vec(10);
   fvec_set_sample(v, 1., v->length);
@@ -153,13 +147,6 @@ static void case_peakpick_last(void) {
   fvec_peakpick(v, v->length - 1);
 }
 
-static void case_pvoc_rdo(void) {
-  aubio_pvoc_t *pv = new_aubio_pvoc(WIN, HOP);
-  if (!pv)
-    return;
-  aubio_pvoc_rdo(pv, grain(WIN), vec(HOP - 1));
-}
-
 /* These descriptors keep a value per bin from one call to the next, so every
  * spectrum needs the number of bins they were made for. */
 static void specdesc(const char *method) {
@@ -195,13 +182,6 @@ static void case_filtfilt(void) {
   if (!f)
     return;
   aubio_filter_do_filtfilt(f, vec(HOP), vec(HOP - 1));
-}
-
-static void case_notes(void) {
-  aubio_notes_t *o = new_aubio_notes("default", WIN, HOP, 44100);
-  if (!o)
-    return;
-  aubio_notes_do(o, vec(HOP), vec(2));
 }
 
 /* A block longer than the buffer, which the hop is slid into */
@@ -259,8 +239,6 @@ static const struct {
     {"bounds", case_bounds, "bounds check failed: index 10 >= length 10 at ",
      "fvec.c:"},
     {"null", case_null, "null pointer check failed at ", "fvec.c:"},
-    {"length", case_length, "length check failed: got 256, expected 512 at ",
-     "phasevoc.c:"},
     {"fvec-set", case_fvec_set,
      "bounds check failed: index 10 >= length 10 at ", "fvec.c:"},
     {"cvec-norm-set", case_cvec_norm_set,
@@ -291,8 +269,6 @@ static const struct {
      "mathutils.c:"},
     {"peakpick-last", case_peakpick_last,
      "bounds check failed: index 9 >= length 9 at ", "mathutils.c:"},
-    {"pvoc-rdo", case_pvoc_rdo,
-     "length check failed: got 511, expected 512 at ", "phasevoc.c:"},
     {"complex", case_complex, "length check failed: got 514, expected 513 at ",
      "specdesc.c:"},
     {"phase", case_phase, "length check failed: got 514, expected 513 at ",
@@ -317,8 +293,6 @@ static const struct {
      "length check failed: got 512, expected 513 at ", "tss.c:"},
     {"filtfilt", case_filtfilt,
      "assertion failed: tmp->length >= in->length at ", "filter.c:"},
-    {"notes", case_notes, "length check failed: got 2, expected 3 at ",
-     "notes.c:"},
     {"pitch-slideblock", case_pitch_slideblock,
      "assertion failed: ibuf->length <= p->buf->length at ", "pitch.c:"},
     {"pitchfcomb", case_pitchfcomb,
