@@ -34,7 +34,7 @@ static PyObject *Py_fft_new(PyTypeObject *type, PyObject *args,
   Py_fft *self;
   static char *kwlist[] = {"win_s", NULL};
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|I", kwlist, &win_s)) {
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|i", kwlist, &win_s)) {
     return NULL;
   }
 

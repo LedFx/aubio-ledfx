@@ -113,7 +113,7 @@ static PyObject *Py_cvec_new(PyTypeObject *type, PyObject *args,
   Py_cvec *self;
   static char *kwlist[] = {"length", NULL};
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|I", kwlist, &length)) {
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|i", kwlist, &length)) {
     return NULL;
   }
 

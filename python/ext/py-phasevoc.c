@@ -69,7 +69,7 @@ static PyObject *Py_pvoc_new(PyTypeObject *type, PyObject *args,
   Py_pvoc *self;
   static char *kwlist[] = {"win_s", "hop_s", NULL};
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|II", kwlist, &win_s, &hop_s)) {
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|ii", kwlist, &win_s, &hop_s)) {
     return NULL;
   }
 

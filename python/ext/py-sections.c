@@ -216,7 +216,7 @@ static PyObject *Py_sections_get_section(Py_sections *self,
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  return PyLong_FromLong((long)aubio_sections_get_section(self->o));
+  return PyLong_FromUnsignedLong(aubio_sections_get_section(self->o));
 }
 
 static PyObject *Py_sections_get_intensity(Py_sections *self,
@@ -232,7 +232,7 @@ static PyObject *Py_sections_get_breakdown(Py_sections *self,
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  return PyLong_FromLong((long)aubio_sections_get_breakdown(self->o));
+  return PyLong_FromUnsignedLong(aubio_sections_get_breakdown(self->o));
 }
 
 static PyObject *Py_sections_get_beats(Py_sections *self,
@@ -240,7 +240,7 @@ static PyObject *Py_sections_get_beats(Py_sections *self,
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  return PyLong_FromLong((long)aubio_sections_get_beats(self->o));
+  return PyLong_FromUnsignedLong(aubio_sections_get_beats(self->o));
 }
 
 // The getters of the last hop's values read the array the last call (or
@@ -336,7 +336,8 @@ Py_sections_get_provisional_drop_start(Py_sections *self,
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  return PyLong_FromLong(aubio_sections_get_provisional_drop_start(self->o));
+  return PyLong_FromUnsignedLong(
+      aubio_sections_get_provisional_drop_start(self->o));
 }
 
 static PyObject *

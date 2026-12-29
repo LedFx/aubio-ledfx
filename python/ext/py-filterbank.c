@@ -212,7 +212,7 @@ static PyObject *Py_filterbank_new(PyTypeObject *type, PyObject *args,
   Py_filterbank *self;
   static char *kwlist[] = {"n_filters", "win_s", NULL};
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|II", kwlist, &n_filters,
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|ii", kwlist, &n_filters,
                                    &win_s)) {
     return NULL;
   }
