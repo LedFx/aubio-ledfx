@@ -14,6 +14,13 @@
         "major"
       ],
       "automerge": false
+    },
+    {
+      "description": "Another version of clang-format can format the C code differently, and autofix.ci would then push that into the update. A person merges it.",
+      "matchPackageNames": [
+        "clang-format"
+      ],
+      "automerge": false
     }
   ]
 }
