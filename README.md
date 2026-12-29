@@ -174,8 +174,9 @@ meson test -C builddir
 
 **macOS:** Automatically detects and uses the Accelerate framework for optimized FFT operations.
 
-**Linux:** `libfftw3-dev` is the one optional dependency, for the FFTW3 FFT
-implementation (`-Dfftw3f=enabled`, or `-Dfftw3=enabled` in double precision).
+**Linux:** nothing else is needed. Install `libfftw3-dev` for the FFTW3 FFT
+implementation (`-Dfftw3f=enabled`, or `-Dfftw3=enabled` in double precision),
+and `libopenblas-dev` for BLAS in a few vector operations (`-Dblas=enabled`).
 
 For all the build options and how to link the library, see
 [Building the C library](https://ledfx.github.io/aubio-ledfx/building.html).

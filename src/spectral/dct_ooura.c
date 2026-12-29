@@ -21,9 +21,9 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "spectral/dct.h"
+#include "spectral/dct_priv.h"
 
-#if !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3) &&                       \
-    !defined(HAVE_INTEL_IPP)
+#ifdef AUBIO_DCT_OOURA
 
 typedef struct _aubio_dct_ooura_t aubio_dct_ooura_t;
 
@@ -112,4 +112,4 @@ void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input,
   fvec_copy(s->input, output);
 }
 
-#endif // !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3)
+#endif // AUBIO_DCT_OOURA
