@@ -52,7 +52,7 @@ static void aubio_chroma_weights(aubio_chroma_t *o) {
     o->last = o->first;
   for (j = o->first; j < o->last; j++) {
     /* semitones above C0, a4 at 57 semitones */
-    double s = 57. + 12. * log2((double)j * df / (double)o->a4);
+    double s = 57. + 12. * log2((double)j * (double)df / (double)o->a4);
     double fl = floor(s);
     sint_t c = (sint_t)fl % 12;
     if (c < 0)
@@ -152,7 +152,8 @@ void aubio_chroma_do(aubio_chroma_t *o, const cvec_t *fftgrain, fvec_t *out) {
 
 uint_t aubio_chroma_set_range(aubio_chroma_t *o, smpl_t fmin, smpl_t fmax) {
   if (!(fmin > 0) || !(fmax > fmin) || fmax > (smpl_t)o->samplerate / 2) {
-    AUBIO_ERR("chroma: range %f to %f Hz is not valid\n", fmin, fmax);
+    AUBIO_ERR("chroma: range %f to %f Hz is not valid\n", (double)fmin,
+              (double)fmax);
     return AUBIO_FAIL;
   }
   o->fmin = fmin;
@@ -167,7 +168,7 @@ smpl_t aubio_chroma_get_fmax(const aubio_chroma_t *o) { return o->fmax; }
 
 uint_t aubio_chroma_set_tuning(aubio_chroma_t *o, smpl_t a4) {
   if (!(a4 >= 400) || !(a4 <= 480)) {
-    AUBIO_ERR("chroma: tuning %f Hz is not between 400 and 480\n", a4);
+    AUBIO_ERR("chroma: tuning %f Hz is not between 400 and 480\n", (double)a4);
     return AUBIO_FAIL;
   }
   o->a4 = a4;

@@ -124,7 +124,7 @@ void aubio_beatnn_do(aubio_beatnn_t *o, const fvec_t *input) {
   aubio_filterbank_do(o->fb, o->grain, o->mel);
   for (i = 0; i < BEATNN_NB; i++) {
     smpl_t m = o->mel->data[i], v, d;
-    v = (smpl_t)log((m > 0 ? m : 0) + BEATNN_EPS);
+    v = (smpl_t)log((double)(m > 0 ? m : 0) + BEATNN_EPS);
     if (!o->started) {
       o->ema[i] = v;
       o->xprev[i] = v;

@@ -33,10 +33,6 @@ struct _aubio_dct_accelerate_t {
   vDSP_DFT_Setup setupInv;
 };
 
-typedef struct _aubio_dct_accelerate_t aubio_dct_accelerate_t;
-
-void del_aubio_dct_accelerate(aubio_dct_accelerate_t *s);
-
 aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size) {
   aubio_dct_accelerate_t *s = AUBIO_NEW(aubio_dct_accelerate_t);
 
@@ -80,8 +76,8 @@ void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s, const fvec_t *input,
   vDSP_DCT_Execute(s->setup, input->data, output->data);
 
   // apply orthonormal scaling
-  output->data[0] *= SQRT(1. / s->size);
-  smpl_t scaler = SQRT(2. / s->size);
+  output->data[0] *= SQRT((smpl_t)(1. / s->size));
+  smpl_t scaler = SQRT((smpl_t)(2. / s->size));
 
   aubio_vDSP_vsmul(output->data + 1, 1, &scaler, output->data + 1, 1,
                    output->length - 1);
@@ -90,15 +86,15 @@ void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s, const fvec_t *input,
 void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s, const fvec_t *input,
                               fvec_t *output) {
 
-  output->data[0] = input->data[0] / SQRT(1. / s->size);
-  smpl_t scaler = 1. / SQRT(2. / s->size);
+  output->data[0] = input->data[0] / SQRT((smpl_t)(1. / s->size));
+  smpl_t scaler = (smpl_t)(1. / (double)SQRT((smpl_t)(2. / s->size)));
 
   aubio_vDSP_vsmul(input->data + 1, 1, &scaler, output->data + 1, 1,
                    output->length - 1);
 
   vDSP_DCT_Execute(s->setupInv, output->data, output->data);
 
-  scaler = 2. / s->size;
+  scaler = (smpl_t)(2. / s->size);
 
   aubio_vDSP_vsmul(output->data, 1, &scaler, output->data, 1, output->length);
 }

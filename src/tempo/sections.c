@@ -63,7 +63,7 @@
    near 0 at the start and after silence or a quiet passage, where one hop
    can read 1e6 against a median under 1: the cap keeps such a hop out of the
    beat series' long averages (99.9 % of the hops of music read under 70) */
-#define SEC_ODF_MAX 100.
+#define SEC_ODF_MAX 100
 /* a hop with a sample beyond this, or not finite, is broken, not loud: its
    spectrum overflows, and one infinite level stays in the averages and the
    networks' states for good. 32-bit integer samples stay under it */
@@ -362,9 +362,9 @@ void aubio_sections_reset(aubio_sections_t *o) {
 
 /* a drum onset function's value, capped */
 static smpl_t sections_odf(smpl_t v) {
-  if (!(v > 0.))
+  if (!(v > 0))
     return 0.; /* also NaN */
-  return v < SEC_ODF_MAX ? v : (smpl_t)SEC_ODF_MAX;
+  return v < SEC_ODF_MAX ? v : SEC_ODF_MAX;
 }
 
 /* whether every sample of a hop is finite and of a possible size */
@@ -405,18 +405,18 @@ static void sections_hop(aubio_sections_t *o, const fvec_t *input) {
   for (i = 0; i < SEC_NBANDS; i++) {
     double p = 0.;
     for (k = o->band_lo[i]; k < o->band_hi[i]; k++) {
-      double a = m[k] * scale;
+      double a = (double)m[k] * scale;
       p += a * a;
     }
     h[i] = (smpl_t)(10. * log10(p + SEC_DB_FLOOR));
   }
   for (k = 0; k < nbins; k++) {
-    double a = m[k] * scale, p = a * a;
+    double a = (double)m[k] * scale, p = a * a;
     tot += p;
     cen += p * k * hz;
   }
   for (k = o->flat_lo; k < o->flat_hi; k++) {
-    double a = m[k] * scale, p = a * a;
+    double a = (double)m[k] * scale, p = a * a;
     lsum += (double)LOG((smpl_t)(p + SEC_FLAT_FLOOR));
     psum += p;
   }
@@ -432,7 +432,7 @@ static void sections_hop(aubio_sections_t *o, const fvec_t *input) {
   h[H_ODK] = sections_odf(o->drums_out->data[3]);
   h[H_ODS] = sections_odf(o->drums_out->data[4]);
   h[H_ODH] = sections_odf(o->drums_out->data[5]);
-  h[H_LOW] = (smpl_t)(.5 * (h[0] + h[1]));
+  h[H_LOW] = (smpl_t)(.5 * (double)(h[0] + h[1]));
   h[H_KICK] = o->drums_out->data[0] > 0 ? 1. : 0.;
   /* the snares the classifier was trained on, those of steady noise too */
   h[H_SNARE] = aubio_drums_get_untested_snare(o->drums) ? 1. : 0.;
@@ -515,7 +515,7 @@ static void sections_beat(aubio_sections_t *o, smpl_t bpm) {
   for (j = 0; j < m; j++) {
     const smpl_t *h = sections_hop_at(o, m, j);
     for (i = 0; i < SEC_NHOP; i++)
-      mean[i] += h[i];
+      mean[i] += (double)h[i];
   }
   for (i = 0; i <= H_ODH; i++)
     base[i] = mean[i] / m;
@@ -529,11 +529,11 @@ static void sections_beat(aubio_sections_t *o, smpl_t bpm) {
     for (j = 0; j < m; j++) {
       const smpl_t *h = sections_hop_at(o, m, j);
       if (j < q) {
-        a += h[H_LOW];
-        ka += h[H_ODK];
+        a += (double)h[H_LOW];
+        ka += (double)h[H_ODK];
       } else {
-        b += h[H_LOW];
-        kb += h[H_ODK];
+        b += (double)h[H_LOW];
+        kb += (double)h[H_ODK];
       }
     }
     base[S_PUMP] = a / q - b / (m - q);
@@ -598,7 +598,7 @@ void aubio_sections_do(aubio_sections_t *o, const fvec_t *input,
   if (beat) {
     /* a tempo object with a phase advance reports each beat that much
        early: analyse the beat on its own hop, as it was trained */
-    double adv = aubio_tempo_get_phase_advance_s(tempo);
+    double adv = (double)aubio_tempo_get_phase_advance_s(tempo);
     uint_t d =
         adv > 0. ? (uint_t)floor(adv * o->samplerate / o->hop_size + .5) : 0;
     if (o->pending) {
@@ -650,7 +650,7 @@ static void sections_gru(aubio_sections_t *o, uint_t g, const float *xn,
   aubio_nn_gru_step(&sections_gru_rnn[g], z0, o->h[g], scratch);
   aubio_nn_dense(&sections_gru_out[g], o->h[g], y);
   for (i = 0; i < SEC_NCLASS; i++)
-    out[i] = y[i];
+    out[i] = (double)y[i];
   aubio_nn_softmax(out, SEC_NCLASS);
   for (i = 0; i < SEC_NCLASS; i++)
     p[i] += out[i];
@@ -795,7 +795,7 @@ static double prov_mean(const sec_prov_t *v, uint_t i, uint_t a, uint_t n) {
   double s = 0.;
   uint_t k;
   for (k = a; k < a + n; k++)
-    s += prov_level(v, i, k);
+    s += (double)prov_level(v, i, k);
   return s / n;
 }
 
@@ -807,8 +807,8 @@ static void prov_hop(sec_prov_t *v, smpl_t low, smpl_t full) {
   v->pos = (v->pos + 1) % v->len;
   if (v->heard < v->len)
     v->heard++;
-  v->sum[PROV_LOW] += (float)low;
-  v->sum[PROV_FULL] += (float)full;
+  v->sum[PROV_LOW] += (double)(float)low;
+  v->sum[PROV_FULL] += (double)(float)full;
   v->nsum++;
   if (v->heard <= v->n4)
     return;
@@ -871,7 +871,7 @@ static void prov_beat(aubio_sections_t *o, const double *p) {
 /* the features of this hop, in the order the trees were trained with */
 static void prov_features(const aubio_sections_t *o, float *x) {
   const sec_prov_t *v = &o->prov;
-  double l1 = prov_level(v, PROV_LOW, 0);
+  double l1 = (double)prov_level(v, PROV_LOW, 0);
   double l4 = prov_mean(v, PROV_LOW, 0, v->n4);
   double f4 = prov_mean(v, PROV_FULL, 0, v->n4), mx[PROV_NLEVEL];
   double hops = v->since_hops * PROV_RATE * o->hop_size / o->samplerate;
@@ -880,7 +880,7 @@ static void prov_features(const aubio_sections_t *o, float *x) {
     float m = v->cur[i];
     for (j = 0; j < PROV_NBLOCKS; j++)
       m = MAX(m, v->block[i][j]);
-    mx[i] = m;
+    mx[i] = (double)m;
   }
   x[n++] = (float)(prov_mean(v, PROV_LOW, 0, v->n2) -
                    prov_mean(v, PROV_LOW, v->n2, v->s1));
@@ -892,8 +892,8 @@ static void prov_features(const aubio_sections_t *o, float *x) {
   x[n++] = (float)(l4 - mx[PROV_LOW]);
   x[n++] = (float)(f4 - prov_mean(v, PROV_FULL, v->n4, v->s4));
   x[n++] = (float)(f4 - mx[PROV_FULL]);
-  x[n++] = (float)(l1 - prov_level(v, PROV_LOW, MAX(1, v->n2 / 2)));
-  x[n++] = (float)(l1 - prov_level(v, PROV_LOW, v->n2));
+  x[n++] = (float)(l1 - (double)prov_level(v, PROV_LOW, MAX(1, v->n2 / 2)));
+  x[n++] = (float)(l1 - (double)prov_level(v, PROV_LOW, v->n2));
   for (i = 0; i < SEC_NCLASS; i++)
     x[n++] = (float)v->p[0][i];
   for (i = 0; i < SEC_NCLASS; i++)
@@ -920,7 +920,7 @@ static void prov_do(aubio_sections_t *o, smpl_t bpm, uint_t beat) {
   v->state = aubio_sections_provisional_none;
   v->prob = 0.;
   if (beat)
-    v->period = bpm > 0 && isfinite(bpm) ? 60. * PROV_RATE / bpm : 28.;
+    v->period = bpm > 0 && isfinite(bpm) ? 60. * PROV_RATE / (double)bpm : 28.;
   else if (v->since_hops < UINT_MAX / 2)
     v->since_hops++;
   if (v->waiting) {
@@ -991,10 +991,10 @@ smpl_t aubio_sections_get_riser(const aubio_sections_t *o) {
 uint_t aubio_sections_get_beats(const aubio_sections_t *o) { return o->nbeats; }
 
 uint_t aubio_sections_set_silence(aubio_sections_t *o, smpl_t silence) {
-  if (!(silence <= 0.)) {
+  if (!(silence <= 0)) {
     AUBIO_ERR("sections: got a silence threshold of %f dB, but it must be"
               " at most 0\n",
-              silence);
+              (double)silence);
     return AUBIO_FAIL;
   }
   o->silence = silence;

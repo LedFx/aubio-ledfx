@@ -26,6 +26,9 @@ static aubio_log_function_t aubio_log_function[AUBIO_LOG_LAST_LEVEL];
 /** array of pointers to closure passed to logging functions, one per level */
 static void *aubio_log_user_data[AUBIO_LOG_LAST_LEVEL];
 
+// no header declares it, but libaubio has always exported it
+void aubio_default_log(sint_t level, const char_t *message, void *data);
+
 /** private function used by default by logging functions */
 void aubio_default_log(sint_t level, const char_t *message, void *data UNUSED) {
   FILE *out;
@@ -64,7 +67,7 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...) {
 void aubio_log_reset(void) {
   uint_t i = 0;
   for (i = 0; i < AUBIO_LOG_LAST_LEVEL; i++) {
-    aubio_log_set_level_function(i, aubio_default_log, NULL);
+    aubio_log_set_level_function((sint_t)i, aubio_default_log, NULL);
   }
 }
 
@@ -83,6 +86,6 @@ aubio_log_function_t aubio_log_set_level_function(sint_t level,
 void aubio_log_set_function(aubio_log_function_t fun, void *data) {
   uint_t i = 0;
   for (i = 0; i < AUBIO_LOG_LAST_LEVEL; i++) {
-    aubio_log_set_level_function(i, fun, data);
+    aubio_log_set_level_function((sint_t)i, fun, data);
   }
 }

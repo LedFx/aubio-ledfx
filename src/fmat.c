@@ -100,7 +100,7 @@ void fmat_print(const fmat_t *s) {
   uint_t i, j;
   for (i = 0; i < s->height; i++) {
     for (j = 0; j < s->length; j++) {
-      AUBIO_MSG(AUBIO_SMPL_FMT " ", s->data[i][j]);
+      AUBIO_MSG(AUBIO_SMPL_FMT " ", (double)s->data[i][j]);
     }
     AUBIO_MSG("\n");
   }
@@ -198,7 +198,8 @@ void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output) {
 #endif
 #elif defined(HAVE_BLAS)
   for (k = 0; k < s->height; k++) {
-    output->data[k] = aubio_cblas_dot(s->length, scale->data, 1, s->data[k], 1);
+    output->data[k] =
+        aubio_cblas_dot((int)s->length, scale->data, 1, s->data[k], 1);
   }
 #endif
 }

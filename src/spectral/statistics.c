@@ -59,7 +59,7 @@ smpl_t cvec_centroid(const cvec_t *spec) {
   smpl_t sum = 0., sc = 0.;
   uint_t j;
   sum = cvec_sum(spec);
-  if (sum == 0.) {
+  if (sum == 0) {
     return 0.;
   } else {
     for (j = 0; j < spec->length; j++) {
@@ -73,7 +73,7 @@ smpl_t cvec_moment(const cvec_t *spec, uint_t order) {
   smpl_t sum = 0., centroid = 0., sc = 0.;
   uint_t j;
   sum = cvec_sum(spec);
-  if (sum == 0.) {
+  if (sum == 0) {
     return 0.;
   } else {
     centroid = cvec_centroid(spec);
@@ -130,7 +130,7 @@ void aubio_specdesc_slope(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
   sum = cvec_sum(spec);
   desc->data[0] = 0.;
   // one bin has no slope, and norm is 0
-  if (sum == 0. || spec->length < 2) {
+  if (sum == 0 || spec->length < 2) {
     return;
   } else {
     for (j = 0; j < spec->length; j++) {
@@ -149,12 +149,12 @@ void aubio_specdesc_decrease(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
   smpl_t sum;
   sum = cvec_sum(spec);
   desc->data[0] = 0;
-  if (sum == 0.) {
+  if (sum == 0) {
     return;
   } else {
     sum -= spec->norm[0];
     // no energy above bin 0, or too little to show in the sum
-    if (sum == 0.) {
+    if (sum == 0) {
       return;
     }
     for (j = 1; j < spec->length; j++) {

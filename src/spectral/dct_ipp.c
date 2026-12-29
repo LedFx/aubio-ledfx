@@ -47,8 +47,6 @@
 #define aubio_ippsDCTInv ippsDCTInv_64f
 #endif
 
-typedef struct _aubio_dct_ipp_t aubio_dct_ipp_t;
-
 struct _aubio_dct_ipp_t {
   uint_t size;
   Ipp8u *pSpecFwd;
@@ -58,8 +56,6 @@ struct _aubio_dct_ipp_t {
   aubio_ippsDCTFwdSpec *pFwdDCTSpec;
   aubio_ippsDCTInvSpec *pInvDCTSpec;
 };
-
-void del_aubio_dct_ipp(aubio_dct_ipp_t *s);
 
 aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
   aubio_dct_ipp_t *s = AUBIO_NEW(aubio_dct_ipp_t);
@@ -80,14 +76,14 @@ aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
     goto beach;
   }
 
-  status = aubio_ippsDCTFwdGetSize(size, qualityHint, &fwdSpecSize,
+  status = aubio_ippsDCTFwdGetSize((int)size, qualityHint, &fwdSpecSize,
                                    &fwdSpecBufferSize, &fwdBufferSize);
   if (status != ippStsNoErr) {
     AUBIO_ERR("dct: failed to initialize dct. IPP error: %d\n", status);
     goto beach;
   }
 
-  status = aubio_ippsDCTInvGetSize(size, qualityHint, &invSpecSize,
+  status = aubio_ippsDCTInvGetSize((int)size, qualityHint, &invSpecSize,
                                    &invSpecBufferSize, &invBufferSize);
   if (status != ippStsNoErr) {
     AUBIO_ERR("dct: failed to initialize dct. IPP error: %d\n", status);
@@ -109,14 +105,14 @@ aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
     goto beach;
   }
 
-  status = aubio_ippsDCTFwdInit(&(s->pFwdDCTSpec), size, qualityHint,
+  status = aubio_ippsDCTFwdInit(&(s->pFwdDCTSpec), (int)size, qualityHint,
                                 s->pSpecFwd, s->pSpecBuffer);
   if (status != ippStsNoErr) {
     AUBIO_ERR("dct: failed to initialize fwd dct. IPP error: %d\n", status);
     goto beach;
   }
 
-  status = aubio_ippsDCTInvInit(&(s->pInvDCTSpec), size, qualityHint,
+  status = aubio_ippsDCTInvInit(&(s->pInvDCTSpec), (int)size, qualityHint,
                                 s->pSpecInv, s->pSpecBuffer);
   if (status != ippStsNoErr) {
     AUBIO_ERR("dct: failed to initialize inv dct. IPP error: %d\n", status);

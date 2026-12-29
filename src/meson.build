@@ -62,7 +62,6 @@ aubio_sources += files(
 aubio_sources += files(
   'spectral/dct_plain.c',
   'spectral/dct_ooura.c',
-  'spectral/ooura_fft8g.c',
 )
 
 # Windows-specific sources
@@ -89,13 +88,26 @@ if conf_data.has('HAVE_PFFFT')
   aubio_extra_objects += pffft_lib.extract_all_objects(recursive: false)
 endif
 
+# ooura's FFT is bundled too, and gets its own target for the warnings' sake.
+# Its functions stay visible: they are part of what libaubio exports.
+ooura_lib = static_library('aubio_ooura',
+  files('spectral/ooura_fft8g.c'),
+  c_args: ['-DHAVE_CONFIG_H'],
+  include_directories: [aubio_inc, config_inc],
+  dependencies: dependencies,
+  override_options: ['warning_level=0'],
+  pic: true,
+  install: false,
+)
+aubio_extra_objects += ooura_lib.extract_all_objects(recursive: false)
+
 # Build library objects
 aubio_lib_objects = static_library('aubio_objects',
   aubio_sources,
   objects: aubio_extra_objects,
   include_directories: [aubio_inc, config_inc],
   dependencies: dependencies,
-  c_args: ['-DHAVE_CONFIG_H'],
+  c_args: ['-DHAVE_CONFIG_H'] + strict_c_args + numeric_c_args,
   pic: true,
   install: false,
 )

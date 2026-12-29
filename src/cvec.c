@@ -83,12 +83,12 @@ void cvec_print(const cvec_t *s) {
   uint_t j;
   AUBIO_MSG("norm: ");
   for (j = 0; j < s->length; j++) {
-    AUBIO_MSG(AUBIO_SMPL_FMT " ", s->norm[j]);
+    AUBIO_MSG(AUBIO_SMPL_FMT " ", (double)s->norm[j]);
   }
   AUBIO_MSG("\n");
   AUBIO_MSG("phas: ");
   for (j = 0; j < s->length; j++) {
-    AUBIO_MSG(AUBIO_SMPL_FMT " ", s->phas[j]);
+    AUBIO_MSG(AUBIO_SMPL_FMT " ", (double)s->phas[j]);
   }
   AUBIO_MSG("\n");
 }

@@ -54,7 +54,8 @@ jobs:
   # failed (ci/plan_base.py):
   # - a release's version bump (version-scope): lint only;
   # - prose, other workflows, bot config, hk.pkl, .clang-format,
-  #   .clang-format-ignore, .readthedocs.yaml, ci/c-reference.sh: lint only
+  #   .clang-format-ignore, .git-blame-ignore-revs, .readthedocs.yaml,
+  #   ci/c-reference.sh: lint only
   #   (but for the documentation job, see below);
   # - uv.lock and pyproject.toml, where only a linter, a type checker, gcovr,
   #   Sphinx or clang-tidy moved (ci/plan_scope.py): lint, and the typing, the
@@ -298,7 +299,7 @@ jobs:
                 pyrefly_errors.json|tools/pyrefly_check.py) ;;
                 # linted, nothing to build
                 .github/*|doc/*|*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
-                  |.release-please-manifest.json|hk.pkl|.clang-format|.clang-format-ignore|.gitignore|.readthedocs.yaml|python/demos/*|ci/c-reference.sh) ;;
+                  |.release-please-manifest.json|hk.pkl|.clang-format|.clang-format-ignore|.git-blame-ignore-revs|.gitignore|.readthedocs.yaml|python/demos/*|ci/c-reference.sh) ;;
                 # The clang-tidy check runs where the C tests do. Its own files
                 # are in no wheel.
                 .clang-tidy|clang_tidy_findings.json|tools/clang_tidy_check.py|ci/test_clang_tidy_check.py) c_tests=true ;;
@@ -392,11 +393,13 @@ jobs:
           fi
           # The builds of the C tests. FFTW and BLAS are off by default (ooura
           # measured as fast as FFTW at aubio's usual power-of-two sizes); keep
-          # the two opt-in backends building and passing.
+          # the two opt-in backends building and passing. -Dwerror=true: a new
+          # warning fails here, never in a user's build. GCC only: Clang's and
+          # MSVC's warnings fail nothing.
           c_matrix=$(jq -c . <<'JSON'
-          [{"name": "release", "setup": "-Dbuildtype=release"},
-           {"name": "double precision", "setup": "-Dbuildtype=release -Ddouble=true"},
-           {"name": "fftw3f and BLAS", "setup": "-Dbuildtype=release -Dfftw3f=enabled -Dblas=enabled"}]
+          [{"name": "release", "setup": "-Dbuildtype=release -Dwerror=true"},
+           {"name": "double precision", "setup": "-Dbuildtype=release -Ddouble=true -Dwerror=true"},
+           {"name": "fftw3f and BLAS", "setup": "-Dbuildtype=release -Dfftw3f=enabled -Dblas=enabled -Dwerror=true"}]
           JSON
           )
 
@@ -732,7 +735,9 @@ jobs:
           # source tree.
           venv="$RUNNER_TEMP/venv"
           UV_PROJECT_ENVIRONMENT="$venv" uv sync -q --frozen --python 3.12 --no-install-project --only-group typing
-          uv pip install -q --python "$venv/bin/python" --no-build-isolation .
+          # -Dwerror=true: a new warning fails here, never in a user's build.
+          # GCC only: Clang's and MSVC's warnings fail nothing.
+          uv pip install -q --python "$venv/bin/python" --no-build-isolation -Csetup-args=-Dwerror=true .
           echo "VENV=$venv" >> "$GITHUB_ENV"
       - name: Check the stubs and the typed example
         working-directory: ${{ runner.temp }}
