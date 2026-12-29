@@ -71,12 +71,12 @@ void lvec_print(const lvec_t *s) {
 void lvec_set_all(lvec_t *s, smpl_t val) {
   uint_t j;
   for (j = 0; j < s->length; j++) {
-    s->data[j] = val;
+    s->data[j] = (lsmp_t)val;
   }
 }
 
 void lvec_zeros(lvec_t *s) {
-#if HAVE_MEMCPY_HACKS
+#ifdef HAVE_MEMCPY_HACKS
   memset(s->data, 0, s->length * sizeof(lsmp_t));
 #else
   lvec_set_all(s, 0.);

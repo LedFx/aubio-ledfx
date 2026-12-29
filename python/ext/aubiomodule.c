@@ -208,9 +208,6 @@ static char Py_min_removal_doc[] =
     "array([0., 1., 2.], dtype=" AUBIO_NPY_SMPL_STR ")\n"
     "";
 
-extern int add_ufuncs(PyObject *m);
-extern int generated_types_ready(void);
-
 void PyAubio_RaiseNumpyImportError(void) {
   PyObject *reason;
 #if PY_VERSION_HEX >= 0x030C0000
@@ -392,10 +389,10 @@ static PyMethodDef aubio_methods[] = {
     {"window", Py_aubio_window, METH_VARARGS, Py_aubio_window_doc},
     {"shift", Py_aubio_shift, METH_VARARGS, Py_aubio_shift_doc},
     {"ishift", Py_aubio_ishift, METH_VARARGS, Py_aubio_ishift_doc},
-    {"hztomel", Py_aubio_hztomel, METH_VARARGS | METH_KEYWORDS,
-     Py_aubio_hztomel_doc},
-    {"meltohz", Py_aubio_meltohz, METH_VARARGS | METH_KEYWORDS,
-     Py_aubio_meltohz_doc},
+    {"hztomel", (PyCFunction)(void (*)(void))Py_aubio_hztomel,
+     METH_VARARGS | METH_KEYWORDS, Py_aubio_hztomel_doc},
+    {"meltohz", (PyCFunction)(void (*)(void))Py_aubio_meltohz,
+     METH_VARARGS | METH_KEYWORDS, Py_aubio_meltohz_doc},
     {"hztomel_htk", Py_aubio_hztomel_htk, METH_VARARGS,
      Py_aubio_hztomel_htk_doc},
     {"meltohz_htk", Py_aubio_meltohz_htk, METH_VARARGS,
@@ -484,7 +481,8 @@ int PyAubio_EndCall(PyAubio_Call *call, int failed) {
 }
 #endif
 
-void aubio_log_function(int level, const char *message, void *Py_UNUSED(data)) {
+static void aubio_log_function(int level, const char *message,
+                               void *Py_UNUSED(data)) {
   // drop the trailing \n; message is const, so trim a copy of it
   // (512: the size of aubio_log's own buffer, so nothing is lost)
   char text[512];
@@ -586,6 +584,8 @@ static PyObject *initaubio(void) {
 
 #if PY_MAJOR_VERSION >= 3
 // Python3 init
+// PyMODINIT_FUNC does not declare it
+PyMODINIT_FUNC PyInit__aubio(void);
 PyMODINIT_FUNC PyInit__aubio(void) { return initaubio(); }
 #else
 // Python 2 init

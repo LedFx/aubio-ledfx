@@ -119,14 +119,14 @@ smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
              !(schmittBuffer[j] >= t2 && schmittBuffer[j + 1] < t2);
            j++)
         ;
-      startpoint = j;
+      startpoint = (sint_t)j;
       schmittTriggered = 0;
       endpoint = startpoint + 1;
-      for (j = startpoint, tc = 0; j < blockSize - 1; j++) {
+      for (j = (uint_t)startpoint, tc = 0; j < blockSize - 1; j++) {
         if (!schmittTriggered) {
           schmittTriggered = (schmittBuffer[j] >= t1);
         } else if (schmittBuffer[j] >= t2 && schmittBuffer[j + 1] < t2) {
-          endpoint = j;
+          endpoint = (sint_t)j;
           tc++;
           schmittTriggered = 0;
         }

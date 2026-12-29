@@ -88,8 +88,8 @@ struct _aubio_beattracking_t {
  * centre, and it is narrower below 1 and wider above. */
 static void aubio_beattracking_set_rwv(aubio_beattracking_t *p) {
   uint_t i;
-  const double rayparam = p->rayparam;
-  const double width = p->prior_width;
+  const double rayparam = (double)p->rayparam;
+  const double width = (double)p->prior_width;
   for (i = 0; i < p->rwv->length; i++) {
     double w =
         ((i + 1.) / SQR(rayparam)) * exp((-SQR(i + 1.) / (2. * SQR(rayparam))));
@@ -227,7 +227,7 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframe,
   }
   if (largest >= AUBIO_BEAT_FRAME_LIMIT && isfinite(largest)) {
     int exponent;
-    frexp(largest, &exponent);
+    frexp((double)largest, &exponent);
     scale = (smpl_t)ldexp(1., 47 - exponent);
     fvec_mul(bt->dfrev, scale);
   }
@@ -422,8 +422,8 @@ uint_t fvec_gettimesig(fvec_t *acf, uint_t acflen, uint_t gp) {
   if (gp < 2 || acflen <= 4 * gp + 1)
     return 4;
   for (k = -2; k < 2; k++) {
-    three_energy += acf->data[3 * gp + k];
-    four_energy += acf->data[4 * gp + k];
+    three_energy += acf->data[3 * gp + (uint_t)k];
+    four_energy += acf->data[4 * gp + (uint_t)k];
   }
   return (three_energy > four_energy) ? 3 : 4;
 }
@@ -589,7 +589,7 @@ smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t *bt) {
     for (j = 0; j < bt->acfout->length; j++)
       if (bt->acfout->data[j] > 0)
         acf_sum += bt->acfout->data[j];
-    if (acf_sum > 0.) {
+    if (acf_sum > 0) {
       peak = fvec_quadratic_peak_mag(bt->acfout, bt->gp) / acf_sum;
       return peak < 0 ? 0 : (peak > 1 ? 1 : peak);
     }
@@ -603,20 +603,20 @@ uint_t aubio_beattracking_set_prior(aubio_beattracking_t *bt, smpl_t centre_bpm,
   if (!(centre_bpm > 0) || !(width > 0)) {
     AUBIO_ERR("beattracking: the prior's tempo and width should be above 0,"
               " got %f bpm and %f\n",
-              centre_bpm, width);
+              (double)centre_bpm, (double)width);
     return AUBIO_FAIL;
   }
   /* the prior in place passes, also where it is out of range: the default one
    * is with a long hop, and aubio_tempo_set_fast_response sets it again */
   if (centre_bpm == bt->prior_bpm && width == bt->prior_width)
     return AUBIO_OK;
-  rayparam = (smpl_t)(60. * bt->samplerate / centre_bpm / bt->hop_size);
+  rayparam = (smpl_t)(60. * bt->samplerate / (double)centre_bpm / bt->hop_size);
   /* the prior has to peak inside the filterbank, which spans lags 1 to
    * laglen - 2 */
   if (rayparam < 2 || rayparam > (smpl_t)bt->rwv->length - 1) {
     AUBIO_ERR("beattracking: a prior at %f bpm is out of the range of"
               " periods\n",
-              centre_bpm);
+              (double)centre_bpm);
     return AUBIO_FAIL;
   }
   bt->prior_bpm = centre_bpm;

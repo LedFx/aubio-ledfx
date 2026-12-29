@@ -99,8 +99,6 @@ static char Py_aubio_window_doc[] =
     ">`_).\n"
     "";
 
-PyObject *Py_aubio_window(PyObject *self, PyObject *args);
-
 static char Py_aubio_level_lin_doc[] =
     ""
     "level_lin(x)\n"
@@ -133,8 +131,6 @@ static char Py_aubio_level_lin_doc[] =
     "--------\n"
     "db_spl, silence_detection, level_detection\n"
     "";
-
-PyObject *Py_aubio_level_lin(PyObject *self, PyObject *args);
 
 static char Py_aubio_db_spl_doc[] =
     ""
@@ -175,8 +171,6 @@ static char Py_aubio_db_spl_doc[] =
     "level_lin, silence_detection, level_detection\n"
     "";
 
-PyObject *Py_aubio_db_spl(PyObject *self, PyObject *args);
-
 static char Py_aubio_silence_detection_doc[] =
     ""
     "silence_detection(vec, level)\n"
@@ -208,8 +202,6 @@ static char Py_aubio_silence_detection_doc[] =
     "--------\n"
     "level_detection, db_spl, level_lin\n"
     "";
-
-PyObject *Py_aubio_silence_detection(PyObject *self, PyObject *args);
 
 static char Py_aubio_level_detection_doc[] =
     ""
@@ -243,8 +235,6 @@ static char Py_aubio_level_detection_doc[] =
     "silence_detection, db_spl, level_lin\n"
     "";
 
-PyObject *Py_aubio_level_detection(PyObject *self, PyObject *args);
-
 static char Py_aubio_shift_doc[] =
     ""
     "shift(vec)\n"
@@ -277,7 +267,6 @@ static char Py_aubio_shift_doc[] =
     "--------\n"
     "ishift\n"
     "";
-PyObject *Py_aubio_shift(PyObject *self, PyObject *args);
 
 static char Py_aubio_ishift_doc[] =
     ""
@@ -311,7 +300,6 @@ static char Py_aubio_ishift_doc[] =
     "--------\n"
     "shift\n"
     "";
-PyObject *Py_aubio_ishift(PyObject *self, PyObject *args);
 
 static char Py_aubio_hztomel_doc[] =
     ""
@@ -335,7 +323,6 @@ static char Py_aubio_hztomel_doc[] =
     "--------\n"
     "meltohz\n"
     "";
-PyObject *Py_aubio_hztomel(PyObject *self, PyObject *args);
 
 static char Py_aubio_meltohz_doc[] =
     ""
@@ -359,7 +346,6 @@ static char Py_aubio_meltohz_doc[] =
     "--------\n"
     "hztomel\n"
     "";
-PyObject *Py_aubio_meltohz(PyObject *self, PyObject *args);
 
 static char Py_aubio_hztomel_htk_doc[] = ""
                                          "hztomel_htk(f)\n"
@@ -370,7 +356,6 @@ static char Py_aubio_hztomel_htk_doc[] = ""
                                          "--------\n"
                                          "hztomel\n"
                                          "";
-PyObject *Py_aubio_hztomel_htk(PyObject *self, PyObject *args);
 
 static char Py_aubio_meltohz_htk_doc[] = ""
                                          "meltohz_htk(m)\n"
@@ -381,6 +366,5 @@ static char Py_aubio_meltohz_htk_doc[] = ""
                                          "--------\n"
                                          "meltohz\n"
                                          "";
-PyObject *Py_aubio_meltohz_htk(PyObject *self, PyObject *args);
 
 #endif /* PY_AUBIO_MUSICUTILS_H */

@@ -1,7 +1,7 @@
 #include "aubio.h"
 #include "utils_tests.h"
 
-void assert_fvec_all_equal(fvec_t *vec, smpl_t scalar) {
+static void assert_fvec_all_equal(fvec_t *vec, smpl_t scalar) {
   uint_t i;
   for (i = 0; i < vec->length; i++) {
     assert(vec->data[i] == scalar);
