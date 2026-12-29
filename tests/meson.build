@@ -13,7 +13,6 @@ test_sources = files(
   'src/test-mathutils.c',
   'src/test-mathutils-window.c',
   'src/test-vecutils.c',
-  'src/test-null-alloc.c',
   # Shared network layers
   'src/nn/test-nn.c',
   # Notes tests

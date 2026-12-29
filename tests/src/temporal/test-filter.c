@@ -12,6 +12,8 @@ int main(void) {
   if (new_aubio_filter(0))
     return 1;
 
+  EXPECT_LOGGED(if (new_aubio_filter(1024)) return 1);
+
   if (aubio_filter_get_samplerate(o) != 44100)
     return 1;
 

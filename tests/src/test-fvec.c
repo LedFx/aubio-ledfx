@@ -48,6 +48,7 @@ int main(void) {
 
   // wrong parameters
   assert(new_fvec(-1) == NULL);
+  assert(new_fvec(0) == NULL);
 
   // copy to an identical size works
   fvec_copy(vec, other_vec);
