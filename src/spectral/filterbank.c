@@ -28,7 +28,7 @@
 #include "mathutils.h"
 #include "spectral/filterbank_priv.h"
 
-/** \brief A structure to store a set of n_filters filters of lenghts win_s */
+/** \brief A structure to store n_filters filters of win_s / 2 + 1 bins */
 struct _aubio_filterbank_t {
   uint_t win_s;
   uint_t n_filters;
@@ -61,7 +61,8 @@ aubio_filterbank_t *new_aubio_filterbank(uint_t n_filters, uint_t win_s) {
   fb->win_s = win_s;
   fb->n_filters = n_filters;
 
-  /* allocate filter tables, a matrix of length win_s and of height n_filters */
+  /* allocate filter tables, a matrix of height n_filters and of length
+   * win_s / 2 + 1 */
   fb->filters = new_fmat(n_filters, win_s / 2 + 1);
 
   /* scratch space for the powered spectrum, so that the input stays as is */

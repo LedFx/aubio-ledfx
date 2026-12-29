@@ -84,7 +84,7 @@ typedef enum {
   aubio_specmethod_spread,   /**< spectral spread */
   aubio_specmethod_skewness, /**< spectral skewness */
   aubio_specmethod_kurtosis, /**< spectral kurtosis */
-  aubio_specmethod_slope,    /**< spectral kurtosis */
+  aubio_specmethod_slope,    /**< spectral slope */
   aubio_specmethod_decrease, /**< spectral decrease */
   aubio_specmethod_rolloff,  /**< spectral rolloff */
   aubio_specmethod_flatness, /**< spectral flatness */
@@ -207,7 +207,6 @@ void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
   aubio_hist_weight(o->histog);
   /* its mean is the result */
   onset->data[0] = aubio_hist_mean(o->histog);
-  // onset->data[0] = fvec_mean(o->dev1);
 }
 
 /* weighted phase */

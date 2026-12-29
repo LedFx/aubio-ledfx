@@ -185,10 +185,6 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   /* a block the phase vocoder read as silence has no level */
   if (!aubio_pvoc_input_was_valid(o->pv))
     level = 0.;
-  /*
-  if (apply_filtering) {
-  }
-  */
   if (o->apply_awhitening) {
     aubio_spectral_whitening_do(o->spectral_whitening, o->fftgrain);
   }
@@ -201,7 +197,6 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   isonset = onset->data[0];
   if (isonset > 0) {
     if (aubio_onset_peak_is_silent(o)) {
-      // AUBIO_DBG ("silent onset, not marking as onset\n");
       isonset = 0;
     } else {
       // we have an onset
@@ -213,11 +208,9 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
         if (o->last_onset > 0 && o->delay > new_onset) {
           isonset = 0;
         } else {
-          // AUBIO_DBG ("accepted detection, marking as onset\n");
           o->last_onset = MAX(o->delay, new_onset);
         }
       } else {
-        // AUBIO_DBG ("doubled onset, not marking as onset\n");
         isonset = 0;
       }
     }

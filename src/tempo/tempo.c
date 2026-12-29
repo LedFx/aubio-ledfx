@@ -752,11 +752,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   } else {
     aubio_specdesc_do(o->od, o->fftgrain, o->of);
   }
-  /*if (usedoubled) {
-    aubio_specdesc_do(o2,fftgrain, onset2);
-    onset->data[0] *= onset2->data[0];
-  }*/
-  /* execute every overlap_size*step */
+  /* execute every step hops */
   if (o->blockpos == (signed)step - 1) {
     /* check dfframe */
     aubio_beattracking_do(o->bt, o->dfframe, o->out);
@@ -769,8 +765,6 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   }
   o->blockpos++;
   aubio_peakpicker_do(o->pp, o->of, o->onset);
-  // store onset detection function in second sample of vector
-  // tempo->data[1] = o->onset->data[0];
   thresholded = aubio_peakpicker_get_thresholded_input(o->pp);
   /* a huge threshold times the mean of very loud input still overflows: keep
    * the frame finite, as one infinity in it would fill the tracker's sums with
@@ -786,7 +780,6 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   /* with the period of this step, when it was just estimated */
   aubio_tempo_update_phase(o);
   aubio_tempo_advance_phase(o);
-  /* end of second level loop */
   /* the tracker's beats, which the bar is counted on */
   pos = aubio_tempo_phase_beat(o, prev_phase, o->phase, &o->last_beat);
   if (pos != 0)
@@ -1189,10 +1182,6 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
     AUBIO_ERR("tempo: failed creating tempo object\n");
     goto beach;
   }
-  /*if (usedoubled)    {
-    o2 = new_aubio_specdesc(type_onset2,buffer_size);
-    onset2 = new_fvec(1);
-  }*/
   if (!o->dfframe || !o->fftgrain || !o->out || !o->pv || !o->pp || !o->od ||
       !o->of || !o->bt || !o->onset) {
     AUBIO_ERR("tempo: failed creating tempo object\n");

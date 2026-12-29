@@ -56,7 +56,7 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
   }
 
   /* compute DCT type-II transformation matrix
-     dct_coeffs[j][i] = cos ( j * (i+.5) * PI / n_filters )
+     dct_coeffs[j][i] = cos ( j * (i+.5) * PI / size )
   */
   scaling = sqrt(2. / size);
   for (i = 0; i < size; i++) {
@@ -68,7 +68,7 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
   }
 
   /* compute DCT type-III transformation matrix
-     idct_coeffs[j][i] = cos ( i * (j+.5) * PI / n_filters )
+     idct_coeffs[j][i] = cos ( i * (j+.5) * PI / size )
   */
   scaling = sqrt(2. / size);
   for (j = 0; j < size; j++) {

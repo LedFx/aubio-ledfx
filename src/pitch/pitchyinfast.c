@@ -89,7 +89,6 @@ void del_aubio_pitchyinfast(aubio_pitchyinfast_t *o) {
   AUBIO_FREE(o);
 }
 
-/* all the above in one */
 void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
                            fvec_t *out) {
   const smpl_t tol = o->tol;
@@ -106,13 +105,6 @@ void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
   {
     fvec_t *squares = o->tmpdata;
     fvec_weighted_copy(input, input, squares);
-#if 0
-    for (tau = 0; tau < W; tau++) {
-      tmp_slice.data = squares->data + tau;
-      tmp_slice.length = W;
-      o->sqdiff->data[tau] = fvec_sum(&tmp_slice);
-    }
-#else
     tmp_slice.data = squares->data;
     tmp_slice.length = W;
     o->sqdiff->data[0] = fvec_sum(&tmp_slice);
@@ -121,7 +113,6 @@ void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
       o->sqdiff->data[tau] -= squares->data[tau - 1];
       o->sqdiff->data[tau] += squares->data[W + tau - 1];
     }
-#endif
     fvec_add(o->sqdiff, o->sqdiff->data[0]);
   }
   // compute r_t(tau) = -2.*ifft(fft(samples)*fft(samples[W-1::-1]))

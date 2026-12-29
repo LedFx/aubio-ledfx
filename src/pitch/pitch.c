@@ -326,7 +326,6 @@ void del_aubio_pitch(aubio_pitch_t *p) {
 void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
   uint_t overlap_size = p->buf->length - ibuf->length;
   AUBIO_ASSERT(ibuf->length <= p->buf->length);
-#if 1 // !HAVE_MEMCPY_HACKS
   uint_t j;
   for (j = 0; j < overlap_size; j++) {
     p->buf->data[j] = p->buf->data[j + ibuf->length];
@@ -334,12 +333,6 @@ void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
   for (j = 0; j < ibuf->length; j++) {
     p->buf->data[j + overlap_size] = ibuf->data[j];
   }
-#else
-  smpl_t *data = p->buf->data;
-  smpl_t *newdata = ibuf->data;
-  memmove(data, data + ibuf->length, overlap_size);
-  memcpy(data + overlap_size, newdata, ibuf->length);
-#endif
 }
 
 uint_t aubio_pitch_set_unit(aubio_pitch_t *p, const char_t *pitch_unit) {
@@ -503,7 +496,6 @@ void aubio_pitch_do_specacf(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *out) {
   smpl_t pitch = 0., period;
   aubio_pitch_slideblock(p, ibuf);
   aubio_pitchspecacf_do(p->p_object, p->buf, out);
-  // out->data[0] = aubio_bintofreq (out->data[0], p->samplerate, p->bufsize);
   period = out->data[0];
   if (period > 0) {
     pitch = (smpl_t)p->samplerate / period;

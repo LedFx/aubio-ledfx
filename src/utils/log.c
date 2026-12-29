@@ -38,7 +38,6 @@ void aubio_default_log(sint_t level, const char_t *message, void *data UNUSED) {
     out = stderr;
   }
   fprintf(out, "%s", message);
-  // fflush(out);
 }
 
 uint_t aubio_log(sint_t level, const char_t *fmt, ...) {

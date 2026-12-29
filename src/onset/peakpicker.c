@@ -45,11 +45,11 @@ aubio_thresholdfn_t aubio_peakpicker_get_thresholdfn(aubio_peakpicker_t *p);
  *  time->           ^now
  */
 struct _aubio_peakpicker_t {
-  /** thresh: offset threshold [0.033 or 0.01] */
+  /** thresh: offset threshold [0.1] */
   smpl_t threshold;
-  /** win_post: median filter window length (causal part) [8] */
+  /** win_post: median filter window length (causal part) [5] */
   uint_t win_post;
-  /** pre: median filter window (anti-causal part) [post-1] */
+  /** pre: median filter window (anti-causal part) [1] */
   uint_t win_pre;
   /** threshfn: name or handle of fn for computing adaptive threshold [median]  */
   aubio_thresholdfn_t thresholdfn;
@@ -103,16 +103,6 @@ struct _aubio_peakpicker_t {
    * forgotten, and frames since one came near it */
   smpl_t loudest;
   uint_t quiet;
-
-  /** \bug should be used to calculate filter coefficients */
-  /* cutoff: low-pass filter cutoff [0.34, 1] */
-  /* smpl_t cutoff; */
-
-  /* not used anymore */
-  /* time precision [512/44100  winlength/samplerate, fs/buffer_size */
-  /* smpl_t tau; */
-  /* alpha: normalisation exponent [9] */
-  /* smpl_t alpha; */
 };
 
 /* Low-latency mode, after librosa.util.peak_pick (Böck, Krebs and Schedl,
@@ -437,11 +427,11 @@ aubio_peakpicker_t *new_aubio_peakpicker(void) {
     return NULL;
   }
 
-  t->threshold = (smpl_t)0.1; /* 0.0668; 0.33; 0.082; 0.033; */
+  t->threshold = (smpl_t)0.1;
   t->win_post = 5;
   t->win_pre = 1;
 
-  t->thresholdfn = fvec_median; /* fvec_mean */
+  t->thresholdfn = fvec_median;
   t->pickerfn = fvec_peakpick;
 
   t->scratch = new_fvec(t->win_post + t->win_pre + 1);

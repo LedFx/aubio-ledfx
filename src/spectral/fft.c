@@ -290,7 +290,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   }
 
 #elif defined HAVE_INTEL_IPP // using Intel IPP
-  const IppHintAlgorithm qualityHint = ippAlgHintAccurate; // OR ippAlgHintFast;
+  const IppHintAlgorithm qualityHint = ippAlgHintAccurate;
   const int flags = IPP_FFT_NODIV_BY_ANY; // we're scaling manually afterwards
   int order = (int)aubio_power_of_two_order(winsize);
   int sizeSpec, sizeInit, sizeBuffer;
@@ -754,7 +754,7 @@ void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec) {
   if (aubio_fft_check_length("spectrum", spectrum->length,
                              compspec->length / 2 + 1, 0))
     return;
-  for (i = 1; i < (compspec->length + 1) / 2 /*- 1 + 1*/; i++) {
+  for (i = 1; i < (compspec->length + 1) / 2; i++) {
     compspec->data[compspec->length - i] =
         spectrum->norm[i] * SIN(spectrum->phas[i]);
   }

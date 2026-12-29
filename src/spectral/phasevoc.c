@@ -115,10 +115,6 @@ aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s) {
     return NULL;
   }
 
-  /* if (win_s < 2*hop_s) {
-    AUBIO_WRN("Hop size bigger than half the window size!\n");
-  } */
-
   if ((sint_t)hop_s < 1) {
     AUBIO_ERR("pvoc: got hop_size %d, but can not be < 1\n", hop_s);
     goto beach;
@@ -156,10 +152,10 @@ aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s) {
   pv->hop_s = hop_s;
   pv->win_s = win_s;
 
-  /* more than 50% overlap, overlap anyway */
+  /* less than 50% overlap, overlap anyway */
   if (win_s < 2 * hop_s)
     pv->start = 0;
-  /* less than 50% overlap, reset latest grain trail */
+  /* 50% overlap or more, reset latest grain trail */
   else
     pv->start = win_s - hop_s - hop_s;
 
@@ -171,7 +167,7 @@ aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s) {
   pv->end_datasize = pv->end * sizeof(smpl_t);
   pv->hop_datasize = pv->hop_s * sizeof(smpl_t);
 
-  // for reconstruction with 75% overlap
+  // for reconstruction, by overlap: 75%, 87.5%, 50% or any other
   if (win_s == hop_s * 4) {
     pv->scale = (smpl_t)(2. / 3.);
   } else if (win_s == hop_s * 8) {

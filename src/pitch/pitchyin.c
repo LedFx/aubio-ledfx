@@ -38,30 +38,6 @@ struct _aubio_pitchyin_t {
   uint_t peak_pos;
 };
 
-#if 0
-/** compute difference function
-
-  \param input input signal
-  \param yinbuf output buffer to store difference function (half shorter than input)
-
-*/
-void aubio_pitchyin_diff (fvec_t * input, fvec_t * yinbuf);
-
-/** in place computation of the YIN cumulative normalised function
-
-  \param yinbuf input signal (a square difference function), also used to store function
-
-*/
-void aubio_pitchyin_getcum (fvec_t * yinbuf);
-
-/** detect pitch in a YIN function
-
-  \param yinbuf input buffer as computed by aubio_pitchyin_getcum
-
-*/
-uint_t aubio_pitchyin_getpitch (const fvec_t * yinbuf);
-#endif
-
 aubio_pitchyin_t *new_aubio_pitchyin(uint_t bufsize) {
   aubio_pitchyin_t *o;
 
@@ -91,59 +67,6 @@ void del_aubio_pitchyin(aubio_pitchyin_t *o) {
   AUBIO_FREE(o);
 }
 
-#if 0
-/* outputs the difference function */
-void
-aubio_pitchyin_diff (fvec_t * input, fvec_t * yin)
-{
-  uint_t j, tau;
-  smpl_t tmp;
-  for (tau = 0; tau < yin->length; tau++) {
-    yin->data[tau] = 0.;
-  }
-  for (tau = 1; tau < yin->length; tau++) {
-    for (j = 0; j < yin->length; j++) {
-      tmp = input->data[j] - input->data[j + tau];
-      yin->data[tau] += SQR (tmp);
-    }
-  }
-}
-
-/* cumulative mean normalized difference function */
-void
-aubio_pitchyin_getcum (fvec_t * yin)
-{
-  uint_t tau;
-  smpl_t tmp = 0.;
-  yin->data[0] = 1.;
-  //AUBIO_DBG("%f\t",yin->data[0]);
-  for (tau = 1; tau < yin->length; tau++) {
-    tmp += yin->data[tau];
-    yin->data[tau] *= tau / tmp;
-    //AUBIO_DBG("%f\t",yin->data[tau]);
-  }
-  //AUBIO_DBG("\n");
-}
-
-uint_t
-aubio_pitchyin_getpitch (const fvec_t * yin)
-{
-  uint_t tau = 1;
-  do {
-    if (yin->data[tau] < 0.1) {
-      while (yin->data[tau + 1] < yin->data[tau]) {
-        tau++;
-      }
-      return tau;
-    }
-    tau++;
-  } while (tau < yin->length);
-  //AUBIO_DBG("No pitch found");
-  return 0;
-}
-#endif
-
-/* all the above in one */
 void aubio_pitchyin_do(aubio_pitchyin_t *o, const fvec_t *input, fvec_t *out) {
   const smpl_t tol = o->tol;
   fvec_t *yin = o->yin;

@@ -187,15 +187,11 @@ void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output) {
     }
   }
 #elif defined(HAVE_ACCELERATE)
-#if 0
-  // seems slower and less precise (and dangerous?)
-  vDSP_mmul (s->data[0], 1, scale->data, 1, output->data, 1, s->height, 1, s->length);
-#else
+  // not vDSP_mmul: it seemed slower and less precise
   for (k = 0; k < s->height; k++) {
     aubio_vDSP_dotpr(scale->data, 1, s->data[k], 1, &(output->data[k]),
                      s->length);
   }
-#endif
 #elif defined(HAVE_BLAS)
   for (k = 0; k < s->height; k++) {
     output->data[k] =

@@ -108,7 +108,7 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
     /* compute the k-th partials' true bin */
     bin = (smpl_t)k + tmp;
 
-    if (bin > 0 && magnitude > peaks[0].db) { // && magnitude < 0) {
+    if (bin > 0 && magnitude > peaks[0].db) {
       memmove(peaks + 1, peaks, sizeof(aubio_fpeak_t) * (MAX_PEAKS - 1));
       peaks[0].bin = bin;
       peaks[0].db = magnitude;

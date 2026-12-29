@@ -26,8 +26,8 @@
 
 #define AUBIO_DEFAULT_NOTES_SILENCE -70.
 #define AUBIO_DEFAULT_NOTES_RELEASE_DROP 10.
-// increase to 10. for .1  cent precision
-//      or to 100. for .01 cent precision
+// steps per semitone of the notes before their median: increase to 10. for a
+// precision of 10 cents, or to 100. for 1 cent
 #define AUBIO_DEFAULT_CENT_PRECISION ((smpl_t)1)
 #define AUBIO_DEFAULT_NOTES_MINIOI_MS 30.
 
@@ -201,7 +201,6 @@ static void note_append(fvec_t *note_buffer, smpl_t curnote) {
   for (i = 0; i < note_buffer->length - 1; i++) {
     note_buffer->data[i] = note_buffer->data[i + 1];
   }
-  // note_buffer->data[note_buffer->length - 1] = ROUND(10.*curnote)/10.;
   note_buffer->data[note_buffer->length - 1] =
       ROUND(AUBIO_DEFAULT_CENT_PRECISION * curnote);
   return;
@@ -247,10 +246,6 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
       if (o->median)
         o->isready = 0;
       /* send note off */
-      // send_noteon(o->curnote,0);
-      // notes->data[0] = o->curnote;
-      // notes->data[1] = 0.;
-      // AUBIO_WRN("notes: sending note-off at onset, not enough level\n");
       notes->data[2] = o->curnote;
       // that note is off now: do not send its note-off again
       o->curnote = 0;
@@ -259,11 +254,8 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
         o->isready = 1;
       } else {
         /* kill old note */
-        // send_noteon(o->curnote,0, o->samplerate);
-        // AUBIO_WRN("notes: sending note-off at onset, new onset detected\n");
         notes->data[2] = o->curnote;
         /* get and send new one */
-        // send_noteon(new_pitch,127+(int)floor(curlevel), o->samplerate);
         o->curnote = aubio_notes_set_note_on(notes, new_pitch, curlevel);
       }
       o->last_onset_level = curlevel;
@@ -271,7 +263,6 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   } else {
     if (curlevel < o->last_onset_level - o->release_drop_level) {
       // send note off
-      // AUBIO_WRN("notes: sending note-off, release detected\n");
       notes->data[0] = 0;
       notes->data[1] = 0;
       notes->data[2] = o->curnote;
@@ -283,9 +274,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
         o->isready++;
       if (o->isready == o->median) {
         /* kill old note */
-        // send_noteon(curnote,0);
         if (o->curnote != 0) {
-          // AUBIO_WRN("notes: sending note-off, new note detected\n");
           notes->data[2] = o->curnote;
         }
         o->newnote = aubio_notes_get_latest_note(o);

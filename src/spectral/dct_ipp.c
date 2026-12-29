@@ -64,7 +64,7 @@ aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
     return NULL;
   }
 
-  const IppHintAlgorithm qualityHint = ippAlgHintAccurate; // ippAlgHintFast;
+  const IppHintAlgorithm qualityHint = ippAlgHintAccurate;
   int fwdSpecSize, fwdSpecBufferSize, fwdBufferSize;
   int invSpecSize, invSpecBufferSize, invBufferSize;
   int specBufferSize, bufferSize;

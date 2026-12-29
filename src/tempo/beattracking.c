@@ -23,9 +23,6 @@
 #include "mathutils.h"
 #include "tempo/beattracking.h"
 
-/** define to 1 to print out tracking difficulties */
-#define AUBIO_BEAT_WARNINGS 0
-
 /* A detection function frame whose largest value reaches this is scaled
  * below it, so that the sums made of its squares stay finite: a huge
  * peak-picking threshold, or very loud input, gets there. With M the largest
@@ -160,8 +157,8 @@ aubio_beattracking_t *new_aubio_beattracking(uint_t winlen, uint_t hop_size,
     p->acfwin->data[i] = (smpl_t)(s * s);
   }
 
-  /* exponential weighting, dfwv = 0.5 when i =  43. It weighs the teeth
-   * of the phase comb by how many beat periods back they are, see
+  /* exponential weighting, dfwv doubles every rayparam frames. It weighs the
+   * teeth of the phase comb by how many beat periods back they are, see
    * aubio_beattracking_do */
   for (i = 0; i < winlen; i++) {
     p->dfwv->data[i] =
@@ -306,9 +303,6 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframe,
 
   /* activate biased filterbank */
   aubio_beattracking_checkstate(bt);
-#if 0 // debug metronome mode
-  bt->bp = 36.9142;
-#endif
   bp = bt->bp;
   /* end of biased filterbank */
 
@@ -337,10 +331,6 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframe,
       if (idx < bt->dfrev->length)
         bt->phout->data[i] +=
             bt->dfrev->data[idx] * bt->dfwv->data[winlen - 1 - lag];
-#if AUBIO_BEAT_WARNINGS
-      else
-        AUBIO_WRN("[tempo] out of bounds index %d", idx);
-#endif
     }
   }
   fvec_weight(bt->phout, bt->phwv);
@@ -348,18 +338,12 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframe,
   /* find Rayleigh period */
   maxindex = fvec_max_elem(bt->phout);
   if (maxindex >= winlen - 1) {
-#if AUBIO_BEAT_WARNINGS
-    AUBIO_WRN("no idea what this groove's phase is\n");
-#endif /* AUBIO_BEAT_WARNINGS */
     phase = (smpl_t)step - bt->lastbeat;
   } else {
     phase = fvec_quadratic_peak_pos(bt->phout, maxindex);
   }
   /* take back one frame delay */
   phase += 1;
-#if 0 // debug metronome mode
-  phase = step - bt->lastbeat;
-#endif
 
   /* reset output */
   fvec_zeros(output);
@@ -367,15 +351,9 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframe,
   i = 1;
   beat = bp - phase;
 
-  // AUBIO_DBG ("bp: %f, phase: %f, lastbeat: %f, step: %d, winlen: %d\n",
-  //    bp, phase, bt->lastbeat, step, winlen);
-
   /* the next beat will be earlier than 60% of the tempo period
     skip this one */
   if (((smpl_t)step - bt->lastbeat - phase) < -(smpl_t)0.40 * bp) {
-#if AUBIO_BEAT_WARNINGS
-    AUBIO_WRN("back off-beat error, skipping this beat\n");
-#endif /* AUBIO_BEAT_WARNINGS */
     beat += bp;
   }
 
@@ -389,7 +367,6 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframe,
    * period, more beats fall in one step than it has room for. Keep
    * counting them, for lastbeat, but store only those that fit. */
   if (beat >= 0) {
-    // AUBIO_DBG ("beat: %d, %f, %f\n", i, bp, beat);
     if (i < output->length) {
       output->data[i] = beat;
       i++;
@@ -398,7 +375,6 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframe,
 
   while (beat + bp <= (smpl_t)step) {
     beat += bp;
-    // AUBIO_DBG ("beat: %d, %f, %f\n", i, bp, beat);
     if (i < output->length) {
       output->data[i] = beat;
       i++;
@@ -466,7 +442,7 @@ void aubio_beattracking_checkstate(aubio_beattracking_t *bt) {
   }
 
   // now look for step change - i.e. a difference between gp and rp that
-  // is greater than 2*constthresh - always true in first case, since gp = 0
+  // is greater than the limit below - always true in first case, since gp = 0
   if (counter == 0) {
     /* g_var is in detection frames, tuned at 86 frames/s: at lower frame
      * rates 2 * g_var spans most of a beat, and a context period a 3:2 or
@@ -521,8 +497,6 @@ void aubio_beattracking_checkstate(aubio_beattracking_t *bt) {
                 (2 * (bp / 8)));
       }
     } else {
-      // AUBIO_DBG("NOT using phase weighting as step is %d and lastbeat %d \n",
-      //                step,bt->lastbeat);
       fvec_ones(bt->phwv);
     }
   } else {
@@ -540,21 +514,9 @@ void aubio_beattracking_checkstate(aubio_beattracking_t *bt) {
    * bpm, at 22050/512 103 bpm. */
   while (0 < bp &&
          bp < (smpl_t)(25. * 512. / 44100. * bt->samplerate / bt->hop_size)) {
-#if AUBIO_BEAT_WARNINGS
-    AUBIO_WRN("doubling from %f (%f bpm) to %f (%f bpm)\n", bp,
-              60. * 44100. / 512. / bp, bp / 2., 60. * 44100. / 512. / bp / 2.);
-    // AUBIO_DBG("warning, halving the tempo from %f\n", 60.*samplerate/hopsize/bp);
-#endif /* AUBIO_BEAT_WARNINGS */
     bp = bp * 2;
   }
 
-  // AUBIO_DBG("tempo:\t%3.5f bpm | ", 5168./bp);
-
-  /* smoothing */
-  // bp = (uint_t) (0.8 * (smpl_t)bp + 0.2 * (smpl_t)bp2);
-  // AUBIO_DBG("tempo:\t%3.5f bpm smoothed | bp2 %d | bp %d | ", 5168./bp, bp2, bp);
-  // bp2 = bp;
-  // AUBIO_DBG("time signature: %d \n", bt->timesig);
   bt->counter = counter;
   bt->flagstep = flagstep;
   bt->gp = gp;

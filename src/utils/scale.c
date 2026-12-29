@@ -30,11 +30,6 @@ struct _aubio_scale_t {
 
   smpl_t scaler;
   smpl_t irange;
-
-  /* not implemented yet : type in/out data
-     bool inint;
-     bool outint;
-     */
 };
 
 aubio_scale_t *new_aubio_scale(smpl_t ilow, smpl_t ihig, smpl_t olow,
