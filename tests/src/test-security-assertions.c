@@ -173,13 +173,6 @@ static void case_tss_input(void) {
   aubio_tss_do(o, grain(WIN - 2), grain(WIN), grain(WIN));
 }
 
-static void case_filtfilt(void) {
-  aubio_filter_t *f = new_aubio_filter(3);
-  if (!f)
-    return;
-  aubio_filter_do_filtfilt(f, vec(HOP), vec(HOP - 1));
-}
-
 static void case_pitchfcomb(void) {
   aubio_pitchfcomb_t *o = new_aubio_pitchfcomb(WIN, HOP);
   if (!o)
@@ -271,8 +264,6 @@ static const struct {
      "length check failed: got 512, expected 513 at ", "specdesc.c:"},
     {"tss-input", case_tss_input,
      "length check failed: got 512, expected 513 at ", "tss.c:"},
-    {"filtfilt", case_filtfilt,
-     "assertion failed: tmp->length >= in->length at ", "filter.c:"},
     {"pitchfcomb", case_pitchfcomb,
      "assertion failed: input->length <= p->fftSize at ", "pitchfcomb.c:"},
     {"pitchmcomb", case_pitchmcomb,

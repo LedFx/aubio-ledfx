@@ -400,6 +400,50 @@ static int test_vecmul(void) {
   return 0;
 }
 
+/* a tmp shorter than the input is refused, a longer one is as good as one of
+   its length */
+static int test_filtfilt(void) {
+  aubio_filter_t *a = new_aubio_filter_a_weighting(RATE);
+  aubio_filter_t *b = new_aubio_filter_a_weighting(RATE);
+  fvec_t *in = new_fvec(HOP), *same = new_fvec(HOP), *x = new_fvec(HOP);
+  fvec_t *tmp = new_fvec(HOP), *longer = new_fvec(HOP + 100);
+  fvec_t *shorter = new_fvec(HOP - 1), *one = new_fvec(1);
+  EXPECT(a && b && in && same && x && tmp && longer && shorter && one);
+  /* leave something in the memory of both filters */
+  fill(in, 0);
+  aubio_filter_do(a, in);
+  fill(in, 0);
+  aubio_filter_do(b, in);
+  fill(in, 1);
+  fill(same, 1);
+  fvec_set_all(shorter, MARK);
+  fvec_set_all(one, MARK);
+  EXPECT_ONE_ERROR(aubio_filter_do_filtfilt(a, in, shorter));
+  EXPECT_ONE_ERROR(aubio_filter_do_filtfilt(a, in, one));
+  EXPECT(same_data(in->data, same->data, HOP));
+  EXPECT(all_equal(shorter->data, shorter->length, MARK));
+  EXPECT(one->data[0] == MARK);
+  /* the memory is as it was: the next block gives the same */
+  fill(x, 2);
+  aubio_filter_do(a, x);
+  fill(tmp, 2);
+  aubio_filter_do(b, tmp);
+  EXPECT(same_data(x->data, tmp->data, HOP));
+  EXPECT_NO_ERROR(aubio_filter_do_filtfilt(a, in, longer));
+  EXPECT_NO_ERROR(aubio_filter_do_filtfilt(b, same, tmp));
+  EXPECT(same_data(in->data, same->data, HOP));
+  del_aubio_filter(a);
+  del_aubio_filter(b);
+  del_fvec(in);
+  del_fvec(same);
+  del_fvec(x);
+  del_fvec(tmp);
+  del_fvec(longer);
+  del_fvec(shorter);
+  del_fvec(one);
+  return 0;
+}
+
 /* the values after hop_s are not used, and not written */
 static int test_pvoc_longer(void) {
   aubio_pvoc_t *a = new_aubio_pvoc(WIN, HOP), *b = new_aubio_pvoc(WIN, HOP);
@@ -465,6 +509,7 @@ int main(void) {
     err |= test_specdesc(others[i], 0);
   err |= test_tss();
   err |= test_vecmul();
+  err |= test_filtfilt();
 
   aubio_cleanup();
   return err;

@@ -129,7 +129,7 @@ if assertions
       'fmat-channel', 'fmat-channel-data', 'lvec-set', 'lvec-get',
       'peakpick-first', 'peakpick-last', 'complex', 'phase',
       'wphase', 'specdiff', 'kl', 'mkl', 'specflux', 'superflux', 'tss-input',
-      'filtfilt', 'pitchfcomb', 'pitchmcomb', 'pitchspecacf', 'pitchyin',
+      'pitchfcomb', 'pitchmcomb', 'pitchspecacf', 'pitchyin',
       'moving-thres', 'autocorr']
     test('security-assertions-' + name, security_exe, args: [name])
   endforeach
