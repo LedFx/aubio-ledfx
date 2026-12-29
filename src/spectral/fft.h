@@ -73,6 +73,10 @@ void del_aubio_fft(aubio_fft_t *s);
   \param input input signal
   \param spectrum output spectrum
 
+  \p input needs at least the size given to new_aubio_fft, and \p spectrum
+  exactly size / 2 + 1 bins. Values of \p input after the size are not used.
+  Otherwise an error is logged and \p spectrum is left as it was.
+
 */
 void aubio_fft_do(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);
 /** compute backward (inverse) FFT
@@ -80,6 +84,10 @@ void aubio_fft_do(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);
   \param s fft object as returned by new_aubio_fft
   \param spectrum input spectrum
   \param output output signal
+
+  \p spectrum needs at least size / 2 + 1 bins, and \p output at least size
+  values, size being the one given to new_aubio_fft. What lies after these is
+  not used. Otherwise an error is logged and \p output is left as it was.
 
 */
 void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output);
@@ -90,6 +98,10 @@ void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output);
   \param input real input signal
   \param compspec complex output fft real/imag
 
+  \p input and \p compspec need at least the size given to new_aubio_fft.
+  Values after the size are not used. Otherwise an error is logged and
+  \p compspec is left as it was.
+
 */
 void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
                           fvec_t *compspec);
@@ -98,6 +110,10 @@ void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
   \param s fft object as returned by new_aubio_fft
   \param compspec real/imag input fft array
   \param output real output array
+
+  \p compspec and \p output need at least the size given to new_aubio_fft.
+  Values after the size are not used. Otherwise an error is logged and
+  \p output is left as it was.
 
 */
 void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
@@ -108,12 +124,18 @@ void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
   \param compspec real/imag input fft array
   \param spectrum cvec norm/phas output array
 
+  \p spectrum needs exactly compspec->length / 2 + 1 bins. Otherwise an error
+  is logged and \p spectrum is left as it was.
+
 */
 void aubio_fft_get_spectrum(const fvec_t *compspec, cvec_t *spectrum);
 /** convert real/imag spectrum to norm/phas spectrum
 
   \param compspec real/imag input fft array
   \param spectrum cvec norm/phas output array
+
+  \p spectrum needs at least compspec->length / 2 + 1 bins. Otherwise an error
+  is logged and \p compspec is left as it was.
 
 */
 void aubio_fft_get_realimag(const cvec_t *spectrum, fvec_t *compspec);
@@ -123,12 +145,18 @@ void aubio_fft_get_realimag(const cvec_t *spectrum, fvec_t *compspec);
   \param compspec real/imag input fft array
   \param spectrum cvec norm/phas output array
 
+  \p spectrum needs exactly compspec->length / 2 + 1 bins. Otherwise an error
+  is logged and \p spectrum is left as it was.
+
 */
 void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum);
 /** compute imaginary part from the norm/phas cvec
 
   \param spectrum norm/phas input array
   \param compspec real/imag output fft array
+
+  \p spectrum needs at least compspec->length / 2 + 1 bins. Otherwise an error
+  is logged and \p compspec is left as it was.
 
 */
 void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec);
@@ -138,12 +166,18 @@ void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec);
   \param compspec real/imag input fft array
   \param spectrum cvec norm/phas output array
 
+  \p spectrum needs exactly compspec->length / 2 + 1 bins. Otherwise an error
+  is logged and \p spectrum is left as it was.
+
 */
 void aubio_fft_get_norm(const fvec_t *compspec, cvec_t *spectrum);
 /** compute real part from norm/phas components
 
   \param spectrum norm/phas input array
   \param compspec real/imag output fft array
+
+  \p spectrum needs at least compspec->length / 2 + 1 bins. Otherwise an error
+  is logged and \p compspec is left as it was.
 
 */
 void aubio_fft_get_real(const cvec_t *spectrum, fvec_t *compspec);
