@@ -1,6 +1,6 @@
 # Runs the libFuzzer harnesses of tests/fuzz for longer than a pull request
-# could wait for: once a week, and by hand. SECURITY/SANITIZERS.md says how to
-# repeat a failed run.
+# could wait for: once a week, and by hand. tests/README.md says how to repeat
+# a failed run.
 name: Fuzzing
 
 on:
