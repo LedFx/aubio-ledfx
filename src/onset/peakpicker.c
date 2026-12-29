@@ -387,10 +387,18 @@ uint_t aubio_peakpicker_set_spike_recovery(aubio_peakpicker_t *p, uint_t hold,
     p->forget = 0;
     return AUBIO_OK;
   }
-  if (settle >= hold || settle > gap + hold)
+  if (settle >= hold || settle > gap + hold) {
+    AUBIO_ERR("peakpicker: spike recovery needs settle < hold and settle <= "
+              "gap + hold, got %d, %d and %d\n",
+              settle, hold, gap);
     return AUBIO_FAIL;
-  if (forget && settle >= forget)
+  }
+  if (forget && settle >= forget) {
+    AUBIO_ERR("peakpicker: spike recovery needs forget 0 or above settle, got "
+              "%d and %d\n",
+              forget, settle);
     return AUBIO_FAIL;
+  }
   recent = new_fvec(MAX(hold, forget));
   levels = new_fvec(MAX(gap + hold + 1, forget));
   if (!recent || !levels) {
