@@ -360,17 +360,18 @@ smpl_t aubio_onset_get_threshold(const aubio_onset_t *o);
   the frame of the peak itself. A lone spike, 10 dB louder than the sound
   before and after it, is dropped from the running maximum after half a
   second, so that a pop does not hide the onsets after it (not with
-  superflux). With `hfc`, the default method, louder music is dropped from it
-  too, once the sound has been 15 dB quieter for a second, so that the onsets
-  come back in music that gets quieter.
+  superflux). With `hfc`, the default method, and `wphase`, louder music is
+  dropped from it too, once the sound has been 15 dB quieter for a second, so
+  that the onsets come back in music that gets quieter. With `wphase`, the hum
+  or hiss after a song is then also reported as onsets.
 
   Switching the mode sets the threshold and the delay to the defaults of
   the method for that mode: call it before aubio_onset_set_threshold() and
   aubio_onset_set_delay(). The low-latency threshold depends on the window
   too: each method has one for windows of 1024, 2048 and 4096, and the
-  nearest is used. It is on by default for every method but `energy`,
-  `wphase` and `old_default`; aubio_onset_set_low_latency (o, 0) goes back
-  to the default picker, with its threshold and delay.
+  nearest is used. It is on by default for every method but `energy` and
+  `old_default`; aubio_onset_set_low_latency (o, 0) goes back to the default
+  picker, with its threshold and delay.
 
 */
 uint_t aubio_onset_set_low_latency(aubio_onset_t *o, uint_t enable);
@@ -397,9 +398,9 @@ uint_t aubio_onset_get_low_latency(const aubio_onset_t *o);
     `mkl` and `kl`, 10 for `specflux`, 0 (off) for the others
   - adaptive whitening on for `complex`, `complexdomain`, `mkl`, `kl` and
     `specflux`, off for the others
-  - the low-latency peak picker, except for `energy`, `wphase`, `old_default`
-    and unknown modes: delay buf_size / 4, and a threshold from 0.04 to 0.4
-    that depends on the method and the window
+  - the low-latency peak picker, except for `energy`, `old_default` and unknown
+    modes: delay buf_size / 4, and a threshold from 0.04 to 0.4 that depends on
+    the method and the window
   - without it: delay 4.3 hops (`complex`, `complexdomain`: 4.6), threshold
     0.058 for `hfc` and `default`, 0.15 for `complex` and `complexdomain`, 0.05
     for `mkl`, 0.35 for `kl`, 0.18 for `specflux`, 1 for `superflux`, 0.3 for

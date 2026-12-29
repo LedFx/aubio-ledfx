@@ -149,8 +149,8 @@ class aubio_onset_low_latency(TestCase):
 
     def test_default_picker_by_method(self):
         on = ('default', 'hfc', 'complex', 'phase', 'specdiff', 'kl', 'mkl',
-              'specflux', 'superflux')
-        for method in on + ('energy', 'wphase'):
+              'specflux', 'superflux', 'wphase')
+        for method in on + ('energy',):
             o = onset(method, 1024, 512, 44100)
             assert_equal(o.get_low_latency(), int(method in on), method)
 
@@ -161,6 +161,7 @@ class aubio_onset_low_latency(TestCase):
                  ('hfc', 256, .15), ('hfc', 512, .15), ('hfc', 8192, .12),
                  ('specflux', 1024, .3), ('complex', 2048, .08),
                  ('superflux', 2048, .04), ('superflux', 4096, .2),
+                 ('wphase', 1024, .1), ('wphase', 2048, .1), ('wphase', 4096, .08),
                  ('energy', 1024, .6)]
         for method, win, threshold in cases:
             o = onset(method, win, 256, 44100)
@@ -221,7 +222,7 @@ class aubio_onset_after_pop(TestCase):
         return [b for b in range(12, 24) if {b * 24, b * 24 + 1} & set(hops)]
 
     def test_onsets_come_back(self) -> None:
-        for method in ['default', 'complex', 'specdiff', 'kl', 'mkl', 'specflux']:
+        for method in ['default', 'complex', 'specdiff', 'kl', 'mkl', 'specflux', 'wphase']:
             clean = self.found(method, self.bursts(0))
             assert_equal(len(clean), 12, method)
             for pop in (10, 20, 30):
@@ -230,7 +231,7 @@ class aubio_onset_after_pop(TestCase):
 
     def test_onsets_come_back_after_louder_music(self) -> None:
         """a drop of 30 or 40 dB used to hide them for many seconds"""
-        for method in ['default', 'hfc']:
+        for method in ['default', 'hfc', 'wphase']:
             for drop in (20, 30, 40):
                 x = self.bursts(0)
                 x[:9 * 12000] *= 10 ** (drop / 20.)
