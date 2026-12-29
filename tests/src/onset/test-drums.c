@@ -14,9 +14,7 @@ static smpl_t sample(uint_t n, uint_t sr, uint_t *seed) {
   tb = fmod(t - 2., beat);
   s += 0.8 * exp(-tb / 0.06) * sin(two_pi * 60. * tb);
   if (tb >= beat / 2 && tb < beat / 2 + 0.03) {
-    double noise;
-    *seed = *seed * 1103515245u + 12345u;
-    noise = ((*seed >> 9) & 0xffff) / 32768. - 1.;
+    double noise = utils_lcg_noise(seed);
     // a crude high-pass: the difference of two samples
     s += 0.3 * (noise - last_noise) * exp(-(tb - beat / 2) / 0.01);
     last_noise = noise;
@@ -38,8 +36,7 @@ static int test_thresholds(uint_t win, uint_t hop, uint_t sr) {
     seed = 7;
     for (n = 0; n + hop <= 5 * sr; n += hop) {
       for (i = 0; i < hop; i++) {
-        seed = seed * 1103515245u + 12345u;
-        in->data[i] = (smpl_t)(((seed >> 9) & 0xffff) / 65536. - .5);
+        in->data[i] = (smpl_t)(.5 * utils_lcg_noise(&seed));
       }
       aubio_pvoc_do(pv, in, spec);
       aubio_drums_do(o, spec, out);

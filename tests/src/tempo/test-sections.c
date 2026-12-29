@@ -249,11 +249,12 @@ static int test_signals(uint_t win, uint_t hop, uint_t sr) {
     aubio_sections_t *s = new_aubio_sections(win, hop, sr);
     for (n = 0; n < 10 * sr / hop; n++) {
       for (i = 0; i < hop; i++) {
-        seed = seed * 1103515245u + 12345u;
+        // the seed moves on for every kind, also when its noise is not used
+        double noise = utils_lcg_noise(&seed);
         in->data[i] =
             (smpl_t)(kind == 0   ? 0.
                      : kind == 1 ? (((n * hop + i) / (sr / 200)) % 2 ? 1. : -1.)
-                                 : ((seed >> 9) & 0xffff) / 32768. - 1.);
+                                 : noise);
       }
       aubio_tempo_do(t, in, tout);
       aubio_sections_do(s, in, t, out);
