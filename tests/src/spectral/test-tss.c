@@ -75,8 +75,8 @@ int main(void) {
     // the steady part gives the sine back at the same level
     if (n >= 8 && n < 20) {
       for (i = 0; i < hop_s; i++) {
-        in_energy += in->data[i] * in->data[i];
-        stead_energy += stead->data[i] * stead->data[i];
+        in_energy += (double)in->data[i] * in->data[i];
+        stead_energy += (double)stead->data[i] * stead->data[i];
       }
     }
   }
