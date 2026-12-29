@@ -930,6 +930,10 @@ smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t *o) {
 }
 
 uint_t aubio_tempo_set_silence(aubio_tempo_t *o, smpl_t silence) {
+  if (!isfinite(silence)) {
+    AUBIO_ERR("tempo: silence threshold should be finite, got %f\n", silence);
+    return AUBIO_FAIL;
+  }
   o->silence = silence;
   return AUBIO_OK;
 }
@@ -1029,8 +1033,11 @@ uint_t aubio_tempo_set_fast_response(aubio_tempo_t *o, uint_t fast) {
   if (fast == o->fast_response)
     return AUBIO_OK;
   /* the buffers depend on the step: only before the first hop */
-  if (o->total_frames != 0)
+  if (o->total_frames != 0) {
+    AUBIO_ERR("tempo: fast response can only be changed before the first call"
+              " to aubio_tempo_do\n");
     return AUBIO_FAIL;
+  }
   return aubio_tempo_new_tracker(o, fast);
 }
 
@@ -1271,6 +1278,7 @@ smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o) {
 
 uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature) {
   if (signature < 1 || signature > 64) {
+    AUBIO_ERR("tempo: tatum signature %d is not between 1 and 64\n", signature);
     return AUBIO_FAIL;
   } else {
     o->tatum_signature = signature;

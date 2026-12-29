@@ -65,6 +65,11 @@ class aubio_tempo_params(TestCase):
         self.o.set_silence(val)
         assert_almost_equal (self.o.get_silence(), val)
 
+    def test_set_silence_not_finite(self):
+        with self.assertRaises(ValueError):
+            self.o.set_silence(float('nan'))
+        assert_equal(self.o.get_silence(), -90.)
+
     def test_get_last(self):
         self.assertEqual(self.o.get_last(), 0.)
 

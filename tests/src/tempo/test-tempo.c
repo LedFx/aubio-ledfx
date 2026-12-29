@@ -433,14 +433,10 @@ int test_prior(void) {
   if (aubio_tempo_get_prior(t) != 120. || aubio_tempo_get_prior_width(t) != 1.)
     return 1;
   // out of the range of periods, or not positive
-  if (!aubio_tempo_set_prior(t, 0., 1.))
-    return 1;
-  if (!aubio_tempo_set_prior(t, 20., 1.))
-    return 1;
-  if (!aubio_tempo_set_prior(t, 5000., 1.))
-    return 1;
-  if (!aubio_tempo_set_prior(t, 90, 0))
-    return 1;
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 0., 1.)) return 1);
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 20., 1.)) return 1);
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 5000., 1.)) return 1);
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 90, 0)) return 1);
   if (aubio_tempo_get_prior(t) != 120.)
     return 1;
   if (aubio_tempo_set_prior(t, 90, (smpl_t).5))
@@ -483,8 +479,7 @@ int test_fast_response(void) {
   if (aubio_tempo_get_prior(t) != 90.)
     return 1;
   aubio_tempo_do(t, in, out);
-  if (!aubio_tempo_set_fast_response(t, 1))
-    return 1;
+  EXPECT_LOGGED(if (!aubio_tempo_set_fast_response(t, 1)) return 1);
   if (aubio_tempo_get_fast_response(t) != 0)
     return 1;
   del_aubio_tempo(t);

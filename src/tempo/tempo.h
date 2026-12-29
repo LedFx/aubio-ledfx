@@ -124,7 +124,8 @@ smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
   \param o beat tracking object
   \param silence new silence threshold, in dB
 
-  \return `0` if successful, non-zero otherwise
+  \return `0` if successful, non-zero otherwise: a value that is not finite is
+  refused, and the threshold is kept
 
 */
 uint_t aubio_tempo_set_silence(aubio_tempo_t *o, smpl_t silence);
@@ -446,6 +447,8 @@ uint_t aubio_tempo_get_fast_response(aubio_tempo_t *o);
 
    \param o beat tracking object
    \param signature number of tatum per beat (between 1 and 64)
+
+   \return `0` if successful, non-zero otherwise (the number is kept)
 
 */
 uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature);
