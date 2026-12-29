@@ -19,8 +19,6 @@
 */
 
 #include "aubio_priv.h"
-#include "types.h"
-#include "fvec.h"
 #include "lvec.h"
 #include "temporal/filter.h"
 #include "temporal/a_weighting.h"

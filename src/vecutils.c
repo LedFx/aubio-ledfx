@@ -1,7 +1,5 @@
 #include "aubio_priv.h"
-#include "types.h"
 #include "fvec.h"
-#include "cvec.h"
 #include "vecutils.h"
 
 #define AUBIO_OP(OPNAME, OP, TYPE, OBJ)                                        \

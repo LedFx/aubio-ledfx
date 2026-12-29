@@ -19,7 +19,6 @@
 */
 
 #include "aubio_priv.h"
-#include "fvec.h"
 #include "lvec.h"
 #include "temporal/filter.h"
 #include "temporal/biquad.h"

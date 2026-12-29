@@ -42,8 +42,6 @@
 #define fftw_malloc fftwf_malloc
 #define fftw_free fftwf_free
 #define fftw_execute fftwf_execute
-#define fftw_plan_dft_r2c_1d fftwf_plan_dft_r2c_1d
-#define fftw_plan_dft_c2r_1d fftwf_plan_dft_c2r_1d
 #define fftw_plan_r2r_1d fftwf_plan_r2r_1d
 #define fftw_plan fftwf_plan
 #define fftw_destroy_plan fftwf_destroy_plan

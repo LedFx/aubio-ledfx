@@ -105,34 +105,22 @@ void aubio_fftw_unlock(void) { pthread_mutex_unlock(&aubio_fftw_mutex); }
 
 #if !HAVE_AUBIO_DOUBLE
 #define aubio_vDSP_ctoz vDSP_ctoz
-#define aubio_vDSP_fft_zrip vDSP_fft_zrip
 #define aubio_vDSP_ztoc vDSP_ztoc
-#define aubio_vDSP_zvmags vDSP_zvmags
-#define aubio_vDSP_zvphas vDSP_zvphas
-#define aubio_vDSP_vsadd vDSP_vsadd
-#define aubio_vDSP_vsmul vDSP_vsmul
 #define aubio_DSPComplex DSPComplex
 #define aubio_DSPSplitComplex DSPSplitComplex
 #define aubio_vDSP_DFT_Setup vDSP_DFT_Setup
 #define aubio_vDSP_DFT_zrop_CreateSetup vDSP_DFT_zrop_CreateSetup
 #define aubio_vDSP_DFT_Execute vDSP_DFT_Execute
 #define aubio_vDSP_DFT_DestroySetup vDSP_DFT_DestroySetup
-#define aubio_vvsqrt vvsqrtf
 #else
 #define aubio_vDSP_ctoz vDSP_ctozD
-#define aubio_vDSP_fft_zrip vDSP_fft_zripD
 #define aubio_vDSP_ztoc vDSP_ztocD
-#define aubio_vDSP_zvmags vDSP_zvmagsD
-#define aubio_vDSP_zvphas vDSP_zvphasD
-#define aubio_vDSP_vsadd vDSP_vsaddD
-#define aubio_vDSP_vsmul vDSP_vsmulD
 #define aubio_DSPComplex DSPDoubleComplex
 #define aubio_DSPSplitComplex DSPDoubleSplitComplex
 #define aubio_vDSP_DFT_Setup vDSP_DFT_SetupD
 #define aubio_vDSP_DFT_zrop_CreateSetup vDSP_DFT_zrop_CreateSetupD
 #define aubio_vDSP_DFT_Execute vDSP_DFT_ExecuteD
 #define aubio_vDSP_DFT_DestroySetup vDSP_DFT_DestroySetupD
-#define aubio_vvsqrt vvsqrt
 #endif /* HAVE_AUBIO_DOUBLE */
 
 #elif defined HAVE_INTEL_IPP // using INTEL IPP
