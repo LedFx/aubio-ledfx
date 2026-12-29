@@ -269,7 +269,8 @@ smpl_t fvec_median(fvec_t *v);
   \param x vector to get the interpolated peak position from
   \param p index of the peak in vector `x`
   \return \f$ p + p_{frac} \f$ exact peak position of interpolated maximum or
-  minimum; `p` when the three values are equal or on a line
+  minimum; `p` when the three values are equal or on a line, and when `p` is
+  the first or the last index of `x`, or past its end
 
 */
 smpl_t fvec_quadratic_peak_pos(const fvec_t *x, uint_t p);

@@ -462,18 +462,12 @@ smpl_t fvec_median(fvec_t *input) {
 
 smpl_t fvec_quadratic_peak_pos(const fvec_t *x, uint_t pos) {
   smpl_t s0, s1, s2, curve;
-  uint_t x0, x2;
-  if (pos == 0 || pos == x->length - 1)
+  /* the first, the last and an outside position lack a neighbour */
+  if (pos == 0 || pos >= x->length || pos == x->length - 1)
     return (smpl_t)pos;
-  x0 = (pos < 1) ? pos : pos - 1;
-  x2 = (pos + 1 < x->length) ? pos + 1 : pos;
-  if (x0 == pos)
-    return (smpl_t)((x->data[pos] <= x->data[x2]) ? pos : x2);
-  if (x2 == pos)
-    return (smpl_t)((x->data[pos] <= x->data[x0]) ? pos : x0);
-  s0 = x->data[x0];
+  s0 = x->data[pos - 1];
   s1 = x->data[pos];
-  s2 = x->data[x2];
+  s2 = x->data[pos + 1];
   curve = s0 - 2 * s1 + s2;
   /* values on a line, three equal ones too, have no vertex to find */
   if (curve == 0)
