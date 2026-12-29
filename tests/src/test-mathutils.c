@@ -353,28 +353,28 @@ int test_clamp(void);
 int test_is_power_of_two(void);
 
 int test_max_elem(void) {
-  const smpl_t negative[] = {-5, -1, -3, -2};
-  const smpl_t distinct[] = {2, 7, 1, 4};
-  const smpl_t first[] = {9, 1, 2, 3};
-  const smpl_t last[] = {-4, -3, -2, -1};
+  smpl_t negative[] = {-5, -1, -3, -2};
+  smpl_t distinct[] = {2, 7, 1, 4};
+  smpl_t first[] = {9, 1, 2, 3};
+  smpl_t last[] = {-4, -3, -2, -1};
   fvec_t x;
   x.length = 4;
-  x.data = (smpl_t *)negative;
+  x.data = negative;
   assert(fvec_max_elem(&x) == 1);
-  x.data = (smpl_t *)distinct;
+  x.data = distinct;
   assert(fvec_max_elem(&x) == 1);
-  x.data = (smpl_t *)first;
+  x.data = first;
   assert(fvec_max_elem(&x) == 0);
-  x.data = (smpl_t *)last;
+  x.data = last;
   assert(fvec_max_elem(&x) == 3);
 #ifndef HAVE_ACCELERATE
   {
     // of equal values the last one is given
-    const smpl_t ties[][4] = {
+    smpl_t ties[][4] = {
         {-5, 0, 0, -2}, {-3, 2, 2, 1}, {-1, -1, -1, -2}, {0, 0, 0, -1}};
     uint_t i;
     for (i = 0; i < sizeof(ties) / sizeof(ties[0]); i++) {
-      x.data = (smpl_t *)ties[i];
+      x.data = ties[i];
       assert(fvec_max_elem(&x) == 2);
     }
   }
