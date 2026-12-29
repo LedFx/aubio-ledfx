@@ -86,7 +86,8 @@ uv run --no-sync meson setup builddir_valgrind -Dbuildtype=debugoptimized -Dasse
 uv run --no-sync meson test -C builddir_valgrind --wrap='valgrind --error-exitcode=1' --print-errorlogs --timeout-multiplier=10
 ```
 
-[tests/README.md](tests/README.md) has all that CI runs, and the fuzzers.
+[tests/README.md](tests/README.md) has all the sanitizer runs of CI, and the
+fuzzers.
 
 To see which C code the tests reach, with GCC (CI does the same, as the
 artifact `coverage` and in the summary of the run; nothing fails on it):
@@ -116,6 +117,9 @@ CI must pass before a pull request is merged. It runs:
 - Wheel builds, which run the Python tests on every platform and fail on any
   failure.
 - The manual and the C reference (the `Documentation` job). A warning fails it.
+
+CodeQL checks C, Python and the workflows on pull requests, on `main` and weekly.
+It is GitHub's default setup, so it has no workflow file here.
 
 Two jobs only inform and never stop a merge: `Coverage`, and the `Benchmark`
 workflow (see [Speed](#speed)). The
@@ -181,7 +185,7 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 
 - **Input:** where callers can get an argument wrong with ordinary values, a
   public function refuses or clamps it, in every build. A constructor returns
-  `NULL` for a size it can't work with. Both log why with `AUBIO_ERR`.
+  `NULL` for a size it can't work with. A refusal logs why with `AUBIO_ERR`.
 - **Allocation:** check every one. On failure, free what was already made and
   return `NULL`. The constructors do this with `goto beach`.
 - **Assertions:** `AUBIO_ASSERT_BOUNDS` goes in a function that takes an index, and

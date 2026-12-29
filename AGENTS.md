@@ -4,7 +4,7 @@ aubio-ledfx is a C library that analyzes audio in real time (onsets, tempo,
 pitch, notes, spectra), with a Python module on top. It is a maintained fork of
 [aubio](https://aubio.org), and [LedFx](https://github.com/LedFx/LedFx) is its
 main user. It reads and writes no files, plays no sound and has no command line
-programs, and its wheels need no other library.
+programs, and its wheels bundle no other library.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) is for you too. It has the setup, the checks
 and tests, the rules for C code and for pull request titles, and what CI runs.
@@ -32,14 +32,15 @@ mise run test     # Python tests, then the C tests
 
 Without mise, use the `uv` commands in
 [Checks and tests](CONTRIBUTING.md#checks-and-tests), never a bare `python` or
-`pip`. After a change in C, also run the C tests under the
+`pip`. After a change in C, also run the clang-tidy check, which
+`mise run check` leaves out, and the C tests under the
 [sanitizers](tests/README.md#sanitizers).
 
 ## Where things are
 
 ```
 src/                 the C library; aubio.h includes all public headers
-  spectral/pffft/    third-party code: leave it as it is
+  spectral/pffft/    third-party code, as is spectral/ooura_fft8g.c: leave it as it is
 python/ext/          bindings written by hand
 python/lib/          gen_external.py and gen_code.py, which generate the others
 python/lib/aubio/    the Python package and its type stubs (.pyi)
@@ -61,7 +62,10 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
   others, and FFTW, Intel IPP or ooura in other builds. A test must hold for all
   of them, so compare with a tolerance.
 - List a new source file in `src/meson.build`, and a new C test in
-  `tests/meson.build`.
+  `tests/meson.build`. A new public header is included in `src/aubio.h` and listed
+  in `subdir_headers` in `src/meson.build`, which installs it.
+- `*_weights.h` and `*_model.h` are made by the scripts that they name. Change the
+  script, not the header.
 - The three libtool numbers in `VERSION` are changed by hand, when the C ABI
   changes.
 
@@ -75,6 +79,8 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
 - The free-threaded wheels run without the GIL, so different objects compute at
   the same time. Don't add global state that can change. What users are promised
   is under [Threads](doc/python.rst).
-- `pyrefly_errors.json` lists the old type errors. Fix the ones you add. Never run
-  `--update-baseline` to get past the check.
+- `pyrefly_errors.json` lists the old type errors. Fix the ones you add, and never
+  run `tools/pyrefly_check.py` with `--update-baseline` to get past the check.
+  When you mend an old one, the check also fails, until you run
+  `uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --prune-baseline`.
 - Most of the code comes from upstream and keeps its style. Don't reformat it.

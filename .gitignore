@@ -19,6 +19,12 @@ builddir/
 builddir_*/
 dist/
 
+# what a fuzzer finds: it can be a security fault (tests/README.md)
+/crash-*
+/timeout-*
+/oom-*
+/leak-*
+
 # documentation
 doc/web/
 doc/_build/
