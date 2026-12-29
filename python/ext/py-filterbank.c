@@ -212,7 +212,7 @@ static PyObject *Py_filterbank_new(PyTypeObject *type, PyObject *args,
   Py_filterbank *self;
   static char *kwlist[] = {"n_filters", "win_s", NULL};
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|II", kwlist, &n_filters,
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|ii", kwlist, &n_filters,
                                    &win_s)) {
     return NULL;
   }
@@ -530,7 +530,7 @@ static PyObject *Py_filterbank_get_coeffs(Py_filterbank *self,
   /* a copy: Python never writes through the matrix, so the filterbank
      keeps multiplying each filter's nonzero span only */
   return (PyObject *)PyAubio_CFmatToArray(
-      (fmat_t *)aubio_filterbank_peek_coeffs(self->o));
+      aubio_filterbank_peek_coeffs(self->o));
 }
 
 static PyObject *Py_filterbank_set_power(Py_filterbank *self, PyObject *args) {

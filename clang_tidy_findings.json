@@ -29,7 +29,7 @@
   "src/notes/notefinder.c": {
     "bugprone-integer-division": 2,
     "bugprone-macro-parentheses": 1,
-    "bugprone-narrowing-conversions": 33
+    "bugprone-narrowing-conversions": 32
   },
   "src/notes/notes.c": {
     "bugprone-macro-parentheses": 1,
@@ -65,7 +65,6 @@
     "bugprone-narrowing-conversions": 12
   },
   "src/pitch/pitchschmitt.c": {
-    "bugprone-narrowing-conversions": 2,
     "bugprone-signed-bitwise": 1,
     "clang-analyzer-deadcode.DeadStores": 1
   },
@@ -73,10 +72,10 @@
     "bugprone-narrowing-conversions": 6
   },
   "src/pitch/pitchyin.c": {
-    "bugprone-narrowing-conversions": 5
+    "bugprone-narrowing-conversions": 4
   },
   "src/pitch/pitchyinfast.c": {
-    "bugprone-narrowing-conversions": 4
+    "bugprone-narrowing-conversions": 3
   },
   "src/pitch/pitchyinfft.c": {
     "bugprone-narrowing-conversions": 9
@@ -87,18 +86,12 @@
   "src/spectral/chroma.c": {
     "bugprone-narrowing-conversions": 3
   },
-  "src/spectral/dct_ooura.c": {
-    "bugprone-narrowing-conversions": 2
-  },
   "src/spectral/fft.c": {
     "bugprone-implicit-widening-of-multiplication-result": 4,
-    "bugprone-narrowing-conversions": 4
+    "bugprone-narrowing-conversions": 2
   },
   "src/spectral/filterbank.c": {
     "bugprone-narrowing-conversions": 3
-  },
-  "src/spectral/filterbank_mel.c": {
-    "bugprone-narrowing-conversions": 2
   },
   "src/spectral/mfcc.c": {
     "bugprone-narrowing-conversions": 1
@@ -136,13 +129,10 @@
     "bugprone-narrowing-conversions": 10
   },
   "src/tempo/tempo.c": {
-    "bugprone-narrowing-conversions": 4
+    "bugprone-narrowing-conversions": 3
   },
   "src/utils/hist.c": {
     "bugprone-narrowing-conversions": 1
-  },
-  "src/utils/log.c": {
-    "bugprone-narrowing-conversions": 2
   },
   "src/utils/parameter.c": {
     "bugprone-narrowing-conversions": 1

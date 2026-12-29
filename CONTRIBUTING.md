@@ -93,11 +93,12 @@ deactivate
 CI must pass before a pull request is merged. It runs:
 
 - The same checks. autofix.ci pushes what they can repair to the pull request.
-- The C tests, and the C tests again under the sanitizers and Valgrind (the
-  `Sanitizers (...)` jobs).
+- The C tests, where a compiler warning fails, and the C tests again under the
+  sanitizers and Valgrind (the `Sanitizers (...)` jobs).
 - clang-tidy on the C library, where a new finding fails.
 - The Python tests in double precision, and the type stubs
-  (`python/lib/aubio/*.pyi`) against the built module.
+  (`python/lib/aubio/*.pyi`) against the built module, whose build fails on a
+  compiler warning too.
 - Wheel builds, which run the Python tests on every platform and fail on any
   failure.
 - The manual and the C reference (the `Documentation` job). A warning fails it.
@@ -169,7 +170,15 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 
 - **Style:** the LLVM style, as `.clang-format` sets it. `mise run fix` formats
   the code. `// clang-format off` and `on` are only for tables whose columns a
-  reader compares.
+  reader compares. For `git blame` to skip the commit that formatted the code,
+  run `git config blame.ignoreRevsFile .git-blame-ignore-revs` (GitHub does it
+  by itself).
+- **Warnings:** `meson.build` sets which are on (`strict_c_args` and
+  `numeric_c_args`; the tests and the Python module get only some). CI fails on
+  a new one with GCC; add `-Dwerror=true` to `meson setup` to get the same.
+  Mend one without changing the numbers: a double literal makes `smpl_t` math
+  run in double, so writing it as a `float` changes results. A cast is the last
+  resort.
 - **Input:** where callers can get an argument wrong with ordinary values, a
   public function refuses or clamps it, in every build. A constructor returns
   `NULL` for a size it can't work with. A refusal logs why with `AUBIO_ERR`.
@@ -237,6 +246,12 @@ the LedFx [security policy](https://github.com/LedFx/.github/blob/main/SECURITY.
 - **Dependencies** (GitHub Actions, `uv.lock`, the tools in `mise.toml`, the
   shared checks) are kept current by Renovate with the shared
   [LedFx policy](https://github.com/LedFx/renovate-config).
+- **Build tools**: the released wheels and CI's source distribution are built
+  with the meson, ninja, meson-python and numpy of `uv.lock` (the group
+  `build-tools` in `pyproject.toml`), so a new version comes in through a pull
+  request. Only the numpy of the 32-bit Arm wheels is set elsewhere, in
+  `ci/armv7l-constraints.txt`. A build from source takes what
+  `[build-system]` allows.
 
 ### Verified production publication
 

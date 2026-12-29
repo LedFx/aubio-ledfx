@@ -2,17 +2,25 @@
 
 PyObject *Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args) {
   const char_t *wintype = NULL;
-  uint_t winlen = 0;
+  int winlen = 0;
   fvec_t *window = NULL;
   PyObject *array;
 
-  if (!PyArg_ParseTuple(args, "|sI", &wintype, &winlen)) {
+  if (!PyArg_ParseTuple(args, "|si", &wintype, &winlen)) {
+    return NULL;
+  }
+  if (winlen < 0) {
+    PyErr_SetString(PyExc_ValueError, "can not use negative window size");
     return NULL;
   }
 
   window = new_aubio_window(wintype, winlen);
   if (window == NULL) {
-    PyErr_SetString(PyExc_ValueError, "failed computing window");
+    if (PyErr_Occurred() == NULL) {
+      PyErr_SetString(PyExc_ValueError, "failed computing window");
+    } else {
+      PyAubio_RaiseAsValueError();
+    }
     return NULL;
   }
 
@@ -164,7 +172,7 @@ PyObject *Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
 
-  if (!PyArg_ParseTuple(args, "O:shift", &input)) {
+  if (!PyArg_ParseTuple(args, "O:ishift", &input)) {
     return NULL;
   }
 
@@ -184,46 +192,58 @@ PyObject *Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args) {
 
 PyObject *Py_aubio_hztomel(PyObject *Py_UNUSED(self), PyObject *args,
                            PyObject *kwds) {
-  smpl_t v;
-  PyObject *htk = NULL;
+  smpl_t v, out;
+  int htk = 0;
   static char *kwlist[] = {"f", "htk", NULL};
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|O", kwlist,
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|p", kwlist,
                                    &v, &htk)) {
     return NULL;
   }
-  if (htk != NULL && PyObject_IsTrue(htk) == 1)
-    return PyFloat_FromDouble(aubio_hztomel_htk(v));
-  else
-    return PyFloat_FromDouble(aubio_hztomel(v));
+  out = htk ? aubio_hztomel_htk(v) : aubio_hztomel(v);
+  // a warning turned into an exception
+  if (PyErr_Occurred()) {
+    return NULL;
+  }
+  return PyFloat_FromDouble(out);
 }
 
 PyObject *Py_aubio_meltohz(PyObject *Py_UNUSED(self), PyObject *args,
                            PyObject *kwds) {
-  smpl_t v;
-  PyObject *htk = NULL;
+  smpl_t v, out;
+  int htk = 0;
   static char *kwlist[] = {"m", "htk", NULL};
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|O", kwlist,
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|p", kwlist,
                                    &v, &htk)) {
     return NULL;
   }
-  if (htk != NULL && PyObject_IsTrue(htk) == 1)
-    return PyFloat_FromDouble(aubio_meltohz_htk(v));
-  else
-    return PyFloat_FromDouble(aubio_meltohz(v));
+  out = htk ? aubio_meltohz_htk(v) : aubio_meltohz(v);
+  // a warning turned into an exception
+  if (PyErr_Occurred()) {
+    return NULL;
+  }
+  return PyFloat_FromDouble(out);
 }
 
 PyObject *Py_aubio_hztomel_htk(PyObject *Py_UNUSED(self), PyObject *args) {
-  smpl_t v;
+  smpl_t v, out;
   if (!PyArg_ParseTuple(args, AUBIO_NPY_SMPL_CHR, &v)) {
     return NULL;
   }
-  return PyFloat_FromDouble(aubio_hztomel_htk(v));
+  out = aubio_hztomel_htk(v);
+  if (PyErr_Occurred()) {
+    return NULL;
+  }
+  return PyFloat_FromDouble(out);
 }
 
 PyObject *Py_aubio_meltohz_htk(PyObject *Py_UNUSED(self), PyObject *args) {
-  smpl_t v;
+  smpl_t v, out;
   if (!PyArg_ParseTuple(args, AUBIO_NPY_SMPL_CHR, &v)) {
     return NULL;
   }
-  return PyFloat_FromDouble(aubio_meltohz_htk(v));
+  out = aubio_meltohz_htk(v);
+  if (PyErr_Occurred()) {
+    return NULL;
+  }
+  return PyFloat_FromDouble(out);
 }

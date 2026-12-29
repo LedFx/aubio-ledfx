@@ -210,7 +210,7 @@ static int test_params(void) {
   if (aubio_tempo_get_phase_advance_s(o) != 0)
     err = 1;
   EXPECT_LOGGED(if (!aubio_tempo_set_phase_advance_ms(o, -1.)) return 1);
-  EXPECT_LOGGED(if (!aubio_tempo_set_phase_advance_s(o, .21)) return 1);
+  EXPECT_LOGGED(if (!aubio_tempo_set_phase_advance_s(o, (smpl_t).21)) return 1);
   if (aubio_tempo_get_phase_advance_s(o) != 0)
     err = 1;
   if (aubio_tempo_set_phase_advance_ms(o, 200.) != 0)

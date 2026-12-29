@@ -2,7 +2,7 @@
 
 import numpy as np
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
-from _tools import assert_warns
+import pytest
 
 from aubio import fvec, cvec, filterbank, float_type
 
@@ -100,7 +100,7 @@ class aubio_filterbank_mel_test_case(TestCase):
         samplerate = 22050
         freq_list = [0, samplerate//4, samplerate // 2 + 1]
         f = filterbank(len(freq_list)-2, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec(freq_list), samplerate)
 
     def test_triangle_freqs_with_not_enough_filters(self):
@@ -108,7 +108,7 @@ class aubio_filterbank_mel_test_case(TestCase):
         samplerate = 22050
         freq_list = [0, 100, 1000, 4000, 8000, 10000]
         f = filterbank(len(freq_list)-3, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec(freq_list), samplerate)
 
     def test_triangle_freqs_with_too_many_filters(self):
@@ -116,7 +116,7 @@ class aubio_filterbank_mel_test_case(TestCase):
         samplerate = 22050
         freq_list = [0, 100, 1000, 4000, 8000, 10000]
         f = filterbank(len(freq_list)-1, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec(freq_list), samplerate)
 
     def test_triangle_freqs_with_double_value(self):
@@ -124,7 +124,7 @@ class aubio_filterbank_mel_test_case(TestCase):
         samplerate = 22050
         freq_list = [0, 100, 1000, 4000, 4000, 4000, 10000]
         f = filterbank(len(freq_list)-2, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec(freq_list), samplerate)
 
     def test_triangle_freqs_with_triple(self):
@@ -132,7 +132,7 @@ class aubio_filterbank_mel_test_case(TestCase):
         samplerate = 22050
         freq_list = [0, 100, 1000, 4000, 4000, 4000, 10000]
         f = filterbank(len(freq_list)-2, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec(freq_list), samplerate)
 
 
@@ -232,7 +232,7 @@ class aubio_filterbank_mel_test_case(TestCase):
     def test_triangle_freqs_shorter_than_filters(self):
         """3 frequencies fill only the first of 40 filters"""
         f = filterbank(40, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec([100., 200., 300.]), 44100)
         coeffs = f.get_coeffs()
         assert np.count_nonzero(coeffs[0]) > 0
@@ -241,21 +241,21 @@ class aubio_filterbank_mel_test_case(TestCase):
     def test_triangle_freqs_two_freqs(self):
         """2 frequencies (LedFx melbank with samples=0) give no filter"""
         f = filterbank(40, 4096)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec([20., 15000.]), 30000)
         assert_equal(f.get_coeffs(), 0)
 
     def test_triangle_freqs_one_freq(self):
         """a single frequency gives no filter"""
         f = filterbank(40, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_triangle_bands(fvec([100.]), 44100)
         assert_equal(f.get_coeffs(), 0)
 
     def test_slaney_more_than_40_filters(self):
         """slaney defines 40 filters, the others stay zero"""
         f = filterbank(128, 1024)
-        with assert_warns(UserWarning):
+        with pytest.warns(UserWarning):
             f.set_mel_coeffs_slaney(44100)
         coeffs = f.get_coeffs()
         assert all(np.count_nonzero(row) > 0 for row in coeffs[:40])

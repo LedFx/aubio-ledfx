@@ -41,6 +41,10 @@
 
 #include "aubio.h"
 
+// Windows calls it by name: no header declares it
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
+                      LPVOID lpReserved);
+
 BOOL APIENTRY DllMain(HMODULE hModule UNUSED, DWORD ul_reason_for_call,
                       LPVOID lpReserved UNUSED) {
   switch (ul_reason_for_call) {

@@ -113,7 +113,7 @@ void aubio_nn_trees_sum(const aubio_nn_trees_t *t, const float *x,
     double s = 0.;
     for (i = 0; i < nt; i++) {
       NN_LEAF(i);
-      s += leaf[~n];
+      s += (double)leaf[~n];
     }
     score[0] = s;
     return;
@@ -122,7 +122,7 @@ void aubio_nn_trees_sum(const aubio_nn_trees_t *t, const float *x,
     score[i] = 0.;
   for (i = 0; i < nt; i++) {
     NN_LEAF(i);
-    score[c] += leaf[~n];
+    score[c] += (double)leaf[~n];
     if (++c == nc)
       c = 0;
   }

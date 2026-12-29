@@ -113,7 +113,7 @@ static PyObject *Py_cvec_new(PyTypeObject *type, PyObject *args,
   Py_cvec *self;
   static char *kwlist[] = {"length", NULL};
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|I", kwlist, &length)) {
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|i", kwlist, &length)) {
     return NULL;
   }
 
@@ -177,7 +177,7 @@ fail:
   return result;
 }
 
-PyObject *Py_cvec_get_norm(Py_cvec *self, void *Py_UNUSED(closure)) {
+static PyObject *Py_cvec_get_norm(Py_cvec *self, void *Py_UNUSED(closure)) {
   PyObject *array;
   // a new reference: self->norm must still exist after our caller returns it
   Py_BEGIN_CRITICAL_SECTION(self);
@@ -186,7 +186,7 @@ PyObject *Py_cvec_get_norm(Py_cvec *self, void *Py_UNUSED(closure)) {
   return array;
 }
 
-PyObject *Py_cvec_get_phas(Py_cvec *self, void *Py_UNUSED(closure)) {
+static PyObject *Py_cvec_get_phas(Py_cvec *self, void *Py_UNUSED(closure)) {
   PyObject *array;
   // a new reference: self->phas must still exist after our caller returns it
   Py_BEGIN_CRITICAL_SECTION(self);
@@ -260,7 +260,6 @@ static int Py_cvec_set_phas(Py_cvec *vec, PyObject *input,
 }
 
 static PyMemberDef Py_cvec_members[] = {
-    // TODO remove READONLY flag and define getter/setter
     {"length", T_INT, offsetof(Py_cvec, length), READONLY,
      "int: Length of `norm` and `phas` vectors."},
     {0} /* Sentinel */

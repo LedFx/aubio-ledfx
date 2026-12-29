@@ -15,13 +15,6 @@ def sound_path(name):
     """The path of a test sound in python/tests/sounds."""
     return os.path.join(os.path.dirname(__file__), 'sounds', name)
 
-def array_from_yaml_file(filename):
-    import yaml
-    f = open(filename)
-    yaml_data = yaml.safe_load(f)
-    f.close()
-    return yaml_data
-
 def read_wav(path):
     """The samples of a PCM WAV file as a mono float_type array, and its
     samplerate: the test sounds, read with the standard library's wave module

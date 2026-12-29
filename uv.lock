@@ -99,6 +99,13 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+build-tools = [
+    { name = "meson" },
+    { name = "meson-python" },
+    { name = "ninja" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
 c-tests = [
     { name = "meson" },
     { name = "ninja" },
@@ -139,6 +146,12 @@ docs = ">=3.14"
 requires-dist = [{ name = "numpy", specifier = ">=1.26.4" }]
 
 [package.metadata.requires-dev]
+build-tools = [
+    { name = "meson", specifier = ">=1.9.0" },
+    { name = "meson-python" },
+    { name = "ninja" },
+    { name = "numpy", specifier = ">=2.0" },
+]
 c-tests = [
     { name = "meson", specifier = ">=1.9.0" },
     { name = "ninja" },

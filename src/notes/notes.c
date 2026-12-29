@@ -109,7 +109,7 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
   /* notes keeps the default peak picker: the low-latency one, the onset
    * default, was measured on onsets alone */
   aubio_onset_set_low_latency(o->onset, 0);
-  if (o->onset_threshold != 0.)
+  if (o->onset_threshold != 0)
     aubio_onset_set_threshold(o->onset, o->onset_threshold);
   o->onset_output = new_fvec(1);
 
@@ -117,7 +117,7 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
                              o->samplerate);
   if (o->pitch == NULL)
     goto fail;
-  if (o->pitch_tolerance != 0.)
+  if (o->pitch_tolerance != 0)
     aubio_pitch_set_tolerance(o->pitch, o->pitch_tolerance);
   aubio_pitch_set_unit(o->pitch, "midi");
   o->pitch_output = new_fvec(1);
@@ -150,7 +150,7 @@ uint_t aubio_notes_set_silence(aubio_notes_t *o, smpl_t silence) {
   // the pitch object first: its range is narrower than the onset's
   if (aubio_pitch_set_silence(o->pitch, silence) != AUBIO_OK) {
     AUBIO_ERR("notes: silence threshold should be from -200 to 0, got %f\n",
-              silence);
+              (double)silence);
     return AUBIO_FAIL;
   }
   if (aubio_onset_set_silence(o->onset, silence) != AUBIO_OK) {
@@ -180,9 +180,9 @@ smpl_t aubio_notes_get_minioi_ms(const aubio_notes_t *o) {
 uint_t aubio_notes_set_release_drop(aubio_notes_t *o,
                                     smpl_t release_drop_level) {
   uint_t err = AUBIO_OK;
-  if (!isfinite(release_drop_level) || release_drop_level <= 0.) {
+  if (!isfinite(release_drop_level) || release_drop_level <= 0) {
     AUBIO_ERR("notes: release_drop should be finite and > 0, got %f\n",
-              release_drop_level);
+              (double)release_drop_level);
     err = AUBIO_FAIL;
   } else {
     o->release_drop_level = release_drop_level;
@@ -250,7 +250,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   curlevel = aubio_level_detection(input, o->silence_threshold);
   if (o->onset_output->data[0] != 0) {
     /* test for silence */
-    if (curlevel == 1.) {
+    if (curlevel == 1) {
       if (o->median)
         o->isready = 0;
       /* send note off */

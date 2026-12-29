@@ -4,6 +4,7 @@ from unittest import main
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
 import aubio
 import numpy as np
+from numpy.typing import NDArray
 from aubio import float_type, tempo
 
 class aubio_tempo_default(TestCase):
@@ -484,8 +485,8 @@ class aubio_tempo_change(TestCase):
         assert np.all(abs(last - 120.) < .02 * 120.), (last.min(), last.max())
 
 
-def drum_noise(n, seed):
-    """ uniform in [-0.5, 0.5), the generator of test-tempo.c """
+def lcg_noise(n, seed):
+    """ uniform in [-0.5, 0.5), the generator of the C tests """
     out = np.empty(n)
     for i in range(n):
         seed = (seed * 1664525 + 1013904223) & 0xffffffff
@@ -496,18 +497,19 @@ def drum_noise(n, seed):
 def drum_groove(bpm, lead, samplerate, seconds=30., fills=True,
         shift_at=None):
     """ a rock groove in 16th-note steps, every fourth bar a fill of kicks
-    and snares on every 16th, as test-tempo.c makes it; with shift_at, half
-    a beat later from that time. Returns the signal and the beat times """
+    and snares on every 16th, as test-tempo-grooves.c makes it; with
+    shift_at, half a beat later from that time. Returns the signal and the
+    beat times """
     n = int((seconds + lead) * samplerate)
     signal = np.zeros(n)
     t = np.arange(int(.3 * samplerate)) / samplerate
     kick = np.sin(2 * np.pi * np.cumsum(50 + 110 * np.exp(-t * 35))
             / samplerate) * np.exp(-t * 9)
     t = np.arange(int(.2 * samplerate)) / samplerate
-    snare = drum_noise(len(t), 3) * np.exp(-t * 18) * 1.2 \
+    snare = lcg_noise(len(t), 3) * np.exp(-t * 18) * 1.2 \
         + np.sin(2 * np.pi * 185 * t) * np.exp(-t * 25) * .7
     hat_len = int(.06 * samplerate)
-    hihat = np.diff(drum_noise(hat_len + 1, 7)) \
+    hihat = np.diff(lcg_noise(hat_len + 1, 7)) \
         * np.exp(-np.arange(hat_len) / samplerate * 70) * .5
     sounds = {"k": kick, "K": kick * .6, "s": snare, "w": snare * .3,
             "h": hihat}
@@ -531,7 +533,7 @@ def drum_groove(bpm, lead, samplerate, seconds=30., fills=True,
             s = sounds[c][:n - b]
             signal[b:b + len(s)] += s
         i += 1
-    signal += drum_noise(n, 11) * 2e-3
+    signal += lcg_noise(n, 11) * 2e-3
     return (signal / np.abs(signal).max() * .9).astype(float_type), \
         np.array(beats)
 
@@ -577,20 +579,11 @@ class aubio_tempo_phase_fills(TestCase):
             assert settled < 7., (fast, settled)
 
 
-def lcg_noise(n, seed):
-    """ uniform in [-0.5, 0.5), the generator of the C tests """
-    out = np.empty(n)
-    for i in range(n):
-        seed = (seed * 1664525 + 1013904223) & 0xffffffff
-        out[i] = (seed >> 8) / 16777216. - .5
-    return out
-
-
 def house_groove(bpm, lead, samplerate, seconds=20., hat=.6, sixteenth=0.):
     """ a kick on every beat, a snare on 2 and 4, an open hi-hat on every
-    off-beat, after lead seconds of noise floor; peak 0.9, as test-tempo.c
-    makes it. sixteenth, when not 0, adds a closed hi-hat on the sixteenth
-    before each beat at that level, as test-tempo-kick.c does """
+    off-beat, after lead seconds of noise floor; peak 0.9, as
+    test-tempo-grooves.c makes it. sixteenth, when not 0, adds a closed
+    hi-hat on the sixteenth before each beat at that level """
     n = int((seconds + lead) * samplerate)
     signal = np.zeros(n)
     period = 60. / bpm
@@ -715,7 +708,8 @@ class aubio_tempo_loud_hats(TestCase):
 
     samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 128.
 
-    def run_groove(self, lead, fast):
+    def run_lead(self, lead: float, fast: int,
+            ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
         signal = house_groove(self.bpm, lead, self.samplerate, seconds=16.,
                 hat=1.5)
         o = tempo("default", self.win_s, self.hop_size, self.samplerate)
@@ -735,14 +729,38 @@ class aubio_tempo_loud_hats(TestCase):
 
     def test_phase_on_the_kick(self):
         for lead, fast in ((0., 0), (.1, 1)):
-            errors, _ = self.run_groove(lead, fast)
+            errors, _ = self.run_lead(lead, fast)
             assert len(errors) >= 400, (lead, fast, len(errors))
             assert np.mean(errors < .1) >= .9, (lead, fast, errors.mean())
 
     def test_fast_beats_on_the_kick(self):
-        _, beats = self.run_groove(.05, 1)
+        _, beats = self.run_lead(.05, 1)
         assert len(beats) >= 14, len(beats)
         assert np.mean(beats < .15) >= .9, beats
+
+
+def run_groove(signal: NDArray[np.floating], bpm: float, fast: int,
+        samplerate: int = 30000, hop_size: int = 500, win_s: int = 4096,
+        ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """ a signal with its beats at whole multiples of 60 / bpm seconds, from
+    8 s on: the distance of the beat phase from the beat at the end of each
+    hop, in beats, and of the time of each reported beat, in seconds """
+    o = tempo("default", win_s, hop_size, samplerate)
+    o.set_fast_response(fast)
+    errors: list[float] = []
+    beats: list[float] = []
+    for i in range(0, len(signal) - hop_size + 1, hop_size):
+        beat = o(signal[i:i + hop_size])[0]
+        end = (i + hop_size) / samplerate
+        if end < 8.:
+            continue
+        on = end * bpm / 60.
+        error = o.get_phase() - (on - np.floor(on))
+        errors.append(error - np.floor(error + .5))
+        if beat:
+            at = o.get_last_s() * bpm / 60.
+            beats.append((at - np.floor(at + .5)) * 60. / bpm)
+    return np.abs(errors), np.abs(beats)
 
 
 class aubio_tempo_kick_phase(TestCase):
@@ -753,36 +771,16 @@ class aubio_tempo_kick_phase(TestCase):
     kick. While the band below 160Hz pulses steadily, the phase is now the
     kick's """
 
-    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 128.
+    samplerate, bpm = 30000, 128.
 
-    def run_groove(self, fast):
+    def test_on_the_kick(self):
         signal = house_groove(self.bpm, 0., self.samplerate, seconds=16.,
                 hat=.5, sixteenth=2.)
-        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
-        o.set_fast_response(fast)
-        errors, beats = [], []
-        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
-            beat = o(signal[i:i + self.hop_size])[0]
-            end = (i + self.hop_size) / self.samplerate
-            if end < 8.:
-                continue
-            kick = end * self.bpm / 60.
-            error = o.get_phase() - (kick - np.floor(kick))
-            errors.append(error - np.floor(error + .5))
-            if beat:
-                at = o.get_last_s() * self.bpm / 60.
-                beats.append((at - np.floor(at + .5)) * 60. / self.bpm)
-        return np.abs(errors), np.abs(beats)
-
-    def test_phase_on_the_kick(self):
         for fast in (0, 1):
-            errors, _ = self.run_groove(fast)
+            errors, beats = run_groove(signal, self.bpm, fast,
+                    self.samplerate)
             assert len(errors) >= 400, (fast, len(errors))
             assert np.mean(errors < .1) >= .9, (fast, np.median(errors))
-
-    def test_beats_on_the_kick(self):
-        for fast in (0, 1):
-            _, beats = self.run_groove(fast)
             assert len(beats) >= 14, (fast, len(beats))
             assert np.mean(beats < .07) >= .9, (fast, beats)
 
@@ -792,7 +790,7 @@ def trance_groove(bpm, samplerate, seconds=16., hat=.5):
     falls from 350Hz to 50Hz at 20/s and rings with a decay of 2.5/s, so
     that its energy reaches the band below 160Hz tens of milliseconds after
     the click and stays there for most of the beat; an open hi-hat on every
-    off-beat. Peak 0.9, as test-tempo-trance.c makes it """
+    off-beat. Peak 0.9, as test-tempo-grooves.c makes it """
     n = int(seconds * samplerate)
     signal = np.zeros(n)
     period = 60. / bpm
@@ -823,35 +821,15 @@ class aubio_tempo_kick_lag(TestCase):
     its flux, sat 0.17 beat after the click, and every beat came about 75 ms
     late. How far the low band lags the strongest pulse is now taken back """
 
-    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 138.
+    samplerate, bpm = 30000, 138.
 
-    def run_groove(self, fast):
+    def test_on_the_kick(self):
         signal = trance_groove(self.bpm, self.samplerate)
-        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
-        o.set_fast_response(fast)
-        errors, beats = [], []
-        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
-            beat = o(signal[i:i + self.hop_size])[0]
-            end = (i + self.hop_size) / self.samplerate
-            if end < 8.:
-                continue
-            kick = end * self.bpm / 60.
-            error = o.get_phase() - (kick - np.floor(kick))
-            errors.append(error - np.floor(error + .5))
-            if beat:
-                at = o.get_last_s() * self.bpm / 60.
-                beats.append((at - np.floor(at + .5)) * 60. / self.bpm)
-        return np.abs(errors), np.abs(beats)
-
-    def test_phase_on_the_kick(self):
         for fast in (0, 1):
-            errors, _ = self.run_groove(fast)
+            errors, beats = run_groove(signal, self.bpm, fast,
+                    self.samplerate)
             assert len(errors) >= 400, (fast, len(errors))
             assert np.mean(errors < .1) >= .8, (fast, np.median(errors))
-
-    def test_beats_on_the_kick(self):
-        for fast in (0, 1):
-            _, beats = self.run_groove(fast)
             assert len(beats) >= 16, (fast, len(beats))
             assert np.mean(beats < .07) >= .9, (fast, beats)
 
@@ -859,7 +837,7 @@ class aubio_tempo_kick_lag(TestCase):
 def rolling_groove(bpm, samplerate, seconds=16., hat=2.5, bass=3.):
     """ a kick on every beat, an open hi-hat on every off-beat, and a 55Hz
     bass note on the sixteenths after and before each beat; peak 0.9, as
-    test-tempo-rolling.c makes it """
+    test-tempo-grooves.c makes it """
     n = int(seconds * samplerate)
     signal = np.zeros(n)
     period = 60. / bpm
@@ -895,35 +873,15 @@ class aubio_tempo_rolling_bass(TestCase):
     hi-hat outvoted the kick and the phase sat on the off-beat. The top band
     now counts half in the vote """
 
-    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 128.
+    samplerate, bpm = 30000, 128.
 
-    def run_groove(self, fast):
+    def test_on_the_kick(self):
         signal = rolling_groove(self.bpm, self.samplerate)
-        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
-        o.set_fast_response(fast)
-        errors, beats = [], []
-        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
-            beat = o(signal[i:i + self.hop_size])[0]
-            end = (i + self.hop_size) / self.samplerate
-            if end < 8.:
-                continue
-            kick = end * self.bpm / 60.
-            error = o.get_phase() - (kick - np.floor(kick))
-            errors.append(error - np.floor(error + .5))
-            if beat:
-                at = o.get_last_s() * self.bpm / 60.
-                beats.append((at - np.floor(at + .5)) * 60. / self.bpm)
-        return np.abs(errors), np.abs(beats)
-
-    def test_phase_on_the_kick(self):
         for fast in (0, 1):
-            errors, _ = self.run_groove(fast)
+            errors, beats = run_groove(signal, self.bpm, fast,
+                    self.samplerate)
             assert len(errors) >= 400, (fast, len(errors))
             assert np.mean(errors < .1) >= .9, (fast, np.median(errors))
-
-    def test_beats_on_the_kick(self):
-        for fast in (0, 1):
-            _, beats = self.run_groove(fast)
             assert len(beats) >= 14, (fast, len(beats))
             assert np.mean(beats < .07) >= .9, (fast, beats)
 
@@ -965,8 +923,8 @@ class aubio_tempo_bar(TestCase):
 
 def swing_groove(bpm, samplerate, seconds=16., swung=.7):
     """ a noise burst on every beat, and one at swung times its level on the
-    swung eighth, two thirds of a beat on; peak 0.9, as test-tempo-swing.c
-    makes it """
+    swung eighth, two thirds of a beat on; peak 0.9, as
+    test-tempo-grooves.c makes it """
     n = int(seconds * samplerate)
     signal = np.zeros(n)
     period = 60. / bpm
@@ -991,35 +949,15 @@ class aubio_tempo_swing_phase(TestCase):
     and the beats came about 90 ms before the hits on the beat. The phase is
     now the strongest pulse at the beat period near it """
 
-    samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 80.
+    samplerate, bpm = 30000, 80.
 
-    def run_groove(self, fast):
+    def test_on_the_beat(self):
         signal = swing_groove(self.bpm, self.samplerate)
-        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
-        o.set_fast_response(fast)
-        errors, beats = [], []
-        for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
-            beat = o(signal[i:i + self.hop_size])[0]
-            end = (i + self.hop_size) / self.samplerate
-            if end < 8.:
-                continue
-            on = end * self.bpm / 60.
-            error = o.get_phase() - (on - np.floor(on))
-            errors.append(error - np.floor(error + .5))
-            if beat:
-                at = o.get_last_s() * self.bpm / 60.
-                beats.append((at - np.floor(at + .5)) * 60. / self.bpm)
-        return np.abs(errors), np.abs(beats)
-
-    def test_phase_on_the_beat(self):
         for fast in (0, 1):
-            errors, _ = self.run_groove(fast)
+            errors, beats = run_groove(signal, self.bpm, fast,
+                    self.samplerate)
             assert len(errors) >= 400, (fast, len(errors))
             assert np.mean(errors < .05) >= .9, (fast, np.median(errors))
-
-    def test_beats_on_the_beat(self):
-        for fast in (0, 1):
-            _, beats = self.run_groove(fast)
             assert len(beats) >= 9, (fast, len(beats))
             assert np.mean(beats < .05) >= .9, (fast, beats)
 

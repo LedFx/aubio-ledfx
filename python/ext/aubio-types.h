@@ -86,6 +86,14 @@ static inline char_t *PyAubio_StrDup(const char_t *s) {
   return copy;
 }
 
+// the setters raise what aubio reports as a ValueError, warnings too
+static inline void PyAubio_RaiseAsValueError(void) {
+  PyObject *type, *value, *traceback;
+  PyErr_Fetch(&type, &value, &traceback);
+  Py_XDECREF(type);
+  PyErr_Restore(Py_NewRef(PyExc_ValueError), value, traceback);
+}
+
 // Free-threaded Python (3.13t and later) runs two calls on one object at once.
 // There, every entry point in a type table, tp_init too, holds a critical
 // section on the object: the table has PYAUBIO_LOCKED (name), the wrapper
@@ -119,14 +127,6 @@ extern void PyAubio_BeginCall(PyAubio_Call *call);
 // gives the call's warnings. -1 if the call had not failed and a warning
 // became an exception, which is then set.
 extern int PyAubio_EndCall(PyAubio_Call *call, int failed);
-
-// the setters raise what aubio reports as a ValueError, warnings too
-static inline void PyAubio_RaiseAsValueError(void) {
-  PyObject *type, *value, *traceback;
-  PyErr_Fetch(&type, &value, &traceback);
-  Py_XDECREF(type);
-  PyErr_Restore(Py_NewRef(PyExc_ValueError), value, traceback);
-}
 
 #define PYAUBIO_LOCKED(name) name##_locked
 
@@ -206,7 +206,7 @@ PyObject *new_py_fvec(uint_t length);
 PyObject *new_py_cvec(uint_t length);
 PyObject *new_py_fmat(uint_t height, uint_t length);
 
-// defined in aubio-proxy.c
+// defined in aubioproxy.c
 extern int PyAubio_IsValidVector(PyObject *input);
 
 extern PyObject *PyAubio_CFvecToArray(fvec_t *self);
@@ -240,7 +240,7 @@ static inline void PyAubio_ReleaseCvec(PyAubio_CvecArrays *arrays) {
   Py_CLEAR(arrays->phas);
 }
 
-extern PyObject *PyAubio_CFmatToArray(fmat_t *self);
+extern PyObject *PyAubio_CFmatToArray(const fmat_t *self);
 extern int PyAubio_ArrayToCFmat(PyObject *input, fmat_t *out);
 extern int PyAubio_ArrayToCFmatIn(PyObject *input, fmat_t *out,
                                   PyObject **owner);
@@ -276,6 +276,24 @@ typedef struct {
 
 extern int PyAubio_AddTypeConstants(PyTypeObject *type,
                                     const PyAubio_TypeConstant *constants);
+
+// the module functions of py-musicutils.c
+extern PyObject *Py_aubio_window(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_level_lin(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_db_spl(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_silence_detection(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_level_detection(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_shift(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_ishift(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_hztomel(PyObject *self, PyObject *args,
+                                  PyObject *kwds);
+extern PyObject *Py_aubio_meltohz(PyObject *self, PyObject *args,
+                                  PyObject *kwds);
+extern PyObject *Py_aubio_hztomel_htk(PyObject *self, PyObject *args);
+extern PyObject *Py_aubio_meltohz_htk(PyObject *self, PyObject *args);
+
+// ufuncs.c
+extern int add_ufuncs(PyObject *m);
 
 // turns the pending exception, if there is one, into an ImportError that
 // keeps its text. Defined in aubiomodule.c

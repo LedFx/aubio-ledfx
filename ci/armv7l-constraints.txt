@@ -1,4 +1,8 @@
-# pip constraints for the armv7l wheel builds and tests (pyproject.toml
-# [[tool.cibuildwheel.overrides]]): the manylinux_2_31 armv7l image has GCC 9,
-# and numpy 2.5.1 and later need GCC 10.3 to build.
-numpy<2.5.1
+# The numpy of the armv7l wheel builds and tests (pyproject.toml
+# [[tool.cibuildwheel.overrides]]), which is not the one of uv.lock: the
+# manylinux_2_31 armv7l image has GCC 9, which builds no numpy after 2.5.0
+# (2.5.1 needs GCC 10.3). No pull request builds these wheels, so change a
+# version only with a run of CI by hand. In uv.lock the limit would hold back
+# the numpy of every other machine.
+numpy==2.5.0 ; python_version >= "3.12"
+numpy==2.4.6 ; python_version < "3.12"

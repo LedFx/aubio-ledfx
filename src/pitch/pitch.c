@@ -433,7 +433,7 @@ uint_t aubio_pitch_set_silence(aubio_pitch_t *p, smpl_t silence) {
     p->silence = silence;
     return AUBIO_OK;
   } else {
-    AUBIO_WRN("pitch: could not set silence to %.2f\n", silence);
+    AUBIO_WRN("pitch: could not set silence to %.2f\n", (double)silence);
     return AUBIO_FAIL;
   }
 }

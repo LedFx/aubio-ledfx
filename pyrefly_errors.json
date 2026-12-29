@@ -1,13 +1,6 @@
 {
   "errors": [
     {
-      "column": 32,
-      "path": "python/demos/demo_alsa.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._core.multiarray.fromstring` called with arguments: (Unknown, dtype=str)",
-      "severity": "error"
-    },
-    {
       "column": 14,
       "path": "python/demos/demo_bench_yin.py",
       "name": "implicit-any-parameter",
@@ -600,27 +593,6 @@
       "path": "python/lib/gen_external.py",
       "name": "implicit-any-parameter",
       "concise_description": "`generate_external` is missing an annotation for parameter `overwrite`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "python/tests/_tools.py",
-      "name": "missing-module-attribute",
-      "concise_description": "Could not import `dec` from `numpy.testing`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "python/tests/_tools.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`skipTest` is missing an annotation for parameter `msg`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "python/tests/_tools.py",
-      "name": "missing-module-attribute",
-      "concise_description": "Could not import `run_module_suite` from `numpy.testing`",
       "severity": "error"
     },
     {
@@ -1251,20 +1223,6 @@
       "path": "python/tests/test_note2midi.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_note2midi_known_values` is missing an annotation for parameter `midi`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "python/tests/test_note2midi.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_note2midi_known_values_with_unicode_issues` is missing an annotation for parameter `note`",
-      "severity": "error"
-    },
-    {
-      "column": 69,
-      "path": "python/tests/test_note2midi.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_note2midi_known_values_with_unicode_issues` is missing an annotation for parameter `midi`",
       "severity": "error"
     },
     {
@@ -2430,20 +2388,6 @@
       "severity": "error"
     },
     {
-      "column": 16,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`drum_noise` is missing an annotation for parameter `n`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`drum_noise` is missing an annotation for parameter `seed`",
-      "severity": "error"
-    },
-    {
       "column": 17,
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-parameter",
@@ -2654,20 +2598,6 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `lead`",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
-      "severity": "error"
-    },
-    {
       "column": 25,
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-empty-container",
@@ -2679,13 +2609,6 @@
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
       "severity": "error"
     },
     {
@@ -2728,13 +2651,6 @@
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-parameter",
       "concise_description": "`trance_groove` is missing an annotation for parameter `hat`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
       "severity": "error"
     },
     {
@@ -2787,13 +2703,6 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
-      "severity": "error"
-    },
-    {
       "column": 25,
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-empty-container",
@@ -2833,13 +2742,6 @@
       "path": "python/tests/test_tempo.py",
       "name": "implicit-any-parameter",
       "concise_description": "`swing_groove` is missing an annotation for parameter `swung`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/test_tempo.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`run_groove` is missing an annotation for parameter `fast`",
       "severity": "error"
     },
     {
@@ -2938,13 +2840,6 @@
       "path": "python/tests/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`sound_path` is missing an annotation for parameter `name`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`array_from_yaml_file` is missing an annotation for parameter `filename`",
       "severity": "error"
     },
     {

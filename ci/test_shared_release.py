@@ -226,6 +226,55 @@ def test_workflows_install_nothing_beside_the_lock_file() -> None:
     assert not found, "\n".join(found)
 
 
+def test_the_wheels_and_the_sdist_are_built_with_locked_tools() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+
+    def names(requirements: list[str]) -> set[str]:
+        return {re.split(r"[^\w.-]", requirement)[0] for requirement in requirements}
+
+    tools = names(config["dependency-groups"]["build-tools"])
+    assert tools >= names(config["build-system"]["requires"]) | {"meson", "ninja"}
+
+    # Without isolation a wheel is built with what before-build installed.
+    export = "uv export -q --frozen --only-group build-tools"
+    cibuildwheel = config["tool"]["cibuildwheel"]
+    platforms = [value for value in cibuildwheel.values() if isinstance(value, dict)]
+    tables = [cibuildwheel, *platforms, *cibuildwheel["overrides"]]
+    assert [table["before-build"] for table in tables if "before-build" in table] == [
+        f"{export} | uv pip install -r -",
+        f"{export} --no-emit-package numpy --no-hashes | pip install -r /dev/stdin"
+        " && sh {project}/ci/armv7l-numpy.sh",
+    ]
+    frontends = [table["build-frontend"] for table in tables if "build-frontend" in table]
+    assert frontends == [
+        {"name": "build[uv]", "args": ["--no-isolation"]},
+        {"name": "pip", "args": ["--no-build-isolation"]},
+    ]
+
+    # armv7l: numpy is compiled, and its versions are not in uv.lock.
+    (armv7l,) = (table for table in tables if "armv7l" in table.get("select", ""))
+    constraints = armv7l["environment"]["PIP_CONSTRAINT"]
+    assert constraints == "/project/ci/armv7l-constraints.txt"
+    lines = (ROOT / "ci/armv7l-constraints.txt").read_text().splitlines()
+    pins = [line for line in lines if line and not line.startswith("#")]
+    exact = r'numpy==\d+\.\d+\.\d+ ; python_version (>=|<) "3\.\d+"'
+    assert pins and all(re.fullmatch(exact, line) for line in pins), pins
+    script = (ROOT / "ci/armv7l-numpy.sh").read_text()
+    assert re.findall(r"^ *pip install (?!-q --no-index).+", script, re.MULTILINE) == [
+        'pip install "numpy>=2.0"'
+    ]
+
+    workflow = (ROOT / ".github/workflows/build.yml").read_text()
+    sdist = workflow.split("\n  build-sdist:\n", 1)[1].split("\n  build-wheels:\n", 1)[0]
+    commands = [" ".join(line.split()) for line in sdist.splitlines()]
+    assert "CIBW_" not in workflow  # it would overrule pyproject.toml
+    file = '"$RUNNER_TEMP/build-tools.txt"'
+    assert f"{export} -o {file}" in commands
+    assert [line for line in commands if "uv build" in line] == [
+        f"uv build --sdist --python 3.12 --build-constraints {file} --require-hashes"
+    ]
+
+
 def test_a_change_of_the_c_reference_script_builds_only_the_documentation() -> None:
     workflows = ROOT / ".github/workflows"
     for name in ("build.yml", "pages.yml"):

@@ -25,8 +25,6 @@
 
 #ifdef AUBIO_DCT_OOURA
 
-typedef struct _aubio_dct_ooura_t aubio_dct_ooura_t;
-
 extern void aubio_ooura_ddct(int, int, smpl_t *, int *, smpl_t *);
 
 struct _aubio_dct_ooura_t {
@@ -36,8 +34,6 @@ struct _aubio_dct_ooura_t {
   int *ip;
   smpl_t scalers[5];
 };
-
-void del_aubio_dct_ooura(aubio_dct_ooura_t *s);
 
 aubio_dct_ooura_t *new_aubio_dct_ooura(uint_t size) {
   aubio_dct_ooura_t *s = AUBIO_NEW(aubio_dct_ooura_t);
@@ -87,7 +83,7 @@ void aubio_dct_ooura_do(aubio_dct_ooura_t *s, const fvec_t *input,
                         fvec_t *output) {
   uint_t i = 0;
   fvec_copy(input, s->input);
-  aubio_ooura_ddct(s->size, -1, s->input->data, s->ip, s->w);
+  aubio_ooura_ddct((int)s->size, -1, s->input->data, s->ip, s->w);
   // apply orthonormal scaling
   s->input->data[0] *= s->scalers[0];
   for (i = 1; i < s->input->length; i++) {
@@ -105,7 +101,7 @@ void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input,
     s->input->data[i] *= s->scalers[3];
   }
   s->input->data[0] /= 2;
-  aubio_ooura_ddct(s->size, 1, s->input->data, s->ip, s->w);
+  aubio_ooura_ddct((int)s->size, 1, s->input->data, s->ip, s->w);
   for (i = 0; i < s->input->length; i++) {
     s->input->data[i] *= s->scalers[4];
   }

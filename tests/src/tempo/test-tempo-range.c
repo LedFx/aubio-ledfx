@@ -1,10 +1,7 @@
 /* Tempos at the ends of what the tracker reports, on steady kicks: around
    the limit of 206 bpm above which a period is doubled, above 300 bpm, and
    below 30 bpm. Such a tempo is not lost: it is read at a fraction or a
-   multiple of itself, which this test writes down.
-
-   A separate test from the others, so that each stays well inside meson's
-   30 s timeout under valgrind. */
+   multiple of itself, which this test writes down. */
 
 #include <aubio.h>
 #include "utils_tests.h"

@@ -207,7 +207,7 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   aubio_specdesc_do(o->od, o->fftgrain, o->desc);
   aubio_peakpicker_do_level(o->pp, o->desc, level, onset);
   isonset = onset->data[0];
-  if (isonset > 0.) {
+  if (isonset > 0) {
     if (aubio_onset_peak_is_silent(o)) {
       // AUBIO_DBG ("silent onset, not marking as onset\n");
       isonset = 0;
@@ -279,13 +279,13 @@ smpl_t aubio_onset_get_awhitening(aubio_onset_t *o) {
 }
 
 uint_t aubio_onset_set_compression(aubio_onset_t *o, smpl_t lambda) {
-  if (!isfinite(lambda) || lambda < 0.) {
+  if (!isfinite(lambda) || lambda < 0) {
     AUBIO_ERR("onset: compression should be 0 or more and finite, got %f\n",
-              lambda);
+              (double)lambda);
     return AUBIO_FAIL;
   }
   o->lambda_compression = lambda;
-  o->apply_compression = (o->lambda_compression > 0.) ? 1 : 0;
+  o->apply_compression = (o->lambda_compression > 0) ? 1 : 0;
   return AUBIO_OK;
 }
 
@@ -295,7 +295,8 @@ smpl_t aubio_onset_get_compression(aubio_onset_t *o) {
 
 uint_t aubio_onset_set_silence(aubio_onset_t *o, smpl_t silence) {
   if (!isfinite(silence)) {
-    AUBIO_ERR("onset: silence threshold should be finite, got %f\n", silence);
+    AUBIO_ERR("onset: silence threshold should be finite, got %f\n",
+              (double)silence);
     return AUBIO_FAIL;
   }
   o->silence = silence;
@@ -307,7 +308,7 @@ smpl_t aubio_onset_get_silence(const aubio_onset_t *o) { return o->silence; }
 uint_t aubio_onset_set_threshold(aubio_onset_t *o, smpl_t threshold) {
   if (!isfinite(threshold)) {
     AUBIO_ERR("onset: peak-picking threshold should be finite, got %f\n",
-              threshold);
+              (double)threshold);
     return AUBIO_FAIL;
   }
   aubio_peakpicker_set_threshold(o->pp, threshold);
@@ -328,14 +329,15 @@ uint_t aubio_onset_get_minioi(const aubio_onset_t *o) { return o->minioi; }
 uint_t aubio_onset_set_minioi_s(aubio_onset_t *o, smpl_t minioi) {
   /* a negative or non-finite value has no uint_t conversion */
   if (!isfinite(minioi) || minioi < 0) {
-    AUBIO_ERR("onset: minioi should be a positive time, got %f\n", minioi);
+    AUBIO_ERR("onset: minioi should be a positive time, got %f\n",
+              (double)minioi);
     return AUBIO_FAIL;
   }
   smpl_t samples = ROUND(minioi * (smpl_t)o->samplerate);
   /* compared as a float, before the conversion: (smpl_t)UINT_MAX would round
    * up to 2^32, one more than fits */
   if (!(samples < (smpl_t)4294967296.)) {
-    AUBIO_ERR("onset: minioi should fit in samples, got %f\n", minioi);
+    AUBIO_ERR("onset: minioi should fit in samples, got %f\n", (double)minioi);
     return AUBIO_FAIL;
   }
   return aubio_onset_set_minioi(o, (uint_t)samples);
@@ -363,12 +365,13 @@ uint_t aubio_onset_get_delay(const aubio_onset_t *o) { return o->delay; }
 uint_t aubio_onset_set_delay_s(aubio_onset_t *o, smpl_t delay) {
   /* a negative or non-finite value has no uint_t conversion */
   if (!isfinite(delay) || delay < 0) {
-    AUBIO_ERR("onset: delay should be a positive time, got %f\n", delay);
+    AUBIO_ERR("onset: delay should be a positive time, got %f\n",
+              (double)delay);
     return AUBIO_FAIL;
   }
   smpl_t samples = ROUND(delay * (smpl_t)o->samplerate);
   if (!(samples < (smpl_t)4294967296.)) {
-    AUBIO_ERR("onset: delay should fit in samples, got %f\n", delay);
+    AUBIO_ERR("onset: delay should fit in samples, got %f\n", (double)delay);
     return AUBIO_FAIL;
   }
   return aubio_onset_set_delay(o, (uint_t)samples);

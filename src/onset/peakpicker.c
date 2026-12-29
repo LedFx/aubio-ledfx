@@ -359,10 +359,10 @@ uint_t aubio_peakpicker_set_low_latency(aubio_peakpicker_t *p, uint_t enable,
     p->low_latency = 0;
     return AUBIO_OK;
   }
-  if (pre_avg < 1 || pre_max > pre_avg || !(decay > 0.) || decay > 1.) {
+  if (pre_avg < 1 || pre_max > pre_avg || !(decay > 0) || decay > 1) {
     AUBIO_ERR("peakpicker: low latency needs 0 <= pre_max <= pre_avg, "
               "pre_avg >= 1 and 0 < decay <= 1, got %d, %d and %f\n",
-              pre_max, pre_avg, decay);
+              pre_max, pre_avg, (double)decay);
     return AUBIO_FAIL;
   }
   history = new_fvec(pre_avg + 1);
@@ -470,8 +470,9 @@ aubio_peakpicker_t *new_aubio_peakpicker(void) {
      149 -> 92, complex 133 -> 67, phase 40 -> 0. Keep these unless the
      thresholds are retuned with it.
    */
-  t->biquad = new_aubio_filter_biquad(0.15998789, 0.31997577, 0.15998789,
-                                      0.23484048, 0);
+  t->biquad =
+      new_aubio_filter_biquad((lsmp_t)0.15998789, (lsmp_t)0.31997577,
+                              (lsmp_t)0.15998789, (lsmp_t)0.23484048, 0);
 
   if (!t->scratch || !t->onset_keep || !t->onset_proc || !t->onset_peek ||
       !t->thresholded || !t->biquad) {
