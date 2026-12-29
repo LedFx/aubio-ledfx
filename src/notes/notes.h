@@ -72,9 +72,11 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *output);
 /** set notes detection silence threshold
 
   \param o notes detection object as returned by new_aubio_notes()
-  \param silence new silence detection threshold
+  \param silence new silence detection threshold, in dB, from -200 to 0
 
   \return 0 on success, non-zero otherwise
+
+  Any other value is refused and changes nothing.
 
 */
 uint_t aubio_notes_set_silence(aubio_notes_t *o, smpl_t silence);
@@ -133,9 +135,11 @@ smpl_t aubio_notes_get_release_drop(const aubio_notes_t *o);
   note-off will not be played until the next note.
 
   \param o notes detection object as returned by new_aubio_notes()
-  \param release_drop new release drop level, in dB
+  \param release_drop new release drop level, in dB, finite and above 0
 
   \return 0 on success, non-zero otherwise
+
+  Any other value is refused and changes nothing.
 
 */
 uint_t aubio_notes_set_release_drop(aubio_notes_t *o, smpl_t release_drop);

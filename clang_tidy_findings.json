@@ -39,7 +39,7 @@
     "bugprone-reserved-identifier": 1
   },
   "src/onset/drums.c": {
-    "bugprone-narrowing-conversions": 11
+    "bugprone-narrowing-conversions": 10
   },
   "src/onset/onset.c": {
     "bugprone-branch-clone": 3,

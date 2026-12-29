@@ -1,6 +1,7 @@
 #include <aubio.h>
 #include "utils_tests.h"
 #include "test_signal.h"
+#include <float.h>
 #include <stdint.h>
 #include "onset/onset_priv.h"
 
@@ -14,6 +15,9 @@ int test_quiet_start(void);
 int test_after_pop(void);
 int test_after_louder_music(void);
 int test_times_that_do_not_fit(void);
+int test_refused_compression(void);
+int test_huge_compression(void);
+int test_defaults_after_specflux(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
                  smpl_t *hops_late);
 
@@ -139,6 +143,12 @@ int test_wrong_params(void) {
   if (test_after_louder_music())
     return 1;
   if (test_times_that_do_not_fit())
+    return 1;
+  if (test_refused_compression())
+    return 1;
+  if (test_huge_compression())
+    return 1;
+  if (test_defaults_after_specflux())
     return 1;
 
   return test_on_signal();
@@ -636,4 +646,141 @@ int test_times_that_do_not_fit(void) {
   }
   del_aubio_onset(o);
   return err;
+}
+
+// hop i of a loud decaying sine that starts again every half second, at
+// 30000 Hz with a hop of 500
+static void loud_notes(fvec_t *in, uint_t i) {
+  uint_t j;
+  for (j = 0; j < in->length; j++) {
+    double t = (double)((i % 30) * in->length + j) / 30000.;
+    in->data[j] = (smpl_t)(.9 * exp(-t / .05) * sin(2. * M_PI * 440. * t));
+  }
+}
+
+// runs both objects over the hops from start to end and compares what they
+// give. Returns the number of onsets, or -1 if they differ
+static sint_t same_onsets(aubio_onset_t *a, aubio_onset_t *b, uint_t start,
+                          uint_t end) {
+  fvec_t *in = new_fvec(500), *out_a = new_fvec(1), *out_b = new_fvec(1);
+  uint_t i;
+  sint_t found = 0;
+  for (i = start; i < end && found >= 0; i++) {
+    loud_notes(in, i);
+    aubio_onset_do(a, in, out_a);
+    aubio_onset_do(b, in, out_b);
+    if (out_a->data[0] > 0)
+      found++;
+    if (out_a->data[0] != out_b->data[0] ||
+        aubio_onset_get_descriptor(a) != aubio_onset_get_descriptor(b))
+      found = -1;
+  }
+  del_fvec(in);
+  del_fvec(out_a);
+  del_fvec(out_b);
+  return found;
+}
+
+// a factor that is not finite or below 0 is refused and changes nothing: an
+// infinity would stay in the peak picker's running maximum
+int test_refused_compression(void) {
+  const char_t *methods[] = {"hfc", "phase", "complex"};
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, (smpl_t)-INFINITY, -1.};
+  uint_t m, k, ret = 0;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+    aubio_onset_t *o = new_aubio_onset(methods[m], 1024, 500, 30000);
+    aubio_onset_t *ref = new_aubio_onset(methods[m], 1024, 500, 30000);
+    smpl_t compression;
+    sint_t found;
+    if (!o || !ref || same_onsets(o, ref, 0, 60) < 0)
+      return 1;
+    compression = aubio_onset_get_compression(o);
+    for (k = 0; k < sizeof(bad) / sizeof(bad[0]); k++) {
+      EXPECT_LOGGED(ret = aubio_onset_set_compression(o, bad[k]));
+      if (ret == 0 || aubio_onset_get_compression(o) != compression) {
+        PRINT_ERR("%s: compression %f was taken\n", methods[m], bad[k]);
+        return 1;
+      }
+    }
+    found = same_onsets(o, ref, 60, 180);
+    PRINT_MSG("%s, after refused compressions: %d onsets\n", methods[m], found);
+    if (found < 1)
+      return 1;
+    del_aubio_onset(o);
+    del_aubio_onset(ref);
+  }
+  return 0;
+}
+
+// a huge factor is kept as set, the output stays finite, and the onsets come
+// back once the factor is put back. The peak picker's running maximum has to
+// decay first, which with these methods takes up to 35 s
+int test_huge_compression(void) {
+  const char_t *methods[] = {"hfc", "phase", "complex"};
+  const smpl_t huge[] = {(smpl_t)1e38, (smpl_t)FLT_MAX};
+  const uint_t set = 60, put_back = 120, end = 120 + 40 * 60;
+  uint_t m, k, i;
+  fvec_t *in = new_fvec(500), *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++)
+    for (k = 0; k < sizeof(huge) / sizeof(huge[0]); k++) {
+      aubio_onset_t *o = new_aubio_onset(methods[m], 1024, 500, 30000);
+      smpl_t compression;
+      uint_t found = 0;
+      if (!o)
+        return 1;
+      compression = aubio_onset_get_compression(o);
+      for (i = 0; i < end && !found; i++) {
+        if (i == set && (aubio_onset_set_compression(o, huge[k]) ||
+                         aubio_onset_get_compression(o) != huge[k]))
+          return 1;
+        if (i == put_back && aubio_onset_set_compression(o, compression))
+          return 1;
+        loud_notes(in, i);
+        aubio_onset_do(o, in, out);
+        if (!isfinite(out->data[0]) ||
+            !isfinite(aubio_onset_get_descriptor(o))) {
+          PRINT_ERR("%s, compression %g: output not finite at hop %d\n",
+                    methods[m], (double)huge[k], i);
+          return 1;
+        }
+        if (i >= put_back && out->data[0] > 0)
+          found = i;
+      }
+      if (!found) {
+        PRINT_ERR("%s: no onsets after compression %g\n", methods[m],
+                  (double)huge[k]);
+        return 1;
+      }
+      PRINT_MSG("%s, after compression %g: an onset %d hops later\n",
+                methods[m], (double)huge[k], found - put_back);
+      del_aubio_onset(o);
+    }
+  del_fvec(in);
+  del_fvec(out);
+  return 0;
+}
+
+// set_default_parameters also sets back what specflux changes in the
+// whitening: as no audio came in between, a later method finds the same as in a
+// new object
+int test_defaults_after_specflux(void) {
+  const char_t *pairs[][2] = {{"kl", "specflux"}, {"specflux", "kl"}};
+  uint_t p;
+  for (p = 0; p < 2; p++) {
+    aubio_onset_t *o = new_aubio_onset(pairs[p][0], 1024, 500, 30000);
+    aubio_onset_t *ref = new_aubio_onset(pairs[p][0], 1024, 500, 30000);
+    if (!o || !ref || aubio_onset_set_default_parameters(o, pairs[p][1]) ||
+        aubio_onset_set_default_parameters(o, pairs[p][0]))
+      return 1;
+    if (same_onsets(o, ref, 0, 180) < 1) {
+      PRINT_ERR("%s after %s differs from a new object\n", pairs[p][0],
+                pairs[p][1]);
+      return 1;
+    }
+    del_aubio_onset(o);
+    del_aubio_onset(ref);
+  }
+  return 0;
 }

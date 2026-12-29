@@ -101,7 +101,9 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
   o->onset = new_aubio_onset(onset_method, o->onset_buf_size, o->hop_size,
                              o->samplerate);
   if (o->onset == NULL) {
-    AUBIO_ERR("notes: unknown notes detection method \"%s\"\n", method);
+    AUBIO_ERR("notes: could not create the onset detection with method \"%s\", "
+              "buffer size %u, hop size %u, samplerate %u\n",
+              method, buf_size, hop_size, samplerate);
     goto fail;
   }
   /* notes keeps the default peak picker: the low-latency one, the onset
@@ -144,15 +146,19 @@ fail:
 }
 
 uint_t aubio_notes_set_silence(aubio_notes_t *o, smpl_t silence) {
-  uint_t err = AUBIO_OK;
+  smpl_t previous = aubio_pitch_get_silence(o->pitch);
+  // the pitch object first: its range is narrower than the onset's
   if (aubio_pitch_set_silence(o->pitch, silence) != AUBIO_OK) {
-    err = AUBIO_FAIL;
+    AUBIO_ERR("notes: silence threshold should be from -200 to 0, got %f\n",
+              silence);
+    return AUBIO_FAIL;
   }
   if (aubio_onset_set_silence(o->onset, silence) != AUBIO_OK) {
-    err = AUBIO_FAIL;
+    aubio_pitch_set_silence(o->pitch, previous);
+    return AUBIO_FAIL;
   }
   o->silence_threshold = silence;
-  return err;
+  return AUBIO_OK;
 }
 
 smpl_t aubio_notes_get_silence(const aubio_notes_t *o) {
@@ -174,8 +180,8 @@ smpl_t aubio_notes_get_minioi_ms(const aubio_notes_t *o) {
 uint_t aubio_notes_set_release_drop(aubio_notes_t *o,
                                     smpl_t release_drop_level) {
   uint_t err = AUBIO_OK;
-  if (release_drop_level <= 0.) {
-    AUBIO_ERR("notes: release_drop should be >= 0, got %f\n",
+  if (!isfinite(release_drop_level) || release_drop_level <= 0.) {
+    AUBIO_ERR("notes: release_drop should be finite and > 0, got %f\n",
               release_drop_level);
     err = AUBIO_FAIL;
   } else {

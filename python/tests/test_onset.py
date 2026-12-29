@@ -115,6 +115,13 @@ class aubio_onset_coverate(TestCase):
         o.get_descriptor()
         o.get_thresholded_descriptor()
 
+    def test_refused_compression(self):
+        o = onset(method='default', buf_size=512, hop_size=256)
+        for value in (float('inf'), float('nan')):
+            with self.assertRaises(ValueError):
+                o.set_compression(value)
+            assert o.get_compression() == 1
+
 
 class aubio_onset_low_latency(TestCase):
 
