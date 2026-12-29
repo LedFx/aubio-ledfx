@@ -24,40 +24,19 @@
 #include "mathutils.h"
 #include "spectral/fft.h"
 #include "pitch/pitchyinfft.h"
+#include "pitch/pitchyinfft_priv.h"
 
 /** pitch yinfft structure */
 struct _aubio_pitchyinfft_t {
-  fvec_t *win;      /**< temporal weighting window */
-  fvec_t *winput;   /**< windowed input */
-  fvec_t *sqrmag;   /**< weighted squared magnitude spectrum */
-  fvec_t *weight;   /**< spectral weighting window (psychoacoustic model) */
-  fvec_t *fftout;   /**< Fourier transform output */
-  aubio_fft_t *fft; /**< fft object to compute square difference function */
-  fvec_t *yinfft;   /**< Yin function */
-  fvec_t *sqrraw;   /**< unweighted squared magnitude, for the refinement */
-  fvec_t *wacf;     /**< autocorrelation of win, wacf[0] = 1 */
-  fvec_t *yinraw;   /**< unweighted, window-corrected yin function */
-  smpl_t tol;       /**< Yin tolerance */
-  uint_t peak_pos;  /**< currently selected peak pos*/
+  aubio_yinfft_core_t core; /**< the weighted yin function */
+  fvec_t *sqrraw;  /**< unweighted squared magnitude, for the refinement */
+  fvec_t *wacf;    /**< autocorrelation of win, wacf[0] = 1 */
+  fvec_t *yinraw;  /**< unweighted, window-corrected yin function */
+  smpl_t tol;      /**< Yin tolerance */
+  uint_t peak_pos; /**< currently selected peak pos*/
   /** shortest period under which to check for octave error */
   uint_t short_period;
 };
-
-// clang-format off
-static const double freqs[] = {
-     0.,    20.,    25.,   31.5,    40.,    50.,    63.,    80.,   100.,   125.,
-   160.,   200.,   250.,   315.,   400.,   500.,   630.,   800.,  1000.,  1250.,
-  1600.,  2000.,  2500.,  3150.,  4000.,  5000.,  6300.,  8000.,  9000., 10000.,
- 12500., 15000., 20000., 25100., -1.
-};
-
-static const double weight[] = {
-  -75.8,  -70.1,  -60.8,  -52.1,  -44.2,  -37.5,  -31.3,  -25.6,  -20.9,  -16.5,
-  -12.6,  -9.60,  -7.00,  -4.70,  -3.00,  -1.80,  -0.80,  -0.20,  -0.00,   0.50,
-   1.60,   3.20,   5.40,   7.80,   8.10,   5.30,  -2.40,  -11.1,  -12.8,  -12.2,
-  -7.40,  -17.8,  -17.8,  -17.8
-};
-// clang-format on
 
 // how far above the global minimum of the yin function a shorter period's
 // dips may be, for that period to be preferred (see shortest_period below)
@@ -164,7 +143,7 @@ static smpl_t aubio_pitchyinfft_refine(aubio_pitchyinfft_t *p, uint_t tau,
                                        smpl_t period) {
   fvec_t *yin = p->yinraw;
   smpl_t *spec = p->sqrraw->data;
-  const smpl_t *acf = p->fftout->data;
+  const smpl_t *acf = p->core.fftout->data;
   const uint_t length = p->sqrraw->length;
   // 0.9 * tau, rounded down, to 1.1 * tau, rounded up
   uint_t lo = 9 * tau / 10, hi = (11 * tau + 9) / 10, cut, l, best;
@@ -185,7 +164,7 @@ static smpl_t aubio_pitchyinfft_refine(aubio_pitchyinfft_t *p, uint_t tau,
     if (l > 0)
       spec[length - l] = 0.;
   }
-  aubio_fft_do_complex(p->fft, p->sqrraw, p->fftout);
+  aubio_fft_do_complex(p->core.fft, p->sqrraw, p->core.fftout);
   // cumulative mean normalised difference, up to hi + 1
   yin->data[0] = 1.;
   for (l = 1; l <= hi + 1; l++) {
@@ -209,61 +188,22 @@ static smpl_t aubio_pitchyinfft_refine(aubio_pitchyinfft_t *p, uint_t tau,
 }
 
 aubio_pitchyinfft_t *new_aubio_pitchyinfft(uint_t samplerate, uint_t bufsize) {
-  // last entry of the weighting table (freqs has an extra -1 terminator)
-  const uint_t last = sizeof(weight) / sizeof(weight[0]) - 1;
-  uint_t i = 0, j = 1;
-  double freq = 0, a0 = 0, a1 = 0, f0 = 0, f1 = 0, w;
   aubio_pitchyinfft_t *p = AUBIO_NEW(aubio_pitchyinfft_t);
 
   if (!p) {
     return NULL;
   }
-  p->winput = new_fvec(bufsize);
-  p->fft = new_aubio_fft(bufsize);
-  if (!p->fft)
+  if (aubio_yinfft_core_init(&p->core, samplerate, bufsize) != AUBIO_OK)
     goto beach;
-  p->fftout = new_fvec(bufsize);
-  p->sqrmag = new_fvec(bufsize);
-  p->yinfft = new_fvec(bufsize / 2 + 1);
   p->tol = (smpl_t)0.85;
   p->peak_pos = 0;
-  p->win = new_aubio_window("hanningz", bufsize);
   p->sqrraw = new_fvec(bufsize);
   p->yinraw = new_fvec(bufsize / 2 + 1);
-  if (!p->winput || !p->fftout || !p->sqrmag || !p->yinfft || !p->win ||
-      !p->sqrraw || !p->yinraw)
+  if (!p->sqrraw || !p->yinraw)
     goto beach;
-  p->wacf = new_aubio_pitchyinfft_window_acf(p->win);
+  p->wacf = new_aubio_pitchyinfft_window_acf(p->core.win);
   if (!p->wacf)
     goto beach;
-  p->weight = new_fvec(bufsize / 2 + 1);
-  if (!p->weight)
-    goto beach;
-  for (i = 0; i < p->weight->length; i++) {
-    freq = (double)i / bufsize * samplerate;
-    // find the table segment [j - 1, j] holding freq, staying in the table
-    while (j < last && freq > freqs[j]) {
-      j += 1;
-    }
-    if (freq >= freqs[last]) {
-      // above the table (samplerate > 2 * 25.1kHz): hold its last weight
-      w = weight[last];
-    } else {
-      a0 = weight[j - 1];
-      f0 = freqs[j - 1];
-      a1 = weight[j];
-      f1 = freqs[j];
-      if (f0 == f1) { // just in case
-        w = a0;
-      } else if (f0 == 0) { // y = ax+b
-        w = (a1 - a0) / f1 * freq + a0;
-      } else {
-        w = (a1 - a0) / (f1 - f0) * freq + (a0 - (a1 - a0) / (f1 / f0 - 1.));
-      }
-    }
-    // from dB to linear
-    p->weight->data[i] = (smpl_t)pow(10., w * 0.05);
-  }
   // check for octave errors above 1300 Hz
   p->short_period = (uint_t)floor(samplerate / 1300. + .5);
   return p;
@@ -275,49 +215,10 @@ beach:
 
 void aubio_pitchyinfft_do(aubio_pitchyinfft_t *p, const fvec_t *input,
                           fvec_t *output) {
-  uint_t tau, l;
-  uint_t length = p->fftout->length;
+  uint_t tau;
   uint_t halfperiod;
-  fvec_t *fftout = p->fftout;
-  fvec_t *yin = p->yinfft;
-  smpl_t tmp = 0., sum = 0.;
-  // window the input
-  fvec_weighted_copy(input, p->win, p->winput);
-  // get the real / imag parts of its fft
-  aubio_fft_do_complex(p->fft, p->winput, fftout);
-  // get the squared magnitude spectrum, applying some weight
-  p->sqrmag->data[0] = SQR(fftout->data[0]);
-  p->sqrraw->data[0] = p->sqrmag->data[0];
-  p->sqrmag->data[0] *= p->weight->data[0];
-  for (l = 1; l < length / 2; l++) {
-    p->sqrmag->data[l] = SQR(fftout->data[l]) + SQR(fftout->data[length - l]);
-    p->sqrraw->data[l] = p->sqrmag->data[l];
-    p->sqrraw->data[length - l] = p->sqrmag->data[l];
-    p->sqrmag->data[l] *= p->weight->data[l];
-    p->sqrmag->data[length - l] = p->sqrmag->data[l];
-  }
-  p->sqrmag->data[length / 2] = SQR(fftout->data[length / 2]);
-  p->sqrraw->data[length / 2] = p->sqrmag->data[length / 2];
-  p->sqrmag->data[length / 2] *= p->weight->data[length / 2];
-  // get sum of weighted squared mags
-  for (l = 0; l < length / 2 + 1; l++) {
-    sum += p->sqrmag->data[l];
-  }
-  sum *= 2;
-  // get the real / imag parts of the fft of the squared magnitude
-  aubio_fft_do_complex(p->fft, p->sqrmag, fftout);
-  yin->data[0] = 1.;
-  for (tau = 1; tau < yin->length; tau++) {
-    // compute the square differences
-    yin->data[tau] = sum - fftout->data[tau];
-    // and the cumulative mean normalized difference function
-    tmp += yin->data[tau];
-    if (tmp != 0) {
-      yin->data[tau] *= (smpl_t)tau / tmp;
-    } else {
-      yin->data[tau] = 1.;
-    }
-  }
+  fvec_t *yin = p->core.yin;
+  aubio_yinfft_core_do(&p->core, input, p->sqrraw);
   // find best candidates
   tau = fvec_min_elem(yin);
   if (yin->data[tau] < p->tol) {
@@ -349,20 +250,7 @@ void del_aubio_pitchyinfft(aubio_pitchyinfft_t *p) {
   if (!p)
     return;
   // new_aubio_pitchyinfft calls this on failure, with some members NULL
-  if (p->win)
-    del_fvec(p->win);
-  if (p->fft)
-    del_aubio_fft(p->fft);
-  if (p->yinfft)
-    del_fvec(p->yinfft);
-  if (p->sqrmag)
-    del_fvec(p->sqrmag);
-  if (p->fftout)
-    del_fvec(p->fftout);
-  if (p->winput)
-    del_fvec(p->winput);
-  if (p->weight)
-    del_fvec(p->weight);
+  aubio_yinfft_core_del(&p->core);
   if (p->sqrraw)
     del_fvec(p->sqrraw);
   if (p->yinraw)
@@ -373,7 +261,7 @@ void del_aubio_pitchyinfft(aubio_pitchyinfft_t *p) {
 }
 
 smpl_t aubio_pitchyinfft_get_confidence(aubio_pitchyinfft_t *o) {
-  return 1 - o->yinfft->data[o->peak_pos];
+  return 1 - o->core.yin->data[o->peak_pos];
 }
 
 uint_t aubio_pitchyinfft_set_tolerance(aubio_pitchyinfft_t *p, smpl_t tol) {
