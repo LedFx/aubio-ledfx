@@ -1,21 +1,22 @@
 #include <aubio.h>
 #include "utils_tests.h"
 
-void get_some_steps(aubio_parameter_t *param);
-
-void get_some_steps(aubio_parameter_t *param) {
-  uint_t i = 0;
+// The current value is start and the target is end: get_next_value goes there
+// in equal steps, then stays.
+static void get_some_steps(aubio_parameter_t *param, smpl_t start, smpl_t end) {
+  uint_t i;
   uint_t steps = aubio_parameter_get_steps(param);
+  smpl_t tolerance = (smpl_t)1e-5 * (aubio_parameter_get_max_value(param) -
+                                     aubio_parameter_get_min_value(param));
 
-  PRINT_MSG("next steps (%d) values:", steps);
-  for (i = 0; i < steps; i++) {
-    PRINT_MSG(" %f", aubio_parameter_get_next_value(param));
-  }
-  PRINT_MSG("\n");
+  assert(fabs(aubio_parameter_get_current_value(param) - start) <= tolerance);
 
-  PRINT_MSG("next 3 values:");
-  for (i = 0; i < 3; i++) {
-    PRINT_MSG(" %f", aubio_parameter_get_next_value(param));
+  PRINT_MSG("next steps (%d) values, then 3 more:", steps);
+  for (i = 1; i <= steps + 3; i++) {
+    smpl_t value = aubio_parameter_get_next_value(param);
+    smpl_t expected = i < steps ? start + (end - start) * i / steps : end;
+    PRINT_MSG(" %f", value);
+    assert(fabs(value - expected) <= tolerance);
   }
   PRINT_MSG("\n");
 }
@@ -30,39 +31,75 @@ int main(void) {
   PRINT_MSG("initial value: %f, steps: %d\n",
             aubio_parameter_get_current_value(param),
             aubio_parameter_get_steps(param));
+  assert(aubio_parameter_get_current_value(param) == min_value);
+  assert(aubio_parameter_get_steps(param) == steps);
+
+  PRINT_MSG("target: max_value\n");
+  if (aubio_parameter_set_target_value(param, max_value) != 0)
+    return 1;
+  get_some_steps(param, min_value, max_value);
 
   PRINT_MSG("target: max_value / 2\n");
-  aubio_parameter_set_target_value(param, max_value);
-  get_some_steps(param);
+  if (aubio_parameter_set_target_value(param, max_value / 2) != 0)
+    return 1;
+  get_some_steps(param, max_value, max_value / 2);
 
-  PRINT_MSG("target: max_value / 2\n");
-  aubio_parameter_set_target_value(param, max_value / 2);
-  get_some_steps(param);
-
+  // a target outside the limits is refused, and the limit is used instead
   PRINT_MSG("target: max_value * 2\n");
-  aubio_parameter_set_target_value(param, max_value * 2);
-  get_some_steps(param);
+  if (aubio_parameter_set_target_value(param, max_value * 2) == 0)
+    return 1;
+  get_some_steps(param, max_value / 2, max_value);
 
   PRINT_MSG("steps: 1, target: -max\n");
-  aubio_parameter_set_steps(param, 1);
-  aubio_parameter_set_target_value(param, -max_value);
-  get_some_steps(param);
+  if (aubio_parameter_set_steps(param, 1) != 0)
+    return 1;
+  if (aubio_parameter_set_target_value(param, -max_value) == 0)
+    return 1;
+  get_some_steps(param, max_value, min_value);
 
-  PRINT_MSG("steps: 30, current value: max, target: min\n");
-  aubio_parameter_set_current_value(param, max_value);
-  aubio_parameter_set_target_value(param, min_value);
-  aubio_parameter_set_steps(param, 7);
-  get_some_steps(param);
+  PRINT_MSG("steps: 7, current value: max, target: min\n");
+  if (aubio_parameter_set_current_value(param, max_value) != 0)
+    return 1;
+  if (aubio_parameter_set_target_value(param, min_value) != 0)
+    return 1;
+  if (aubio_parameter_set_steps(param, 7) != 0)
+    return 1;
+  get_some_steps(param, max_value, min_value);
 
-  PRINT_MSG("steps: 30, max value: max * 2, min value: -max, current value: "
+  PRINT_MSG("steps: 10, max value: max * 2, min value: -max, current value: "
             "-max, target: max\n");
-  aubio_parameter_set_min_value(param, -max_value);
-  aubio_parameter_set_max_value(param, 2 * max_value);
-  aubio_parameter_set_current_value(param, -max_value);
-  aubio_parameter_set_target_value(param, max_value);
-  aubio_parameter_set_steps(param, 10);
-  get_some_steps(param);
+  if (aubio_parameter_set_min_value(param, -max_value) != 0)
+    return 1;
+  if (aubio_parameter_set_max_value(param, 2 * max_value) != 0)
+    return 1;
+  assert(aubio_parameter_get_min_value(param) == -max_value);
+  assert(aubio_parameter_get_max_value(param) == 2 * max_value);
+  if (aubio_parameter_set_current_value(param, -max_value) != 0)
+    return 1;
+  if (aubio_parameter_set_target_value(param, max_value) != 0)
+    return 1;
+  if (aubio_parameter_set_steps(param, 10) != 0)
+    return 1;
+  get_some_steps(param, -max_value, max_value);
 
+  // a current value outside the limits is refused too: the limit is used
+  // instead, and is the new target
+  PRINT_MSG("current value: max * 3, then -max * 2\n");
+  if (aubio_parameter_set_current_value(param, 3 * max_value) == 0)
+    return 1;
+  // the old target is gone: new steps don't move towards it
+  if (aubio_parameter_set_steps(param, 10) != 0)
+    return 1;
+  get_some_steps(param, 2 * max_value, 2 * max_value);
+  if (aubio_parameter_set_current_value(param, -2 * max_value) == 0)
+    return 1;
+  get_some_steps(param, -max_value, -max_value);
+
+  del_aubio_parameter(param);
+
+  // a new parameter starts at its minimum, also when that is not 0
+  param = new_aubio_parameter(max_value, 2 * max_value, steps);
+  assert(aubio_parameter_get_current_value(param) == max_value);
   del_aubio_parameter(param);
 
   return 0;
