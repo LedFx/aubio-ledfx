@@ -83,7 +83,7 @@ void aubio_filter_do(aubio_filter_t *f, fvec_t *in);
 
   \param f filter object as returned by new_aubio_filter()
   \param in input vector to filter
-  \param out output vector to store filtered input
+  \param out output vector to store filtered input, of the same length as in
 
 */
 void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in, fvec_t *out);

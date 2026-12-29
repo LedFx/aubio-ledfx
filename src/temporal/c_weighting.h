@@ -26,8 +26,7 @@
   C-weighting filter coefficients
 
   This file creates a C-weighting digital filter, which reduces low and high
-  frequencies and enhance the middle ones to reflect the ability of the human
-  hearing.
+  frequencies to reflect the ability of the human hearing.
 
   The implementation is based on the following standard:
 
@@ -43,7 +42,7 @@
     - <a href="http://www.mathworks.com/matlabcentral/fileexchange/69">Christophe
   Couvreur's 'octave' toolbox</a>
 
-  The coefficients in this file have been computed using Christophe Couvreur's
+  The coefficients were first computed using Christophe Couvreur's
   scripts in octave 3.0 (debian package 1:3.0.5-6+b2 with octave-signal
   1.0.9-1+b1 on i386), with <pre> [b, a] = cdsign(1/Fs) </pre> for various
   sampling frequencies (8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000,
@@ -52,10 +51,13 @@
   The sampling frequency should normally be higher than 20kHz, but most common
   file sampling rates have been included for completeness.
 
-  The filter is designed from the analog curve with the bilinear transform,
-  which is not pre-warped, so at every samplerate the response falls below the
-  IEC 61672 curve as the frequency nears Nyquist. The deviation from the analog
-  curve, in dB:
+  The filter is now designed from the analog curve with the bilinear
+  transform, which gives the same coefficients at these samplerates. Any other
+  samplerate gets a filter designed the same way.
+
+  The bilinear transform is not pre-warped, so at every samplerate the
+  response falls below the IEC 61672 curve as the frequency nears Nyquist. The
+  deviation from the analog curve, in dB:
 
   | samplerate | 4 kHz | 6.3 kHz | 8 kHz | 10 kHz | 12.5 kHz | 16 kHz |
   |-----------:|------:|--------:|------:|-------:|---------:|-------:|
@@ -83,8 +85,8 @@ extern "C" {
 
   \param samplerate sampling frequency of the signal to filter. Should be one of
   8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, and
-  192000 Hz; any other samplerate gets a filter designed the same way, without
-  a warning
+  192000 Hz; any other samplerate above 0 gets a filter designed the same way,
+  without a warning
 
   \return a new filter object
 
@@ -96,8 +98,8 @@ aubio_filter_t *new_aubio_filter_c_weighting(uint_t samplerate);
   \param f filter object of order 5 to set the coefficients of
   \param samplerate sampling frequency of the signal to filter. Should be one of
   8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, and
-  192000 Hz; any other samplerate gets a filter designed the same way, without
-  a warning
+  192000 Hz; any other samplerate above 0 gets a filter designed the same way,
+  without a warning
 
   \return 0 if successful, 1 otherwise
 

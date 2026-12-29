@@ -60,7 +60,7 @@ void del_fmat(fmat_t *s);
 
 /** read sample value in a buffer
 
-  \param s vector to read from
+  \param s matrix to read from
   \param channel channel to read from
   \param position sample position to read from
 
@@ -69,7 +69,7 @@ smpl_t fmat_get_sample(const fmat_t *s, uint_t channel, uint_t position);
 
 /** write sample value in a buffer
 
-  \param s vector to write to
+  \param s matrix to write to
   \param data value to write in s->data[channel][position]
   \param channel channel to write to
   \param position sample position to write to
@@ -79,17 +79,18 @@ void fmat_set_sample(fmat_t *s, smpl_t data, uint_t channel, uint_t position);
 
 /** read channel vector from a buffer
 
-  \param s vector to read from
+  \param s matrix to read from
   \param channel channel to read from
   \param output ::fvec_t to output to. Nothing is copied: its data is set to
-  the row in s, and its length to the length of s
+  the row in s, and its length to the length of s. So don't pass a vector made
+  by new_fvec(), and don't call del_fvec() on it
 
 */
 void fmat_get_channel(const fmat_t *s, uint_t channel, fvec_t *output);
 
-/** get vector buffer from an fmat data
+/** get the data of a channel
 
-  \param s vector to read from
+  \param s matrix to read from
   \param channel channel to read from
 
 */
@@ -97,14 +98,14 @@ smpl_t *fmat_get_channel_data(const fmat_t *s, uint_t channel);
 
 /** read data from a buffer
 
-  \param s vector to read from
+  \param s matrix to read from
 
 */
 smpl_t **fmat_get_data(const fmat_t *s);
 
 /** print out fmat data
 
-  \param s vector to print out
+  \param s matrix to print out
 
 */
 void fmat_print(const fmat_t *s);
@@ -152,8 +153,8 @@ void fmat_weight(fmat_t *s, const fmat_t *weight);
 
 /** make a copy of a matrix
 
-  \param s source vector
-  \param t vector to copy to
+  \param s source matrix
+  \param t matrix to copy to
 
 */
 void fmat_copy(const fmat_t *s, fmat_t *t);

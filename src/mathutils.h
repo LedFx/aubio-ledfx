@@ -266,7 +266,9 @@ smpl_t fvec_median(fvec_t *v);
   Peaks](https://ccrma.stanford.edu/~jos/sasp/Quadratic_Peak_Interpolation.html),
   by Julius O. Smith III
 
-  \f$ p_{frac} = \frac{1}{2} \frac {x[p-1] - x[p+1]} {x[p-1] - 2 x[p] + x[p+1]} \in [ -.5, .5] \f$
+  \f$ p_{frac} = \frac{1}{2} \frac {x[p-1] - x[p+1]} {x[p-1] - 2 x[p] + x[p+1]} \f$
+
+  It is within [-.5, .5] when `x[p]` is the largest or the smallest of the three.
 
   \param x vector to get the interpolated peak position from
   \param p index of the peak in vector `x`

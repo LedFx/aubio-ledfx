@@ -121,7 +121,7 @@ uint_t aubio_parameter_get_steps(const aubio_parameter_t *param);
   \param param parameter, created by ::new_aubio_parameter
   \param min_value new minimum value
 
-  \return 0 if successful, 1 otherwise
+  \return 0
 
 */
 uint_t aubio_parameter_set_min_value(aubio_parameter_t *param,
@@ -143,7 +143,7 @@ smpl_t aubio_parameter_get_min_value(const aubio_parameter_t *param);
   \param param parameter, created by ::new_aubio_parameter
   \param max_value new maximum value
 
-  \return 0 if successful, 1 otherwise
+  \return 0
 
 */
 uint_t aubio_parameter_set_max_value(aubio_parameter_t *param,
