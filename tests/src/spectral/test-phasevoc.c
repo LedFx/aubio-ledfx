@@ -1,4 +1,5 @@
 #include <aubio.h>
+#include "spectral/spectral_priv.h"
 #include "utils_tests.h"
 
 int test_hop_above_half_window(void);
@@ -98,6 +99,8 @@ int test_spectrum_length(void) {
     aubio_pvoc_rdo(ref, h, refout);
     EXPECT_LOGGED(aubio_pvoc_do(pv, other, shorter));
     EXPECT_LOGGED(aubio_pvoc_do(pv, other, longer));
+    EXPECT_LOGGED(aubio_pvoc_do_norm(pv, other, shorter));
+    EXPECT_LOGGED(aubio_pvoc_do_norm(pv, other, longer));
     EXPECT_LOGGED(aubio_pvoc_rdo(pv, shorter, out));
     for (i = 0; i < g->length; i++)
       if (g->norm[i] != h->norm[i] || g->phas[i] != h->phas[i])
