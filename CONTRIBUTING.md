@@ -69,26 +69,9 @@ number. When clang-tidy is wrong about a new finding, mark its line with
 configuration, so it doesn't cover the FFTW, IPP, Accelerate and Windows
 sources, nor the tests and the fuzzers.
 
-For a change in C, on Linux or macOS, also run the C tests with AddressSanitizer
-and UndefinedBehaviorSanitizer (if mise is not active in your shell, write
-`mise exec -- uv` for `uv`):
-
-```sh
-uv run --no-sync meson setup builddir_asan -Db_sanitize=address,undefined -Dbuildtype=debugoptimized -Dassertions=true -Dtests=true -Dpython=false
-UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 uv run --no-sync meson test -C builddir_asan --print-errorlogs --timeout-multiplier=4
-```
-
-With `-Dassertions=true` the library also stops at a wrong index or length that
-the sanitizers can't see. The longer timeout is there because some tests run
-slowly under them. Valgrind is slower still:
-
-```sh
-uv run --no-sync meson setup builddir_valgrind -Dbuildtype=debugoptimized -Dassertions=true -Dtests=true -Dpython=false
-uv run --no-sync meson test -C builddir_valgrind --wrap='valgrind --error-exitcode=1' --print-errorlogs --timeout-multiplier=10
-```
-
-[tests/README.md](tests/README.md) has all the sanitizer runs of CI, and the
-fuzzers.
+For a change in C, also run the C tests with AddressSanitizer and
+UndefinedBehaviorSanitizer. [tests/README.md](tests/README.md#sanitizers) has the
+commands, and those for CI's other runs, Valgrind and the fuzzers.
 
 To see which C code the tests reach, with GCC (CI does the same, as the
 artifact `coverage` and in the summary of the run; nothing fails on it):

@@ -99,6 +99,10 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+c-tests = [
+    { name = "meson" },
+    { name = "ninja" },
+]
 clang-tidy = [
     { name = "clang-tidy" },
     { name = "meson" },
@@ -135,6 +139,10 @@ docs = ">=3.14"
 requires-dist = [{ name = "numpy", specifier = ">=1.26.4" }]
 
 [package.metadata.requires-dev]
+c-tests = [
+    { name = "meson", specifier = ">=1.9.0" },
+    { name = "ninja" },
+]
 clang-tidy = [
     { name = "clang-tidy", specifier = "==23.1.6" },
     { name = "meson", specifier = ">=1.9.0" },

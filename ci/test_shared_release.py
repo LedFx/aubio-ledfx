@@ -205,71 +205,128 @@ def test_pyproject_keeps_native_portable_matrix() -> None:
     assert not (ROOT / ".github/release-policy.json").exists()
 
 
-def test_upload_sidecars_leave_frozen_inputs_unchanged(tmp_path: Path) -> None:
-    workflow = (ROOT / ".github/workflows/build.yml").read_text()
+def test_workflows_install_nothing_beside_the_lock_file() -> None:
+    # A package asked for by its name comes in whatever version is new that day.
+    by_name = re.compile(
+        r"\b(uvx|pipx|uv tool) |\buv run .*--with|\bpip3? (.* )?install "
+    )
+    # The checkout itself, with build tools that are already there.
+    checkout = re.compile(
+        r'uv pip install -q --python "\$venv/bin/python" --no-build-isolation'
+        r'( -C\S+)* (\.|"\$source")'
+    )
+    found = []
+    for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+        for line in path.read_text().replace("\\\n", " ").splitlines():
+            command = " ".join(line.split())
+            if command.startswith("#") or by_name.search(command) is None:
+                continue
+            if checkout.fullmatch(command) is None:
+                found.append(f"{path.name}: {command}")
+    assert not found, "\n".join(found)
+
+
+def test_a_change_of_the_c_reference_script_builds_only_the_documentation() -> None:
+    workflows = ROOT / ".github/workflows"
+    for name in ("build.yml", "pages.yml"):
+        lines = (workflows / name).read_text().splitlines()
+        code = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+        # The whole line: nothing after it may hide a failure.
+        assert re.search(
+            r'\n +run: sh ci/c-reference\.sh "\$RUNNER_TEMP/html"\n', code
+        ), f"{name} doesn't run ci/c-reference.sh"
+        assert "doxygen" not in code.lower(), f"{name}: that is the script's work"
+    # The plan's loop over the changed files, with what it starts from.
+    workflow = (workflows / "build.yml").read_text()
     match = re.search(
-        r"(?m)^      - name: Stage verified distributions for PyPI\n"
-        r"(?:(?:^        .*\n)|(?:^\n))*?^        run: \|\n"
-        r"((?:^          .*\n|^\n)+)",
-        workflow,
+        r'\n( +build_all\(\) .+\n(?:.*\n)*? +done <<< "\$files"\n)', workflow
     )
-    assert match is not None, "The uploader needs a separate verified input copy"
-    stage = workflow.split("      - name: Stage verified distributions for PyPI\n", 1)[
-        1
-    ].split("\n      - ", 1)[0]
-    assert "if: steps.upload.outputs.pypi_upload == 'true'" in stage
-    assert "working-directory: ${{ github.workspace }}" in stage
-    assert workflow.index("phase: check-upload") < workflow.index(
-        "Stage verified distributions for PyPI"
+    assert match is not None
+    answers = ("c_tests", "linux", "windows", "macos", "docs", "coverage", "typing")
+    script = (
+        "".join(f"{answer}=false\n" for answer in answers)
+        + 'scope=""\n'
+        + textwrap.dedent(match[1])
+        + f'echo {" ".join(f"{answer}=${answer}" for answer in answers)} "$scope"'
     )
-    uploader = workflow.split("uses: pypa/gh-action-pypi-publish@", 1)[1].split(
-        "\n      - ", 1
-    )[0]
-    assert "packages-dir: pypi-dist/" in uploader
-    script = textwrap.dedent(match.group(1))
-    original = tmp_path / "dist"
-    original.mkdir()
-    frozen = {
-        "example-1.0-py3-none-any.whl": b"tested wheel",
-        "example-1.0.tar.gz": b"tested sdist",
-    }
-    for name, data in frozen.items():
-        (original / name).write_bytes(data)
-    result = subprocess.run(
-        ["bash", "-euo", "pipefail", "-c", script],
-        cwd=tmp_path,
-        env={**os.environ, "GITHUB_WORKSPACE": str(tmp_path)},
-        capture_output=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    staging = tmp_path / "pypi-dist"
-    assert {p.name: p.read_bytes() for p in staging.iterdir()} == frozen
-    for name in frozen:
-        (staging / (name + ".publish.attestation")).write_bytes(
-            b"generated PyPI sidecar"
+
+    def built(path: str) -> set[str]:
+        plan = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            env={**os.environ, "files": path},
+            capture_output=True,
+            check=True,
+            text=True,
         )
-    assert {p.name: p.read_bytes() for p in original.iterdir()} == frozen
-    before_retry = {p.name: p.read_bytes() for p in staging.iterdir()}
-    retry = subprocess.run(
-        ["bash", "-euo", "pipefail", "-c", script],
-        cwd=tmp_path,
-        env={**os.environ, "GITHUB_WORKSPACE": str(tmp_path)},
-        capture_output=True,
-        check=False,
-    )
-    assert retry.returncode != 0
-    assert {p.name: p.read_bytes() for p in staging.iterdir()} == before_retry
-    assert {p.name: p.read_bytes() for p in original.iterdir()} == frozen
+        words = plan.stdout.split()
+        return {word.removesuffix("=true") for word in words if "=false" not in word}
+
+    assert built("ci/c-reference.sh") == {"docs"}
+    assert {"c_tests", "linux", "windows"} <= built("some/unknown.file")
+
+
+def test_upload_sidecars_leave_frozen_inputs_unchanged() -> None:
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        workflow = (ROOT / ".github/workflows/build.yml").read_text()
+        match = re.search(
+            r"(?m)^      - name: Stage verified distributions for PyPI\n"
+            r"(?:(?:^        .*\n)|(?:^\n))*?^        run: \|\n"
+            r"((?:^          .*\n|^\n)+)",
+            workflow,
+        )
+        assert match is not None, "The uploader needs a separate verified input copy"
+        stage = workflow.split("      - name: Stage verified distributions for PyPI\n", 1)[
+            1
+        ].split("\n      - ", 1)[0]
+        assert "if: steps.upload.outputs.pypi_upload == 'true'" in stage
+        assert "working-directory: ${{ github.workspace }}" in stage
+        assert workflow.index("phase: check-upload") < workflow.index(
+            "Stage verified distributions for PyPI"
+        )
+        uploader = workflow.split("uses: pypa/gh-action-pypi-publish@", 1)[1].split(
+            "\n      - ", 1
+        )[0]
+        assert "packages-dir: pypi-dist/" in uploader
+        script = textwrap.dedent(match.group(1))
+        original = tmp_path / "dist"
+        original.mkdir()
+        frozen = {
+            "example-1.0-py3-none-any.whl": b"tested wheel",
+            "example-1.0.tar.gz": b"tested sdist",
+        }
+        for name, data in frozen.items():
+            (original / name).write_bytes(data)
+        result = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            cwd=tmp_path,
+            env={**os.environ, "GITHUB_WORKSPACE": str(tmp_path)},
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        staging = tmp_path / "pypi-dist"
+        assert {p.name: p.read_bytes() for p in staging.iterdir()} == frozen
+        for name in frozen:
+            (staging / (name + ".publish.attestation")).write_bytes(
+                b"generated PyPI sidecar"
+            )
+        assert {p.name: p.read_bytes() for p in original.iterdir()} == frozen
+        before_retry = {p.name: p.read_bytes() for p in staging.iterdir()}
+        retry = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            cwd=tmp_path,
+            env={**os.environ, "GITHUB_WORKSPACE": str(tmp_path)},
+            capture_output=True,
+            check=False,
+        )
+        assert retry.returncode != 0
+        assert {p.name: p.read_bytes() for p in staging.iterdir()} == before_retry
+        assert {p.name: p.read_bytes() for p in original.iterdir()} == frozen
 
 
 if __name__ == "__main__":
-    test_release_workflow_preserves_identity_gates_and_same_run_artifacts()
-    test_planned_jobs_follow_the_plan()
-    test_only_pull_requests_and_the_queue_leave_out_armv7l()
-    test_the_merge_queue_leaves_out_only_what_it_means_to()
-    test_pushes_to_main_cancel_no_weekly_or_manual_run()
-    test_pyproject_keeps_native_portable_matrix()
-    with TemporaryDirectory() as directory:
-        test_upload_sidecars_leave_frozen_inputs_unchanged(Path(directory))
-    print("7 shared publication contracts passed")
+    tests = [test for name, test in list(globals().items()) if name.startswith("test_")]
+    for test in tests:
+        test()
+    print(f"{len(tests)} shared publication contracts passed")

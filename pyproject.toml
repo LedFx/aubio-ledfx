@@ -171,6 +171,9 @@ docs = ["sphinx>=9"]
 # new baseline (clang_tidy_findings.json). From PyPI, so a new runner image
 # can't change it.
 clang-tidy = ["clang-tidy==23.1.6", "meson>=1.9.0", "ninja"]
+# The build tools of CI's C test, sanitizer and fuzzing jobs (build.yml,
+# fuzz.yml), which build the C code without the Python bindings.
+c-tests = ["meson>=1.9.0", "ninja"]
 
 # Without this, uv.lock also has the older Sphinx and docutils that Python 3.11
 # and 3.12 would get, which nothing here uses.
@@ -210,6 +213,7 @@ project-includes = [
     "python/demos",
     "scripts",
     "tools",
+    "ci",
 ]
 # Imports resolve as they do at run time. python/lib: the package, so the
 # type stubs (python/lib/aubio/*.pyi) are read from the source tree and
@@ -229,6 +233,7 @@ search-path = [
     "scripts/numerics",
     "scripts/sections",
     "tools",
+    "ci",
 ]
 
 # Type-coverage ratchet: existing errors live in pyrefly_errors.json, checked
