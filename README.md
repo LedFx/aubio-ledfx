@@ -48,46 +48,11 @@ please see the file [`python/README.md`](python/README.md) and the
 
 ## 1.0: analysis only, no file input or output
 
-From 1.0, aubio-ledfx has no file input or output. The source and sink
-classes, the effects built on Rubber Band, the synthesis classes and the
-command line tools have been removed. These were the only parts that needed
-libsndfile, libsamplerate, FFmpeg, Vorbis, FLAC or Rubber Band. Without them
-the wheels have no bundled libraries: the Linux x86_64 wheel went from 14.5 MB
-in 0.6.0 to 2.2 MB in 1.0.0. The analysis API (onset, pitch, tempo, notes, pvoc,
-filterbank, mfcc, pcen, digital_filter and the other classes and functions)
-is unchanged.
-
-| Removed in 1.0 | Use instead |
-| --- | --- |
-| `aubio.source` (read and decode audio files) | [soundfile](https://pypi.org/project/soundfile/) (`soundfile.read`, or `soundfile.blocks(path, blocksize=hop_size, fill_value=0)` for hop-sized blocks); [PyAV](https://pypi.org/project/av/) for AAC/M4A, MP4 and other FFmpeg formats |
-| resampling in `aubio.source(path, samplerate)` | [soxr](https://pypi.org/project/soxr/) or [samplerate](https://pypi.org/project/samplerate/) |
-| `aubio.sink` (write audio files) | `soundfile.write` |
-| `aubio.pitchshift`, and `aubio_timestretch` in C (Rubber Band) | [pylibrb](https://pypi.org/project/pylibrb/), or `librosa.effects.pitch_shift` / `time_stretch` |
-| `aubio.sampler`, `aubio.wavetable` | numpy |
-| `aubio.slice_source_at_stamps` | soundfile, slicing the array at the stamps |
-| the `aubio` and `aubiocut` commands, and the C tools (`aubioonset`, `aubiopitch`, `aubiotrack`, `aubionotes`, `aubiomfcc`, `aubioquiet`) | no replacement here: pin `aubio-ledfx<1` |
-
-The C library has lost `aubio_source_*`, `aubio_sink_*`, `aubio_resampler_*`,
-`aubio_pitchshift_*`, `aubio_timestretch_*`, `aubio_sampler_*` and
-`aubio_wavetable_*`, and their headers; its soname version moved on.
-
-An analysis loop that read a file with `aubio.source` reads it with soundfile:
-
-```python
-import aubio
-import soundfile as sf
-
-hop_size = 512
-tempo = aubio.tempo("default", 1024, hop_size, 44100)
-for block in sf.blocks("song.wav", blocksize=hop_size, fill_value=0,
-                       dtype="float32", always_2d=True):
-    tempo(block.mean(axis=1))
-    if tempo.is_beat():
-        print(tempo.get_last_s())
-```
-
-The file must be at the samplerate the objects were made with: resample it
-first (soxr) when it is not.
+aubio-ledfx 1.0 removed the reading and writing of files, the effects, the
+synthesis classes and the command line tools. The analysis API stayed the same.
+[`python/README.md`](python/README.md#10-analysis-only-no-file-input-or-output)
+lists what was removed, from the C library too, with what to use instead, and
+shows how to read a file with soundfile.
 
 Documentation
 -------------
