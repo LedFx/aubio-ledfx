@@ -70,7 +70,7 @@ aubio_pitchmcomb_t *new_aubio_pitchmcomb(uint_t buf_size, uint_t hop_size);
 
 /** deletion of the pitch detection object
 
-  \param p pitch detection object as returned by new_aubio_pitchfcomb
+  \param p pitch detection object as returned by new_aubio_pitchmcomb
 
 */
 void del_aubio_pitchmcomb(aubio_pitchmcomb_t *p);

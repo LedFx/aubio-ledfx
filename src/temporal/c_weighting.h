@@ -26,8 +26,7 @@
   C-weighting filter coefficients
 
   This file creates a C-weighting digital filter, which reduces low and high
-  frequencies and enhance the middle ones to reflect the ability of the human
-  hearing.
+  frequencies to reflect the ability of the human hearing.
 
   The implementation is based on the following standard:
 
@@ -43,7 +42,7 @@
     - <a href="http://www.mathworks.com/matlabcentral/fileexchange/69">Christophe
   Couvreur's 'octave' toolbox</a>
 
-  The coefficients in this file have been computed using Christophe Couvreur's
+  The coefficients were first computed using Christophe Couvreur's
   scripts in octave 3.0 (debian package 1:3.0.5-6+b2 with octave-signal
   1.0.9-1+b1 on i386), with <pre> [b, a] = cdsign(1/Fs) </pre> for various
   sampling frequencies (8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000,
@@ -51,6 +50,28 @@
 
   The sampling frequency should normally be higher than 20kHz, but most common
   file sampling rates have been included for completeness.
+
+  The filter is now designed from the analog curve with the bilinear
+  transform, which gives the same coefficients at these samplerates. Any other
+  samplerate gets a filter designed the same way.
+
+  The bilinear transform is not pre-warped, so at every samplerate the
+  response falls below the IEC 61672 curve as the frequency nears Nyquist. The
+  deviation from the analog curve, in dB:
+
+  | samplerate | 4 kHz | 6.3 kHz | 8 kHz | 10 kHz | 12.5 kHz | 16 kHz |
+  |-----------:|------:|--------:|------:|-------:|---------:|-------:|
+  |      16000 | -0.51 |   -5.73 |       |        |          |        |
+  |      22050 | -0.22 |   -1.59 | -5.08 | -19.78 |          |        |
+  |      30000 | -0.11 |   -0.67 | -1.78 |  -4.60 |   -13.35 |        |
+  |      32000 | -0.09 |   -0.57 | -1.49 |  -3.71 |    -9.95 |        |
+  |      44100 | -0.05 |   -0.27 | -0.66 |  -1.50 |    -3.37 |  -8.53 |
+  |      48000 | -0.04 |   -0.23 | -0.55 |  -1.22 |    -2.67 |  -6.44 |
+  |      96000 | -0.01 |   -0.05 | -0.12 |  -0.26 |    -0.53 |  -1.11 |
+
+  Below 3 kHz it stays within 0.15 dB at 16000 Hz, and within 0.1 dB at
+  22050 Hz and above. Use a samplerate of 44100 Hz or more when the weighted
+  level must follow the curve above about 6 kHz.
 
   \example temporal/test-c_weighting.c
 
@@ -64,7 +85,8 @@ extern "C" {
 
   \param samplerate sampling frequency of the signal to filter. Should be one of
   8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, and
-  192000 Hz
+  192000 Hz; any other samplerate above 0 gets a filter designed the same way,
+  without a warning
 
   \return a new filter object
 
@@ -73,10 +95,13 @@ aubio_filter_t *new_aubio_filter_c_weighting(uint_t samplerate);
 
 /** set feedback and feedforward coefficients of a C-weighting filter
 
-  \param f filter object to get coefficients from
+  \param f filter object of order 5 to set the coefficients of
   \param samplerate sampling frequency of the signal to filter. Should be one of
   8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, and
-  192000 Hz
+  192000 Hz; any other samplerate above 0 gets a filter designed the same way,
+  without a warning
+
+  \return 0 if successful, 1 otherwise
 
 */
 uint_t aubio_filter_set_c_weighting(aubio_filter_t *f, uint_t samplerate);

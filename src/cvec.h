@@ -43,16 +43,16 @@ extern "C" {
 
   uint_t buffer_size = 1024;
 
-  // create a complex vector of 512 values
+  // create a complex vector of 513 values
   cvec_t * input = new_cvec (buffer_size);
 
   // set some values of the vector
   input->norm[23] = 2.;
-  input->phas[23] = M_PI;
+  input->phas[23] = 3.14159;
   // ..
 
-  // compute the mean of the vector
-  mean = cvec_mean(input);
+  // compress the norm: each value x becomes log(x + 1)
+  cvec_logmag(input, 1.);
 
   // destroy the vector
   del_cvec (input);

@@ -59,8 +59,8 @@
   elements.
 
   Additionally, the ::lvec_t structure can be used to store floating point
-  numbers in double precision. They are mostly used to store filter
-  coefficients, to avoid instability.
+  numbers in double precision, or more (see ::lsmp_t). They are mostly used to
+  store filter coefficients, to avoid instability.
 
   \subsection objects Available objects
 

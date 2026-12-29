@@ -64,7 +64,8 @@ typedef struct _aubio_chroma_t aubio_chroma_t;
 
   \return a new object, or NULL if a parameter is not valid
 
-  The range defaults to 80 Hz to 1000 Hz.
+  The range defaults to 80 Hz to 1000 Hz, or to samplerate / 2 if that is
+  lower.
 
 */
 aubio_chroma_t *new_aubio_chroma(uint_t buf_size, uint_t samplerate);

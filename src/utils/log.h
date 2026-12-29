@@ -80,6 +80,9 @@ void aubio_log_set_function(aubio_log_function_t fun, void *data);
   \param data optional closure to be passed to the function (can be NULL if
   nothing to pass)
 
+  \return the function set before for this level, or NULL if none was set or
+  the level is not valid
+
 */
 aubio_log_function_t aubio_log_set_level_function(sint_t level,
                                                   aubio_log_function_t fun,
@@ -88,7 +91,8 @@ aubio_log_function_t aubio_log_set_level_function(sint_t level,
 /** Reset all logging functions to the default one
 
  After calling this function, the default logging function will be used to
- print error, warning, normal, and debug messages to `stdout` or `stderr`.
+ print error, warning, info, normal, and debug messages to `stdout` or
+ `stderr`.
 
  */
 void aubio_log_reset(void);

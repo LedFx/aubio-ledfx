@@ -77,7 +77,8 @@ void del_aubio_pitchyinfft(aubio_pitchyinfft_t *o);
 
   \param o YIN pitch detection object
 
-  \return tolerance parameter for minima selection [default 0.15]
+  \return the value the minimum of the yin function must be under for a period
+  to be reported [default 0.85]
 
 */
 smpl_t aubio_pitchyinfft_get_tolerance(aubio_pitchyinfft_t *o);
@@ -85,7 +86,8 @@ smpl_t aubio_pitchyinfft_get_tolerance(aubio_pitchyinfft_t *o);
 /** set tolerance parameter for YIN algorithm
 
   \param o YIN pitch detection object
-  \param tol tolerance parameter for minima selection [default 0.15]
+  \param tol value the minimum of the yin function must be under for a period to
+  be reported, or else the output is 0 [default 0.85]
 
 */
 uint_t aubio_pitchyinfft_set_tolerance(aubio_pitchyinfft_t *o, smpl_t tol);

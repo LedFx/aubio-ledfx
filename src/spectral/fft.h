@@ -24,6 +24,8 @@
 
   Depending on how aubio was compiled, FFT are computed using one of:
     - [Ooura](http://www.kurims.kyoto-u.ac.jp/~ooura/fft.html)
+    - PFFFT (bundled, single precision), with Ooura for the sizes it can't take
+    - Intel IPP
     - [FFTW3](http://www.fftw.org)
     - [vDSP](https://developer.apple.com/library/mac/#documentation/Accelerate/Reference/vDSPRef/Reference/reference.html)
 
@@ -53,7 +55,8 @@ typedef struct _aubio_fft_t aubio_fft_t;
     - Accelerate (the default on macOS): f * 2^n, where f is 1, 3, 5 or 15 and n
     is at least 4
     - FFTW3: any size
-    - Intel IPP: powers of two, from 8
+    - Intel IPP (used instead of PFFFT and Ooura when the build finds it):
+    powers of two, from 8
 
   \return a new object, or NULL: for any other size, with the reason logged, or
   if memory can't be allocated
@@ -98,6 +101,11 @@ void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output);
   \param input real input signal
   \param compspec complex output fft real/imag
 
+  Bin k is the sum over n of input[n] * exp(-2 pi i k n / size), not scaled.
+  \p compspec[k] is its real part, for k from 0 to size / 2, and
+  \p compspec[size - k] its imaginary part, for k from 1 to (size - 1) / 2
+  (integer divisions).
+
   \p input and \p compspec need at least the size given to new_aubio_fft.
   Otherwise an error is logged and \p compspec is left as it was. Values after
   the size are not used.
@@ -129,10 +137,10 @@ void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
 
 */
 void aubio_fft_get_spectrum(const fvec_t *compspec, cvec_t *spectrum);
-/** convert real/imag spectrum to norm/phas spectrum
+/** convert norm/phas spectrum to real/imag spectrum
 
-  \param compspec real/imag input fft array
-  \param spectrum cvec norm/phas output array
+  \param spectrum cvec norm/phas input array
+  \param compspec real/imag output fft array
 
   \p spectrum needs at least compspec->length / 2 + 1 bins. Otherwise an error
   is logged and \p compspec is left as it was.
@@ -158,6 +166,9 @@ void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum);
   \p spectrum needs at least compspec->length / 2 + 1 bins. Otherwise an error
   is logged and \p compspec is left as it was.
 
+  Only the imaginary parts are written: \p compspec[compspec->length - k], for
+  k from 1 to (compspec->length - 1) / 2.
+
 */
 void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec);
 
@@ -178,6 +189,9 @@ void aubio_fft_get_norm(const fvec_t *compspec, cvec_t *spectrum);
 
   \p spectrum needs at least compspec->length / 2 + 1 bins. Otherwise an error
   is logged and \p compspec is left as it was.
+
+  Only the real parts are written: \p compspec[k], for k from 0 to
+  compspec->length / 2.
 
 */
 void aubio_fft_get_real(const cvec_t *spectrum, fvec_t *compspec);

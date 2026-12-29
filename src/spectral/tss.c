@@ -18,7 +18,7 @@
 
 */
 
-/* default values : alpha=4, beta=3, threshold=0.25 */
+/* default values : alpha=3, beta=4, threshold=0.25 */
 
 #include "aubio_priv.h"
 #include "fvec.h"
