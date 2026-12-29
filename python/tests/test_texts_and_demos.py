@@ -1,5 +1,6 @@
-"""Note names, the names in error texts, and the demos."""
+"""Note names, docstrings, the names in error texts, and the demos."""
 
+import doctest
 import runpy
 import sys
 import types
@@ -32,6 +33,83 @@ def test_every_midi_note_survives_its_name():
 def test_note2freq_below_the_range():
     with pytest.raises(ValueError, match="C-1 to G9"):
         aubio.note2freq("Cb-1")
+
+
+def test_note2freq_ends_of_the_range():
+    assert aubio.note2freq("C-1") == pytest.approx(8.175799, rel=1e-6)
+    assert aubio.note2freq("G9") == pytest.approx(12543.854, rel=1e-6)
+
+
+@pytest.mark.parametrize("cls", [aubio.notes, aubio.tss])
+def test_docstring_examples(cls: type):
+    test = doctest.DocTestParser().get_doctest(
+        cls.__doc__ or "", {"aubio": aubio, "np": np}, cls.__name__, None, 0
+    )
+    assert test.examples
+    assert doctest.DocTestRunner().run(test).failed == 0
+
+
+def test_notes_first_result_ends_note_minus_1():
+    """No note is on before the first one, and only the first result says -1."""
+    o = aubio.notes()
+    time = np.arange(40 * o.hop_size) / o.samplerate
+    silence = np.zeros_like(time)
+    signal = np.concatenate(
+        [
+            0.5 * np.sin(2 * np.pi * 440 * time),
+            silence,
+            0.5 * np.sin(2 * np.pi * 660 * time),
+            silence,
+        ]
+    ).astype(aubio.float_type)
+    results = [o(hop).copy() for hop in signal.reshape(-1, o.hop_size)]
+    found = [r for r in results if r.any()]
+    assert len(found) > 2
+    assert found[0][2] == -1
+    assert all(r[2] >= 0 for r in found[1:])
+
+
+def test_tss_returns_a_transient_and_a_steady_part():
+    pv = aubio.pvoc(1024, 512)
+    tss = aubio.tss(1024, 512)
+    noise = np.random.default_rng(0).uniform(-0.1, 0.1, (20, 512))
+    first = None
+    in_both = in_neither = 0
+    for hop in noise.astype(aubio.float_type):
+        spectrum = pv(hop)
+        parts = tss(spectrum)
+        if first is None:
+            # nothing is steady yet on the first frame
+            first = parts
+            assert parts[0].norm.any() and not parts[1].norm.any()
+        assert parts[0] is first[0] and parts[1] is first[1]
+        transient, steady = (part.norm > 0 for part in parts)
+        in_both += np.count_nonzero(transient & steady)
+        in_neither += np.count_nonzero((spectrum.norm > 0) & ~transient & ~steady)
+        for part in parts:
+            assert part.length == spectrum.length
+            assert np.all((part.norm == 0) | (part.norm == spectrum.norm))
+            assert np.all((part.phas == 0) | (part.phas == spectrum.phas))
+    assert in_both and in_neither
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+@pytest.mark.parametrize(
+    "method",
+    [
+        "centroid",
+        "spread",
+        "skewness",
+        "kurtosis",
+        "slope",
+        "decrease",
+        "rolloff",
+        "flatness",
+    ],
+)
+def test_onset_refuses_the_spectral_shape_functions(method: str):
+    with pytest.raises(RuntimeError):
+        aubio.onset(method)
 
 
 @pytest.mark.parametrize("midi", [-1, 128])

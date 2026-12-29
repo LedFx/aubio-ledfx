@@ -172,8 +172,8 @@ def note2freq(note):
 
     Returns
     -------
-    freq : float [0, 23000[
-        frequency, in Hz
+    freq : float
+        frequency, in Hz, from 8.18 (C-1) to 12543.85 (G9)
 
     Raises
     ------
