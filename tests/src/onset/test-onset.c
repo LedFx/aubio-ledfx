@@ -581,6 +581,7 @@ int test_after_louder_music(void) {
             return 1;
           for (i = 0; i < 12 * samplerate / hop_size; i++) {
             double end = (double)((i + 1) * hop_size) / samplerate;
+            double time;
             uint_t burst;
             for (j = 0; j < hop_size; j++) {
               double t = (double)(i * hop_size + j) / samplerate;
@@ -593,9 +594,12 @@ int test_after_louder_music(void) {
             aubio_onset_do(o, in, out);
             if (out->data[0] == 0 || end < drop_at + 1.1)
               continue;
-            burst = (uint_t)(end / period);
-            if (silent || burst != last)
-              found++;
+            // the burst it belongs to starts within 50 ms of it
+            time = aubio_onset_get_last_s(o);
+            burst = (uint_t)floor(time / period + .5);
+            if (!silent && (fabs(time - burst * period) > .05 || burst == last))
+              continue;
+            found++;
             last = burst;
           }
           if (found != (silent ? 0 : 19)) {
