@@ -34,4 +34,4 @@ include doc/*.txt doc/*.rst doc/*.cfg doc/Makefile doc/make.bat doc/conf.py
 exclude doc/full.cfg
 
 # Scripts
-include scripts/* scripts/apple/Info.plist scripts/apple/Modules/module.modulemap
+include scripts/*
