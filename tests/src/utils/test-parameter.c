@@ -46,6 +46,7 @@ static int test_constructor_steps(void) {
 static int test_refused_steps(void) {
   int err = 1;
   uint_t i;
+  uint_t refused_0 = 0, refused_2001 = 0;
   aubio_parameter_t *param = new_aubio_parameter(0, 100, 10);
   aubio_parameter_t *ref = new_aubio_parameter(0, 100, 10);
   if (!param || !ref)
@@ -55,9 +56,9 @@ static int test_refused_steps(void) {
   if (aubio_parameter_get_next_value(param) !=
       aubio_parameter_get_next_value(ref))
     goto beach;
-  if (aubio_parameter_set_steps(param, 0) == 0 ||
-      aubio_parameter_set_steps(param, 2001) == 0 ||
-      aubio_parameter_get_steps(param) != 10)
+  EXPECT_LOGGED(refused_0 = aubio_parameter_set_steps(param, 0));
+  EXPECT_LOGGED(refused_2001 = aubio_parameter_set_steps(param, 2001));
+  if (!refused_0 || !refused_2001 || aubio_parameter_get_steps(param) != 10)
     goto beach;
   for (i = 0; i < 12; i++) {
     if (aubio_parameter_get_next_value(param) !=

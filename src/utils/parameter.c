@@ -109,6 +109,8 @@ smpl_t aubio_parameter_get_next_value(aubio_parameter_t *s) {
 
 uint_t aubio_parameter_set_steps(aubio_parameter_t *param, uint_t steps) {
   if (steps < AUBIO_PARAM_MIN_STEPS || steps > AUBIO_PARAM_MAX_STEPS) {
+    AUBIO_ERR("parameter: steps should be from %d to %d, got %u\n",
+              AUBIO_PARAM_MIN_STEPS, AUBIO_PARAM_MAX_STEPS, steps);
     return AUBIO_FAIL;
   }
   param->steps = steps;
