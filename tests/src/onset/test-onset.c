@@ -15,6 +15,7 @@ int test_quiet_start(void);
 int test_after_pop(void);
 int test_after_louder_music(void);
 int test_times_that_do_not_fit(void);
+int test_refused_time_messages(void);
 int test_refused_compression(void);
 int test_huge_compression(void);
 int test_defaults_after_specflux(void);
@@ -143,6 +144,8 @@ int test_wrong_params(void) {
   if (test_after_louder_music())
     return 1;
   if (test_times_that_do_not_fit())
+    return 1;
+  if (test_refused_time_messages())
     return 1;
   if (test_refused_compression())
     return 1;
@@ -644,6 +647,54 @@ int test_times_that_do_not_fit(void) {
       err = 1;
     }
   }
+  del_aubio_onset(o);
+  return err;
+}
+
+static void keep_error(sint_t level, const char_t *message, void *data) {
+  (void)level;
+  snprintf((char *)data, 256, "%s", message);
+}
+
+// a refused time is logged with the name of its setting, and the value in place
+// is kept
+int test_refused_time_messages(void) {
+  // 131072 s at 32768 Hz are exactly 2^32 samples
+  const struct {
+    smpl_t time;
+    const char *why;
+  } bad[] = {{(smpl_t)NAN, "be a positive time"},
+             {(smpl_t)INFINITY, "be a positive time"},
+             {-1., "be a positive time"},
+             {(smpl_t)131072., "fit in samples"}};
+  const struct {
+    const char *name;
+    uint_t (*set)(aubio_onset_t *o, smpl_t time);
+  } settings[] = {{"minioi", aubio_onset_set_minioi_s},
+                  {"delay", aubio_onset_set_delay_s}};
+  aubio_onset_t *o = new_aubio_onset("default", 1024, 512, 32768);
+  uint_t i, k, ret, err = 0;
+  if (!o)
+    return 1;
+  aubio_onset_set_minioi(o, 1234);
+  aubio_onset_set_delay(o, 2345);
+  for (k = 0; k < sizeof(settings) / sizeof(settings[0]); k++)
+    for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+      char message[256] = "", expected[256];
+      snprintf(expected, sizeof(expected),
+               "AUBIO ERROR: onset: %s should %s, got %f\n", settings[k].name,
+               bad[i].why, (double)bad[i].time);
+      aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
+      ret = settings[k].set(o, bad[i].time);
+      aubio_log_reset();
+      if (ret == 0 || strcmp(message, expected) != 0 ||
+          aubio_onset_get_minioi(o) != 1234 ||
+          aubio_onset_get_delay(o) != 2345) {
+        PRINT_ERR("%s of %g: %s", settings[k].name, (double)bad[i].time,
+                  message);
+        err = 1;
+      }
+    }
   del_aubio_onset(o);
   return err;
 }
