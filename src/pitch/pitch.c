@@ -21,12 +21,9 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "cvec.h"
-#include "lvec.h"
 #include "mathutils.h"
 #include "musicutils.h"
 #include "spectral/phasevoc.h"
-#include "temporal/filter.h"
-#include "temporal/c_weighting.h"
 #include "pitch/pitchmcomb.h"
 #include "pitch/pitchyin.h"
 #include "pitch/pitchfcomb.h"
@@ -80,8 +77,6 @@ struct _aubio_pitch_t {
   uint_t samplerate;              /**< samplerate */
   uint_t bufsize;                 /**< buffer size */
   void *p_object;                 /**< pointer to pitch object */
-  aubio_filter_t *filter;         /**< filter */
-  fvec_t *filtered;               /**< filtered input */
   aubio_pvoc_t *pv;               /**< phase vocoder for mcomb */
   cvec_t *fftgrain;               /**< spectral frame for mcomb */
   fvec_t *buf;                    /**< temporary buffer for yin */
@@ -207,12 +202,10 @@ aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
     aubio_pitchyin_set_tolerance(p->p_object, (smpl_t)0.15);
     break;
   case aubio_pitcht_mcomb:
-    p->filtered = new_fvec(hopsize);
     p->pv = new_aubio_pvoc(bufsize, hopsize);
     p->fftgrain = new_cvec(bufsize);
     p->p_object = new_aubio_pitchmcomb(bufsize, hopsize);
-    p->filter = new_aubio_filter_c_weighting(samplerate);
-    if (!p->filtered || !p->pv || !p->fftgrain || !p->p_object || !p->filter)
+    if (!p->pv || !p->fftgrain || !p->p_object)
       goto beach;
     p->detect_cb = aubio_pitch_do_mcomb;
     break;
@@ -282,14 +275,10 @@ void del_aubio_pitch(aubio_pitch_t *p) {
     return;
   if (p->buf)
     del_fvec(p->buf);
-  if (p->filtered)
-    del_fvec(p->filtered);
   if (p->pv)
     del_aubio_pvoc(p->pv);
   if (p->fftgrain)
     del_cvec(p->fftgrain);
-  if (p->filter)
-    del_aubio_filter(p->filter);
   if (p->p_object) {
     switch (p->type) {
     case aubio_pitcht_yin:
@@ -445,7 +434,6 @@ void aubio_pitch_do(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
 
 /* do method for each algorithm */
 void aubio_pitch_do_mcomb(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
-  aubio_filter_do_outplace(p->filter, ibuf, p->filtered);
   aubio_pvoc_do(p->pv, ibuf, p->fftgrain);
   aubio_pitchmcomb_do(p->p_object, p->fftgrain, obuf);
   obuf->data[0] =
