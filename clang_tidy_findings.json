@@ -16,7 +16,7 @@
     "bugprone-narrowing-conversions": 1
   },
   "src/mathutils.c": {
-    "bugprone-narrowing-conversions": 15,
+    "bugprone-narrowing-conversions": 14,
     "bugprone-signed-bitwise": 2
   },
   "src/musicutils.c": {

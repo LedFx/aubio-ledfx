@@ -143,8 +143,8 @@ static int test_zero(void) {
 
 /* 16 s of clicks at 120 bpm: on each beat the last tatum is the last beat,
    with the delay and the advance, and the first tatum after a beat lies within
-   a hop of a quarter beat after it. The later tatums are not checked: each is
-   counted from the hop of the one before, so their lateness adds up */
+   a hop of a quarter beat after it. All the tatums are checked in
+   test_tatum_times() below */
 static int test_tatum(sint_t delay, smpl_t advance_s) {
   uint_t n, i, k, j, nbeats = 0, ntatums = 0, checked = 0;
   double beats[MAXBEATS], tatums[4 * MAXBEATS], worst = 0.;
@@ -202,6 +202,188 @@ static int test_tatum(sint_t delay, smpl_t advance_s) {
   return err;
 }
 
+/* clicks every 60 / bpm seconds */
+static void click_hop(fvec_t *in, uint_t n, double bpm) {
+  uint_t i;
+  for (i = 0; i < HOP; i++) {
+    double t = fmod((double)(n + i) / SR, 60. / bpm);
+    in->data[i] =
+        (smpl_t)(0.6 * exp(-t / 0.004) * sin(6.283185307179586 * 1500. * t));
+  }
+}
+
+/* 16 s of clicks. No tatum comes before the first beat, and once the tempo is
+   found every one is checked. The k-th tatum after a beat is at beat + k *
+   period / signature, rounded to a sample, and reported at the end of the hop
+   that it falls in. There are signature - 1 of them between two beats; when a
+   tatum is shorter than a hop, only the latest one of each hop is reported.
+   When the period changes between two beats, a tatum near the end of a hop may
+   show a hop later: SLACK is for that and for rounding, as the period of these
+   clicks moves by up to 23 samples from one estimate to the next. */
+#define SLACK 25
+static int test_tatum_times(double bpm, uint_t sig, sint_t delay,
+                            smpl_t advance_s) {
+  uint_t n, k = 0, beats = 0, ntatums = 0, before = 0;
+  double beat = -1., prev = -1., latest = 0., earliest = HOP, off = 0.;
+  double adv = floor(advance_s * SR + .5);
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
+  if (!in || !out || !o)
+    return 1;
+  if (aubio_tempo_set_delay(o, delay) ||
+      aubio_tempo_set_phase_advance_s(o, advance_s) ||
+      aubio_tempo_set_tatum_signature(o, sig))
+    err = 1;
+  for (n = 0; n + HOP <= 16 * SR; n += HOP) {
+    uint_t tatum;
+    click_hop(in, n, bpm);
+    aubio_tempo_do(o, in, out);
+    tatum = aubio_tempo_was_tatum(o);
+    if (out->data[0] != 0) {
+      if (beat >= 4. * SR) {
+        beats++;
+        if ((double)HOP * sig < aubio_tempo_get_period(o) && k != sig - 1) {
+          PRINT_ERR("%d tatums in the beat at %.0f\n", k, beat);
+          err = 1;
+        }
+      }
+      beat = (double)aubio_tempo_get_last(o) - delay - adv;
+      prev = beat;
+      k = 0;
+    } else if (tatum == 1 && beat < 0) {
+      before++;
+    } else if (tatum == 1 && beat >= 4. * SR) {
+      double t = (double)aubio_tempo_get_last_tatum(o) - delay - adv;
+      double step = (double)aubio_tempo_get_period(o) / sig;
+      double due = beat + floor((t - beat) / step + .5) * step;
+      double late = (double)(n + HOP) - due;
+      k++;
+      ntatums++;
+      latest = fmax(latest, late);
+      earliest = fmin(earliest, late);
+      off = fmax(off, fabs(t - due));
+      if (t <= prev) {
+        PRINT_ERR("tatum at %.0f after one at %.0f\n", t, prev);
+        err = 1;
+      }
+      prev = t;
+    }
+  }
+  PRINT_MSG("%.0f bpm, signature %d, delay %d, advance %.1f s: %d beats, %d "
+            "tatums, reported %.0f to %.0f samples late, %.1f off\n",
+            bpm, sig, delay, advance_s, beats, ntatums, earliest, latest, off);
+  if (before) {
+    PRINT_ERR("%d tatums before the first beat\n", before);
+    err = 1;
+  }
+  /* half a sample of rounding on either side */
+  if (beats < 20 || ntatums < beats || earliest < -.5 ||
+      latest >= HOP + SLACK || off > .5 + 1e-6)
+    err = 1;
+  del_aubio_tempo(o);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+/* 60 s at 97.3 bpm, some of whose beats fall on the first sample of their
+   hop: aubio_tempo_was_tatum() gives 2 on every hop with a beat, and on no
+   other. With a signature of 1 it gives nothing else */
+static int test_tatum_beats(uint_t sig, smpl_t advance_s) {
+  uint_t n, beats = 0, wrong = 0;
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
+  if (!in || !out || !o)
+    return 1;
+  if (aubio_tempo_set_phase_advance_s(o, advance_s) ||
+      aubio_tempo_set_tatum_signature(o, sig))
+    err = 1;
+  for (n = 0; n + HOP <= 60 * SR; n += HOP) {
+    uint_t tatum, beat;
+    click_hop(in, n, 97.3);
+    aubio_tempo_do(o, in, out);
+    tatum = aubio_tempo_was_tatum(o);
+    beat = out->data[0] != 0;
+    beats += beat;
+    wrong += beat != (tatum == 2) || (sig == 1 && tatum == 1);
+  }
+  PRINT_MSG("signature %d, advance %.1f s: %d beats, %d wrong answers\n", sig,
+            advance_s, beats, wrong);
+  if (beats < 80 || wrong)
+    err = 1;
+  del_aubio_tempo(o);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+/* asking twice in a hop gives the same answer, and changes nothing */
+static int test_tatum_twice(void) {
+  uint_t n;
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *a = new_aubio_tempo("default", WIN, HOP, SR),
+                *b = new_aubio_tempo("default", WIN, HOP, SR);
+  if (!in || !out || !a || !b)
+    return 1;
+  for (n = 0; n + HOP <= 16 * SR; n += HOP) {
+    uint_t once, first, second;
+    click_hop(in, n, 120.);
+    aubio_tempo_do(a, in, out);
+    aubio_tempo_do(b, in, out);
+    once = aubio_tempo_was_tatum(a);
+    first = aubio_tempo_was_tatum(b);
+    second = aubio_tempo_was_tatum(b);
+    if (first != once || second != once ||
+        aubio_tempo_get_last_tatum(a) != aubio_tempo_get_last_tatum(b)) {
+      PRINT_ERR("asked once %d, twice %d then %d at %.2f s\n", once, first,
+                second, (double)n / SR);
+      err = 1;
+      break;
+    }
+  }
+  del_aubio_tempo(a);
+  del_aubio_tempo(b);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+/* 12 s of clicks at 120 bpm with 64 tatums in a beat, then silence. With 4
+   tatums from 16 s on, the tatums go on at the new signature, though no beat
+   comes any more: 3 in each of 20 periods, none in the place of a beat */
+static int test_tatum_new_signature(void) {
+  uint_t n, ntatums = 0;
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
+  if (!in || !out || !o)
+    return 1;
+  err |= aubio_tempo_set_tatum_signature(o, 64) != 0;
+  for (n = 0; n + HOP <= 26 * SR; n += HOP) {
+    if (n < 12 * SR)
+      click_hop(in, n, 120.);
+    else
+      fvec_zeros(in);
+    if (n == 16 * SR)
+      err |= aubio_tempo_set_tatum_signature(o, 4) != 0;
+    aubio_tempo_do(o, in, out);
+    if (n >= 16 * SR)
+      ntatums += aubio_tempo_was_tatum(o) == 1;
+    else
+      aubio_tempo_was_tatum(o);
+  }
+  PRINT_MSG("%d tatums in the 10 s after the signature changed\n", ntatums);
+  if (ntatums < 58 || ntatums > 62)
+    err = 1;
+  del_aubio_tempo(o);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
 static int test_params(void) {
   int err = 0;
   aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
@@ -240,6 +422,25 @@ int main(void) {
       err |= test_tatum(delays[i], (smpl_t).1);
     }
   }
+  {
+    const sint_t delays[] = {0, 1000, -1000};
+    const uint_t sigs[] = {4, 7, 64};
+    uint_t i, j;
+    for (i = 0; i < 3; i++) {
+      for (j = 0; j < 3; j++) {
+        err |= test_tatum_times(120., sigs[j], delays[i], 0);
+        err |= test_tatum_times(120., sigs[j], delays[i], (smpl_t).1);
+        err |= test_tatum_times(174., sigs[j], delays[i], 0);
+        err |= test_tatum_times(174., sigs[j], delays[i], (smpl_t).1);
+      }
+    }
+  }
+  err |= test_tatum_beats(4, 0);
+  err |= test_tatum_beats(4, (smpl_t).1);
+  err |= test_tatum_beats(1, 0);
+  err |= test_tatum_beats(1, (smpl_t).1);
+  err |= test_tatum_twice();
+  err |= test_tatum_new_signature();
   aubio_cleanup();
   return err;
 }
