@@ -27,10 +27,11 @@ extern "C" {
 
 /** \file
 
-  Vector of real-valued data in double precision
+  Vector of real-valued data in double precision, or more
 
   This file specifies the ::lvec_t buffer type, which is used in some places in
-  aubio to store a vector of ::lsmp_t.
+  aubio to store a vector of ::lsmp_t: double, or long double when aubio is
+  compiled in double precision.
 
   Note: the lvec_t data type is required in some algorithms such as IIR filters
   (see temporal/filter.h).
@@ -39,7 +40,7 @@ extern "C" {
 
 */
 
-/** Buffer for real data in double precision */
+/** Buffer for real data of type ::lsmp_t */
 typedef struct {
   uint_t length; /**< length of buffer */
   lsmp_t *data;  /**< data array of size [length] */
@@ -92,7 +93,7 @@ void lvec_print(const lvec_t *s);
 /** set all elements to a given value
 
   \param s vector to modify
-  \param val value to set elements to
+  \param val value to set elements to, passed as ::smpl_t
 
 */
 void lvec_set_all(lvec_t *s, smpl_t val);

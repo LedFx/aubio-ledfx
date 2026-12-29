@@ -79,8 +79,9 @@ void aubio_spectral_whitening_reset(aubio_spectral_whitening_t *o);
 /** set relaxation time for spectral whitening
 
   \param o spectral whitening object as returned by new_aubio_spectral_whitening()
-  \param relax_time relaxation time in seconds between 20 and 500, defaults 250;
-  a negative one or NaN is refused and changes nothing, 0 keeps no peak
+  \param relax_time time in seconds in which a peak falls by 60 dB (to 1/1000),
+  though not below the floor. 0 or more, defaults to 250; a negative one or NaN
+  is refused and changes nothing, 0 keeps no peak
 
   \return 0 if successful, non-zero if the value was refused
 

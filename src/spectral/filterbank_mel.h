@@ -25,7 +25,9 @@
 
   Functions to create set the ::aubio_filterbank_t coefficients to
     - ::aubio_filterbank_set_triangle_bands: overlapping triangular bands,
-    - ::aubio_filterbank_set_mel_coeffs_slaney: Mel frequency bands.
+    - ::aubio_filterbank_set_mel_coeffs_slaney: Mel frequency bands,
+    - ::aubio_filterbank_set_mel_coeffs: bands in Slaney's mel scale,
+    - ::aubio_filterbank_set_mel_coeffs_htk: bands in the HTK mel scale.
 
   \example spectral/test-filterbank_mel.c
 
@@ -52,6 +54,10 @@ extern "C" {
   bin, as in librosa.filters.mel. A band so narrow that no FFT bin falls
   inside it stays empty. The peak is 1, or `2 / (freqs[i+2] - freqs[i])` when
   the filterbank norm is set (see aubio_filterbank_set_norm()).
+
+  `freqs` holds `n_filters + 2` values. With fewer, the last filters are set
+  to 0, and with more, the extra bands are not used; both log a warning. Give them
+  from low to high, and none below 0.
 
 */
 uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
@@ -93,6 +99,11 @@ uint_t aubio_filterbank_set_mel_coeffs_slaney(aubio_filterbank_t *fb,
   The filterbank will be initialized with bands linearly spaced in the mel
   scale, from `fmin` to `fmax`.
 
+  `fmin` and `fmax` are 0 or more, an `fmax` of 0 means `samplerate / 2`, and
+  `fmin` must be below `fmax`: otherwise an error is logged, non-zero is
+  returned and the filters are left as they were. Band edges above
+  `samplerate / 2` are moved down to it.
+
   References
   ----------
 
@@ -113,6 +124,11 @@ uint_t aubio_filterbank_set_mel_coeffs(aubio_filterbank_t *fb,
 
   The bank of filters will be initalized to to cover linearly spaced bands in
   the Htk mel scale, from `fmin` to `fmax`.
+
+  `fmin` and `fmax` are 0 or more, an `fmax` of 0 means `samplerate / 2`, and
+  `fmin` must be below `fmax`: otherwise an error is logged, non-zero is
+  returned and the filters are left as they were. Band edges above
+  `samplerate / 2` are moved down to it.
 
   References
   ----------

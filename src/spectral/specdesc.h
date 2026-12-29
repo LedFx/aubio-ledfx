@@ -131,9 +131,8 @@
   \b \p skewness : Spectral skewness
 
   Similarly, the skewness is computed from the third order moment of the
-  spectrum. A negative skewness indicates more energy on the lower part of the
-  spectrum. A positive skewness indicates more energy on the high frequency of
-  the spectrum.
+  spectrum. A positive skewness indicates a tail towards the frequencies above
+  the centroid, a negative one a tail towards those below it.
 
   See also <a href="http://en.wikipedia.org/wiki/Skewness">Skewness</a> on
   Wikipedia.
@@ -149,14 +148,16 @@
   \b \p slope : Spectral slope
 
   The spectral slope represents decreasing rate of the spectral amplitude,
-  computed using a linear regression. It is 0 for silence and for a spectrum
-  of a single bin.
+  computed using a linear regression. It is negative when the amplitude falls
+  towards the high frequencies, and 0 for silence and for a spectrum of a
+  single bin.
 
   \b \p decrease : Spectral decrease
 
   The spectral decrease is another representation of the decreasing rate,
-  based on perceptual criteria. It is 0 when the bins above the first have no
-  energy, or too little to change the sum of all bins.
+  based on perceptual criteria. It is negative when the bins above the first
+  are lower than the first, those near it counting most. It is 0 when the bins
+  above the first have no energy, or too little to change the sum of all bins.
 
   \b \p rolloff : Spectral roll-off
 
@@ -166,8 +167,9 @@
   \b \p flatness : Spectral flatness
 
   The geometric mean of the power spectrum over its arithmetic mean, from
-  0 for a single tone to 1 for white noise, as
-  librosa.feature.spectral_flatness (every bin, power floored at 1e-10).
+  0 for a single tone to 1 for a flat spectrum (one frame of white noise reads
+  about 0.56), as librosa.feature.spectral_flatness (every bin, power floored
+  at 1e-10, so silence reads 1).
   Noise risers, cymbal washes and claps read high, held chords and bass
   low.
 

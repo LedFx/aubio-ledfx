@@ -27,6 +27,8 @@
 
  \f$ y = (x - ilow)*(ohig-olow)/(ihig-ilow) + olow \f$
 
+ When ihig equals ilow, y is olow.
+
 */
 #ifndef AUBIO_SCALE_H
 #define AUBIO_SCALE_H
@@ -40,14 +42,14 @@ typedef struct _aubio_scale_t aubio_scale_t;
 
 /** create a scale object
 
-  \param flow lower value of output function
-  \param fhig higher value of output function
   \param ilow lower value of input function
-  \param ihig higher value of output function
+  \param ihig higher value of input function
+  \param olow lower value of output function
+  \param ohig higher value of output function
 
 */
-aubio_scale_t *new_aubio_scale(smpl_t flow, smpl_t fhig, smpl_t ilow,
-                               smpl_t ihig);
+aubio_scale_t *new_aubio_scale(smpl_t ilow, smpl_t ihig, smpl_t olow,
+                               smpl_t ohig);
 /** delete a scale object
 
   \param s scale object as returned by new_aubio_scale
@@ -64,10 +66,12 @@ void aubio_scale_do(aubio_scale_t *s, fvec_t *input);
 /** modify scale parameters after object creation
 
   \param s scale object as returned by new_aubio_scale
+  \param ilow lower value of input function
+  \param ihig higher value of input function
   \param olow lower value of output function
   \param ohig higher value of output function
-  \param ilow lower value of input function
-  \param ihig higher value of output function
+
+  \return 0
 
 */
 uint_t aubio_scale_set_limits(aubio_scale_t *s, smpl_t ilow, smpl_t ihig,

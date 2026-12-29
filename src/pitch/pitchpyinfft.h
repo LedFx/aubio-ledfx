@@ -27,8 +27,10 @@
   model of pYIN: a beta(2, 18) prior over the yin threshold and a Boltzmann
   prior favouring the shortest periods. A hidden Markov model over 841 pitch
   bins (C1 to C8, 0.1 semitone apart), each voiced or unvoiced, then smooths
-  the pitch track: a pitch can move by at most 35.92 octaves a second, and the
-  voicing switches with a probability of 0.01 per frame.
+  the pitch track: per hop, a pitch can move by at most
+  max(1, round(35.92 * 12 * hop_size / samplerate)) / 2 semitones (about 17
+  octaves a second with hops of 10 ms), and the voicing switches with a
+  probability of 0.01 per frame.
 
   The model is decoded as the audio streams in, one output per hop. With a
   lag of 0, the output is the end of the most likely path so far, and adds no
@@ -107,7 +109,7 @@ smpl_t aubio_pitchpyinfft_get_confidence(aubio_pitchpyinfft_t *o);
 
   \param o pitch detection object as returned by new_aubio_pitchpyinfft()
   \param lag number of hops the output trails the input, from 0 to 64
-  [default 0]. Changing it restarts the decoder.
+  [default 0]. Each successful call restarts the decoder.
 
   \return 0 if successful, non-zero otherwise
 

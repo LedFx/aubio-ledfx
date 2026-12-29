@@ -6,7 +6,7 @@ static char Py_pvoc_doc[] =
     "\n"
     "Phase vocoder.\n"
     "\n"
-    "`pvoc` creates callable object implements a phase vocoder [1]_,\n"
+    "`pvoc` creates a callable object that implements a phase vocoder [1]_,\n"
     "using the tricks detailed in [2]_.\n"
     "\n"
     "The call function takes one input of type `fvec` and of size\n"

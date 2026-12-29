@@ -46,7 +46,8 @@
   range [-2^31, 2^31[: with samples in [-1, 1[, scale the filterbank output
   up (by 2^31 for a magnitude spectrum) or lower \c bias and \c eps.
 
-  The input must be non-negative: a negative or NaN value is read as 0.
+  The input must be non-negative: a negative, NaN or infinite value is read
+  as 0.
 
   References:
 

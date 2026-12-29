@@ -97,6 +97,11 @@ extern "C" {
   systems](http://aubio.org/phd/), Chapter 3, Pitch Analysis, PhD thesis,
   Centre for Digital music, Queen Mary University of London, London, UK, 2006.
 
+  \b \p specacf : spectral autocorrelation
+
+  The period is read from the autocorrelation of the windowed buffer, computed
+  through its power spectrum. See pitch/pitchspecacf.h.
+
   \b \p pyinfft : probabilistic YIN on the yin function of yinfft
 
   The pYIN observation model and a hidden Markov model, decoded as the audio
@@ -128,19 +133,27 @@ typedef struct _aubio_pitch_t aubio_pitch_t;
 */
 void aubio_pitch_do(aubio_pitch_t *o, const fvec_t *in, fvec_t *out);
 
-/** change yin or yinfft tolerance threshold
+/** change the tolerance threshold of yin, yinfast or yinfft
 
   \param o pitch detection object as returned by new_aubio_pitch()
-  \param tol tolerance default is 0.15 for yin and 0.85 for yinfft
+  \param tol tolerance, default 0.15 for yin and yinfast, 0.85 for yinfft (and
+  `default`)
   \return 0 on success, non-zero if tol is not a finite number
+
+  `yin` and `yinfast` take the first dip of their difference function under
+  \p tol, or else its lowest point, so they also give a pitch to a sound that
+  has no clear period, such as noise. `yinfft` gives 0 (no pitch) unless the
+  lowest point is under \p tol. With the other methods the call does nothing,
+  and returns 0.
 
 */
 uint_t aubio_pitch_set_tolerance(aubio_pitch_t *o, smpl_t tol);
 
-/** get yin or yinfft tolerance threshold
+/** get the tolerance threshold of yin, yinfast or yinfft
 
   \param o pitch detection object as returned by new_aubio_pitch()
-  \return tolerance (default is 0.15 for yin and 0.85 for yinfft)
+  \return tolerance (default 0.15 for yin and yinfast, 0.85 for yinfft), or 1
+  with the other methods
 
 */
 smpl_t aubio_pitch_get_tolerance(aubio_pitch_t *o);
@@ -193,7 +206,10 @@ aubio_pitch_t *new_aubio_pitch(const char_t *method, uint_t buf_size,
   \param o pitch detection object as returned by new_aubio_pitch()
   \param mode set pitch units for output
 
-  mode can be one of "Hz", "midi", "cent", or "bin". Defaults to "Hz".
+  mode can be one of "Hz" (also "freq", "hertz", "Hertz", "f0" or "default"),
+  "midi" (MIDI note number, with a fraction), "cent" (100 times the MIDI note
+  number) or "bin" (position in an FFT of buf_size points, with a fraction).
+  Defaults to "Hz". In every unit, 0 means no pitch.
 
   \return 0 if successful, non-zero otherwise: an unknown mode sets the default,
   and NULL is refused and changes nothing
@@ -204,14 +220,15 @@ uint_t aubio_pitch_set_unit(aubio_pitch_t *o, const char_t *mode);
 /** set the silence threshold of the pitch detection object
 
   \param o pitch detection object as returned by new_aubio_pitch()
-  \param silence level threshold under which pitch should be ignored, in dB
+  \param silence level threshold under which pitch should be ignored, in dB,
+  from -200 to 0 (default -50), measured on the block given to aubio_pitch_do()
 
   \return 0 if successful, non-zero otherwise
 
 */
 uint_t aubio_pitch_set_silence(aubio_pitch_t *o, smpl_t silence);
 
-/** set the silence threshold of the pitch detection object
+/** get the silence threshold of the pitch detection object
 
   \param o pitch detection object as returned by ::new_aubio_pitch()
 
@@ -224,7 +241,16 @@ smpl_t aubio_pitch_get_silence(aubio_pitch_t *o);
 
   \param o pitch detection object as returned by new_aubio_pitch()
 
-  \return the current confidence of the pitch algorithm
+  \return the confidence of the last block aubio_pitch_do() accepted, about 0 to
+  1:
+    - `yin`, `yinfast`, `yinfft`: 1 minus the difference function at the chosen
+    period (0 when `yinfft` finds no period)
+    - `specacf`: see aubio_pitchspecacf_get_confidence()
+    - `pyinfft`: the probability that the frame is voiced
+    - `schmitt`, `fcomb`, `mcomb`: always 0
+
+  The silence threshold doesn't change it: it can be high while the pitch of a
+  silent block is 0.
 
 */
 smpl_t aubio_pitch_get_confidence(aubio_pitch_t *o);

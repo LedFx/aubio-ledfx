@@ -79,7 +79,7 @@ is unchanged.
 | `aubio.source` (read and decode audio files) | [soundfile](https://pypi.org/project/soundfile/) (`soundfile.read`, or `soundfile.blocks(path, blocksize=hop_size, fill_value=0)` for hop-sized blocks); [PyAV](https://pypi.org/project/av/) for AAC/M4A, MP4 and other FFmpeg formats |
 | resampling in `aubio.source(path, samplerate)` | [soxr](https://pypi.org/project/soxr/) or [samplerate](https://pypi.org/project/samplerate/) |
 | `aubio.sink` (write audio files) | `soundfile.write` |
-| `aubio.pitchshift`, `aubio_timestretch` (Rubber Band) | [pylibrb](https://pypi.org/project/pylibrb/), or `librosa.effects.pitch_shift` / `time_stretch` |
+| `aubio.pitchshift`, and `aubio_timestretch` in C (Rubber Band) | [pylibrb](https://pypi.org/project/pylibrb/), or `librosa.effects.pitch_shift` / `time_stretch` |
 | `aubio.sampler`, `aubio.wavetable` | numpy |
 | `aubio.slice_source_at_stamps` | soundfile, slicing the array at the stamps |
 | the `aubio` and `aubiocut` commands, and the C tools (`aubioonset`, `aubiopitch`, `aubiotrack`, `aubionotes`, `aubiomfcc`, `aubioquiet`) | no replacement here: pin `aubio-ledfx<1` |
@@ -98,7 +98,8 @@ hop_size = 512
 tempo = aubio.tempo("default", 1024, hop_size, 44100)
 for block in sf.blocks("song.wav", blocksize=hop_size, fill_value=0,
                        dtype="float32", always_2d=True):
-    if tempo(block.mean(axis=1)):
+    tempo(block.mean(axis=1))
+    if tempo.is_beat():
         print(tempo.get_last_s())
 ```
 

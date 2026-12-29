@@ -63,7 +63,7 @@ static char Py_aubio_unary_types[] = {
 static char Py_unwrap2pi_doc[] =
     ""
     "\n"
-    "Map angle to unit circle :math:`[-\\pi, \\pi[`.\n"
+    "Wrap angles to the range :math:`]-\\pi, \\pi]`.\n"
     "\n"
     "Parameters\n"
     "----------\n"
@@ -73,7 +73,7 @@ static char Py_unwrap2pi_doc[] =
     "Returns\n"
     "-------\n"
     "numpy.ndarray\n"
-    "   values clamped to the unit circle :math:`[-\\pi, \\pi[`\n"
+    "   the same angles, wrapped to :math:`]-\\pi, \\pi]`\n"
     "";
 
 static void *Py_unwrap2pi_data[] = {

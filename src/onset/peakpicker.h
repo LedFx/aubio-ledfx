@@ -43,9 +43,9 @@ void aubio_peakpicker_do(aubio_peakpicker_t *p, fvec_t *in, fvec_t *out);
 /** destroy peak picker structure */
 void del_aubio_peakpicker(aubio_peakpicker_t *p);
 
-/** get current peak value */
+/** get the thresholded input of the last call, a vector of one value */
 fvec_t *aubio_peakpicker_get_thresholded_input(aubio_peakpicker_t *p);
-/** set peak picking threshold */
+/** set peak picking threshold (default 0.1) */
 uint_t aubio_peakpicker_set_threshold(aubio_peakpicker_t *p, smpl_t threshold);
 /** get peak picking threshold */
 smpl_t aubio_peakpicker_get_threshold(aubio_peakpicker_t *p);
@@ -60,7 +60,9 @@ smpl_t aubio_peakpicker_get_threshold(aubio_peakpicker_t *p);
   \param decay factor applied at each frame to the running maximum that
   scales the threshold
 
-  \return 0 if successful, non-zero otherwise
+  \return 0 if successful, non-zero otherwise: to switch it on, \p pre_avg
+  must be 1 or more, \p pre_max at most \p pre_avg, and \p decay above 0 and
+  at most 1
 
   In low-latency mode the threshold is a fraction of the running maximum of
   the input, and an onset is reported on the frame of the peak itself.

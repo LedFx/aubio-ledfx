@@ -23,8 +23,9 @@
   Phase vocoder object
 
   This object implements a phase vocoder. The spectral frames are computed
-  using a HanningZ window and a swapped version of the signal to simplify the
-  phase relationships across frames. The window sizes and overlap are specified
+  using a HanningZ window by default (see aubio_pvoc_set_window()) and a
+  swapped version of the signal to simplify the phase relationships across
+  frames. The window sizes and overlap are specified
   at creation time.
 
   \example spectral/test-phasevoc.c
@@ -45,6 +46,12 @@ typedef struct _aubio_pvoc_t aubio_pvoc_t;
 
   \param win_s size of analysis buffer (and length the FFT transform)
   \param hop_s step size between two consecutive analysis
+
+  \p hop_s is from 1 to \p win_s, and \p win_s is at least 2 and a size
+  new_aubio_fft() accepts. aubio_pvoc_do() followed by aubio_pvoc_rdo() gives
+  back the input, delayed by win_s - hop_s samples, when \p win_s is 2, 4 or 8
+  times \p hop_s and the window is the default one. With other ratios it does
+  not.
 
 */
 aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s);
@@ -78,7 +85,7 @@ void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *in, cvec_t *fftgrain);
 /** compute signal from spectral frame
 
   This function takes an input spectral frame fftgrain of size
-  [buf_s] and computes its inverse Fourier transform. Overlap-add
+  [win_s / 2 + 1] bins and computes its inverse Fourier transform. Overlap-add
   synthesis is then computed using the previously synthetised frames, and the
   output stored in out.
 

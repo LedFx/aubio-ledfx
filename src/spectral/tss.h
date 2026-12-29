@@ -79,7 +79,15 @@ void aubio_tss_do(aubio_tss_t *o, const cvec_t *input, cvec_t *trans,
 /** set transient / steady state separation threshold
 
   \param o tss object as returned by new_aubio_tss()
-  \param thrs new threshold value
+  \param thrs new threshold value, defaults to 0.25
+
+  A bin is transient if the magnitude of its second phase difference, in
+  radians, is above its transient limit, and steady if it is below its steady
+  limit. From the second frame on, both limits are
+  thrs * 2 pi * hop_size / (buf_size / 2 + 1). The transient limit of a bin that
+  was transient in the frame before, and the steady limit of one that was
+  steady, are multiplied by (alpha + beta), or by alpha alone if alpha is 1 or
+  less.
 
 */
 uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t thrs);
@@ -92,7 +100,7 @@ uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t thrs);
 */
 uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha);
 
-/** set parameter b, defaults to 3
+/** set parameter b, defaults to 4
 
   \param o tss object as returned by new_aubio_tss()
   \param beta new value for beta parameter
