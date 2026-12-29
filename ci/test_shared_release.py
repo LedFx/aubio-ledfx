@@ -226,6 +226,45 @@ def test_workflows_install_nothing_beside_the_lock_file() -> None:
     assert not found, "\n".join(found)
 
 
+def test_a_change_of_the_c_reference_script_builds_only_the_documentation() -> None:
+    workflows = ROOT / ".github/workflows"
+    for name in ("build.yml", "pages.yml"):
+        lines = (workflows / name).read_text().splitlines()
+        code = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+        # The whole line: nothing after it may hide a failure.
+        assert re.search(
+            r'\n +run: sh ci/c-reference\.sh "\$RUNNER_TEMP/html"\n', code
+        ), name
+        assert "doxygen" not in code.lower(), name
+    # The plan's loop over the changed files, with what it starts from.
+    workflow = (workflows / "build.yml").read_text()
+    match = re.search(
+        r'\n( +build_all\(\) .+\n(?:.*\n)*? +done <<< "\$files"\n)', workflow
+    )
+    assert match is not None
+    answers = ("c_tests", "linux", "windows", "macos", "docs", "coverage", "typing")
+    script = (
+        "".join(f"{answer}=false\n" for answer in answers)
+        + 'scope=""\n'
+        + textwrap.dedent(match[1])
+        + f'echo {" ".join(f"{answer}=${answer}" for answer in answers)} "$scope"'
+    )
+
+    def built(path: str) -> set[str]:
+        plan = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            env={**os.environ, "files": path},
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        words = plan.stdout.split()
+        return {word.removesuffix("=true") for word in words if "=false" not in word}
+
+    assert built("ci/c-reference.sh") == {"docs"}
+    assert {"c_tests", "linux", "windows"} <= built("some/unknown.file")
+
+
 def test_upload_sidecars_leave_frozen_inputs_unchanged() -> None:
     with TemporaryDirectory() as directory:
         tmp_path = Path(directory)

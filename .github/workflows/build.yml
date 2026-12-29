@@ -53,8 +53,8 @@ jobs:
   # whose run passed, so nothing is left unbuilt where a run was cancelled or
   # failed (ci/plan_base.py):
   # - a release's version bump (version-scope): lint only;
-  # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml: lint only
-  #   (but for the documentation job, see below);
+  # - prose, other workflows, bot config, hk.pkl, .readthedocs.yaml,
+  #   ci/c-reference.sh: lint only (but for the documentation job, see below);
   # - uv.lock and pyproject.toml, where only a linter, a type checker, gcovr,
   #   Sphinx or clang-tidy moved (ci/plan_scope.py): lint, and the typing, the
   #   coverage or the documentation job or the C tests if that is what runs the
@@ -87,9 +87,9 @@ jobs:
   # .readthedocs.yaml, the headers and bindings it reads, the C test programs
   # (the C reference shows them as examples, and doc/develop.rst shows parts of
   # test-phasevoc.c), meson.build, meson_options.txt, VERSION, mise.toml,
-  # mise.lock, this workflow, and whatever changes in uv.lock and pyproject.toml
-  # but the linters, the type checkers, gcovr, clang-tidy and the per-platform
-  # cibuildwheel tables.
+  # mise.lock, this workflow, ci/c-reference.sh, and whatever changes in uv.lock
+  # and pyproject.toml but the linters, the type checkers, gcovr, clang-tidy and
+  # the per-platform cibuildwheel tables.
   # A stacked pull request builds it like any other. A tag doesn't build it, so
   # that the documentation can't stop a release: pages.yml builds and publishes
   # it once the release is out.
@@ -288,7 +288,7 @@ jobs:
               case "$f" in
                 doc/*|.readthedocs.yaml|src/*.h|python/ext/*|python/lib/*|python/meson.build \
                   |tests/src/*|meson.build|meson_options.txt|VERSION \
-                  |mise.toml|mise.lock|.github/workflows/build.yml) docs=true ;;
+                  |mise.toml|mise.lock|.github/workflows/build.yml|ci/c-reference.sh) docs=true ;;
               esac
               case "$f" in
                 "") ;;
@@ -297,7 +297,7 @@ jobs:
                 pyrefly_errors.json|tools/pyrefly_check.py) ;;
                 # linted, nothing to build
                 .github/*|doc/*|*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
-                  |.release-please-manifest.json|hk.pkl|.gitignore|.readthedocs.yaml|python/demos/*) ;;
+                  |.release-please-manifest.json|hk.pkl|.gitignore|.readthedocs.yaml|python/demos/*|ci/c-reference.sh) ;;
                 # The clang-tidy check runs where the C tests do. Its own files
                 # are in no wheel.
                 .clang-tidy|clang_tidy_findings.json|tools/clang_tidy_check.py|ci/test_clang_tidy_check.py) c_tests=true ;;
@@ -769,19 +769,8 @@ jobs:
         run: uv run --locked --no-editable --python 3.14 --group docs sphinx-build -E -W --keep-going -t offline -b html doc "$RUNNER_TEMP/html"
       # The C reference as pages.yml builds it, so that a broken comment fails
       # a pull request and not the publication at a release.
-      - name: Install Doxygen
-        run: |
-          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
-          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends doxygen
       - name: Build the C reference
-        working-directory: doc
-        run: |
-          # shellcheck disable=SC1091
-          AUBIO_VERSION=$(. ../VERSION && echo "$AUBIO_MAJOR_VERSION.$AUBIO_MINOR_VERSION.$AUBIO_PATCH_VERSION$AUBIO_VERSION_STATUS")
-          export AUBIO_VERSION
-          { cat web.cfg; echo "OUTPUT_DIRECTORY = $RUNNER_TEMP/html"; echo "HTML_OUTPUT = api"; } | doxygen -
+        run: sh ci/c-reference.sh "$RUNNER_TEMP/html"
 
   # The Python tests against a double-precision build (-Ddouble=true), which
   # no wheel ships and the C tests' double job builds without Python. smpl_t
