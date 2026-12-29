@@ -92,10 +92,7 @@ foreach test_src : test_sources
     test_src,
     include_directories: [tests_inc, config_inc],
     dependencies: aubio_dep,
-    c_args: [
-      '-DHAVE_CONFIG_H=1',
-      '-DAUBIO_UNSTABLE_API=1',
-    ],
+    c_args: ['-DHAVE_CONFIG_H=1'],
     install: false,
   )
 
@@ -114,10 +111,7 @@ if assertions
     'src/test-security-assertions.c',
     include_directories: [tests_inc, config_inc],
     dependencies: aubio_dep,
-    c_args: [
-      '-DHAVE_CONFIG_H=1',
-      '-DAUBIO_UNSTABLE_API=1',
-    ],
+    c_args: ['-DHAVE_CONFIG_H=1'],
     install: false,
   )
   foreach name : ['bounds', 'null', 'length', 'fvec-set', 'cvec-norm-set',
