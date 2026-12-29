@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.1.1](https://github.com/LedFx/aubio-ledfx/compare/v1.1.0...v1.1.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* correct the results of vector, window and whitening functions for edge values ([#247](https://github.com/LedFx/aubio-ledfx/issues/247)) ([4be074a](https://github.com/LedFx/aubio-ledfx/commit/4be074ab0b55c308d228afd64e3e7bab65d48e05))
+* **dct:** take every size that Accelerate supports, and build with BLAS ([#240](https://github.com/LedFx/aubio-ledfx/issues/240)) ([9152414](https://github.com/LedFx/aubio-ledfx/commit/9152414db8550559abb701fa8444469792bca7b9))
+* handle huge settings and samples that aren't finite ([#215](https://github.com/LedFx/aubio-ledfx/issues/215)) ([59d91e7](https://github.com/LedFx/aubio-ledfx/commit/59d91e74af91d61818aa7f92dcb3539d9efb7725))
+* handle the smallest sizes, NULL names and odd FFT sizes ([#207](https://github.com/LedFx/aubio-ledfx/issues/207)) ([bd694f7](https://github.com/LedFx/aubio-ledfx/commit/bd694f71f18c674cad07e3d905728aa3e13f9307))
+* keep the old setting when notes, onset or tempo refuse a value ([#241](https://github.com/LedFx/aubio-ledfx/issues/241)) ([65ac4eb](https://github.com/LedFx/aubio-ledfx/commit/65ac4eb7ca81dd90ff61fd6597a9c93a461f0b6a))
+* **mathutils:** end the search for a power of two above 2^31 ([#208](https://github.com/LedFx/aubio-ledfx/issues/208)) ([a88bba9](https://github.com/LedFx/aubio-ledfx/commit/a88bba9f73dbbf379d5b4772e018c9a57a0a54fb))
+* **pitch:** find the right note in specacf ([#209](https://github.com/LedFx/aubio-ledfx/issues/209)) ([7623b45](https://github.com/LedFx/aubio-ledfx/commit/7623b457efcc950f16d74aabb426f60b1f573288))
+* **python:** check the size of output arrays ([#243](https://github.com/LedFx/aubio-ledfx/issues/243)) ([65d1b5c](https://github.com/LedFx/aubio-ledfx/commit/65d1b5c0c54c64e4ae9305b4c0f757e71ecdbc8a))
+* **python:** correct numbers, sizes and exceptions in the bindings ([#248](https://github.com/LedFx/aubio-ledfx/issues/248)) ([094a893](https://github.com/LedFx/aubio-ledfx/commit/094a893f92f7c2d8b43f500e043c308d91d11c89))
+* refuse blocks and spectra of the wrong length ([#246](https://github.com/LedFx/aubio-ledfx/issues/246)) ([fd8f207](https://github.com/LedFx/aubio-ledfx/commit/fd8f2079e2948694ff23fb37f599f8148bef6ec6))
+* return NULL when memory runs out, and refuse sizes that wrap around ([#194](https://github.com/LedFx/aubio-ledfx/issues/194)) ([fbc918d](https://github.com/LedFx/aubio-ledfx/commit/fbc918dd076a20ce3fa8f020353fa4e427db56a2))
+* **tempo:** count each tatum from the beat, so that lateness doesn't add up ([#252](https://github.com/LedFx/aubio-ledfx/issues/252)) ([fa700fc](https://github.com/LedFx/aubio-ledfx/commit/fa700fc81dbd70000a432d388965515021a1eccf))
+
+
+### Documentation
+
+* build the manual again, and check it in CI ([#204](https://github.com/LedFx/aubio-ledfx/issues/204)) ([c3a8410](https://github.com/LedFx/aubio-ledfx/commit/c3a84107d0bd4d146aa28464757e1de57a59536d))
+* correct the C reference where it didn't match the code ([#256](https://github.com/LedFx/aubio-ledfx/issues/256)) ([80763c5](https://github.com/LedFx/aubio-ledfx/commit/80763c5a5ff8ade37d535873fe71479e4b408711))
+* publish the manual, and bring it up to date ([#213](https://github.com/LedFx/aubio-ledfx/issues/213)) ([afdb4de](https://github.com/LedFx/aubio-ledfx/commit/afdb4de5acb13c0be1371fbda240e275425aaf11))
+* **python:** give the figures that the C reference gives ([#259](https://github.com/LedFx/aubio-ledfx/issues/259)) ([35380cb](https://github.com/LedFx/aubio-ledfx/commit/35380cbe31fb046c4fa6a80a672bad2abcd9860c))
+* **python:** say what notes and tss return, and correct wrong texts ([#254](https://github.com/LedFx/aubio-ledfx/issues/254)) ([48ede2d](https://github.com/LedFx/aubio-ledfx/commit/48ede2d59dcba55d3b012b3352565f75e2f95416))
+* say which values are valid, and add a CONTRIBUTING.md ([#217](https://github.com/LedFx/aubio-ledfx/issues/217)) ([adc1fe5](https://github.com/LedFx/aubio-ledfx/commit/adc1fe56aa04bb43209cae4d75b56f1601817564))
+
 ## [1.1.0](https://github.com/LedFx/aubio-ledfx/compare/v1.0.0...v1.1.0) (2026-12-27)
 
 
