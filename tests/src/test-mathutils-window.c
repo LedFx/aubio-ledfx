@@ -43,5 +43,18 @@ int main(void) {
     assert(window->data[0] == 3. && window->data[1] == 3.);
     del_fvec(window);
   }
+  {
+    // one element: finite, and 1 for the symmetric windows, whose middle it is
+    for (t = 0; t < 11; t++) {
+      fvec_t *window = new_aubio_window(window_types[t], 1);
+      assert(window);
+      assert(isfinite(window->data[0]));
+      if (strcmp(window_types[t], "blackman") == 0 ||
+          strcmp(window_types[t], "blackman_harris") == 0 ||
+          strcmp(window_types[t], "gaussian") == 0)
+        assert(window->data[0] == 1);
+      del_fvec(window);
+    }
+  }
   return 0;
 }

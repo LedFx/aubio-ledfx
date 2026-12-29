@@ -94,10 +94,19 @@ beach:
 
 uint_t aubio_spectral_whitening_set_relax_time(aubio_spectral_whitening_t *o,
                                                smpl_t relax_time) {
+  /* also refuses NaN. A negative time would make the peaks grow */
+  if (!(relax_time >= 0)) {
+    AUBIO_ERR("spectral_whitening: relaxation time should be >= 0, got %g\n",
+              (double)relax_time);
+    return AUBIO_FAIL;
+  }
   o->relax_time = relax_time;
-  o->r_decay =
-      POW(aubio_spectral_whitening_default_decay,
-          ((smpl_t)o->hop_size / (smpl_t)o->samplerate) / o->relax_time);
+  /* with 0, and with -0, whose quotient is -infinity, no peak is kept */
+  o->r_decay = 0;
+  if (relax_time > 0)
+    o->r_decay =
+        POW(aubio_spectral_whitening_default_decay,
+            ((smpl_t)o->hop_size / (smpl_t)o->samplerate) / o->relax_time);
   return AUBIO_OK;
 }
 
@@ -107,6 +116,11 @@ smpl_t aubio_spectral_whitening_get_relax_time(aubio_spectral_whitening_t *o) {
 
 uint_t aubio_spectral_whitening_set_floor(aubio_spectral_whitening_t *o,
                                           smpl_t floor) {
+  if (!isfinite(floor) || floor <= 0) {
+    AUBIO_ERR("spectral_whitening: floor should be finite and > 0, got %g\n",
+              (double)floor);
+    return AUBIO_FAIL;
+  }
   o->floor = floor;
   return AUBIO_OK;
 }

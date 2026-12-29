@@ -48,6 +48,8 @@ fvec_t *new_aubio_window(const char_t *window_type, uint_t size);
 
   "default" is equivalent to "hanningz".
 
+  With one element, "blackman", "blackman_harris" and "gaussian" are 1.
+
   References:
 
     - <a href="http://en.wikipedia.org/wiki/Window_function">Window

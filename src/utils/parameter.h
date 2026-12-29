@@ -43,9 +43,10 @@ typedef struct _aubio_parameter_t aubio_parameter_t;
 
   \param min_value the minimum value of the new parameter
   \param max_value the maximum value of the new parameter
-  \param steps the number of steps to interpolate from the old value to the target value
+  \param steps the number of steps to interpolate from the old value to the
+  target value, at least 1
 
-  \return the newly created ::aubio_parameter_t
+  \return the newly created ::aubio_parameter_t, or NULL if steps is 0
 
 */
 aubio_parameter_t *new_aubio_parameter(smpl_t min_value, smpl_t max_value,
@@ -93,7 +94,8 @@ uint_t aubio_parameter_set_current_value(aubio_parameter_t *param,
 /** set number of steps used for interpolation
 
   \param param parameter, created by ::new_aubio_parameter
-  \param steps new number of steps
+  \param steps new number of steps, from 1 to 2000, anything else is refused and
+  changes nothing
 
   \return 0 if successful, 1 otherwise
 
