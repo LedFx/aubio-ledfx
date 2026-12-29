@@ -145,7 +145,7 @@ static PyObject *Py_drums_do(Py_drums *self, PyObject *args,
   if (!Py_drums_spectrum(self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec(self->out, &c_out)) {
+  if (!PyAubio_OutputToCFvec(self->out, PY_DRUMS_NOUT, &c_out)) {
     PyAubio_ReleaseCvec(&arrays);
     return NULL;
   }
@@ -185,7 +185,8 @@ static PyObject *Py_drums_do_kick(Py_drums *self, PyObject *args) {
     Py_DECREF(owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec(self->kick_out, &c_kick_out)) {
+  if (!PyAubio_OutputToCFvec(self->kick_out, AUBIO_DRUMS_KICK_NOUT,
+                             &c_kick_out)) {
     PyAubio_ReleaseCvec(&arrays);
     Py_DECREF(owner);
     return NULL;

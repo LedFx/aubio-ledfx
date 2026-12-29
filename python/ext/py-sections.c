@@ -144,7 +144,7 @@ static PyObject *Py_sections_do(Py_sections *self, PyObject *args,
     Py_DECREF(owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec(self->output, &c_output)) {
+  if (!PyAubio_OutputToCFvec(self->output, AUBIO_SECTIONS_NOUT, &c_output)) {
     Py_DECREF(owner);
     return NULL;
   }
@@ -179,7 +179,7 @@ static PyObject *Py_sections_do_features(Py_sections *self, PyObject *args) {
     Py_DECREF(owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec(self->output, &c_output)) {
+  if (!PyAubio_OutputToCFvec(self->output, AUBIO_SECTIONS_NOUT, &c_output)) {
     Py_DECREF(owner);
     return NULL;
   }

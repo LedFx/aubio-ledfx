@@ -212,6 +212,9 @@ extern int PyAubio_IsValidVector(PyObject *input);
 extern PyObject *PyAubio_CFvecToArray(fvec_t *self);
 // arrays aubio writes into: used in place, must be writeable and contiguous
 extern int PyAubio_ArrayToCFvec(PyObject *self, fvec_t *out);
+// an output array an object keeps: also refused unless it still has length
+// values, since a caller can resize it in place
+extern int PyAubio_OutputToCFvec(PyObject *array, uint_t length, fvec_t *out);
 // arrays aubio only reads: copied when strided; release *owner afterwards
 extern int PyAubio_ArrayToCFvecIn(PyObject *input, fvec_t *out,
                                   PyObject **owner);
@@ -225,6 +228,11 @@ typedef struct {
 
 // points *out into the cvec input; release *arrays once aubio is done
 extern int PyAubio_PyCvecToCCvec(PyObject *input, cvec_t *out,
+                                 PyAubio_CvecArrays *arrays);
+
+// the same for a cvec an object keeps and aubio writes into: also refused if
+// norm or phas is read-only or longer than its length
+extern int PyAubio_OutputToCCvec(PyObject *cvec, cvec_t *out,
                                  PyAubio_CvecArrays *arrays);
 
 static inline void PyAubio_ReleaseCvec(PyAubio_CvecArrays *arrays) {
@@ -268,6 +276,10 @@ typedef struct {
 
 extern int PyAubio_AddTypeConstants(PyTypeObject *type,
                                     const PyAubio_TypeConstant *constants);
+
+// turns the pending exception, if there is one, into an ImportError that
+// keeps its text. Defined in aubiomodule.c
+extern void PyAubio_RaiseNumpyImportError(void);
 
 // hand written wrappers
 extern PyTypeObject Py_filterType;
