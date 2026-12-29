@@ -419,6 +419,11 @@ def dumped(value: object, before: int = 0, indent: str = "") -> str:
 
 
 def update() -> None:
+    if SNAPSHOT.exists():
+        known = snapshot()["undocumented"]
+        for name in CLASSES:
+            if new := set(undocumented(name)) - set(known.get(name, [])):
+                raise SystemExit(f"aubio.{name}: write docstrings for {sorted(new)}")
     before = outcomes() if CHANGED else {}
     calls: dict[str, list[str]] = {}
     for case in cases():
