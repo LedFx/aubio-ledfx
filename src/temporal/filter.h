@@ -92,7 +92,7 @@ void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in, fvec_t *out);
 
   \param f ::aubio_filter_t object as returned by new_aubio_filter()
   \param in ::fvec_t input vector to filter
-  \param tmp memory space to use for computation, at least as long as in
+  \param tmp memory space to use for computation
 
 */
 void aubio_filter_do_filtfilt(aubio_filter_t *f, fvec_t *in, fvec_t *tmp);

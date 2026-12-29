@@ -217,12 +217,13 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
   aubio_tempo_do() are where it wraps from 1 to 0. It is advanced by the
   time set with aubio_tempo_set_phase_advance_s(), 0 by default. With
   "beatnn", the three bands and the low band are not used: the phase comes from
-  the network's mix alone.
+  the network alone, mixed with the spectral flux (see new_aubio_tempo()).
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
   \return the beat phase, from 0 to 1 (excluded); 0 while no tempo has been
-  found, or after about 6 s of digital silence (with "beatnn" it goes on)
+  found, or after about 6 s of digital silence (with "beatnn" and
+  some other methods it can go on)
 
 */
 smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
@@ -234,7 +235,7 @@ smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
   \return max (cos (2 pi phase), 0) for the phase of aubio_tempo_get_phase():
   1 on the beat, falling to 0 a quarter of a beat either side of it; 0 while
   no tempo has been found, or after about 6 s of digital silence (with "beatnn"
-  it goes on)
+  and some other methods it can go on)
 
 */
 smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o);

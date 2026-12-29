@@ -393,7 +393,7 @@ uint_t aubio_onset_get_low_latency(const aubio_onset_t *o);
   - adaptive whitening on for `complex`, `complexdomain`, `mkl`, `kl` and
     `specflux`, off for the others
   - the low-latency peak picker, except for `energy`, `wphase`, `old_default`
-    and unknown modes: delay buf_size / 4, and a threshold from 0.04 to 0.6
+    and unknown modes: delay buf_size / 4, and a threshold from 0.04 to 0.4
     that depends on the method and the window
   - without it: delay 4.3 hops (`complex`, `complexdomain`: 4.6), threshold
     0.058 for `hfc` and `default`, 0.15 for `complex` and `complexdomain`, 0.05

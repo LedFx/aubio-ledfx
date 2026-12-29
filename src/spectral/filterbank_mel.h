@@ -55,8 +55,8 @@ extern "C" {
   inside it stays empty. The peak is 1, or `2 / (freqs[i+2] - freqs[i])` when
   the filterbank norm is set (see aubio_filterbank_set_norm()).
 
-  `freqs` holds `n_filters + 2` values. With fewer, the last filters stay at
-  0, and with more, the extra bands are not used; both log a warning. Give them
+  `freqs` holds `n_filters + 2` values. With fewer, the last filters are set
+  to 0, and with more, the extra bands are not used; both log a warning. Give them
   from low to high, and none below 0.
 
 */

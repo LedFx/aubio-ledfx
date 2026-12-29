@@ -134,10 +134,10 @@ void aubio_pitch_do(aubio_pitch_t *o, const fvec_t *in, fvec_t *out);
   \return 0 on success, non-zero if tol is not a finite number
 
   `yin` and `yinfast` take the first dip of their difference function under
-  \p tol, or else its lowest point, so they also give a pitch to a sound that has
-  no clear period, such as noise. `yinfft` gives 0 (no pitch) unless the lowest point is
-  under \p tol. With the other methods the
-  call does nothing, and returns 0.
+  \p tol, or else its lowest point, so they also give a pitch to a sound that
+  has no clear period, such as noise. `yinfft` gives 0 (no pitch) unless the
+  lowest point is under \p tol. With the other methods the call does nothing,
+  and returns 0.
 
 */
 uint_t aubio_pitch_set_tolerance(aubio_pitch_t *o, smpl_t tol);
@@ -201,8 +201,8 @@ aubio_pitch_t *new_aubio_pitch(const char_t *method, uint_t buf_size,
 
   mode can be one of "Hz" (also "freq", "hertz", "Hertz", "f0" or "default"),
   "midi" (MIDI note number, with a fraction), "cent" (100 times the MIDI note
-  number) or "bin" (position in an FFT of buf_size points, not whole). Defaults
-  to "Hz". In every unit, 0 means no pitch.
+  number) or "bin" (position in an FFT of buf_size points, with a fraction).
+  Defaults to "Hz". In every unit, 0 means no pitch.
 
   \return 0 if successful, non-zero otherwise: an unknown mode sets the default,
   and NULL is refused and changes nothing
