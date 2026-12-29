@@ -6,6 +6,7 @@ int test_short_freqs(void);
 int test_wrong_mel_params(void);
 int test_narrow_triangles(void);
 int test_htk_edges(void);
+int test_freqs_from_coeffs(void);
 
 // count the rows of coeffs, from row first on, that are not all zeros
 static uint_t count_nonzero_rows(fmat_t *coeffs, uint_t first) {
@@ -290,6 +291,57 @@ int test_htk_edges(void) {
   return 0;
 }
 
+// the frequencies may be a row of the filterbank's own coefficients: they are
+// read before the matrix is cleared, and give the same bands as a vector does
+int test_freqs_from_coeffs(void) {
+  // 4 bands over the 6 bins of a window of 10, 100 Hz apart
+  const smpl_t edges[6] = {50., 150., 250., 350., 450., 490.};
+  uint_t row, i, j, norm;
+  fvec_t *freqs = new_fvec(6);
+  if (!freqs)
+    return 1;
+  for (i = 0; i < 6; i++)
+    freqs->data[i] = edges[i];
+  for (norm = 0; norm < 2; norm++) {
+    for (row = 0; row < 4; row++) {
+      aubio_filterbank_t *fb = new_aubio_filterbank(4, 10);
+      aubio_filterbank_t *own = new_aubio_filterbank(4, 10);
+      fmat_t *expected, *found;
+      fvec_t view;
+      if (!fb || !own)
+        return 1;
+      aubio_filterbank_set_norm(fb, (smpl_t)norm);
+      aubio_filterbank_set_norm(own, (smpl_t)norm);
+      expected = aubio_filterbank_get_coeffs(fb);
+      found = aubio_filterbank_get_coeffs(own);
+      view.length = found->length;
+      view.data = found->data[row];
+      for (i = 0; i < 6; i++)
+        view.data[i] = edges[i];
+      if (aubio_filterbank_set_triangle_bands(fb, freqs, 1000.) ||
+          aubio_filterbank_set_triangle_bands(own, &view, 1000.))
+        return 1;
+      if (count_nonzero_rows(expected, 0) != 4)
+        return 1;
+      for (i = 0; i < 4; i++) {
+        for (j = 0; j < 6; j++) {
+          if (found->data[i][j] != expected->data[i][j]) {
+            PRINT_ERR("frequencies from row %d: filter %d has %f at bin %d,"
+                      " not %f\n",
+                      row, i, (double)found->data[i][j], j,
+                      (double)expected->data[i][j]);
+            return 1;
+          }
+        }
+      }
+      del_aubio_filterbank(fb);
+      del_aubio_filterbank(own);
+    }
+  }
+  del_fvec(freqs);
+  return 0;
+}
+
 int main(void) {
   uint_t samplerate = 16000; // samplerate of signal to filter
   uint_t win_s = 512;        // fft size
@@ -302,6 +354,8 @@ int main(void) {
   if (test_narrow_triangles())
     return 1;
   if (test_htk_edges())
+    return 1;
+  if (test_freqs_from_coeffs())
     return 1;
 
   cvec_t *in_spec = new_cvec(win_s);         // input vector of samples

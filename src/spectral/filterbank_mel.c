@@ -34,7 +34,7 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
 
   fmat_t *filters;
   uint_t n_filters, win_s;
-  fvec_t *fft_freqs;
+  fvec_t *edges, *fft_freqs;
 
   uint_t fn;      /* filter counter */
   uint_t bin;     /* bin counter */
@@ -88,10 +88,19 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
     }
   }
 
+  /* the edges of the bands: a copy, as freqs may be a row of filters, which
+     are cleared below */
+  edges = new_fvec(n_bands + 2);
   /* lookup table of each bin frequency in hz */
   fft_freqs = new_fvec(win_s);
-  if (!fft_freqs) {
+  if (!edges || !fft_freqs) {
+    del_fvec(edges);
+    del_fvec(fft_freqs);
     return AUBIO_FAIL;
+  }
+
+  for (fn = 0; fn < n_bands + 2 && fn < freqs->length; fn++) {
+    edges->data[fn] = freqs->data[fn];
   }
 
   /* fill fft_freqs lookup table, which assigns the frequency in hz to each bin */
@@ -115,9 +124,9 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
      The rising and falling values are computed as they were, so wider bands
      keep their exact coefficients. */
   for (fn = 0; fn < n_bands; fn++) {
-    lower = freqs->data[fn];
-    center = freqs->data[fn + 1];
-    upper = freqs->data[fn + 2];
+    lower = edges->data[fn];
+    center = edges->data[fn + 1];
+    upper = edges->data[fn + 2];
 
     /* with a norm, each triangle has unit area; an empty band
        (lower == upper) has no bin, and no height */
@@ -145,6 +154,7 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
     }
   }
 
+  del_fvec(edges);
   del_fvec(fft_freqs);
 
   return AUBIO_OK;
