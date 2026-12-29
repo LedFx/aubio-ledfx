@@ -52,7 +52,6 @@ static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t *synthnew);
 
 /* slide, window and shift the analysis frame, ready for the fft */
 static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t *datanew) {
-  AUBIO_ASSERT_LENGTH(datanew, pv->hop_s);
   /* slide  */
   aubio_pvoc_swapbuffers(pv, datanew);
   /* windowing */
@@ -64,6 +63,7 @@ static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t *datanew) {
 /* checked before anything changes: the fft refuses a spectrum of another
  * length, and the frame would have slid already */
 static uint_t aubio_pvoc_check_grain(const aubio_pvoc_t *pv,
+                                     const fvec_t *block,
                                      const cvec_t *fftgrain, uint_t exact) {
   const uint_t bins = pv->win_s / 2 + 1;
   if (fftgrain->length < bins || (exact && fftgrain->length != bins)) {
@@ -71,11 +71,16 @@ static uint_t aubio_pvoc_check_grain(const aubio_pvoc_t *pv,
               exact ? "" : "at least ", bins, fftgrain->length);
     return AUBIO_FAIL;
   }
+  if (block->length < pv->hop_s) {
+    AUBIO_ERR("pvoc: expected a block of at least %d samples, got %d\n",
+              pv->hop_s, block->length);
+    return AUBIO_FAIL;
+  }
   return AUBIO_OK;
 }
 
 void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *datanew, cvec_t *fftgrain) {
-  if (aubio_pvoc_check_grain(pv, fftgrain, 1))
+  if (aubio_pvoc_check_grain(pv, datanew, fftgrain, 1))
     return;
   aubio_pvoc_frame(pv, datanew);
   /* calculate fft */
@@ -84,7 +89,7 @@ void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *datanew, cvec_t *fftgrain) {
 
 void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t *datanew,
                         cvec_t *fftgrain) {
-  if (aubio_pvoc_check_grain(pv, fftgrain, 1))
+  if (aubio_pvoc_check_grain(pv, datanew, fftgrain, 1))
     return;
   aubio_pvoc_frame(pv, datanew);
   /* calculate fft, magnitudes only */
@@ -92,8 +97,7 @@ void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t *datanew,
 }
 
 void aubio_pvoc_rdo(aubio_pvoc_t *pv, cvec_t *fftgrain, fvec_t *synthnew) {
-  AUBIO_ASSERT_LENGTH(synthnew, pv->hop_s);
-  if (aubio_pvoc_check_grain(pv, fftgrain, 0))
+  if (aubio_pvoc_check_grain(pv, synthnew, fftgrain, 0))
     return;
   /* calculate rfft */
   aubio_fft_rdo(pv->fft, fftgrain, pv->synth);

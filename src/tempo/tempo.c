@@ -738,6 +738,12 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   uint_t step = o->step;
   fvec_t *thresholded;
   smpl_t prev_phase = o->phase, prev_out = o->out_phase, pos;
+  if (input->length < o->hop_size) {
+    AUBIO_ERR("tempo: expected a block of at least %d samples, got %d\n",
+              o->hop_size, input->length);
+    tempo->data[0] = 0;
+    return;
+  }
   if (o->reads_phase) {
     aubio_pvoc_do(o->pv, input, o->fftgrain);
   } else {
