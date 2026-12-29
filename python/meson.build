@@ -12,8 +12,9 @@ numpy_inc_result = run_command(py,
 )
 
 if numpy_inc_result.returncode() == 0
-  # system: numpy's headers are not ours to report warnings in
-  numpy_inc = include_directories(numpy_inc_result.stdout().strip(), is_system: true)
+  # Not is_system: -isystem is searched after Python's headers, and Debian 12
+  # and Ubuntu 22.04 have a link to an older numpy among those.
+  numpy_inc = include_directories(numpy_inc_result.stdout().strip())
 else
   error('NumPy is required for building Python bindings. Please install numpy: pip install numpy')
 endif
@@ -85,11 +86,12 @@ pyaubio_c_args = [
 # the public headers pick smpl_t: the bindings must agree with the library
 pyaubio_c_args += aubio_public_c_args
 
-# strict_c_args (meson.build) but for -Wwrite-strings: CPython's API takes
-# char ** for the names of arguments. Not numeric_c_args: Python's floats are
-# double.
+# strict_c_args (meson.build) but for -Wwrite-strings, as CPython's API takes
+# char ** for the names of arguments, and for those that the headers of numpy
+# and CPython cause. Not numeric_c_args: Python's floats are double.
 foreach arg : strict_c_args
-  if arg != '-Wwrite-strings'
+  if arg not in ['-Wwrite-strings', '-Wcast-qual', '-Wundef',
+      '-Wstrict-prototypes', '-Wold-style-definition']
     pyaubio_c_args += [arg]
   endif
 endforeach
