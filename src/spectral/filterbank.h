@@ -61,8 +61,8 @@ void del_aubio_filterbank(aubio_filterbank_t *f);
 /** compute filterbank
 
   \param f filterbank object, as returned by new_aubio_filterbank()
-  \param in input spectrum containing an input spectrum of length `win_s`
-  \param out output vector containing the energy found in each band, `nfilt` output values
+  \param in input spectrum, of `win_s / 2 + 1` bins
+  \param out output vector containing the energy found in each band, `n_filters` output values
 
 */
 void aubio_filterbank_do(aubio_filterbank_t *f, const cvec_t *in, fvec_t *out);
@@ -99,7 +99,8 @@ uint_t aubio_filterbank_set_coeffs(aubio_filterbank_t *f,
   \param norm `1` to norm the filters, `0` otherwise.
 
   If set to `0`, the filters will not be normalized. If set to `1`,
-  each filter will be normalized to one. Defaults to `1`.
+  each triangular filter is scaled to an area of 1 over frequency in Hz (see
+  aubio_filterbank_set_triangle_bands()). Defaults to `1`.
 
   This function should be called *before* setting the filters with one of
   aubio_filterbank_set_triangle_bands(), aubio_filterbank_set_mel_coeffs(),

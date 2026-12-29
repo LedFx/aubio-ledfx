@@ -48,9 +48,13 @@ typedef struct _aubio_mfcc_t aubio_mfcc_t;
 /** create mfcc object
 
   \param buf_size size of analysis buffer (and length the FFT transform)
-  \param samplerate audio sampling rate
-  \param n_coeffs number of desired coefficients, at most n_filters
   \param n_filters number of desired filters
+  \param n_coeffs number of desired coefficients, at most n_filters
+  \param samplerate audio sampling rate
+
+  With 40 filters, the bands are those of aubio_mfcc_set_mel_coeffs_slaney().
+  With any other number, they are those of aubio_mfcc_set_mel_coeffs() from 0
+  to samplerate / 2.
 
 */
 aubio_mfcc_t *new_aubio_mfcc(uint_t buf_size, uint_t n_filters, uint_t n_coeffs,
@@ -66,7 +70,7 @@ void del_aubio_mfcc(aubio_mfcc_t *mf);
 /** mfcc object processing
 
   \param mf mfcc object as returned by new_aubio_mfcc
-  \param in input spectrum (buf_size long)
+  \param in input spectrum (buf_size / 2 + 1 bins)
   \param out output mel coefficients buffer (n_coeffs long)
 
 */

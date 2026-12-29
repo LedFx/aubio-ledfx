@@ -156,10 +156,10 @@ aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s) {
   pv->hop_s = hop_s;
   pv->win_s = win_s;
 
-  /* more than 50% overlap, overlap anyway */
+  /* less than 50% overlap, overlap anyway */
   if (win_s < 2 * hop_s)
     pv->start = 0;
-  /* less than 50% overlap, reset latest grain trail */
+  /* 50% overlap or more, reset latest grain trail */
   else
     pv->start = win_s - hop_s - hop_s;
 

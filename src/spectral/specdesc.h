@@ -131,9 +131,9 @@
   \b \p skewness : Spectral skewness
 
   Similarly, the skewness is computed from the third order moment of the
-  spectrum. A negative skewness indicates more energy on the lower part of the
-  spectrum. A positive skewness indicates more energy on the high frequency of
-  the spectrum.
+  spectrum. A positive skewness indicates more energy on the lower part of the
+  spectrum, with a tail towards the high frequencies. A negative skewness
+  indicates more energy on the high frequencies of the spectrum.
 
   See also <a href="http://en.wikipedia.org/wiki/Skewness">Skewness</a> on
   Wikipedia.
@@ -166,8 +166,9 @@
   \b \p flatness : Spectral flatness
 
   The geometric mean of the power spectrum over its arithmetic mean, from
-  0 for a single tone to 1 for white noise, as
-  librosa.feature.spectral_flatness (every bin, power floored at 1e-10).
+  0 for a single tone to 1 for a flat spectrum (one frame of white noise reads
+  about 0.56), as librosa.feature.spectral_flatness (every bin, power floored
+  at 1e-10, so silence reads 1).
   Noise risers, cymbal washes and claps read high, held chords and bass
   low.
 
