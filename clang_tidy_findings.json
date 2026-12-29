@@ -109,7 +109,7 @@
   "src/spectral/specdesc.c": {
     "bugprone-branch-clone": 1,
     "bugprone-implicit-widening-of-multiplication-result": 1,
-    "bugprone-narrowing-conversions": 15
+    "bugprone-narrowing-conversions": 14
   },
   "src/spectral/statistics.c": {
     "bugprone-narrowing-conversions": 14

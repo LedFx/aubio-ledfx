@@ -5,6 +5,7 @@ static int test_level_independent(const char_t *method, smpl_t power);
 static int test_superflux(void);
 static int test_flatness(void);
 static int test_no_result(void);
+static int test_wphase(void);
 static int test_null_method(void);
 static int test_names(void);
 
@@ -85,6 +86,7 @@ int main(void) {
   err |= test_superflux();
   err |= test_flatness();
   err |= test_no_result();
+  err |= test_wphase();
   err |= test_null_method();
   err |= test_names();
 
@@ -319,6 +321,54 @@ static int test_no_result(void) {
   return err;
 }
 
+// wphase is the mean of each bin's phase deviation times its norm. It
+// rescaled the deviations to their own range before it weighted them, so they
+// could all be four times as large and give the same value.
+static int test_wphase(void) {
+  static const smpl_t norm[4] = {4., 3., 2., (smpl_t)1e-3};
+  static const smpl_t deviation[4] = {(smpl_t)0.4, (smpl_t)-0.6, (smpl_t)0.7,
+                                      (smpl_t)0.5};
+  // the last bin is under a thousandth of the peak: it doesn't count.
+  // (4 * 0.4 + 3 * 0.6 + 2 * 0.7) / 4
+  const double expected = 1.2;
+  uint_t i, j, f;
+  int err = 0;
+  cvec_t *in = new_cvec(6);
+  fvec_t *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (i = 1; i <= 4; i *= 2) {
+    aubio_specdesc_t *o = new_aubio_specdesc("wphase", 6);
+    if (!o)
+      return 1;
+    // two frames that predict a phase of 0, then one that is away from it
+    for (f = 0; f < 3; f++) {
+      for (j = 0; j < in->length; j++) {
+        in->norm[j] = norm[j];
+        in->phas[j] = f == 2 ? (smpl_t)i * deviation[j] : 0;
+      }
+      aubio_specdesc_do(o, in, out);
+    }
+    if (!(fabs(out->data[0] - i * expected) <= 1e-5)) {
+      PRINT_ERR("wphase, deviations times %d: found %g, expected %g\n", i,
+                (double)out->data[0], i * expected);
+      err = 1;
+    }
+    // a phase that is not a number gives 0
+    in->phas[1] = NAN;
+    aubio_specdesc_do(o, in, out);
+    if (out->data[0] != 0) {
+      PRINT_ERR("wphase, a phase of NaN: found %g, expected 0\n",
+                (double)out->data[0]);
+      err = 1;
+    }
+    del_aubio_specdesc(o);
+  }
+  del_cvec(in);
+  del_fvec(out);
+  return err;
+}
+
 static int test_null_method(void) {
   EXPECT_LOGGED(if (new_aubio_specdesc(NULL, 512)) return 1);
   return 0;
@@ -334,7 +384,7 @@ static int test_names(void) {
   } cases[] = {
       {"energy", 521.544858},        {"hfc", 44517.9611},
       {"complexdomain", 467.488512}, {"complex", 467.488512},
-      {"phase", 77.3637799},         {"wphase", 203.258425},
+      {"phase", 77.3637799},         {"wphase", 0.927023739},
       {"specdiff", 38.308773},       {"kl", 272.169029},
       {"mkl", 324.010117},           {"specflux", 99.3736037},
       {"superflux", 0.321085078},    {"centroid", 145.128834},

@@ -78,13 +78,13 @@ struct _aubio_specdesc_t {
                       fvec_t *onset);
   /** bins of the spectrum that is remembered, 0 for methods without memory */
   uint_t bins;
-  /** minimum norm for phase and specdiff, relative to peak */
+  /** minimum norm for phase, wphase and specdiff, relative to peak */
   smpl_t threshold;
   fvec_t *oldmag;          /**< previous norm vector */
   fvec_t *dev1;            /**< current onset detection measure vector */
   fvec_t *theta1;          /**< previous phase vector, one frame behind */
   fvec_t *theta2;          /**< previous phase vector, two frames behind */
-  aubio_hist_t *histog;    /**< histogram */
+  aubio_hist_t *histog;    /**< histogram (phase, specdiff) */
   smpl_t peak;             /**< running peak of the frame maxima */
   uint_t samplerate;       /**< sampling rate, for the mel bands of superflux */
   aubio_filterbank_t *mel; /**< mel filterbank (superflux) */
@@ -162,15 +162,15 @@ static void aubio_specdesc_complex(aubio_specdesc_t *o, const cvec_t *fftgrain,
   }
 }
 
-/* Phase Based Method onset detection function */
-static void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
-                                 fvec_t *onset) {
+/* Writes the phase deviation of each bin to dev1: how far its phase is from
+ * the one that the last two frames predict, in [0, pi], and 0 for the bins
+ * under the threshold. Then remembers the phases of this frame. */
+static void aubio_specdesc_phase_deviation(aubio_specdesc_t *o,
+                                           const cvec_t *fftgrain) {
   uint_t j;
   uint_t nbins = fftgrain->length;
   smpl_t threshold = aubio_specdesc_norm_threshold(o, fftgrain);
   AUBIO_ASSERT_LENGTH(fftgrain, o->theta1->length);
-  onset->data[0] = 0.0;
-  o->dev1->data[0] = 0.;
   for (j = 0; j < nbins; j++) {
     o->dev1->data[j] = aubio_unwrap2pi(
         fftgrain->phas[j] - 2 * o->theta1->data[j] + o->theta2->data[j]);
@@ -182,6 +182,12 @@ static void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
     o->theta2->data[j] = o->theta1->data[j];
     o->theta1->data[j] = fftgrain->phas[j];
   }
+}
+
+/* Phase Based Method onset detection function */
+static void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                                 fvec_t *onset) {
+  aubio_specdesc_phase_deviation(o, fftgrain);
   /* apply o->histogram */
   aubio_hist_dyn_notnull(o->histog, o->dev1);
   /* weight it */
@@ -190,20 +196,21 @@ static void aubio_specdesc_phase(aubio_specdesc_t *o, const cvec_t *fftgrain,
   onset->data[0] = aubio_hist_mean(o->histog);
 }
 
-/* weighted phase */
+/* Weighted phase deviation: the mean over the bins of the deviation times the
+ * norm (Dixon, Onset detection revisited, DAFx-06). It went through the
+ * histogram of phase too, which scales the deviations to their own range: with
+ * all of them four times as large, the result was the same. */
 static void aubio_specdesc_wphase(aubio_specdesc_t *o, const cvec_t *fftgrain,
                                   fvec_t *onset) {
-  uint_t i;
-  aubio_specdesc_phase(o, fftgrain, onset);
-  for (i = 0; i < fftgrain->length; i++) {
-    o->dev1->data[i] *= fftgrain->norm[i];
+  uint_t j;
+  smpl_t sum = 0.;
+  aubio_specdesc_phase_deviation(o, fftgrain);
+  for (j = 0; j < fftgrain->length; j++) {
+    sum += o->dev1->data[j] * fftgrain->norm[j];
   }
-  /* apply o->histogram */
-  aubio_hist_dyn_notnull(o->histog, o->dev1);
-  /* weight it */
-  aubio_hist_weight(o->histog);
-  /* its mean is the result */
-  onset->data[0] = aubio_hist_mean(o->histog);
+  onset->data[0] = sum / (smpl_t)fftgrain->length;
+  if (isnan(onset->data[0]))
+    onset->data[0] = 0;
 }
 
 /* Spectral difference method onset detection function */
@@ -482,9 +489,11 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     o->theta2 = new_fvec(rsize);
     if (!o->theta2)
       goto beach;
-    o->histog = new_aubio_hist(0, SMPL_PI, 10);
-    if (!o->histog)
-      goto beach;
+    if (o->onset_type == aubio_onset_phase) {
+      o->histog = new_aubio_hist(0, SMPL_PI, 10);
+      if (!o->histog)
+        goto beach;
+    }
     o->threshold = (smpl_t)1e-3; /* of the running peak */
     o->bins = rsize;
     break;

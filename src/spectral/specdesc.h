@@ -61,6 +61,11 @@
 
   \b \p wphase : Weighted Phase Deviation onset detection function
 
+  How far the phase of each bin is from the one that the last two frames
+  predict, from 0 to pi, times the norm of the bin, averaged over the bins. Bins
+  under a thousandth of the recent peak count as 0. It goes up and down with the
+  input level.
+
   S. Dixon. Onset detection revisited. In Proceedings of the 9th International
   Conference on Digital Audio Ef- fects (DAFx) , pages 133–137, 2006.
 
