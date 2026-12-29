@@ -1,11 +1,8 @@
 #! /usr/bin/env python
-# -*- coding: utf-8 -*-
-
-from __future__ import unicode_literals
 
 from aubio import note2midi, freq2note, note2freq, float_type
 from numpy.testing import TestCase
-from _tools import parametrize, assert_raises, skipTest
+import pytest
 
 list_of_known_notes = (
         ( 'C-1', 0 ),
@@ -26,11 +23,8 @@ list_of_known_notes = (
         ( 'G♯8', 116 ),
         ( 'G9', 127 ),
         ( 'A♮2', 45 ),
-        )
-
-list_of_known_notes_with_unicode_issues = (
-        ('C𝄪4', 62 ),
-        ('E𝄫4', 62 ),
+        ( 'C𝄪4', 62 ),
+        ( 'E𝄫4', 62 ),
         )
 
 list_of_unknown_notes = (
@@ -46,28 +40,10 @@ list_of_unknown_notes = (
 
 class Test_note2midi_good_values(object):
 
-    @parametrize('note, midi', list_of_known_notes)
+    @pytest.mark.parametrize('note, midi', list_of_known_notes)
     def test_note2midi_known_values(self, note, midi):
         " known values are correctly converted "
         assert note2midi(note) == midi
-
-    @parametrize('note, midi', list_of_known_notes_with_unicode_issues)
-    def test_note2midi_known_values_with_unicode_issues(self, note, midi):
-        " difficult values are correctly converted unless expected failure "
-        try:
-            assert note2midi(note) == midi
-        except UnicodeEncodeError as e:
-            # platforms with decoding failures include:
-            # - osx: python <= 2.7.10
-            # - win: python <= 2.7.12
-            import sys
-            strmsg = "len(u'\\U0001D12A') != 1, expected decoding failure"
-            strmsg += " | upgrade to Python 3 to fix"
-            strmsg += " | {:s} | {:s} {:s}"
-            if len('\U0001D12A') != 1 and sys.version[0] == '2':
-                skipTest(strmsg.format(repr(e), sys.platform, sys.version))
-            else:
-                raise
 
 class note2midi_wrong_values(TestCase):
 
@@ -109,10 +85,10 @@ class note2midi_wrong_values(TestCase):
 
 class Test_note2midi_unknown_values(object):
 
-    @parametrize('note', list_of_unknown_notes)
+    @pytest.mark.parametrize('note', list_of_unknown_notes)
     def test_note2midi_unknown_values(self, note):
         " unknown values throw out an error "
-        assert_raises(ValueError, note2midi, note)
+        pytest.raises(ValueError, note2midi, note)
 
 class freq2note_simple_test(TestCase):
 
@@ -136,7 +112,3 @@ class note2freq_simple_test(TestCase):
             self.assertEqual(440, note2freq("A4"))
         else:
             self.assertLess(abs(note2freq("A4")-440), 1.e-12)
-
-if __name__ == '__main__':
-    from _tools import run_module_suite
-    run_module_suite()

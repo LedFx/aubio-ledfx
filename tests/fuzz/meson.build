@@ -19,7 +19,7 @@ foreach name : fuzz_harnesses
     'fuzz-' + name + '.c',
     include_directories: [fuzz_inc, config_inc],
     dependencies: aubio_dep,
-    c_args: ['-DHAVE_CONFIG_H=1', '-DAUBIO_UNSTABLE_API=1'] + strict_c_args,
+    c_args: ['-DHAVE_CONFIG_H=1'] + strict_c_args,
     link_args: ['-fsanitize=fuzzer'],
     install: false,
   )

@@ -245,9 +245,7 @@ static int test_same_onsets(void) {
   for (n = 0; n + hop <= x->length; n += hop) {
     for (i = 0; i < hop; i++) {
       // and some noise, so that the snare and the hi-hat fire too
-      seed = seed * 1103515245u + 12345u;
-      in->data[i] = x->data[n + i] +
-                    (smpl_t)(0.05 * (((seed >> 9) & 0xffff) / 32768. - 1.));
+      in->data[i] = x->data[n + i] + (smpl_t)(0.05 * utils_lcg_noise(&seed));
     }
     aubio_pvoc_do(pv, in, spec);
     aubio_drums_do(o1, spec, a);

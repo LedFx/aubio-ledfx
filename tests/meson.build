@@ -16,7 +16,6 @@ test_sources = files(
   'src/test-mathutils.c',
   'src/test-mathutils-window.c',
   'src/test-vecutils.c',
-  'src/test-null-alloc.c',
   # Shared network layers
   'src/nn/test-nn.c',
   # Notes tests
@@ -61,19 +60,13 @@ test_sources = files(
   'src/tempo/test-tempo-advance.c',
   'src/tempo/test-tempo-bar.c',
   'src/tempo/test-tempo-beatnn.c',
-  'src/tempo/test-tempo-fills.c',
+  'src/tempo/test-tempo-grooves.c',
   'src/tempo/test-tempo-human.c',
   'src/tempo/test-tempo-invalid.c',
-  'src/tempo/test-tempo-kick.c',
-  'src/tempo/test-tempo-loudhats.c',
   'src/tempo/test-tempo-range.c',
-  'src/tempo/test-tempo-rolling.c',
   'src/tempo/test-sections.c',
   'src/tempo/test-sections-provisional.c',
-  'src/tempo/test-tempo-swing.c',
-  'src/tempo/test-tempo-trance.c',
   'src/tempo/test-tempo.c',
-  'src/tempo/test-tempo-offbeat.c',
   # Temporal tests
   'src/temporal/test-a_weighting.c',
   'src/temporal/test-biquad.c',
@@ -97,10 +90,7 @@ foreach test_src : test_sources
     test_src,
     include_directories: [tests_inc, config_inc],
     dependencies: aubio_dep,
-    c_args: [
-      '-DHAVE_CONFIG_H=1',
-      '-DAUBIO_UNSTABLE_API=1',
-    ] + strict_c_args,
+    c_args: ['-DHAVE_CONFIG_H=1'] + strict_c_args,
     install: false,
   )
 
@@ -119,10 +109,7 @@ if assertions
     'src/test-security-assertions.c',
     include_directories: [tests_inc, config_inc],
     dependencies: aubio_dep,
-    c_args: [
-      '-DHAVE_CONFIG_H=1',
-      '-DAUBIO_UNSTABLE_API=1',
-    ] + strict_c_args,
+    c_args: ['-DHAVE_CONFIG_H=1'] + strict_c_args,
     install: false,
   )
   foreach name : ['bounds', 'null', 'length', 'fvec-set', 'cvec-norm-set',

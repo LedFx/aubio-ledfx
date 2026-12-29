@@ -1,6 +1,6 @@
 #! /usr/bin/env python
 
-from _tools import parametrize, assert_raises
+import pytest
 from numpy import random, count_nonzero
 from numpy.testing import TestCase
 from aubio import mfcc, cvec, float_type
@@ -18,13 +18,13 @@ class Test_aubio_mfcc(object):
 
     members_args = 'name'
 
-    @parametrize(members_args, new_params)
+    @pytest.mark.parametrize(members_args, new_params)
     def test_read_only_member(self, name):
         o = mfcc()
-        with assert_raises((TypeError, AttributeError)):
+        with pytest.raises((TypeError, AttributeError)):
             setattr(o, name, 0)
 
-    @parametrize('name, expected', list(zip(new_params, new_deflts)))
+    @pytest.mark.parametrize('name, expected', list(zip(new_params, new_deflts)))
     def test_default_param(self, name, expected):
         """ test mfcc.{:s} = {:d} """.format(name, expected)
         o = mfcc()
@@ -112,7 +112,7 @@ class Test_aubio_mfcc_all_parameters(object):
             ]
     run_args = ['buf_size', 'n_filters', 'n_coeffs', 'samplerate']
 
-    @parametrize(run_args, run_values)
+    @pytest.mark.parametrize(run_args, run_values)
     def test_run_with_params(self, buf_size, n_filters, n_coeffs, samplerate):
         " check mfcc can run with reasonable parameters "
         o = mfcc(buf_size, n_filters, n_coeffs, samplerate)
@@ -158,7 +158,3 @@ class aubio_mfcc_fb_params(TestCase):
         m(cvec(buf_size))
         assert m.get_power() == 1
         assert m.get_scale() == 1
-
-if __name__ == '__main__':
-    from _tools import run_module_suite
-    run_module_suite()

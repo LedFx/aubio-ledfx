@@ -1,9 +1,12 @@
-#include <time.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
-#include <assert.h>
+// config.h defines NDEBUG in every build type but debug, which would turn the
+// tests' assertions off. Include it first: it is read only once, so a later
+// include can't define NDEBUG again.
 #include "config.h"
+#undef NDEBUG
+#include <assert.h>
 
 #ifdef HAVE_STRING_H
 #include <string.h>
@@ -70,33 +73,3 @@ static inline double utils_lcg_noise(uint_t *seed) {
 #ifndef M_PI
 #define M_PI (3.14159265358979323846)
 #endif
-
-#ifndef RAND_MAX
-#define RAND_MAX 32767
-#endif
-
-#if defined(HAVE_WIN_HACKS)
-
-// use srand/rand on windows
-#define srandom srand
-#define random rand
-
-#elif defined(__STRICT_ANSI__)
-
-// workaround to build with -std=c99 (for instance with older cygwin),
-// assuming libbc is recent enough to supports these functions.
-extern void srandom(unsigned);
-extern int random(void);
-
-#endif
-
-void utils_init_random(void);
-
-void utils_init_random(void) {
-  time_t now = time(0);
-  struct tm *tm_struct = localtime(&now);
-  size_t **tm_address = (void *)&tm_struct;
-  unsigned int seed = (unsigned int)(tm_struct->tm_sec + (size_t)tm_address);
-  // PRINT_WRN("current seed: %d\n", seed);
-  srandom(seed);
-}
