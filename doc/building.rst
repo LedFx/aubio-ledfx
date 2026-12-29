@@ -157,7 +157,7 @@ is used if found when ``auto``, and must be found when ``enabled``.
      - Intel IPP, for FFT and vector math.
    * - ``blas``
      - ``disabled``
-     - BLAS, for some vector math. See below.
+     - A BLAS library, for a few vector operations. See below.
    * - ``memcpy``
      - ``true``
      - Copy and clear vectors with ``memcpy`` and ``memset``.
@@ -203,15 +203,26 @@ A build uses the first of these that applies:
      - otherwise
      - powers of two
 
+The DCT, which ``mfcc`` uses, runs on the first of FFTW, Accelerate (in single
+precision only), Intel IPP and ooura that the build has. FFTW and Intel IPP take
+any size, Accelerate the sizes f * 2\ :sup:`n` above, and ooura powers of two.
+Other sizes are computed directly, which is slower.
+
 pffft and ooura are part of aubio. FFTW is found with ``pkg-config`` (on Debian
 and Ubuntu, install ``libfftw3-dev``).
 
 BLAS
 ~~~~
 
-Leave ``blas`` disabled. Accelerate already provides BLAS on macOS, and without
-Accelerate a build with ``-Dblas=enabled`` currently fails to compile, because
-the BLAS headers are not detected.
+``-Dblas=enabled`` uses a BLAS library for a few vector operations, such as
+dot products and copies, among them those of the filterbank. The FFT does not
+use it. It needs a ``pkg-config`` file named ``blas``, whose library has the
+CBLAS functions, and its ``cblas.h`` (on Debian and Ubuntu, install
+``libopenblas-dev``). BLAS can add in another order, so results can differ in the
+last digits.
+
+Accelerate, on macOS, brings its own BLAS: a build that uses it looks for no
+other.
 
 .. _doubleprecision:
 
@@ -241,8 +252,9 @@ Platform notes
 --------------
 
 Linux
-  CI builds and runs the C tests on x86_64, in single and double precision and
-  with FFTW. The Python wheels are built for x86_64, ARM64 and ARMv7.
+  CI builds and runs the C tests on x86_64, in single and double precision, and
+  in single precision with FFTW and OpenBLAS. The Python wheels are built for
+  x86_64, ARM64 and ARMv7.
 
 macOS
   Accelerate is used by default. CI builds and tests the Python wheels on Intel

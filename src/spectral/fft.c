@@ -261,22 +261,14 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   }
 
 #elif defined HAVE_ACCELERATE // using ACCELERATE
-  {
-    uint_t radix = winsize;
-    uint_t order = 0;
-    while ((radix / 2) * 2 == radix) {
-      radix /= 2;
-      order++;
-    }
-    if (order < 4 || (radix != 1 && radix != 3 && radix != 5 && radix != 15)) {
-      AUBIO_ERR(
-          "fft: vDSP/Accelerate supports FFT with sizes = "
-          "f * 2 ** n, where n > 4 and f in [1, 3, 5, 15], but requested %d. "
-          "Use the closest power of two, or try recompiling aubio with "
-          "--enable-fftw3.\n",
-          winsize);
-      goto beach;
-    }
+  if (!aubio_is_vdsp_size(winsize)) {
+    AUBIO_ERR(
+        "fft: vDSP/Accelerate supports FFT with sizes = "
+        "f * 2 ** n, where n >= 4 and f in [1, 3, 5, 15], but requested %d. "
+        "Use the closest power of two, or try recompiling aubio with "
+        "--enable-fftw3.\n",
+        winsize);
+    goto beach;
   }
   s->winsize = winsize;
   s->fft_size = winsize;
@@ -429,17 +421,45 @@ void del_aubio_fft(aubio_fft_t *s) {
   AUBIO_FREE(s);
 }
 
+// the loops below trust the lengths of the vectors, so each function checks
+// them first
+static uint_t aubio_fft_check_length(const char_t *name, uint_t length,
+                                     uint_t need, uint_t exact) {
+  if (length < need || (exact && length != need)) {
+    AUBIO_ERR("fft: expected %s of length %s%d, got %d\n", name,
+              exact ? "" : "at least ", need, length);
+    return AUBIO_FAIL;
+  }
+  return AUBIO_OK;
+}
+
+// the input of the window's size or longer, the spectrum of its bins
+static uint_t aubio_fft_check_forward(const aubio_fft_t *s, const fvec_t *input,
+                                      const cvec_t *spectrum) {
+  return aubio_fft_check_length("input", input->length, s->winsize, 0) ||
+         aubio_fft_check_length("spectrum", spectrum->length,
+                                s->winsize / 2 + 1, 1);
+}
+
 void aubio_fft_do(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum) {
+  if (aubio_fft_check_forward(s, input, spectrum))
+    return;
   aubio_fft_do_complex(s, input, s->compspec);
   aubio_fft_get_spectrum(s->compspec, spectrum);
 }
 
 void aubio_fft_do_norm(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum) {
+  if (aubio_fft_check_forward(s, input, spectrum))
+    return;
   aubio_fft_do_complex(s, input, s->compspec);
   aubio_fft_get_norm(s->compspec, spectrum);
 }
 
 void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output) {
+  if (aubio_fft_check_length("spectrum", spectrum->length, s->winsize / 2 + 1,
+                             0) ||
+      aubio_fft_check_length("output", output->length, s->winsize, 0))
+    return;
   aubio_fft_get_realimag(spectrum, s->compspec);
   aubio_fft_rdo_complex(s, s->compspec, output);
 }
@@ -447,8 +467,9 @@ void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output) {
 void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
                           fvec_t *compspec) {
   uint_t i;
-  AUBIO_ASSERT_LENGTH(input, s->winsize);
-  AUBIO_ASSERT_LENGTH(compspec, s->winsize);
+  if (aubio_fft_check_length("input", input->length, s->winsize, 0) ||
+      aubio_fft_check_length("compspec", compspec->length, s->winsize, 0))
+    return;
 #ifndef HAVE_MEMCPY_HACKS
   for (i = 0; i < s->winsize; i++) {
     s->in[i] = input->data[i];
@@ -463,13 +484,13 @@ void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
   compspec->data[0] = REAL(s->specdata[0]);
   for (i = 1; i < s->fft_size - 1; i++) {
     compspec->data[i] = REAL(s->specdata[i]);
-    compspec->data[compspec->length - i] = IMAG(s->specdata[i]);
+    compspec->data[s->winsize - i] = IMAG(s->specdata[i]);
   }
   compspec->data[i] = REAL(s->specdata[i]);
   // an odd size has no bin at half the sampling rate: its last bin has an
   // imaginary part like the others
   if (s->winsize % 2 == 1) {
-    compspec->data[compspec->length - i] = IMAG(s->specdata[i]);
+    compspec->data[s->winsize - i] = IMAG(s->specdata[i]);
   }
 #else  /* HAVE_COMPLEX_H  */
   for (i = 0; i < s->fft_size; i++) {
@@ -536,19 +557,19 @@ void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
 void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
                            fvec_t *output) {
   uint_t i;
-  AUBIO_ASSERT_LENGTH(compspec, s->winsize);
-  AUBIO_ASSERT_LENGTH(output, s->winsize);
+  if (aubio_fft_check_length("compspec", compspec->length, s->winsize, 0) ||
+      aubio_fft_check_length("output", output->length, s->winsize, 0))
+    return;
 #ifdef HAVE_FFTW3
   const smpl_t renorm = 1 / (smpl_t)s->winsize;
 #ifdef HAVE_COMPLEX_H
   s->specdata[0] = compspec->data[0];
   for (i = 1; i < s->fft_size - 1; i++) {
-    s->specdata[i] =
-        compspec->data[i] + I * compspec->data[compspec->length - i];
+    s->specdata[i] = compspec->data[i] + I * compspec->data[s->winsize - i];
   }
   s->specdata[i] = compspec->data[i];
   if (s->winsize % 2 == 1) {
-    s->specdata[i] += I * compspec->data[compspec->length - i];
+    s->specdata[i] += I * compspec->data[s->winsize - i];
   }
 #else
   for (i = 0; i < s->fft_size; i++) {
@@ -556,7 +577,7 @@ void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
   }
 #endif
   fftw_execute(s->pbw);
-  for (i = 0; i < output->length; i++) {
+  for (i = 0; i < s->winsize; i++) {
     output->data[i] = s->out[i] * renorm;
   }
 
@@ -633,18 +654,26 @@ void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
 }
 
 void aubio_fft_get_spectrum(const fvec_t *compspec, cvec_t *spectrum) {
+  if (aubio_fft_check_length("spectrum", spectrum->length,
+                             compspec->length / 2 + 1, 1))
+    return;
   aubio_fft_get_phas(compspec, spectrum);
   aubio_fft_get_norm(compspec, spectrum);
 }
 
 void aubio_fft_get_realimag(const cvec_t *spectrum, fvec_t *compspec) {
+  if (aubio_fft_check_length("spectrum", spectrum->length,
+                             compspec->length / 2 + 1, 0))
+    return;
   aubio_fft_get_imag(spectrum, compspec);
   aubio_fft_get_real(spectrum, compspec);
 }
 
 void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum) {
   uint_t i;
-  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
+  if (aubio_fft_check_length("spectrum", spectrum->length,
+                             compspec->length / 2 + 1, 1))
+    return;
   if (compspec->data[0] < 0) {
     spectrum->phas[0] = SMPL_PI;
   } else {
@@ -673,8 +702,9 @@ void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum) {
   }
 #endif
 #ifdef HAVE_FFTW3
-  // for even length only, make sure last element is 0 or PI
-  if (2 * (compspec->length / 2) == compspec->length) {
+  // for even length only, make sure last element is 0 or PI. A length of 1
+  // has one bin, which is real too
+  if (compspec->length % 2 == 0 || compspec->length == 1) {
 #endif
     if (compspec->data[compspec->length / 2] < 0) {
       spectrum->phas[spectrum->length - 1] = SMPL_PI;
@@ -692,7 +722,9 @@ void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum) {
 
 void aubio_fft_get_norm(const fvec_t *compspec, cvec_t *spectrum) {
   uint_t i = 0;
-  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
+  if (aubio_fft_check_length("spectrum", spectrum->length,
+                             compspec->length / 2 + 1, 1))
+    return;
   spectrum->norm[0] = ABS(compspec->data[0]);
   for (i = 1; i < spectrum->length - 1; i++) {
     spectrum->norm[i] = SQRT(SQR(compspec->data[i]) +
@@ -700,7 +732,7 @@ void aubio_fft_get_norm(const fvec_t *compspec, cvec_t *spectrum) {
   }
 #ifdef HAVE_FFTW3
   // for even length, make sure last element is > 0
-  if (2 * (compspec->length / 2) == compspec->length) {
+  if (compspec->length % 2 == 0 || compspec->length == 1) {
 #endif
     spectrum->norm[spectrum->length - 1] =
         ABS(compspec->data[compspec->length / 2]);
@@ -715,7 +747,9 @@ void aubio_fft_get_norm(const fvec_t *compspec, cvec_t *spectrum) {
 
 void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec) {
   uint_t i;
-  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
+  if (aubio_fft_check_length("spectrum", spectrum->length,
+                             compspec->length / 2 + 1, 0))
+    return;
   for (i = 1; i < (compspec->length + 1) / 2 /*- 1 + 1*/; i++) {
     compspec->data[compspec->length - i] =
         spectrum->norm[i] * SIN(spectrum->phas[i]);
@@ -724,7 +758,9 @@ void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec) {
 
 void aubio_fft_get_real(const cvec_t *spectrum, fvec_t *compspec) {
   uint_t i;
-  AUBIO_ASSERT_LENGTH(spectrum, compspec->length / 2 + 1);
+  if (aubio_fft_check_length("spectrum", spectrum->length,
+                             compspec->length / 2 + 1, 0))
+    return;
   for (i = 0; i < compspec->length / 2 + 1; i++) {
     compspec->data[i] = spectrum->norm[i] * COS(spectrum->phas[i]);
   }

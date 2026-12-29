@@ -65,13 +65,6 @@ static fmat_t *mat(void) {
   return m;
 }
 
-static aubio_fft_t *fft(void) {
-  aubio_fft_t *s = new_aubio_fft(WIN);
-  if (!s)
-    exit(1);
-  return s;
-}
-
 static void case_bounds(void) {
   fvec_t *v = vec(10);
   fvec_get_sample(v, v->length);
@@ -158,40 +151,6 @@ static void case_peakpick_first(void) { fvec_peakpick(vec(10), 0); }
 static void case_peakpick_last(void) {
   fvec_t *v = vec(10);
   fvec_peakpick(v, v->length - 1);
-}
-
-static void case_fft_input(void) {
-  aubio_fft_do_complex(fft(), vec(WIN - 1), vec(WIN));
-}
-
-static void case_fft_compspec(void) {
-  aubio_fft_do_complex(fft(), vec(WIN), vec(WIN - 1));
-}
-
-static void case_fft_rdo_compspec(void) {
-  aubio_fft_rdo_complex(fft(), vec(WIN - 1), vec(WIN));
-}
-
-static void case_fft_rdo_output(void) {
-  aubio_fft_rdo_complex(fft(), vec(WIN), vec(WIN - 1));
-}
-
-/* WIN - 2 makes a spectrum one bin short of WIN's */
-
-static void case_fft_phas(void) {
-  aubio_fft_get_phas(vec(WIN), grain(WIN - 2));
-}
-
-static void case_fft_norm(void) {
-  aubio_fft_get_norm(vec(WIN), grain(WIN - 2));
-}
-
-static void case_fft_imag(void) {
-  aubio_fft_get_imag(grain(WIN - 2), vec(WIN));
-}
-
-static void case_fft_real(void) {
-  aubio_fft_get_real(grain(WIN - 2), vec(WIN));
 }
 
 static void case_pvoc_rdo(void) {
@@ -332,22 +291,6 @@ static const struct {
      "mathutils.c:"},
     {"peakpick-last", case_peakpick_last,
      "bounds check failed: index 9 >= length 9 at ", "mathutils.c:"},
-    {"fft-input", case_fft_input,
-     "length check failed: got 1023, expected 1024 at ", "fft.c:"},
-    {"fft-compspec", case_fft_compspec,
-     "length check failed: got 1023, expected 1024 at ", "fft.c:"},
-    {"fft-rdo-compspec", case_fft_rdo_compspec,
-     "length check failed: got 1023, expected 1024 at ", "fft.c:"},
-    {"fft-rdo-output", case_fft_rdo_output,
-     "length check failed: got 1023, expected 1024 at ", "fft.c:"},
-    {"fft-phas", case_fft_phas,
-     "length check failed: got 512, expected 513 at ", "fft.c:"},
-    {"fft-norm", case_fft_norm,
-     "length check failed: got 512, expected 513 at ", "fft.c:"},
-    {"fft-imag", case_fft_imag,
-     "length check failed: got 512, expected 513 at ", "fft.c:"},
-    {"fft-real", case_fft_real,
-     "length check failed: got 512, expected 513 at ", "fft.c:"},
     {"pvoc-rdo", case_pvoc_rdo,
      "length check failed: got 511, expected 512 at ", "phasevoc.c:"},
     {"complex", case_complex, "length check failed: got 514, expected 513 at ",

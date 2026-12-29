@@ -66,6 +66,11 @@ class aubio_tempo_params(TestCase):
         self.o.set_silence(val)
         assert_almost_equal (self.o.get_silence(), val)
 
+    def test_set_silence_not_finite(self):
+        with self.assertRaises(ValueError):
+            self.o.set_silence(float('nan'))
+        assert_equal(self.o.get_silence(), -90.)
+
     def test_get_last(self):
         self.assertEqual(self.o.get_last(), 0.)
 
@@ -83,6 +88,11 @@ class aubio_tempo_params(TestCase):
 
     def test_get_last_tatum(self):
         self.assertEqual(self.o.get_last_tatum(), 0.)
+
+    def test_last_tatum_delay(self):
+        """ the delay is added to the last tatum, as to the last beat """
+        self.o.set_delay(1000)
+        assert_equal(self.o.get_last_tatum(), self.o.get_last())
 
     def test_set_tatum_signature(self):
         self.o.set_tatum_signature(8)

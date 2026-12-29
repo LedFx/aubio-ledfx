@@ -107,6 +107,128 @@ static int test_infinite_level(void) {
   return !sent;
 }
 
+// hop n of ten harmonic tones, MIDI 60 to 69, 0.3 s each with 0.1 s of silence
+// after it, at 44100 Hz. A faint noise floor, below the default silence
+// threshold and above -200 dB, so that a lower threshold shows in the output
+static void several_notes(fvec_t *in, uint_t n) {
+  uint_t seed = n + 1;
+  const uint_t samplerate = 44100;
+  const uint_t note_len = 3 * samplerate / 10, step = 4 * samplerate / 10;
+  uint_t i, k;
+  for (i = 0; i < in->length; i++) {
+    uint_t t = n * in->length + i;
+    smpl_t s = 0.;
+    if (t / step < 10 && t % step < note_len) {
+      double f = 440. * pow(2., (60. + (t / step) - 69.) / 12.);
+      double u = (double)(t % step) / samplerate;
+      double env = (u < .005 ? u / .005 : 1.) * exp(-2. * u);
+      for (k = 1; k <= 6; k++) {
+        s += (smpl_t)(.3 * env * sin(2. * M_PI * k * f * u) / k);
+      }
+    }
+    in->data[i] = s + (smpl_t)(3.e-5 * utils_lcg_noise(&seed));
+  }
+}
+
+// a refused silence threshold leaves the object as it was: it reads the same
+// and finds the same notes as one that never got the value
+static int test_refused_silence(void) {
+  const uint_t buf_size = 1024, hop_size = 512, samplerate = 44100;
+  const smpl_t refused[] = {70., -201., NAN, INFINITY, -INFINITY};
+  uint_t r, n, i;
+  int err = 0;
+  fvec_t *in = new_fvec(hop_size);
+  fvec_t *out = new_fvec(3), *expected = new_fvec(3);
+  if (!in || !out || !expected)
+    return 1;
+  for (r = 0; r < sizeof(refused) / sizeof(refused[0]); r++) {
+    uint_t found = 0, differs = 0;
+    aubio_notes_t *o =
+        new_aubio_notes("default", buf_size, hop_size, samplerate);
+    aubio_notes_t *ref =
+        new_aubio_notes("default", buf_size, hop_size, samplerate);
+    smpl_t silence;
+    if (!o || !ref)
+      return 1;
+    silence = aubio_notes_get_silence(o);
+    EXPECT_LOGGED(if (!aubio_notes_set_silence(o, refused[r])) return 1);
+    if (aubio_notes_get_silence(o) != silence) {
+      PRINT_ERR("silence %f changed the threshold\n", (double)refused[r]);
+      err = 1;
+    }
+    for (n = 0; n < 4 * samplerate / hop_size; n++) {
+      several_notes(in, n);
+      aubio_notes_do(o, in, out);
+      aubio_notes_do(ref, in, expected);
+      for (i = 0; i < 3; i++)
+        differs += out->data[i] != expected->data[i];
+      found += expected->data[0] > 0;
+    }
+    if (differs || found <= 5) {
+      PRINT_ERR("silence %f: %u outputs differ, %u notes expected\n",
+                (double)refused[r], differs, found);
+      err = 1;
+    }
+    del_aubio_notes(o);
+    del_aubio_notes(ref);
+  }
+  del_fvec(expected);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
+static int test_release_drop(void) {
+  const smpl_t refused[] = {0., -1., NAN, INFINITY, -INFINITY};
+  const smpl_t taken[] = {(smpl_t).001, 100.};
+  uint_t r;
+  int err = 0;
+  aubio_notes_t *o = new_aubio_notes("default", 1024, 512, 44100);
+  smpl_t release_drop;
+  if (!o)
+    return 1;
+  release_drop = aubio_notes_get_release_drop(o);
+  for (r = 0; r < sizeof(refused) / sizeof(refused[0]); r++) {
+    uint_t status = 0;
+    EXPECT_LOGGED(status = aubio_notes_set_release_drop(o, refused[r]));
+    if (!status || aubio_notes_get_release_drop(o) != release_drop) {
+      PRINT_ERR("release drop %f was not refused\n", (double)refused[r]);
+      err = 1;
+      aubio_notes_set_release_drop(o, release_drop);
+    }
+  }
+  for (r = 0; r < sizeof(taken) / sizeof(taken[0]); r++) {
+    if (aubio_notes_set_release_drop(o, taken[r]) ||
+        aubio_notes_get_release_drop(o) != taken[r]) {
+      PRINT_ERR("release drop %f was not taken\n", (double)taken[r]);
+      err = 1;
+    }
+  }
+  del_aubio_notes(o);
+  return err;
+}
+
+static void keep_message(sint_t level, const char_t *message, void *data) {
+  (void)level;
+  snprintf((char *)data, 256, "%s", message);
+}
+
+// the onset object logs why it can't be created; notes must not then blame the
+// method, which may well be a known one
+static int test_creation_message(void) {
+  char message[256] = "";
+  aubio_notes_t *o;
+  aubio_log_set_level_function(AUBIO_LOG_ERR, keep_message, message);
+  o = new_aubio_notes("default", 1024, 0, 44100);
+  aubio_log_reset();
+  if (o || !strstr(message, "onset detection") ||
+      !strstr(message, "hop size 0") || strstr(message, "unknown")) {
+    PRINT_ERR("hop size 0 gave: %s\n", message);
+    return 1;
+  }
+  return 0;
+}
+
 int main(void) {
   uint_t buf_size = 2048;
   uint_t hop_size = 512;
@@ -155,6 +277,9 @@ int main(void) {
   if (test_low_notes())
     return 1;
   if (test_infinite_level())
+    return 1;
+  // run all three, so that each one reports
+  if (test_refused_silence() + test_release_drop() + test_creation_message())
     return 1;
   aubio_cleanup();
   return 0;

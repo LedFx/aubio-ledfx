@@ -108,7 +108,7 @@ static PyObject *Py_notefinder_do(Py_notefinder *self, PyObject *args,
   if (!Py_notefinder_spectrum(self, py_spec, &c_spec, &arrays)) {
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec(self->out, &c_out)) {
+  if (!PyAubio_OutputToCFvec(self->out, 12, &c_out)) {
     PyAubio_ReleaseCvec(&arrays);
     return NULL;
   }
@@ -149,7 +149,7 @@ static PyObject *Py_notefinder_do_activations(Py_notefinder *self,
     Py_DECREF(owner);
     return NULL;
   }
-  if (!PyAubio_ArrayToCFvec(self->out, &c_out)) {
+  if (!PyAubio_OutputToCFvec(self->out, 12, &c_out)) {
     PyAubio_ReleaseCvec(&arrays);
     Py_DECREF(owner);
     return NULL;

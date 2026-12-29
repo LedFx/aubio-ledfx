@@ -149,6 +149,7 @@ static const aubio_tempo_latency_t aubio_tempo_latencies[] = {
   { "energy",   2.02, 0.60 },
   { "hfc",      1.37, 0.94 },
   { "complex",  0.68, 1.55 },
+  { "complexdomain", 0.68, 1.55 }, /* another name of "complex" */
   { "phase",    0.29, 1.37 },
   { "wphase",   0.42, 1.45 },
   { "specdiff", 1.14, 1.32 },
@@ -929,6 +930,10 @@ smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t *o) {
 }
 
 uint_t aubio_tempo_set_silence(aubio_tempo_t *o, smpl_t silence) {
+  if (!isfinite(silence)) {
+    AUBIO_ERR("tempo: silence threshold should be finite, got %f\n", silence);
+    return AUBIO_FAIL;
+  }
   o->silence = silence;
   return AUBIO_OK;
 }
@@ -952,7 +957,8 @@ smpl_t aubio_tempo_get_threshold(aubio_tempo_t *o) { return o->threshold; }
 
 /* (Re)allocate the beat tracker and its buffers, which depend on the step:
  * 1 s with fast, 1.5 s without, see aubio_beattracking_set_fast_response.
- * On failure, the tracker in place is kept. */
+ * On failure, also when the prior doesn't fit the length of the new window, the
+ * tracker in place is kept. */
 static uint_t aubio_tempo_new_tracker(aubio_tempo_t *o, uint_t fast) {
   /* length of observations, worth about 6 seconds: 512 frames at 44100Hz
    * with a hop of 512, the setting the beat tracker was tuned at, and the
@@ -971,7 +977,10 @@ static uint_t aubio_tempo_new_tracker(aubio_tempo_t *o, uint_t fast) {
   dfframe = new_fvec(winlen);
   out = new_fvec(winlen / div);
   bt = new_aubio_beattracking(winlen, o->hop_size, o->samplerate);
-  if (!dfframe || !out || !bt) {
+  if (!dfframe || !out || !bt ||
+      (o->bt && aubio_beattracking_set_prior(
+                    bt, aubio_beattracking_get_prior(o->bt),
+                    aubio_beattracking_get_prior_width(o->bt)))) {
     if (dfframe)
       del_fvec(dfframe);
     if (out)
@@ -981,11 +990,8 @@ static uint_t aubio_tempo_new_tracker(aubio_tempo_t *o, uint_t fast) {
     return AUBIO_FAIL;
   }
   aubio_beattracking_set_fast_response(bt, fast);
-  if (o->bt) {
-    aubio_beattracking_set_prior(bt, aubio_beattracking_get_prior(o->bt),
-                                 aubio_beattracking_get_prior_width(o->bt));
+  if (o->bt)
     del_aubio_beattracking(o->bt);
-  }
   if (o->dfframe)
     del_fvec(o->dfframe);
   if (o->out)
@@ -1028,8 +1034,11 @@ uint_t aubio_tempo_set_fast_response(aubio_tempo_t *o, uint_t fast) {
   if (fast == o->fast_response)
     return AUBIO_OK;
   /* the buffers depend on the step: only before the first hop */
-  if (o->total_frames != 0)
+  if (o->total_frames != 0) {
+    AUBIO_ERR("tempo: fast response can only be changed before the first call"
+              " to aubio_tempo_do\n");
     return AUBIO_FAIL;
+  }
   return aubio_tempo_new_tracker(o, fast);
 }
 
@@ -1263,11 +1272,14 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o) {
 }
 
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o) {
-  return (smpl_t)((double)o->last_tatum - (double)o->delay);
+  /* last_tatum is counted as last_out: see aubio_tempo_get_last */
+  return (smpl_t)((double)o->last_tatum + (double)o->delay +
+                  (double)aubio_tempo_advance_samples(o));
 }
 
 uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature) {
   if (signature < 1 || signature > 64) {
+    AUBIO_ERR("tempo: tatum signature %u is not between 1 and 64\n", signature);
     return AUBIO_FAIL;
   } else {
     o->tatum_signature = signature;

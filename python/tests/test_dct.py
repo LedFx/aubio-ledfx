@@ -1,7 +1,12 @@
 #! /usr/bin/env python
 
 
+import platform
+import sys
+import warnings
+
 import numpy as np
+import pytest
 from numpy.testing import TestCase, assert_almost_equal, assert_equal
 import aubio
 
@@ -84,6 +89,94 @@ class aubio_dct(TestCase):
                 aubio.dct(size)
         except AssertionError:
             self.skipTest('creating aubio.dct with size %d did not fail' % size)
+
+def dct_reference(x: np.ndarray, inverse: bool = False) -> np.ndarray:
+    """ orthonormal DCT type II (or III) of x in double, through an FFT """
+    n = len(x)
+    scale = np.full(n, np.sqrt(2. / n))
+    scale[0] = np.sqrt(1. / n)
+    turn = np.exp(1j * np.pi * np.arange(n) / (2 * n))
+    x = x.astype(np.float64)
+    if inverse:
+        return 2 * n * np.fft.ifft(scale * x * turn, 2 * n)[:n].real
+    mirrored = np.fft.fft(np.concatenate((x, x[::-1])))[:n]
+    return scale * (mirrored * turn.conj()).real / 2
+
+
+def as_ranges(sizes: list[int]) -> str:
+    """ [1, 2, 3, 5] as '1-3, 5' """
+    ranges: list[list[int]] = []
+    for size in sizes:
+        if ranges and size == ranges[-1][1] + 1:
+            ranges[-1][1] = size
+        else:
+            ranges.append([size, size])
+    return ", ".join(str(a) if a == b else "%d-%d" % (a, b)
+                     for a, b in ranges)
+
+
+def test_dct_reference():
+    """ the reference of test_all_sizes against the definition """
+    for n in (1, 2, 13, 48, 512):
+        x = np.random.default_rng(n).uniform(-1, 1, n)
+        k, j = np.arange(n)[:, None], np.arange(n)[None, :]
+        matrix = np.sqrt(2. / n) * np.cos(np.pi * k * (2 * j + 1) / (2 * n))
+        matrix[0] = np.sqrt(1. / n)
+        assert_almost_equal(dct_reference(x), matrix @ x, decimal=11)
+        assert_almost_equal(dct_reference(x, True), matrix.T @ x, decimal=11)
+
+
+def test_all_sizes(capsys: pytest.CaptureFixture[str]):
+    """ do and rdo of every size up to 512, f * 2**n up to 2048, 2**n to 8192 """
+    # above 2048 only powers of two: without Accelerate or FFTW the others are
+    # computed directly, with two matrices of size * size
+    large = {f << n for f in (1, 3, 5, 15) for n in range(4, 14)
+             if f << n <= (8192 if f == 1 else 2048)}
+    sizes = sorted(large | set(range(1, 513)))
+    double = aubio.float_type == 'float64'
+    # as a part of the largest output
+    tolerance = 1e-11 if double else 5e-5
+    largest_error = 0.
+    for size in sizes:
+        x = np.random.default_rng(size).uniform(-1, 1, size)
+        x = x.astype(aubio.float_type)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            a_dct = aubio.dct(size)
+            outputs = a_dct(x).copy(), a_dct.rdo(x).copy()
+        for inverse, output in zip((False, True), outputs):
+            expected = dct_reference(x, inverse)
+            error = np.max(np.abs(output - expected))
+            error /= np.max(np.abs(expected))
+            assert error <= tolerance, (size, inverse, error)
+            largest_error = max(largest_error, error)
+    # one line for the log, also from a worker of "pytest -n". Accelerate and
+    # FFTW take 48 for the fft too, the implementations in aubio don't.
+    try:
+        aubio.fft(48)
+        fft_48 = "takes"
+    except RuntimeError:
+        fft_48 = "refuses"
+    vdsp_only = sorted(size for size in large if size & (size - 1))
+    with capsys.disabled():
+        sys.stderr.write(
+            "\ndct: %s %s, %s: sizes %s; of them f * 2**n and not a power of "
+            "two: %s; largest error %.3g; the fft %s size 48\n"
+            % (platform.system(), platform.machine(), aubio.float_type,
+               as_ranges(sizes), ", ".join(map(str, vdsp_only)),
+               largest_error, fft_48))
+
+
+def test_mfcc_filter_counts():
+    """ mfcc with a number of filters that is no power of two """
+    for buf_size, n_filters in ((512, 48), (2048, 80)):
+        o = aubio.mfcc(buf_size, n_filters, 13, 44100)
+        spectrum = aubio.cvec(buf_size)
+        spectrum.norm[1:] = 1.
+        coeffs = o(spectrum)
+        assert coeffs.shape == (13,)
+        assert np.all(np.isfinite(coeffs))
+
 
 if __name__ == '__main__':
     from unittest import main

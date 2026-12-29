@@ -144,6 +144,9 @@ smpl_t aubio_onset_get_awhitening(aubio_onset_t *o);
 
   \return 0 if successful, 1 otherwise
 
+  The factor must be finite and 0 or more. Anything else is refused and
+  nothing changes. Factors above 2^64 compress as 2^64 does.
+
  */
 uint_t aubio_onset_set_compression(aubio_onset_t *o, smpl_t lambda);
 
@@ -160,6 +163,10 @@ smpl_t aubio_onset_get_compression(aubio_onset_t *o);
 
   \param o onset detection object as returned by new_aubio_onset()
   \param silence new silence detection threshold
+
+  \return 0 if successful, 1 otherwise
+
+  A threshold that is not finite is refused and nothing changes.
 
 */
 uint_t aubio_onset_set_silence(aubio_onset_t *o, smpl_t silence);

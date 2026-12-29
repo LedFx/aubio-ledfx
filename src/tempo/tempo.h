@@ -124,7 +124,8 @@ smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
   \param o beat tracking object
   \param silence new silence threshold, in dB
 
-  \return `0` if successful, non-zero otherwise
+  \return `0` if successful, non-zero otherwise: a value that is not finite is
+  refused, and the threshold is kept
 
 */
 uint_t aubio_tempo_set_silence(aubio_tempo_t *o, smpl_t silence);
@@ -368,7 +369,8 @@ smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
   \param width 1 for the default shape, smaller for a narrower preference,
   larger for a wider one
 
-  \return `0` if successful, non-zero otherwise (the prior is unchanged)
+  \return `0` if successful, non-zero otherwise (the prior is unchanged).
+  Setting the prior already in place always succeeds
 
   A new prior applies from the next tempo estimate, about a second later,
   even when a tempo had already been found. A wrong centre moves octave
@@ -428,7 +430,8 @@ smpl_t aubio_tempo_get_prior_width(aubio_tempo_t *o);
   analysis
 
   \return `0` if successful, non-zero otherwise: it can only be changed
-  before the first call to aubio_tempo_do()
+  before the first call to aubio_tempo_do(), and not when the tempo set with
+  aubio_tempo_set_prior() would then be out of range
 
 */
 uint_t aubio_tempo_set_fast_response(aubio_tempo_t *o, uint_t fast);
@@ -447,6 +450,8 @@ uint_t aubio_tempo_get_fast_response(aubio_tempo_t *o);
    \param o beat tracking object
    \param signature number of tatum per beat (between 1 and 64)
 
+   \return `0` if successful, non-zero otherwise (the number is kept)
+
 */
 uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature);
 
@@ -462,6 +467,10 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o);
 /** get position of last_tatum, in samples
 
    \param o beat tracking object
+
+   \return the time of the last beat, or of a tatum that
+   aubio_tempo_was_tatum() reported since, with the delay and the phase advance
+   added, as in aubio_tempo_get_last()
 
 */
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o);
@@ -498,7 +507,8 @@ smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t *o);
   The latency of the analysis itself, about a quarter of `buf_size` (at most
   6 hops) plus most of a hop for the default method, is already taken back
   from the beats: use the delay for any other latency, such as that of the
-  audio input. It is added to the time returned by aubio_tempo_get_last().
+  audio input. It is added to the times returned by aubio_tempo_get_last() and
+  aubio_tempo_get_last_tatum().
 
   \param o beat tracking object
   \param delay delay to set tempo to, in samples

@@ -61,7 +61,22 @@ static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t *datanew) {
   fvec_shift(pv->data);
 }
 
+/* checked before anything changes: the fft refuses a spectrum of another
+ * length, and the frame would have slid already */
+static uint_t aubio_pvoc_check_grain(const aubio_pvoc_t *pv,
+                                     const cvec_t *fftgrain, uint_t exact) {
+  const uint_t bins = pv->win_s / 2 + 1;
+  if (fftgrain->length < bins || (exact && fftgrain->length != bins)) {
+    AUBIO_ERR("pvoc: expected a spectrum of %s%d bins, got %d\n",
+              exact ? "" : "at least ", bins, fftgrain->length);
+    return AUBIO_FAIL;
+  }
+  return AUBIO_OK;
+}
+
 void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *datanew, cvec_t *fftgrain) {
+  if (aubio_pvoc_check_grain(pv, fftgrain, 1))
+    return;
   aubio_pvoc_frame(pv, datanew);
   /* calculate fft */
   aubio_fft_do(pv->fft, pv->data, fftgrain);
@@ -69,6 +84,8 @@ void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *datanew, cvec_t *fftgrain) {
 
 void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t *datanew,
                         cvec_t *fftgrain) {
+  if (aubio_pvoc_check_grain(pv, fftgrain, 1))
+    return;
   aubio_pvoc_frame(pv, datanew);
   /* calculate fft, magnitudes only */
   aubio_fft_do_norm(pv->fft, pv->data, fftgrain);
@@ -76,6 +93,8 @@ void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t *datanew,
 
 void aubio_pvoc_rdo(aubio_pvoc_t *pv, cvec_t *fftgrain, fvec_t *synthnew) {
   AUBIO_ASSERT_LENGTH(synthnew, pv->hop_s);
+  if (aubio_pvoc_check_grain(pv, fftgrain, 0))
+    return;
   /* calculate rfft */
   aubio_fft_rdo(pv->fft, fftgrain, pv->synth);
   /* unshift */

@@ -259,6 +259,147 @@ static uint_t test_delay_limits(void) {
   return err;
 }
 
+/* clicks at 120 bpm for 10 s, then 4 s of digital silence: whether the two
+   objects, given the same input, differ */
+static uint_t differ(aubio_tempo_t *a, aubio_tempo_t *b) {
+  fvec_t *in = new_fvec(HOP), *oa = new_fvec(1), *ob = new_fvec(1);
+  uint_t k, n = 0, seed = 1, beats = 0, err = 0;
+  if (!in || !oa || !ob)
+    return 1;
+  for (k = 0; k < 14 * SR / HOP && !err; k++) {
+    clicks(in, SR, k < 10 * SR / HOP ? .5 : 0, &n, &seed);
+    aubio_tempo_do(a, in, oa);
+    aubio_tempo_do(b, in, ob);
+    beats += oa->data[0] != 0;
+    if (oa->data[0] != ob->data[0] ||
+        aubio_tempo_was_tatum(a) != aubio_tempo_was_tatum(b) ||
+        aubio_tempo_get_last_tatum(a) != aubio_tempo_get_last_tatum(b) ||
+        aubio_tempo_get_last(a) != aubio_tempo_get_last(b) ||
+        aubio_tempo_get_bpm(a) != aubio_tempo_get_bpm(b))
+      err = 1;
+  }
+  if (beats < 10)
+    err = 1;
+  del_fvec(in);
+  del_fvec(oa);
+  del_fvec(ob);
+  return err;
+}
+
+static uint_t test_refused_silence(void) {
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, (smpl_t)-INFINITY};
+  uint_t i, ret = 0, err = 0;
+  for (i = 0; i < 3; i++) {
+    aubio_tempo_t *a = new_aubio_tempo("default", 4096, HOP, SR),
+                  *b = new_aubio_tempo("default", 4096, HOP, SR);
+    if (!a || !b)
+      return 1;
+    EXPECT_LOGGED(ret = aubio_tempo_set_silence(b, bad[i]));
+    if (ret == 0 || aubio_tempo_get_silence(b) != (smpl_t)-90.) {
+      PRINT_ERR("silence %g was taken\n", (double)bad[i]);
+      err = 1;
+    }
+    if (differ(a, b)) {
+      PRINT_ERR("refused silence %g changed the output\n", (double)bad[i]);
+      err = 1;
+    }
+    del_aubio_tempo(a);
+    del_aubio_tempo(b);
+  }
+  return err;
+}
+
+/* a refused tatum signature, prior or late fast_response changes nothing */
+static uint_t test_refused_settings(void) {
+  const smpl_t priors[][2] = {{(smpl_t)NAN, 1}, {90, (smpl_t)NAN},
+                              {0, 1},           {90, 0},
+                              {20, 1},          {(smpl_t)INFINITY, 1}};
+  const uint_t signatures[] = {0, 65};
+  aubio_tempo_t *a = new_aubio_tempo("default", 4096, HOP, SR),
+                *b = new_aubio_tempo("default", 4096, HOP, SR);
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  uint_t i, ret = 0, err = 0;
+  if (!a || !b || !in || !out)
+    return 1;
+  /* an infinite width is a flat prior */
+  if (aubio_tempo_set_prior(a, 100, (smpl_t)INFINITY) ||
+      aubio_tempo_set_prior(b, 100, (smpl_t)INFINITY) ||
+      aubio_tempo_set_tatum_signature(a, 8) ||
+      aubio_tempo_set_tatum_signature(b, 8))
+    err = 1;
+  fvec_zeros(in);
+  aubio_tempo_do(a, in, out);
+  aubio_tempo_do(b, in, out);
+  for (i = 0; i < 2; i++) {
+    EXPECT_LOGGED(ret = aubio_tempo_set_tatum_signature(b, signatures[i]));
+    if (ret == 0)
+      err = 1;
+  }
+  for (i = 0; i < sizeof(priors) / sizeof(priors[0]); i++) {
+    EXPECT_LOGGED(ret = aubio_tempo_set_prior(b, priors[i][0], priors[i][1]));
+    if (ret == 0 || aubio_tempo_get_prior(b) != 100 ||
+        aubio_tempo_get_prior_width(b) != (smpl_t)INFINITY)
+      err = 1;
+  }
+  EXPECT_LOGGED(ret = aubio_tempo_set_fast_response(b, 0));
+  if (ret == 0 || aubio_tempo_get_fast_response(b) != 1)
+    err = 1;
+  if (differ(a, b))
+    err = 1;
+  if (err)
+    PRINT_ERR("refused tatum signature, prior or fast_response\n");
+  del_aubio_tempo(a);
+  del_aubio_tempo(b);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+/* with a hop of half a second, 120 bpm is out of the range of the prior, which
+   the new tracker of aubio_tempo_set_fast_response takes over from the old */
+static uint_t test_fast_response_long_hop(void) {
+  aubio_tempo_t *o = new_aubio_tempo("default", 8192, 4096, 8000);
+  uint_t ret, logged, err = 0;
+  if (!o)
+    return 1;
+  logged = aubio_tests_logged;
+  aubio_tests_capture_log();
+  ret = aubio_tempo_set_fast_response(o, 0);
+  aubio_log_reset();
+  if (ret != 0 || aubio_tempo_get_fast_response(o) != 0 ||
+      aubio_tests_logged != logged || aubio_tempo_get_prior(o) != 120) {
+    PRINT_ERR("fast_response with a hop of 4096 at 8000 Hz\n");
+    err = 1;
+  }
+  del_aubio_tempo(o);
+  return err;
+}
+
+/* a prior at the edge of the range, which the window without fast_response,
+   some hops shorter here, does not hold: the change is refused, not the prior
+   lost */
+static uint_t test_fast_response_keeps_prior(void) {
+  const smpl_t prior = (smpl_t)40.75;
+  aubio_tempo_t *o = new_aubio_tempo("default", 1024, 160, 8000);
+  uint_t ret = 0, err = 0;
+  if (!o)
+    return 1;
+  if (aubio_tempo_set_prior(o, prior, 1))
+    err = 1;
+  EXPECT_LOGGED(ret = aubio_tempo_set_fast_response(o, 0));
+  if (ret == 0 || aubio_tempo_get_prior(o) != prior ||
+      aubio_tempo_get_fast_response(o) != 1)
+    err = 1;
+  /* with a prior that fits both, it is taken */
+  if (aubio_tempo_set_prior(o, 90, 1) || aubio_tempo_set_fast_response(o, 0) ||
+      aubio_tempo_get_prior(o) != 90)
+    err = 1;
+  if (err)
+    PRINT_ERR("fast_response with a prior of %f bpm\n", (double)prior);
+  del_aubio_tempo(o);
+  return err;
+}
+
 int main(void) {
   static const char_t *methods[2] = {"default", "beatnn"};
   static uint_t clean[NHOPS], got[NHOPS];
@@ -292,6 +433,10 @@ int main(void) {
   err |= test_huge_threshold();
   err |= test_loud_input();
   err |= test_refused_threshold();
+  err |= test_refused_silence();
+  err |= test_refused_settings();
+  err |= test_fast_response_long_hop();
+  err |= test_fast_response_keeps_prior();
   err |= test_delay_limits();
   aubio_cleanup();
   return err;

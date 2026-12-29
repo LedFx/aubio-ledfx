@@ -21,8 +21,9 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "spectral/dct.h"
+#include "spectral/dct_priv.h"
 
-#if defined(HAVE_INTEL_IPP)
+#ifdef AUBIO_DCT_IPP
 
 #if !HAVE_AUBIO_DOUBLE
 #define aubio_IppFloat Ipp32f
@@ -68,7 +69,9 @@ aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
   }
 
   const IppHintAlgorithm qualityHint = ippAlgHintAccurate; // ippAlgHintFast;
-  int pSpecSize, pSpecBufferSize, pBufferSize;
+  int fwdSpecSize, fwdSpecBufferSize, fwdBufferSize;
+  int invSpecSize, invSpecBufferSize, invBufferSize;
+  int specBufferSize, bufferSize;
   IppStatus status;
 
   if ((sint_t)size <= 0) {
@@ -77,39 +80,34 @@ aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size) {
     goto beach;
   }
 
-  status = aubio_ippsDCTFwdGetSize(size, qualityHint, &pSpecSize,
-                                   &pSpecBufferSize, &pBufferSize);
+  status = aubio_ippsDCTFwdGetSize(size, qualityHint, &fwdSpecSize,
+                                   &fwdSpecBufferSize, &fwdBufferSize);
   if (status != ippStsNoErr) {
     AUBIO_ERR("dct: failed to initialize dct. IPP error: %d\n", status);
     goto beach;
   }
 
-  // AUBIO_INF("dct: fwd initialized with %d %d %d\n", pSpecSize, pSpecBufferSize,
-  //    pBufferSize);
-
-  s->pSpecFwd = ippsMalloc_8u(pSpecSize);
-  s->pSpecInv = ippsMalloc_8u(pSpecSize);
-  if (pSpecSize > 0) {
-    s->pSpecBuffer = ippsMalloc_8u(pSpecBufferSize);
-  } else {
-    s->pSpecBuffer = NULL;
-  }
-  s->pBuffer = ippsMalloc_8u(pBufferSize);
-  if ((pSpecSize > 0 && (!s->pSpecFwd || !s->pSpecInv)) ||
-      (pSpecSize > 0 && pSpecBufferSize > 0 && !s->pSpecBuffer) ||
-      (pBufferSize > 0 && !s->pBuffer)) {
-    goto beach;
-  }
-
-  status = aubio_ippsDCTInvGetSize(size, qualityHint, &pSpecSize,
-                                   &pSpecBufferSize, &pBufferSize);
+  status = aubio_ippsDCTInvGetSize(size, qualityHint, &invSpecSize,
+                                   &invSpecBufferSize, &invBufferSize);
   if (status != ippStsNoErr) {
     AUBIO_ERR("dct: failed to initialize dct. IPP error: %d\n", status);
     goto beach;
   }
 
-  // AUBIO_INF("dct: inv initialized with %d %d %d\n", pSpecSize, pSpecBufferSize,
-  //    pBufferSize);
+  // both directions share the two buffers, so these take the larger size
+  specBufferSize = MAX(fwdSpecBufferSize, invSpecBufferSize);
+  bufferSize = MAX(fwdBufferSize, invBufferSize);
+
+  // ippsMalloc_8u returns NULL for a size of 0
+  s->pSpecFwd = ippsMalloc_8u(fwdSpecSize);
+  s->pSpecInv = ippsMalloc_8u(invSpecSize);
+  s->pSpecBuffer = ippsMalloc_8u(specBufferSize);
+  s->pBuffer = ippsMalloc_8u(bufferSize);
+  if ((fwdSpecSize > 0 && !s->pSpecFwd) || (invSpecSize > 0 && !s->pSpecInv) ||
+      (specBufferSize > 0 && !s->pSpecBuffer) ||
+      (bufferSize > 0 && !s->pBuffer)) {
+    goto beach;
+  }
 
   status = aubio_ippsDCTFwdInit(&(s->pFwdDCTSpec), size, qualityHint,
                                 s->pSpecFwd, s->pSpecBuffer);
@@ -155,4 +153,4 @@ void aubio_dct_ipp_rdo(aubio_dct_ipp_t *s, const fvec_t *input,
                    (aubio_IppFloat *)output->data, s->pInvDCTSpec, s->pBuffer);
 }
 
-#endif // defined(HAVE_INTEL_IPP)
+#endif // AUBIO_DCT_IPP

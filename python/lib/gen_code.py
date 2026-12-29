@@ -41,9 +41,8 @@ pyfromtype_fn = {
         'fmat_t*': 'PyAubio_CFmatToArray',
         }
 
-# arrays aubio writes into (outputs); inputs use pytoaubio_in_fn
+# inputs whose arrays are held during the call; fvec inputs use pytoaubio_in_fn
 pytoaubio_fn = {
-        'fvec_t*': 'PyAubio_ArrayToCFvec',
         'cvec_t*': 'PyAubio_PyCvecToCCvec',
         #'fmat_t*': 'PyAubio_ArrayToCFmat',
         }
@@ -563,15 +562,20 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
 
     // TODO: check input sizes"""
         for output_param in output_params:
-            arrays = ""
-            if output_param['type'] == 'cvec_t*':
-                arrays = ", &arrays_%s" % output_param['name']
+            if output_param['type'] == 'fvec_t*':
+                # the object's own array: it must keep the length of gen_init
+                convert = "PyAubio_OutputToCFvec"
+                args = "%s, &c_%s" % (objoutsize[self.shortname],
+                        output_param['name'])
+            else:
+                convert = "PyAubio_OutputToCCvec"
+                args = "&c_{0}, &arrays_{0}".format(output_param['name'])
             out += """
 
-    if (!{pytoaubio}(self->{0[name]}, &c_{0[name]}{arrays})) {{{release}
+    if (!{convert}(self->{name}, {args})) {{{release}
         return NULL;
-    }}""".format(output_param, release = release, arrays = arrays,
-            pytoaubio = pytoaubio_fn[output_param['type']])
+    }}""".format(convert = convert, name = output_param['name'], args = args,
+            release = release)
         do_fn = get_name(self.do_proto)
         inputs = ", ".join(['&'+p['name'] for p in input_params])
         c_outputs = ", ".join(["&c_%s" % p['name'] for p in self.do_outputs])

@@ -318,19 +318,33 @@ elif pffft_opt.enabled()
   error('pffft is used by single-precision builds without fftw3f, Accelerate or Intel IPP')
 endif
 
-# BLAS
-blas_dep = dependency('blas', required: get_option('blas'))
-if blas_dep.found()
-  conf_data.set('HAVE_BLAS', 1)
-  dependencies += blas_dep
-
-  # Check for BLAS headers
-  blas_headers = ['cblas.h', 'atlas/cblas.h', 'openblas/cblas.h']
-  foreach h : blas_headers
-    if cc.has_header(h)
-      break
+# BLAS, for some vector operations. Accelerate brings its own, and a second
+# cblas.h beside it would clash.
+if not conf_data.has('HAVE_ACCELERATE')
+  blas_dep = dependency('blas', required: get_option('blas'))
+  if blas_dep.found()
+    foreach h : ['cblas.h', 'openblas/cblas.h', 'atlas/cblas.h']
+      # with ATLAS's header, aubio also calls catlas_sset
+      extra = h == 'atlas/cblas.h' ? 'catlas_sset(1, 0.f, x, 1);' : ''
+      code = '''
+        #include <@0@>
+        int main(void) {
+          float x[1] = {1.f};
+          @1@
+          return (int)cblas_sdot(1, x, 1, x, 1);
+        }
+      '''.format(h, extra)
+      if cc.links(code, dependencies: blas_dep, name: 'BLAS with ' + h)
+        conf_data.set('HAVE_' + h.to_upper().underscorify(), 1)
+        conf_data.set('HAVE_BLAS', 1)
+        dependencies += blas_dep
+        break
+      endif
+    endforeach
+    if not conf_data.has('HAVE_BLAS') and get_option('blas').enabled()
+      error('BLAS was requested, but no cblas.h compiles and links with the "blas" library')
     endif
-  endforeach
+  endif
 endif
 
 # Generate config.h
@@ -418,5 +432,5 @@ summary({
   'FFT': fft_backend,
   'Accelerate (vector ops)': conf_data.has('HAVE_ACCELERATE'),
   'Intel IPP': conf_data.has('HAVE_INTEL_IPP'),
-  'BLAS': conf_data.has('HAVE_BLAS'),
+  'BLAS': conf_data.has('HAVE_ACCELERATE') ? 'Accelerate' : conf_data.has('HAVE_BLAS'),
 }, section: 'Math')

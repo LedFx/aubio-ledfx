@@ -45,7 +45,7 @@ option('accelerate',
 option('blas',
   type: 'feature',
   value: 'disabled',
-  description: 'Use BLAS acceleration library'
+  description: 'Use a BLAS library for some vector operations'
 )
 
 option('memcpy',

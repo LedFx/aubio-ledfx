@@ -110,6 +110,9 @@ The same holds for the ``norm`` and ``phas`` of a returned :class:`cvec`.
 For the arrays you pass or get back, and for :func:`min_removal`,
 :func:`shift` and :func:`ishift`, which change their argument in place,
 numpy's rule holds: do not write to an array in one thread while another uses
-it, and do not resize it.
+it, and do not resize it. A call raises ValueError if its output array, or the
+``norm`` or ``phas`` of the :class:`cvec` it returns, was resized or made
+read-only. (A :class:`digital_filter` makes a new array instead when the
+length differs, as its input may have any length.)
 
 .. _numpy: https://numpy.org/
