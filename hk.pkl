@@ -13,10 +13,6 @@ steps {
     // pyrefly writes its baseline without a final newline.
     exclude = List("pyrefly_errors.json")
   }
-  ["ruff-check"] {
-    // Upstream put this test aside: Python doesn't have the functions it calls.
-    exclude = List("python/tests/test_hist.py.old")
-  }
   // Types, as LedFx checks them: pyrefly strict ([tool.pyrefly] in
   // pyproject.toml) over the package and its stubs (read from the source tree:
   // nothing is built), the tests, demos, scripts and tools, whatever changed.

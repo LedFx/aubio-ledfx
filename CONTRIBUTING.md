@@ -86,7 +86,8 @@ uv run --no-sync meson setup builddir_valgrind -Dbuildtype=debugoptimized -Dasse
 uv run --no-sync meson test -C builddir_valgrind --wrap='valgrind --error-exitcode=1' --print-errorlogs --timeout-multiplier=10
 ```
 
-[SECURITY/SANITIZERS.md](SECURITY/SANITIZERS.md) has more.
+[tests/README.md](tests/README.md) has all the sanitizer runs of CI, and the
+fuzzers.
 
 To see which C code the tests reach, with GCC (CI does the same, as the
 artifact `coverage` and in the summary of the run; nothing fails on it):
@@ -117,9 +118,12 @@ CI must pass before a pull request is merged. It runs:
   failure.
 - The manual and the C reference (the `Documentation` job). A warning fails it.
 
+CodeQL checks C, Python and the workflows on pull requests, on `main` and weekly.
+It is GitHub's default setup, so it has no workflow file here.
+
 Two jobs only inform and never stop a merge: `Coverage`, and the `Benchmark`
 workflow (see [Speed](#speed)). The
-[fuzzers](SECURITY/SANITIZERS.md#fuzzing) run once a week, not for pull requests.
+[fuzzers](tests/README.md#fuzzing) run once a week, not for pull requests.
 
 A pull request builds what its changes can affect. A push to `main` builds what
 changed since the last commit there whose CI passed. The `Plan` job in
@@ -176,6 +180,22 @@ uv run --isolated --locked --no-editable --python 3.14 --group docs sphinx-build
 
 Both compile the Python module first, so they need a C compiler. The pages start
 at `doc/_build/html/index.html`. A warning fails the build, in CI too.
+
+## Writing C
+
+- **Input:** where callers can get an argument wrong with ordinary values, a
+  public function refuses or clamps it, in every build. A constructor returns
+  `NULL` for a size it can't work with. A refusal logs why with `AUBIO_ERR`.
+- **Allocation:** check every one. On failure, free what was already made and
+  return `NULL`. The constructors do this with `goto beach`.
+- **Assertions:** `AUBIO_ASSERT_BOUNDS` goes in a function that takes an index, and
+  `AUBIO_ASSERT_LENGTH` in one that trusts the length of a caller's buffer. Neither
+  goes where a function already refuses or clamps the input. They are
+  [for tests only](tests/README.md#assertions).
+- **Loops:** a loop that reads `data[i + 1]` runs while `i + 1 < length`. With
+  `length - 1`, an unsigned `length` of 0 wraps around.
+- **Strings:** no `strcpy`, `strcat`, `sprintf` or `gets`. Leave room for the
+  final null byte, and write it.
 
 ## Tests that go with a change
 
@@ -255,7 +275,3 @@ Wheel support is maintained in `[tool.cibuildwheel]`; platform rows live in
 `[[tool.release-ci.targets]]` in `pyproject.toml`. Update the single `wheel-build`
 cibuildwheel dependency pin and `uv.lock` together. Planning and builds use that
 locked tool and configuration; publication rejects missing platform coverage.
-
-### GitHub Copilot Support
-
-This repository includes automated environment setup for GitHub Copilot Coding Agent. The `.github/workflows/copilot-setup-steps.yml` file ensures that Copilot has all necessary build tools, dependencies, and testing infrastructure pre-installed. For details, see [`.github/COPILOT_SETUP_README.md`](.github/COPILOT_SETUP_README.md).

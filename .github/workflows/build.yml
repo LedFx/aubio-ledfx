@@ -296,8 +296,7 @@ jobs:
                 # the type-check baseline and its wrapper: the lint job runs pyrefly
                 pyrefly_errors.json|tools/pyrefly_check.py) ;;
                 # linted, nothing to build
-                .github/*|doc/*|SECURITY/*|scripts/apple/*|scripts/build_apple_frameworks \
-                  |*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
+                .github/*|doc/*|*.md|*.rst|ChangeLog|AUTHORS|COPYING|renovate.json|release-please-config.json \
                   |.release-please-manifest.json|hk.pkl|.gitignore|.readthedocs.yaml|python/demos/*) ;;
                 # The clang-tidy check runs where the C tests do. Its own files
                 # are in no wheel.
@@ -315,7 +314,7 @@ jobs:
                 python/tests/test_fft.py|python/tests/test_dct.py|python/tests/test_filterbank.py) build_wheels; macos=true ;;
                 src/utils/windll.c) windows=true ;;
                 pyproject.toml|uv.lock) scope=needed ;; # below
-                python/*|MANIFEST.in) build_wheels ;;
+                python/*) build_wheels ;;
                 *) build_all ;; # the C library, its tests, meson.build, anything new
               esac
             done <<< "$files"
