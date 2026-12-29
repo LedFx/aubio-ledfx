@@ -22,6 +22,7 @@
 #include "fvec.h"
 #include "spectral/dct.h"
 #include "spectral/dct_priv.h"
+#include "spectral/fft_priv.h"
 
 #ifdef AUBIO_DCT_FFTW
 
@@ -48,12 +49,6 @@
 #define fftw_destroy_plan fftwf_destroy_plan
 #endif
 
-// defined in src/spectral/fft.c: FFTW's planner is not thread-safe
-void aubio_fftw_lock(void);
-void aubio_fftw_unlock(void);
-
-typedef struct _aubio_dct_fftw_t aubio_dct_fftw_t;
-
 struct _aubio_dct_fftw_t {
   uint_t size;
   fvec_t *in, *out;
@@ -61,8 +56,6 @@ struct _aubio_dct_fftw_t {
   fftw_plan pfw, pbw;
   smpl_t scalers[5];
 };
-
-void del_aubio_dct_fftw(aubio_dct_fftw_t *s);
 
 aubio_dct_fftw_t *new_aubio_dct_fftw(uint_t size) {
   aubio_dct_fftw_t *s = AUBIO_NEW(aubio_dct_fftw_t);
@@ -83,20 +76,20 @@ aubio_dct_fftw_t *new_aubio_dct_fftw(uint_t size) {
   aubio_fftw_lock();
   s->data = (smpl_t *)fftw_malloc(sizeof(smpl_t) * size);
   if (s->data) {
-    s->pfw = fftw_plan_r2r_1d(size, s->in->data, s->data, FFTW_REDFT10,
+    s->pfw = fftw_plan_r2r_1d((int)size, s->in->data, s->data, FFTW_REDFT10,
                               FFTW_ESTIMATE);
-    s->pbw = fftw_plan_r2r_1d(size, s->data, s->out->data, FFTW_REDFT01,
+    s->pbw = fftw_plan_r2r_1d((int)size, s->data, s->out->data, FFTW_REDFT01,
                               FFTW_ESTIMATE);
   }
   aubio_fftw_unlock();
   if (!s->data || !s->pfw || !s->pbw) {
     goto beach;
   }
-  s->scalers[0] = SQRT(1. / (4. * s->size));
-  s->scalers[1] = SQRT(1. / (2. * s->size));
-  s->scalers[2] = 1. / s->scalers[0];
-  s->scalers[3] = 1. / s->scalers[1];
-  s->scalers[4] = .5 / s->size;
+  s->scalers[0] = SQRT((smpl_t)(1. / (4. * s->size)));
+  s->scalers[1] = SQRT((smpl_t)(1. / (2. * s->size)));
+  s->scalers[2] = (smpl_t)(1. / (double)s->scalers[0]);
+  s->scalers[3] = (smpl_t)(1. / (double)s->scalers[1]);
+  s->scalers[4] = (smpl_t)(.5 / s->size);
   return s;
 beach:
   del_aubio_dct_fftw(s);

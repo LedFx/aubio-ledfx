@@ -316,6 +316,9 @@ void add_generated_objects ( PyObject *m )
     objlist = "".join(["extern PyTypeObject Py_%sType;\n" % p for p in lib])
     out = """// generated list of objects created with gen_external.py
 
+#ifndef AUBIO_GENERATED_H
+#define AUBIO_GENERATED_H
+
 #include <Python.h>
 """
     if usedouble:
@@ -326,8 +329,10 @@ void add_generated_objects ( PyObject *m )
 """
     out += """
 {objlist}
-int generated_objects ( void );
+int generated_types_ready ( void );
 void add_generated_objects( PyObject *m );
+
+#endif
 """.format(objlist=objlist)
 
     output_file = os.path.join(output_path, 'aubio-generated.h')

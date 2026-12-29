@@ -284,6 +284,32 @@ endif
 # conversion is a mistake to report, as MSVC does by default (C4244, C4305).
 add_project_arguments(cc.get_supported_arguments('-Wfloat-conversion'), language: 'c')
 
+# Strict warnings for our own C code, not the bundled one: src/meson.build
+# gives them to the library. They are errors only in CI, through meson's own
+# -Dwerror=true. Not for MSVC, whose cl reads some of these names as other
+# options.
+strict_c_args = []
+numeric_c_args = []
+if cc.get_argument_syntax() == 'gcc'
+  strict_c_args = cc.get_supported_arguments(
+    '-Wshadow',
+    '-Wmissing-prototypes',
+    '-Wstrict-prototypes',
+    '-Wold-style-definition',
+    '-Wcast-qual',
+    '-Wpointer-arith',
+    '-Wwrite-strings',
+    '-Wundef',
+    '-Wvla',
+    '-Wredundant-decls',
+  )
+  # about the width of numbers
+  numeric_c_args = cc.get_supported_arguments(
+    '-Wdouble-promotion',
+    '-Wconversion',
+  )
+endif
+
 # Calling an Apple API newer than the deployment target, without checking
 # it's there, makes the library fail to load on older macOS: an error, not a
 # warning.

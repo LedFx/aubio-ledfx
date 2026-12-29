@@ -4,7 +4,7 @@
 // create a new matrix and fill it with i * 1. + j * .1, where i is the row,
 // and j the column.
 
-void assert_fmat_all_equal(fmat_t *mat, smpl_t scalar) {
+static void assert_fmat_all_equal(fmat_t *mat, smpl_t scalar) {
   uint_t i, j;
   for (i = 0; i < mat->height; i++) {
     for (j = 0; j < mat->length; j++) {

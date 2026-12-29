@@ -168,7 +168,7 @@ void aubio_pitchyin_do(aubio_pitchyin_t *o, const fvec_t *input, fvec_t *out) {
     } else {
       yin->data[tau] = 1.;
     }
-    period = tau - 3;
+    period = (sint_t)(tau - 3);
     if (tau > 4 && (yin_data[period] < tol) &&
         (yin_data[period] < yin_data[period + 1])) {
       o->peak_pos = (uint_t)period;

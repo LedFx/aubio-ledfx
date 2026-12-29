@@ -388,7 +388,7 @@ int test_low_latency_defaults(void) {
 int test_digital_silence(void) {
   const uint_t win_size = 4096, hop_size = 500, samplerate = 30000;
   const uint_t n_clicks = 64, click_len = 450;
-  const smpl_t period = 60. / 128. * samplerate;
+  const smpl_t period = (smpl_t)(60. / 128. * samplerate);
   uint_t i, j, k, n_hops, found = 0, err = 0;
   uint_t low_latency, starts[64];
   fvec_t *signal, *in = new_fvec(hop_size), *out = new_fvec(1);
@@ -474,7 +474,7 @@ int test_quiet_start(void) {
         seed = seed * 1664525u + 1013904223u;
         // about -80 dB, after 3 hops of zeros
         in->data[j] =
-            i < 3 ? 0. : (smpl_t)(3.5e-4 * ((seed >> 8) / 16777216. - .5));
+            i < 3 ? 0 : (smpl_t)(3.5e-4 * ((seed >> 8) / 16777216. - .5));
       }
       aubio_onset_do(o, in, out);
       if (out->data[0] > 0)
