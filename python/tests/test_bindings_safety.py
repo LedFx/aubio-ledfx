@@ -461,14 +461,13 @@ CVEC_OUTPUTS = {
 
 
 def spoil(array: np.ndarray, how: str):
-    """Leave the array of a cvec with fewer bytes, or values of another type."""
+    """Change the length or the type of a cvec's array in place, or both."""
     length = array.size
     if how == "shrunk":
         array.resize(length - 1, refcheck=False)
         return
     set_dtype(array, "i1")
     if how == "retyped and shrunk":
-        # as many elements as before, in fewer bytes
         array.resize(length, refcheck=False)
 
 
