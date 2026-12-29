@@ -7,12 +7,13 @@ The script prints the newest ancestor of HEAD on main whose run passed: what
 changed since then is what still has to be built, also when the runs in between
 were cancelled or failed. A run that built only a part is as good a base as any:
 the rest was the same in its own base, which had passed. HEAD's own runs don't
-count, so that running CI again on a commit does the work again.
+count as a base. Running a push again still leaves out what passed in the merge
+queue's run of the commit; only a manual run repeats everything.
 
-This promises everything but the armv7l wheels. A push to main doesn't build
-them, so a commit that passed says nothing about them; the weekly run and a
-release's tag, which build them always, cover them. Nor does it say that the
-Coverage job ran well: that one only informs, and no run fails on it.
+That includes the armv7l wheels. From #219 (December 2026) until soon after, a
+push to main didn't build them. The change that ended this was one of build.yml,
+so a run that is compared with a commit from before it builds everything. What
+passed doesn't say that the Coverage job ran well: that one only informs.
 
 Without RUNS, for a merge queue, it prints where HEAD left main: the entries
 ahead in the queue are merged with this one, so its run has to test them, too.

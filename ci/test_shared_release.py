@@ -1,5 +1,6 @@
 """Consumer authority remains explicit around the pinned shared transaction."""
 
+import json
 import os
 import re
 import subprocess
@@ -80,21 +81,101 @@ def test_planned_jobs_follow_the_plan() -> None:
         text = workflow.split(f"\n  {name}:\n", 1)[1]
         return re.split(r"\n  (?! )", text, maxsplit=1)[0]
 
-    gate = job("ci-passed")
-    planned = {"c-tests": "c-tests", "sanitizers": "c-tests", "typing": "typing"}
-    planned |= {"clang-tidy": "c-tests", "docs": "docs", "coverage": "coverage"}
-    for name, output in planned.items():
-        assert f"if: needs.plan.outputs.{output} == 'true'" in job(name), name
-        # Coverage only informs, so nothing may wait for it.
-        assert (f"needs.{name}.result" in gate) == (name != "coverage"), name
-        assert ("continue-on-error" in job(name)) == (name == "coverage"), name
+    plan, gate = job("plan"), job("ci-passed")
+    needs = re.search(r"\n    needs: \[plan, (.+)\]\n", gate)
+    assert needs is not None
+    gating = needs[1].split(", ")
+    planned = {"lint", "c-tests", "sanitizers", "clang-tidy", "typing", "docs"}
+    planned |= {"python-double", "build-sdist", "build-wheels"}
+    assert set(gating) == planned
+    # The gate holds each result against the answer under the job's own name.
+    assert "NEEDS: ${{ toJSON(needs) }}" in gate and "if: always()" in gate
+    assert 'if $plan[.key] == "false" then "skipped" else "success" end' in gate
+    assert "! grep -q '^BAD'" in gate
+    # Coverage only informs, so nothing may wait for it.
     assert "coverage" not in gate
+    for name in [*gating, "coverage"]:
+        text = " ".join(job(name).split())
+        condition = f"needs.plan.outputs.{name} == 'true' "
+        if name != "lint":
+            condition = (
+                "if: >- !cancelled() && (needs.lint.result == 'success' || "
+                f"needs.plan.outputs.lint == 'false') && {condition}"
+            )
+        assert condition + "runs-on:" in text, name
+        assert f"\n      {name}: ${{{{ steps.plan.outputs.{name} }}}}\n" in plan, name
+        assert f'"{name}=$' in plan, name
+        assert ("continue-on-error" in text) == (name == "coverage"), name
+    # On main the plan leaves out what passed in the merge queue, by these names.
+    for name, asked in {
+        "lint": 'ran "Lint"',
+        "clang-tidy": 'ran "clang-tidy"',
+        "typing": 'ran "Typing (stubtest, pyrefly)"',
+        "c-tests": r'"C tests (\(.name))"',
+        "build-wheels": r'"Wheels (\(.runner) \(.arch))"',
+    }.items():
+        shown = re.sub(r"\\\(\.(\w+)\)", r"${{ matrix.\1 }}", asked).split('"')[1]
+        assert asked in plan and f"name: {shown}\n" in job(name) + "\n", name
     # Without a case of its own, a word of ci/plan_scope.py would build nothing.
     for group in TOOLS.keys() - {"dev"}:
         assert f"\n                {group}) " in job("plan"), group
     # One result for all of them: the gate sees when any of these fails.
     names = re.findall(r"- name: (.+)\n +setup: ", job("sanitizers"))
     assert {"Valgrind", "MemorySanitizer"} < set(names), names
+
+
+def test_only_pull_requests_and_the_queue_leave_out_armv7l() -> None:
+    workflow = (ROOT / ".github/workflows/build.yml").read_text()
+    # What the plan sets for the filter of the wheel jobs.
+    match = re.search(r"\n( +case .+\n.+ armv7l=.+\n(?:.+\n)*? +esac\n)", workflow)
+    assert match is not None
+    assert 'and ($armv7l or .arch != "armv7l")' in workflow
+    main, tag = "refs/heads/main", "refs/tags/v1.2.0"
+    for event, ref, built in (
+        ("push", main, "true"),
+        ("push", tag, "true"),
+        ("schedule", main, "true"),
+        ("workflow_dispatch", "refs/heads/some-branch", "true"),
+        ("pull_request", "refs/pull/1/merge", "false"),
+        ("merge_group", "refs/heads/gh-readonly-queue/main/pr-1", "false"),
+    ):
+        script = textwrap.dedent(match[1]) + 'echo "$armv7l"'
+        plan = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", script],
+            env={**os.environ, "EVENT": event, "REF": ref},
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        assert plan.stdout.strip() == built, (event, ref)
+
+
+def test_the_merge_queue_leaves_out_only_what_it_means_to() -> None:
+    workflow = (ROOT / ".github/workflows/build.yml").read_text()
+    plan = workflow.split("\n  plan:\n", 1)[1].split("\n  lint:\n", 1)[0]
+    # They run whenever the C tests do. Only a version-only release leaves them
+    # out, and the merge queue the sanitizers: "CI passed" believes the plan.
+    assert "sanitizers=$c_tests clang_tidy=$c_tests" in plan
+    bump = plan.split('if [[ "$VERSION_SCOPE" == true && "$ABI_CHANGED" == false ', 1)[1]
+    bump = bump.split("\n          fi\n", 1)[0]
+    queue = plan.split('if [[ "$EVENT" == merge_group ]]; then\n', 1)[1]
+    queue, main = queue.split("\n          elif ", 1)
+    assert plan.count("sanitizers=false") == 2
+    assert "sanitizers=false" in bump and "sanitizers=false" in queue
+    assert plan.count("clang_tidy=false") == 2
+    assert "clang_tidy=false" in bump and "clang_tidy=false" in main
+    # A build that the queue asks for under a wrong name would drop out unseen.
+    builds = re.search(r"<<'JSON'\n(.+?)\n +JSON\n", plan, re.DOTALL)
+    assert builds is not None
+    names = {build["name"] for build in json.loads(builds[1])}
+    assert set(re.findall(r'\.name == "([^"]+)"', queue)) == {"release"} <= names
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    rows = config["tool"]["release-ci"]["targets"]
+    asked = re.findall(r'\.platform == "(\w+)" and \.arch == "(\w+)"', queue)
+    assert set(asked) == {("linux", "x86_64"), ("windows", "AMD64")}
+    assert set(asked) <= {(row["platform"], row["arch"]) for row in rows}
+    # On main only a job that succeeded in the queue is left out.
+    assert '.jobs[] | select(.conclusion == "success") | .name' in main
 
 
 def test_pushes_to_main_cancel_no_weekly_or_manual_run() -> None:
@@ -185,8 +266,10 @@ def test_upload_sidecars_leave_frozen_inputs_unchanged(tmp_path: Path) -> None:
 if __name__ == "__main__":
     test_release_workflow_preserves_identity_gates_and_same_run_artifacts()
     test_planned_jobs_follow_the_plan()
+    test_only_pull_requests_and_the_queue_leave_out_armv7l()
+    test_the_merge_queue_leaves_out_only_what_it_means_to()
     test_pushes_to_main_cancel_no_weekly_or_manual_run()
     test_pyproject_keeps_native_portable_matrix()
     with TemporaryDirectory() as directory:
         test_upload_sidecars_leave_frozen_inputs_unchanged(Path(directory))
-    print("5 shared publication contracts passed")
+    print("7 shared publication contracts passed")
