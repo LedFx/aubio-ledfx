@@ -1,10 +1,7 @@
 /* The tempo and the beats of a groove that is not quite regular: beats moved
    off the grid as a drummer moves them, and a tempo that changes gradually.
    The groove is a kick on every beat and a quieter hi-hat halfway between
-   two beats, over a faint noise.
-
-   A separate test from the others, so that each stays well inside meson's
-   30 s timeout under valgrind. */
+   two beats, over a faint noise. */
 
 #include <aubio.h>
 #include "utils_tests.h"
