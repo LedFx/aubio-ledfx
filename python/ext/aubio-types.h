@@ -212,6 +212,9 @@ extern int PyAubio_IsValidVector(PyObject *input);
 extern PyObject *PyAubio_CFvecToArray(fvec_t *self);
 // arrays aubio writes into: used in place, must be writeable and contiguous
 extern int PyAubio_ArrayToCFvec(PyObject *self, fvec_t *out);
+// an output array an object keeps: also refused unless it still has length
+// values, since a caller can resize it in place
+extern int PyAubio_OutputToCFvec(PyObject *array, uint_t length, fvec_t *out);
 // arrays aubio only reads: copied when strided; release *owner afterwards
 extern int PyAubio_ArrayToCFvecIn(PyObject *input, fvec_t *out,
                                   PyObject **owner);

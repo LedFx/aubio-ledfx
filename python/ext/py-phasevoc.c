@@ -218,7 +218,7 @@ static PyObject *Py_pvoc_rdo(Py_pvoc *self, PyObject *args) {
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvec(self->routput, &c_routput)) {
+  if (!PyAubio_OutputToCFvec(self->routput, self->hop_s, &c_routput)) {
     PyAubio_ReleaseCvec(&arrays);
     return NULL;
   }

@@ -158,6 +158,23 @@ int PyAubio_ArrayToCFvec(PyObject *input, fvec_t *out) {
   return 1;
 }
 
+int PyAubio_OutputToCFvec(PyObject *array, uint_t length, fvec_t *out) {
+  fvec_t vec;
+  if (!PyAubio_ArrayToCFvec(array, &vec)) {
+    return 0;
+  }
+  // PyArray_SIZE, not vec.length, which a huge array would wrap around
+  if (PyArray_SIZE((PyArrayObject *)array) != (npy_intp)length) {
+    PyErr_Format(PyExc_ValueError,
+                 "output array was resized: it has length %" NPY_INTP_FMT
+                 ", but should have length %u",
+                 PyArray_SIZE((PyArrayObject *)array), length);
+    return 0;
+  }
+  *out = vec;
+  return 1;
+}
+
 PyObject *PyAubio_CFmatToArray(fmat_t *input) {
   // the array first: numpy can detach while it allocates, or while it copies
   // many values, and another call can then write into aubio's matrix. So the

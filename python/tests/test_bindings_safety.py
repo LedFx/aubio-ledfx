@@ -4,6 +4,8 @@ import gc
 import subprocess
 import sys
 import tracemalloc
+import warnings
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -278,3 +280,227 @@ def test_onset_setters_keep_good_values():
     assert o.get_minioi_ms() == pytest.approx(20., abs=0.05)
     o.set_delay_s(0.)
     assert o.get_delay() == 0
+
+
+# An object returns the same output array on every call, and a caller can
+# resize or retype it in place: the next call must refuse it.
+
+HOP = 512
+BUF = 1024
+
+
+def signal(k: int):
+    return noise(HOP, k)
+
+
+def spectrum(k: int):
+    spec = aubio.cvec(BUF)
+    spec.norm[:] = np.abs(noise(BUF // 2 + 1, k))
+    spec.phas[:] = noise(BUF // 2 + 1, k + 1)
+    return spec
+
+
+def takes_signal(make: Callable[[], object], method: str = "__call__"):
+    def build():
+        obj = make()
+        return obj, lambda k=0: getattr(obj, method)(signal(k))
+
+    return build
+
+
+def takes_spectrum(make: Callable[[], object], method: str = "__call__"):
+    def build():
+        obj = make()
+        return obj, lambda k=0: getattr(obj, method)(spectrum(k))
+
+    return build
+
+
+def takes_values(make: Callable[[], object], n: int, method: str = "__call__"):
+    def build():
+        obj = make()
+        return obj, lambda k=0: getattr(obj, method)(np.abs(noise(n, k)))
+
+    return build
+
+
+def drums_do_kick():
+    drums = aubio.drums(BUF, HOP, 44100)
+    return drums, lambda k=0: drums.do_kick(spectrum(k), signal(k))
+
+
+def notefinder_do_activations():
+    finder = aubio.notefinder(BUF, 44100)
+    return finder, lambda k=0: finder.do_activations(
+        spectrum(k), np.abs(noise(12, k))
+    )
+
+
+def sections_call():
+    sections = aubio.sections(BUF, HOP, 44100)
+    tempo = aubio.tempo("default", BUF, HOP, 44100)
+    return sections, lambda k=0: sections(signal(k), tempo)
+
+
+# every method that returns an array its object keeps, and that array's length
+KEPT_OUTPUTS = {
+    "fft.rdo": (takes_spectrum(lambda: aubio.fft(BUF), "rdo"), BUF),
+    "pvoc.rdo": (takes_spectrum(lambda: aubio.pvoc(BUF, HOP), "rdo"), HOP),
+    "filterbank": (takes_spectrum(lambda: aubio.filterbank(40, BUF)), 40),
+    "mfcc": (takes_spectrum(lambda: aubio.mfcc(BUF, 40, 13, 44100)), 13),
+    "specdesc": (takes_spectrum(lambda: aubio.specdesc("default", BUF)), 1),
+    "chroma": (takes_spectrum(lambda: aubio.chroma(BUF, 44100)), 12),
+    "notes": (
+        takes_signal(lambda: aubio.notes("default", BUF, HOP, 44100)),
+        3,
+    ),
+    "onset": (
+        takes_signal(lambda: aubio.onset("default", BUF, HOP, 44100)),
+        1,
+    ),
+    "pitch": (
+        takes_signal(lambda: aubio.pitch("default", BUF, HOP, 44100)),
+        1,
+    ),
+    "tempo": (
+        takes_signal(lambda: aubio.tempo("default", BUF, HOP, 44100)),
+        1,
+    ),
+    "dct": (takes_values(lambda: aubio.dct(16), 16), 16),
+    "dct.rdo": (takes_values(lambda: aubio.dct(16), 16, "rdo"), 16),
+    "pcen": (takes_values(lambda: aubio.pcen(40), 40), 40),
+    "drums": (takes_spectrum(lambda: aubio.drums(BUF, HOP, 44100)), 6),
+    "drums.do_kick": (drums_do_kick, 8),
+    "notefinder": (
+        takes_spectrum(lambda: aubio.notefinder(BUF, 44100)),
+        12,
+    ),
+    "notefinder.do_activations": (notefinder_do_activations, 12),
+    "sections": (sections_call, 8),
+    "sections.do_features": (
+        takes_values(
+            lambda: aubio.sections(BUF, HOP, 44100), 144, "do_features"
+        ),
+        8,
+    ),
+}
+
+
+def set_dtype(array: np.ndarray, dtype: str):
+    """Change an array's type in place, which newer numpy deprecates."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore", "Setting the dtype", DeprecationWarning
+        )
+        # setattr: the numpy stubs call dtype read-only
+        setattr(array, "dtype", dtype)
+
+
+@pytest.mark.parametrize("name", sorted(KEPT_OUTPUTS))
+def test_resized_output_is_refused(name: str):
+    build, length = KEPT_OUTPUTS[name]
+    _, call = build()
+    out = call(0)
+    assert out.shape == (length,)
+    assert call(1) is out
+    for wrong in (length - 1, length + 1, 4 * length):
+        out.resize(wrong, refcheck=False)
+        # an empty array has a message of its own
+        match = "resized" if wrong else "greater than 0"
+        with pytest.raises(ValueError, match=match):
+            call(2)
+    out.resize(length, refcheck=False)
+    assert call(3) is out
+
+
+@pytest.mark.parametrize("name", sorted(KEPT_OUTPUTS))
+def test_unusable_output_is_refused(name: str):
+    build, length = KEPT_OUTPUTS[name]
+    _, call = build()
+    out = call(0)
+
+    out.flags.writeable = False
+    with pytest.raises(ValueError, match="read-only"):
+        call(1)
+    out.flags.writeable = True
+
+    # as many values of another type, then as many bytes
+    for dtype in ("i%d" % out.itemsize, "i1"):
+        set_dtype(out, dtype)
+        with pytest.raises(ValueError):
+            call(1)
+        set_dtype(out, FLOAT)
+
+    out.resize((1, length), refcheck=False)
+    with pytest.raises(ValueError):
+        call(1)
+    out.resize(length, refcheck=False)
+    assert call(2) is out
+
+
+@pytest.mark.parametrize("name", ["pvoc.rdo", "notes"])
+def test_refused_call_leaves_the_object_as_it_was(name: str):
+    build, length = KEPT_OUTPUTS[name]
+    _, call = build()
+    _, twin = build()
+    for k in range(20):
+        out = call(k)
+        np.testing.assert_array_equal(out, twin(k))
+        out.resize(length + 1, refcheck=False)
+        with pytest.raises(ValueError):
+            call(100 + k)
+        out.resize(length, refcheck=False)
+
+
+# calls that return a spectrum the object keeps
+CVEC_OUTPUTS = {
+    "fft": lambda: takes_values(lambda: aubio.fft(BUF), BUF)(),
+    "pvoc": lambda: takes_signal(lambda: aubio.pvoc(BUF, HOP))(),
+    "tss": lambda: takes_spectrum(lambda: aubio.tss(BUF, HOP))(),
+}
+
+
+def spoil(array: np.ndarray, how: str):
+    """Leave the array of a cvec with fewer bytes, or values of another type."""
+    length = array.size
+    if how == "shrunk":
+        array.resize(length - 1, refcheck=False)
+        return
+    set_dtype(array, "i1")
+    if how == "retyped and shrunk":
+        # as many elements as before, in fewer bytes
+        array.resize(length, refcheck=False)
+
+
+SPOILS = ["shrunk", "retyped", "retyped and shrunk"]
+
+
+@pytest.mark.parametrize("how", SPOILS)
+@pytest.mark.parametrize("part", ["norm", "phas"])
+@pytest.mark.parametrize("name", sorted(CVEC_OUTPUTS))
+def test_spoiled_cvec_output_is_refused(name: str, part: str, how: str):
+    _, call = CVEC_OUTPUTS[name]()
+    out = call(0)
+    for cvec in out if isinstance(out, tuple) else (out,):
+        array = getattr(cvec, part)
+        saved = array.copy()
+        spoil(array, how)
+        with pytest.raises(ValueError, match="cvec"):
+            call(1)
+        array.resize(saved.nbytes // array.itemsize, refcheck=False)
+        set_dtype(array, FLOAT)
+        call(2)
+
+
+@pytest.mark.parametrize("how", SPOILS)
+@pytest.mark.parametrize("part", ["norm", "phas"])
+@pytest.mark.parametrize(
+    "name", ["fft.rdo", "pvoc.rdo", "filterbank", "mfcc", "specdesc", "drums"]
+)
+def test_spoiled_cvec_input_is_refused(name: str, part: str, how: str):
+    obj = KEPT_OUTPUTS[name][0]()[0]
+    method = getattr(obj, "rdo" if name.endswith(".rdo") else "__call__")
+    spec = spectrum(0)
+    spoil(getattr(spec, part), how)
+    with pytest.raises(ValueError, match="cvec"):
+        method(spec)

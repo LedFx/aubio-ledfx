@@ -89,7 +89,8 @@ index constants, for code that keeps the arrays.
 The arrays are unchanged: indexing them gives the same values as before.
 A getter is no slower than indexing (8 to 22 ns against 24 to 51 ns for
 ``out[k]`` or ``float(out[k])``, CPython 3.12) and allocates no array.
-A getter whose array the caller has resized raises ValueError.
+A getter whose array the caller has resized raises ValueError, and so does the
+next call that writes into it.
 
 .. list-table:: Instead of an index, use
    :header-rows: 1

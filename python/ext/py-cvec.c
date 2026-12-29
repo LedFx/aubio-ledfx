@@ -83,6 +83,14 @@ int PyAubio_PyCvecToCCvec(PyObject *input, cvec_t *out,
   arrays->norm = Py_NewRef(in->norm);
   arrays->phas = Py_NewRef(in->phas);
   Py_END_CRITICAL_SECTION();
+  // their type can be changed in place too, and SIZE counts values of any type
+  if (PyArray_TYPE((PyArrayObject *)arrays->norm) != AUBIO_NPY_SMPL ||
+      PyArray_TYPE((PyArrayObject *)arrays->phas) != AUBIO_NPY_SMPL) {
+    PyErr_SetString(PyExc_ValueError,
+                    "cvec: norm and phas should be " AUBIO_NPY_SMPL_STR);
+    PyAubio_ReleaseCvec(arrays);
+    return 0;
+  }
   // the arrays can be resized in place (ndarray.resize): never hand
   // aubio fewer values than the length it will read
   if (PyArray_SIZE((PyArrayObject *)arrays->norm) < (npy_intp)in->length ||
