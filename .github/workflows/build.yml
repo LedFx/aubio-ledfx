@@ -594,9 +594,9 @@ jobs:
         run: uv run --no-sync meson test -C builddir --no-suite fuzz --timeout-multiplier=3 --print-errorlogs
       # One pass finds both the memory errors, which fail a test, and the
       # leaks, which don't (--errors-for-leak-kinds=none). Valgrind runs the
-      # tests 30 to 50 times slower: test-tempo takes 19-29 s under it, near
-      # meson's 30 s default, so the timeouts are scaled here rather than
-      # raised for the native runs.
+      # tests 30 to 50 times slower: the slowest take longer than meson's 30 s
+      # default, so the timeouts are scaled here rather than raised for the
+      # native runs.
       - name: Test under Valgrind
         id: valgrind
         if: matrix.name == 'Valgrind'
@@ -833,7 +833,11 @@ jobs:
           version: 2026.12.7
           install_args: uv
           cache: false
-      - run: uv build --sdist --python 3.12
+      # With the build tools of uv.lock, as the wheels are built.
+      - name: Build the source distribution
+        run: |
+          uv export -q --frozen --only-group build-tools -o "$RUNNER_TEMP/build-tools.txt"
+          uv build --sdist --python 3.12 --build-constraints "$RUNNER_TEMP/build-tools.txt" --require-hashes
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cibw-sdist

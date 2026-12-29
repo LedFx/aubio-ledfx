@@ -246,6 +246,12 @@ the LedFx [security policy](https://github.com/LedFx/.github/blob/main/SECURITY.
 - **Dependencies** (GitHub Actions, `uv.lock`, the tools in `mise.toml`, the
   shared checks) are kept current by Renovate with the shared
   [LedFx policy](https://github.com/LedFx/renovate-config).
+- **Build tools**: the released wheels and CI's source distribution are built
+  with the meson, ninja, meson-python and numpy of `uv.lock` (the group
+  `build-tools` in `pyproject.toml`), so a new version comes in through a pull
+  request. Only the numpy of the 32-bit Arm wheels is set elsewhere, in
+  `ci/armv7l-constraints.txt`. A build from source takes what
+  `[build-system]` allows.
 
 ### Verified production publication
 
