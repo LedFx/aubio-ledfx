@@ -53,6 +53,9 @@ typedef struct _aubio_onset_t aubio_onset_t;
   \param hop_size hop size for phase vocoder
   \param samplerate sampling rate of the input signal
 
+  See aubio_onset_set_default_parameters() for the settings that each method
+  starts with.
+
   \return newly created ::aubio_onset_t if successful, `NULL` otherwise
 
 */
@@ -72,9 +75,8 @@ aubio_onset_t *new_aubio_onset(const char_t *method, uint_t buf_size,
   When an onset is found, the first element of the output vector `onset` is set
   to `offset`, its place in hops: 1 with the low-latency peak picker (the
   default for most methods), and `1 + a` with the other one, where `a` is in
-  `[-0.5, 0.5]`. At the start of the input, while no more than `delay` samples
-  came before a block, a block that is not silent can also be reported, with
-  `offset = delay / hop_size`.
+  `[-0.5, 0.5]`. With some methods, the start of the input is also reported
+  when it is not silent, with `offset = delay / hop_size`.
 
   The final onset detection time, in samples, can be obtained with
   aubio_onset_get_last(). It can also be derived from `offset` as

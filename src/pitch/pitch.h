@@ -134,9 +134,10 @@ void aubio_pitch_do(aubio_pitch_t *o, const fvec_t *in, fvec_t *out);
   \return 0 on success, non-zero if tol is not a finite number
 
   `yin` and `yinfast` take the first dip of their difference function under
-  \p tol, or else its lowest point, so they give a pitch to any sound above the
-  silence threshold. `yinfft` gives 0 (no pitch) unless the lowest point is
-  under \p tol. The other methods ignore it and return 0.
+  \p tol, or else its lowest point, so they also give a pitch to a sound that has
+  no clear period, such as noise. `yinfft` gives 0 (no pitch) unless the lowest point is
+  under \p tol. With the other methods the
+  call does nothing, and returns 0.
 
 */
 uint_t aubio_pitch_set_tolerance(aubio_pitch_t *o, smpl_t tol);

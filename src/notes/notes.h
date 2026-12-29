@@ -64,7 +64,7 @@ void del_aubio_notes(aubio_notes_t *o);
   The notes output is a vector of length 3 containing:
    - 0. the midi note that starts on this block, or 0 if none does
    - 1. the note velocity, from 1 to 127, or 0
-   - 2. the midi note to turn off, 0 for none; the first sent is -1, no note
+   - 2. the midi note to turn off, 0 for none; the first is -1, no note
 
 */
 void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *output);

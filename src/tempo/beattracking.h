@@ -64,8 +64,8 @@ aubio_beattracking_t *new_aubio_beattracking(uint_t winlen, uint_t hop_size,
   adaptive median threshold, of \p winlen values: another length is refused,
   with an error in the log and no beats
   \param out stored detected beat locations: out[0] is 1 plus the number of
-  beats that follow it, each a position in detection function frames counted
-  from the end of \p dfframes; out[0] is 0 when no beat can be predicted. Beats
+  beats that follow it, each a position in detection function frames after
+  the last value of \p dfframes; out[0] is 0 when no beat can be predicted. Beats
   that don't fit in \p out are left out
 
 */

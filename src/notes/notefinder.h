@@ -176,7 +176,8 @@ void aubio_notefinder_get_activations(const aubio_notefinder_t *o, fvec_t *out);
 void aubio_notefinder_get_spectrum(const aubio_notefinder_t *o, fvec_t *out);
 
 /** the level of the last call's loudest band, in dB, -200 for silence (and
-  before the first call). A full scale sine reads at most about 0: a band
+  before the first call). A full scale sine reads about 0 or less with
+  a window of 23 ms or longer (up to about 5 with shorter ones): a band
   averages the FFT bins under it, so it reads lower in wide bands (with 4096
   points at 44100 Hz, about -1 dB at 440 Hz and -8 dB at 3520 Hz)
 
