@@ -205,6 +205,27 @@ def test_pyproject_keeps_native_portable_matrix() -> None:
     assert not (ROOT / ".github/release-policy.json").exists()
 
 
+def test_workflows_install_nothing_beside_the_lock_file() -> None:
+    # A package asked for by its name comes in whatever version is new that day.
+    by_name = re.compile(
+        r"\b(uvx|pipx|uv tool) |\buv run .*--with|\bpip3? (.* )?install "
+    )
+    # The checkout itself, with build tools that are already there.
+    checkout = re.compile(
+        r'uv pip install -q --python "\$venv/bin/python" --no-build-isolation'
+        r'( -C\S+)* (\.|"\$source")'
+    )
+    found = []
+    for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+        for line in path.read_text().replace("\\\n", " ").splitlines():
+            command = " ".join(line.split())
+            if command.startswith("#") or by_name.search(command) is None:
+                continue
+            if checkout.fullmatch(command) is None:
+                found.append(f"{path.name}: {command}")
+    assert not found, "\n".join(found)
+
+
 def test_upload_sidecars_leave_frozen_inputs_unchanged() -> None:
     with TemporaryDirectory() as directory:
         tmp_path = Path(directory)
