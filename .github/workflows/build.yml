@@ -828,7 +828,11 @@ jobs:
           version: 2026.12.7
           install_args: uv
           cache: false
-      - run: uv build --sdist --python 3.12
+      # With the build tools of uv.lock, as the wheels are built.
+      - name: Build the source distribution
+        run: |
+          uv export -q --frozen --only-group build-tools -o "$RUNNER_TEMP/build-tools.txt"
+          uv build --sdist --python 3.12 --build-constraints "$RUNNER_TEMP/build-tools.txt" --require-hashes
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cibw-sdist

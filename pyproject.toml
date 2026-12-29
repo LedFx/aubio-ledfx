@@ -58,7 +58,9 @@ Upstream = "https://github.com/aubio/aubio"
 # not built: free-threading was experimental there, and cibuildwheel no longer
 # builds it.
 build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp314t-*", "cp315-*", "cp315t-*"]
-before-build = "uv pip install \"meson>=1.9.0\" meson-python ninja \"numpy>=2.0\""
+# The build tools come from uv.lock (the group build-tools), with their hashes,
+# so that a new version only comes in through a pull request.
+before-build = "uv export -q --frozen --only-group build-tools | uv pip install -r -"
 # Skip 32-bit x86 and musllinux wheels. 32-bit Arm (armv7l) is built: see the
 # override below for why it has no CPython 3.15 or 3.15t wheel.
 skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l", "cp315t-manylinux_armv7l"]
@@ -96,11 +98,12 @@ environment-pass = ["RUNNER_ARCH"]
 # up to 3.14.
 #
 # pip and not uv makes the environments here: ci/armv7l-numpy.sh leaves numpy in
-# pip's cache. build-verbosity shows meson's output, which pip hides.
+# pip's cache. The export has no hashes: pip takes no constraints file next to
+# them. build-verbosity shows meson's output, which pip hides.
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
-before-build = "pip install \"meson>=1.9.0\" meson-python ninja && sh {project}/ci/armv7l-numpy.sh"
+before-build = "uv export -q --frozen --only-group build-tools --no-emit-package numpy --no-hashes | pip install -r /dev/stdin && sh {project}/ci/armv7l-numpy.sh"
 build-frontend = { name = "pip", args = ["--no-build-isolation"] }
 build-verbosity = 1
 
@@ -174,6 +177,11 @@ clang-tidy = ["clang-tidy==23.1.6", "meson>=1.9.0", "ninja"]
 # The build tools of CI's C test, sanitizer and fuzzing jobs (build.yml,
 # fuzz.yml), which build the C code without the Python bindings.
 c-tests = ["meson>=1.9.0", "ninja"]
+# The build tools of the released wheels ([tool.cibuildwheel] before-build) and
+# of CI's source distribution (build.yml). People who build from source get the
+# open requirements of [build-system]. The armv7l wheels take only numpy from
+# elsewhere (ci/armv7l-constraints.txt).
+build-tools = ["meson>=1.9.0", "meson-python", "ninja", "numpy>=2.0"]
 
 # Without this, uv.lock also has the older Sphinx and docutils that Python 3.11
 # and 3.12 would get, which nothing here uses.
