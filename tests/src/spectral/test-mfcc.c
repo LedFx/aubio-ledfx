@@ -2,7 +2,7 @@
 #include "utils_tests.h"
 #include "test_signal.h"
 
-int test_wrong_params(void);
+static int test_wrong_params(void);
 
 int main(void) {
   PRINT_MSG("running the built-in tests\n");
@@ -69,7 +69,7 @@ failure:
   return err;
 }
 
-int test_wrong_params() {
+static int test_wrong_params(void) {
   uint_t win_s = 512;        // fft size
   uint_t n_filters = 40;     // number of filters
   uint_t n_coeffs = 13;      // number of coefficients

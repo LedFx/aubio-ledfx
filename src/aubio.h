@@ -201,7 +201,7 @@ extern "C" {
 #include "utils/parameter.h"
 #include "utils/log.h"
 
-#if AUBIO_UNSTABLE
+#if defined(AUBIO_UNSTABLE) && AUBIO_UNSTABLE
 #include "mathutils.h"
 #include "onset/peakpicker.h"
 #include "pitch/pitchmcomb.h"

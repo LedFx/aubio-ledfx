@@ -108,7 +108,7 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
     /* compute the k-th partials' true bin */
     bin = (smpl_t)k + tmp;
 
-    if (bin > 0.0 && magnitude > peaks[0].db) { // && magnitude < 0) {
+    if (bin > 0 && magnitude > peaks[0].db) { // && magnitude < 0) {
       memmove(peaks + 1, peaks, sizeof(aubio_fpeak_t) * (MAX_PEAKS - 1));
       peaks[0].bin = bin;
       peaks[0].db = magnitude;
@@ -116,13 +116,13 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
   }
 
   k = 0;
-  for (l = 1; l < MAX_PEAKS && peaks[l].bin > 0.0; l++) {
+  for (l = 1; l < MAX_PEAKS && peaks[l].bin > 0; l++) {
     sint_t harmonic;
     for (harmonic = 5; harmonic > 1; harmonic--) {
-      if (peaks[0].bin / peaks[l].bin < harmonic + .02 &&
-          peaks[0].bin / peaks[l].bin > harmonic - .02) {
+      if ((double)(peaks[0].bin / peaks[l].bin) < harmonic + .02 &&
+          (double)(peaks[0].bin / peaks[l].bin) > harmonic - .02) {
         if (harmonic > (sint_t)maxharm && peaks[0].db < peaks[l].db / 2) {
-          maxharm = harmonic;
+          maxharm = (uint_t)harmonic;
           k = l;
         }
       }
@@ -130,7 +130,7 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
   }
   output->data[0] = peaks[k].bin;
   /* quick hack to clean output a bit */
-  if (peaks[k].bin > 5000.)
+  if (peaks[k].bin > 5000)
     output->data[0] = 0.;
 }
 

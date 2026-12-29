@@ -28,7 +28,7 @@ int test_passed = 0;
   } while (0)
 
 /* Test core vector allocations */
-int test_core_vectors(void) {
+static int test_core_vectors(void) {
   fvec_t *fv = new_fvec(16);
   TEST("new_fvec", fv != NULL);
   del_fvec(fv);
@@ -49,7 +49,7 @@ int test_core_vectors(void) {
 }
 
 /* Test filter constructors */
-int test_filters(void) {
+static int test_filters(void) {
   aubio_filter_t *f;
 
   f = new_aubio_filter(5);
@@ -72,7 +72,7 @@ int test_filters(void) {
 }
 
 /* Test spectral constructors */
-int test_spectral(void) {
+static int test_spectral(void) {
   uint_t win_s = 512;
   uint_t hop_s = 256;
 
@@ -113,7 +113,7 @@ int test_spectral(void) {
 }
 
 /* Test pitch detection constructors */
-int test_pitch(void) {
+static int test_pitch(void) {
   uint_t buf_size = 512;
   uint_t hop_size = 256;
   uint_t samplerate = 44100;
@@ -154,7 +154,7 @@ int test_pitch(void) {
 }
 
 /* Test onset/tempo constructors */
-int test_onset_tempo(void) {
+static int test_onset_tempo(void) {
   uint_t buf_size = 512;
   uint_t hop_size = 256;
   uint_t samplerate = 44100;
@@ -179,7 +179,7 @@ int test_onset_tempo(void) {
 }
 
 /* Test notes constructor */
-int test_notes(void) {
+static int test_notes(void) {
   uint_t buf_size = 512;
   uint_t hop_size = 256;
   uint_t samplerate = 44100;
@@ -192,7 +192,7 @@ int test_notes(void) {
 }
 
 /* Test utility constructors */
-int test_utils(void) {
+static int test_utils(void) {
   aubio_hist_t *h = new_aubio_hist(0.0, 1.0, 10);
   TEST("new_aubio_hist", h != NULL);
   del_aubio_hist(h);
@@ -209,7 +209,7 @@ int test_utils(void) {
 }
 
 /* Test invalid parameters are rejected */
-int test_invalid_params(void) {
+static int test_invalid_params(void) {
   aubio_filter_t *f;
 
   /* Test that order=0 is rejected */
