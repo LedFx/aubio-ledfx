@@ -37,7 +37,6 @@ typedef struct {
 struct _aubio_pitchfcomb_t {
   uint_t fftSize;
   uint_t stepSize;
-  uint_t rate;
   fvec_t *winput;
   fvec_t *win;
   cvec_t *fftOut;

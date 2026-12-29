@@ -57,7 +57,6 @@ struct _aubio_notefinder_t {
      bin wstart[k] */
   uint_t wstart[NB], wlen[NB], woff[NB];
   smpl_t *w;
-  uint_t wtotal;
   smpl_t pnorm;       /* divides the power: a full scale sine
                          reads about 1 */
   smpl_t p[NB];       /* band power */
@@ -94,7 +93,7 @@ static double nf_band_freq(const aubio_notefinder_t *o, double k) {
    centre, interpolated between the two nearest bins. Returns new weights, and
    where each band's are in start, len and off, or NULL without memory */
 static smpl_t *nf_weights(const aubio_notefinder_t *o, uint_t *start,
-                          uint_t *len, uint_t *off, uint_t *n_weights) {
+                          uint_t *len, uint_t *off) {
   uint_t k, j, nbins = o->buf_size / 2 + 1, total = 0;
   double df = (double)o->samplerate / (double)o->buf_size;
   uint_t interp[NB];
@@ -127,7 +126,6 @@ static smpl_t *nf_weights(const aubio_notefinder_t *o, uint_t *start,
   w = AUBIO_ARRAY(smpl_t, total > 0 ? total : 1);
   if (!w)
     return NULL;
-  *n_weights = total;
   for (k = 0; k < NB; k++) {
     double fc = nf_band_freq(o, k), sum = 0.;
     smpl_t *wk = w + off[k];
@@ -192,11 +190,11 @@ static smpl_t *nf_lin_weights(const aubio_notefinder_t *o, uint_t *start,
 /* the weights of both front ends for a tuning. Without the memory for both,
    the old weights, their places and the old tuning all stay */
 static uint_t nf_tune(aubio_notefinder_t *o, smpl_t a4) {
-  uint_t wstart[NB], wlen[NB], woff[NB], wtotal = 0;
+  uint_t wstart[NB], wlen[NB], woff[NB];
   uint_t lstart[NLIN], llen[NLIN], loff[NLIN];
   smpl_t *w, *lw, old = o->a4;
   o->a4 = a4;
-  w = nf_weights(o, wstart, wlen, woff, &wtotal);
+  w = nf_weights(o, wstart, wlen, woff);
   lw = nf_lin_weights(o, lstart, llen, loff);
   if (!w || !lw) {
     if (w)
@@ -212,7 +210,6 @@ static uint_t nf_tune(aubio_notefinder_t *o, smpl_t a4) {
     AUBIO_FREE(o->lw);
   o->w = w;
   o->lw = lw;
-  o->wtotal = wtotal;
   memcpy(o->wstart, wstart, sizeof(wstart));
   memcpy(o->wlen, wlen, sizeof(wlen));
   memcpy(o->woff, woff, sizeof(woff));

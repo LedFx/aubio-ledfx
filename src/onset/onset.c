@@ -31,8 +31,6 @@
 #include "onset/onset.h"
 #include "onset/onset_priv.h"
 
-void aubio_onset_default_parameters(aubio_onset_t *o, const char_t *method);
-
 /** structure to store object state */
 struct _aubio_onset_t {
   aubio_pvoc_t *pv;       /**< phase vocoder */

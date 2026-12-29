@@ -38,8 +38,6 @@ static void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p,
 struct _aubio_pitchmcomb_t {
   smpl_t threshold;            /**< offset threshold [0.033 or 0.01]     */
   smpl_t alpha;                /**< normalisation exponent [9]           */
-  smpl_t cutoff;               /**< low-pass filter cutoff [0.34, 1]     */
-  smpl_t tol;                  /**< not used                             */
   uint_t win_post;             /**< median filter window length          */
   uint_t win_pre;              /**< median filter window                 */
   uint_t ncand;                /**< maximum number of candidates (combs) */
@@ -248,7 +246,6 @@ aubio_pitchmcomb_t *new_aubio_pitchmcomb(uint_t bufsize, uint_t hopsize) {
   p->spec_partition = 2;
   p->ncand = 5;
   p->npartials = 5;
-  p->cutoff = 1.;
   p->threshold = (smpl_t)0.01;
   p->win_post = 8;
   p->win_pre = 7;

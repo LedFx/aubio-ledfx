@@ -24,12 +24,9 @@
 
 struct _aubio_scale_t {
   smpl_t ilow;
-  smpl_t ihig;
   smpl_t olow;
-  smpl_t ohig;
 
   smpl_t scaler;
-  smpl_t irange;
 };
 
 aubio_scale_t *new_aubio_scale(smpl_t ilow, smpl_t ihig, smpl_t olow,
@@ -50,16 +47,11 @@ uint_t aubio_scale_set_limits(aubio_scale_t *s, smpl_t ilow, smpl_t ihig,
   smpl_t inputrange = ihig - ilow;
   smpl_t outputrange = ohig - olow;
   s->ilow = ilow;
-  s->ihig = ihig;
   s->olow = olow;
-  s->ohig = ohig;
   if (inputrange == 0) {
     s->scaler = 0.0;
   } else {
     s->scaler = outputrange / inputrange;
-    if (inputrange < 0) {
-      inputrange = inputrange * -1;
-    }
   }
   return AUBIO_OK;
 }

@@ -25,7 +25,6 @@
 #include "spectral/dct_priv.h"
 
 struct _aubio_dct_plain_t {
-  uint_t size;
   fmat_t *dct_coeffs;  /** DCT type II orthonormal transform, size * size */
   fmat_t *idct_coeffs; /** DCT type III orthonormal transform, size * size */
 };
@@ -46,8 +45,6 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
     AUBIO_ERR("dct_plain: can only create with size > 0, requested %d\n", size);
     goto failure;
   }
-
-  s->size = size;
 
   s->dct_coeffs = new_fmat(size, size);
   s->idct_coeffs = new_fmat(size, size);

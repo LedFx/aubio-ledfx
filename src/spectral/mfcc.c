@@ -36,8 +36,6 @@
 struct _aubio_mfcc_t {
   uint_t win_s;           /** grain length */
   uint_t samplerate;      /** sample rate (needed?) */
-  uint_t n_filters;       /** number of filters */
-  uint_t n_coefs;         /** number of coefficients (<= n_filters) */
   aubio_filterbank_t *fb; /** filter bank */
   fvec_t *in_dct;         /** input buffer for dct * [fb->n_filters] */
   aubio_dct_t *dct;       /** dct object */
@@ -72,8 +70,6 @@ aubio_mfcc_t *new_aubio_mfcc(uint_t win_s, uint_t n_filters, uint_t n_coefs,
 
   mfcc->win_s = win_s;
   mfcc->samplerate = samplerate;
-  mfcc->n_filters = n_filters;
-  mfcc->n_coefs = n_coefs;
 
   /* filterbank allocation */
   mfcc->fb = new_aubio_filterbank(n_filters, mfcc->win_s);

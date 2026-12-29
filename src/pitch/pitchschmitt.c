@@ -28,7 +28,6 @@ static smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
 
 struct _aubio_pitchschmitt_t {
   uint_t blockSize;
-  uint_t rate;
   signed short int *schmittBuffer;
   signed short int *schmittPointer;
   signed short int *buf;
