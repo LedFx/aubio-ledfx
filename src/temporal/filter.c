@@ -116,7 +116,7 @@ uint_t aubio_filter_set_analog(aubio_filter_t *f, const lsmp_t *num,
      both sides are multiplied by (1 + z^-1)^degree */
   lsmp_t term[AUBIO_FILTER_MAX_ANALOG_DEGREE + 1];
   lsmp_t *b = f->b->data, *a = f->a->data;
-  lsmp_t two_fs = (lsmp_t)(2. * f->samplerate), scale = (lsmp_t)1.;
+  lsmp_t two_fs = (lsmp_t)(2. * f->samplerate), scale = 1;
   uint_t i, j, k;
   if (degree > AUBIO_FILTER_MAX_ANALOG_DEGREE || f->order != degree + 1 ||
       f->samplerate == 0) {
@@ -126,16 +126,16 @@ uint_t aubio_filter_set_analog(aubio_filter_t *f, const lsmp_t *num,
     return AUBIO_FAIL;
   }
   for (j = 0; j <= degree; j++) {
-    b[j] = (lsmp_t)0.;
-    a[j] = (lsmp_t)0.;
+    b[j] = 0;
+    a[j] = 0;
   }
   for (i = 0; i <= degree; i++) {
     /* term = (1 - x)^i (1 + x)^(degree - i), x = z^-1 */
-    term[0] = (lsmp_t)1.;
+    term[0] = 1;
     for (j = 1; j <= degree; j++)
-      term[j] = (lsmp_t)0.;
+      term[j] = 0;
     for (k = 0; k < degree; k++) {
-      lsmp_t sign = (k < i) ? (lsmp_t)-1. : (lsmp_t)1.;
+      lsmp_t sign = (k < i) ? -1 : 1;
       for (j = k + 1; j > 0; j--)
         term[j] += sign * term[j - 1];
     }
@@ -145,7 +145,7 @@ uint_t aubio_filter_set_analog(aubio_filter_t *f, const lsmp_t *num,
     }
     scale *= two_fs;
   }
-  if (a[0] == (lsmp_t)0.) {
+  if (a[0] == 0) {
     AUBIO_ERR("filter: analog design has no denominator\n");
     return AUBIO_FAIL;
   }
@@ -197,8 +197,8 @@ aubio_filter_t *new_aubio_filter(uint_t order) {
   f->samplerate = 0;
   f->order = order;
   /* set default to identity */
-  f->a->data[0] = (lsmp_t)1.;
-  f->b->data[0] = (lsmp_t)1.;
+  f->a->data[0] = 1;
+  f->b->data[0] = 1;
   return f;
 
 beach:

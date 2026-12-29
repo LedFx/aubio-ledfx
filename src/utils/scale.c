@@ -63,7 +63,7 @@ uint_t aubio_scale_set_limits(aubio_scale_t *s, smpl_t ilow, smpl_t ihig,
   } else {
     s->scaler = outputrange / inputrange;
     if (inputrange < 0) {
-      inputrange = inputrange * (smpl_t)-1.0f;
+      inputrange = inputrange * -1;
     }
   }
   return AUBIO_OK;

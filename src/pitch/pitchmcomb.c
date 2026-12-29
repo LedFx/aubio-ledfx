@@ -236,7 +236,7 @@ void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p, const fvec_t *newmag) {
     candidate[l]->len = 0.;
     candidate[l]->ebin = scaler * peaks[root_peak].ebin;
     /* if less than N peaks available, curlen < N */
-    if ((double)candidate[l]->ebin != 0.)
+    if (candidate[l]->ebin != 0)
       curlen = (uint_t)FLOOR((smpl_t)length / candidate[l]->ebin);
     curlen = (N < curlen) ? N : curlen;
     /* fill candidate[l]->ecomb[k] with (k+1)*candidate[l]->ebin */

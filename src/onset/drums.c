@@ -749,7 +749,7 @@ void aubio_drums_do_kick(aubio_drums_t *o, const cvec_t *fftgrain,
 }
 
 uint_t aubio_drums_set_threshold(aubio_drums_t *o, smpl_t sensitivity) {
-  if (!((double)sensitivity >= 0.25) || !((double)sensitivity <= 4.)) {
+  if (!((double)sensitivity >= 0.25) || !(sensitivity <= 4)) {
     AUBIO_ERR("drums: threshold factor %f is not between 0.25 and 4\n",
               (double)sensitivity);
     return AUBIO_FAIL;
@@ -763,7 +763,7 @@ smpl_t aubio_drums_get_threshold(const aubio_drums_t *o) {
 }
 
 uint_t aubio_drums_set_kick_threshold(aubio_drums_t *o, smpl_t threshold) {
-  if (!((double)threshold >= 0.) || !((double)threshold <= 1.)) {
+  if (!(threshold >= 0) || !(threshold <= 1)) {
     AUBIO_ERR("drums: kick threshold %f is not between 0 and 1\n",
               (double)threshold);
     return AUBIO_FAIL;

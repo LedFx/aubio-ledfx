@@ -87,18 +87,18 @@ uint_t aubio_filter_set_a_weighting(aubio_filter_t *f, uint_t samplerate) {
 
   aubio_filter_set_samplerate(f, samplerate);
   {
-    lsmp_t w1 = (lsmp_t)2. * aubio_weighting_pi * aubio_weighting_f1;
-    lsmp_t w2 = (lsmp_t)2. * aubio_weighting_pi * aubio_weighting_f2;
-    lsmp_t w3 = (lsmp_t)2. * aubio_weighting_pi * aubio_weighting_f3;
-    lsmp_t w4 = (lsmp_t)2. * aubio_weighting_pi * aubio_weighting_f4;
+    lsmp_t w1 = 2 * aubio_weighting_pi * aubio_weighting_f1;
+    lsmp_t w2 = 2 * aubio_weighting_pi * aubio_weighting_f2;
+    lsmp_t w3 = 2 * aubio_weighting_pi * aubio_weighting_f3;
+    lsmp_t w4 = 2 * aubio_weighting_pi * aubio_weighting_f4;
     /* H(s) = k s^4 / ((s + w1)^2 (s + w2) (s + w3) (s + w4)^2), coefficients
        by ascending power of s; k gives 1.9997 dB at 1 kHz */
-    lsmp_t num[7] = {0};
-    lsmp_t den[7] = {0};
-    lsmp_t p14[5] = {0};
-    lsmp_t q1[3] = {w1 * w1, (lsmp_t)2. * w1, (lsmp_t)1.};
-    lsmp_t q4[3] = {w4 * w4, (lsmp_t)2. * w4, (lsmp_t)1.};
-    lsmp_t p23[3] = {w2 * w3, w2 + w3, (lsmp_t)1.};
+    lsmp_t num[7] = {0, 0, 0, 0, 0, 0, 0};
+    lsmp_t den[7] = {0, 0, 0, 0, 0, 0, 0};
+    lsmp_t p14[5] = {0, 0, 0, 0, 0};
+    lsmp_t q1[3] = {w1 * w1, 2 * w1, 1};
+    lsmp_t q4[3] = {w4 * w4, 2 * w4, 1};
+    lsmp_t p23[3] = {w2 * w3, w2 + w3, 1};
     uint_t i, j;
     num[4] = w4 * w4 * (lsmp_t)pow(10., 1.9997 / 20.);
     for (i = 0; i < 3; i++)

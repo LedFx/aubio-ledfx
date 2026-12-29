@@ -359,8 +359,7 @@ uint_t aubio_peakpicker_set_low_latency(aubio_peakpicker_t *p, uint_t enable,
     p->low_latency = 0;
     return AUBIO_OK;
   }
-  if (pre_avg < 1 || pre_max > pre_avg || !((double)decay > 0.) ||
-      (double)decay > 1.) {
+  if (pre_avg < 1 || pre_max > pre_avg || !(decay > 0) || decay > 1) {
     AUBIO_ERR("peakpicker: low latency needs 0 <= pre_max <= pre_avg, "
               "pre_avg >= 1 and 0 < decay <= 1, got %d, %d and %f\n",
               pre_max, pre_avg, (double)decay);

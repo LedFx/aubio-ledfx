@@ -589,7 +589,7 @@ smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t *bt) {
     for (j = 0; j < bt->acfout->length; j++)
       if (bt->acfout->data[j] > 0)
         acf_sum += bt->acfout->data[j];
-    if ((double)acf_sum > 0.) {
+    if (acf_sum > 0) {
       peak = fvec_quadratic_peak_mag(bt->acfout, bt->gp) / acf_sum;
       return peak < 0 ? 0 : (peak > 1 ? 1 : peak);
     }

@@ -140,7 +140,7 @@ void aubio_pcen_do(aubio_pcen_t *o, const fvec_t *in, fvec_t *out) {
   for (j = 0; j < o->n_channels; j++) {
     smpl_t e = in->data[j], m, x;
     /* a negative, NaN or infinite value would stay in the smoother */
-    if (!((double)e >= 0.) || !isfinite(e)) {
+    if (!(e >= 0) || !isfinite(e)) {
       e = 0.;
     }
     /* one-pole low-pass, as scipy.signal.lfilter([b], [1, b - 1]) */
@@ -153,9 +153,9 @@ void aubio_pcen_do(aubio_pcen_t *o, const fvec_t *in, fvec_t *out) {
     /* adaptive gain control: e / (eps + m) ^ gain */
     x = e * EXP(-gain * LOG(eps + m));
     /* dynamic range compression */
-    if ((double)power == 0.) {
+    if (power == 0) {
       out->data[j] = PCEN_LOG1P(x);
-    } else if ((double)bias == 0.) {
+    } else if (bias == 0) {
       out->data[j] = POW(x, power);
     } else {
       out->data[j] = bias_power * PCEN_EXPM1(power * PCEN_LOG1P(x / bias));
@@ -166,7 +166,7 @@ void aubio_pcen_do(aubio_pcen_t *o, const fvec_t *in, fvec_t *out) {
 
 uint_t aubio_pcen_set_time_constant(aubio_pcen_t *o, smpl_t time_constant) {
   double t, b;
-  if (!((double)time_constant > 0.) || !isfinite(time_constant)) {
+  if (!(time_constant > 0) || !isfinite(time_constant)) {
     AUBIO_ERR("pcen: time_constant should be > 0, got %f\n",
               (double)time_constant);
     return AUBIO_FAIL;
@@ -190,7 +190,7 @@ smpl_t aubio_pcen_get_time_constant(const aubio_pcen_t *o) {
 }
 
 uint_t aubio_pcen_set_smoothing(aubio_pcen_t *o, smpl_t b) {
-  if (!((double)b > 0.) || !((double)b <= 1.)) {
+  if (!(b > 0) || !(b <= 1)) {
     AUBIO_ERR("pcen: smoothing should be > 0 and <= 1, got %f\n", (double)b);
     return AUBIO_FAIL;
   }
@@ -204,7 +204,7 @@ uint_t aubio_pcen_set_smoothing(aubio_pcen_t *o, smpl_t b) {
 smpl_t aubio_pcen_get_smoothing(const aubio_pcen_t *o) { return o->b; }
 
 uint_t aubio_pcen_set_gain(aubio_pcen_t *o, smpl_t gain) {
-  if (!((double)gain >= 0.) || !isfinite(gain)) {
+  if (!(gain >= 0) || !isfinite(gain)) {
     AUBIO_ERR("pcen: gain should be >= 0, got %f\n", (double)gain);
     return AUBIO_FAIL;
   }
@@ -215,7 +215,7 @@ uint_t aubio_pcen_set_gain(aubio_pcen_t *o, smpl_t gain) {
 smpl_t aubio_pcen_get_gain(const aubio_pcen_t *o) { return o->gain; }
 
 uint_t aubio_pcen_set_bias(aubio_pcen_t *o, smpl_t bias) {
-  if (!((double)bias >= 0.) || !isfinite(bias)) {
+  if (!(bias >= 0) || !isfinite(bias)) {
     AUBIO_ERR("pcen: bias should be >= 0, got %f\n", (double)bias);
     return AUBIO_FAIL;
   }
@@ -227,7 +227,7 @@ uint_t aubio_pcen_set_bias(aubio_pcen_t *o, smpl_t bias) {
 smpl_t aubio_pcen_get_bias(const aubio_pcen_t *o) { return o->bias; }
 
 uint_t aubio_pcen_set_power(aubio_pcen_t *o, smpl_t power) {
-  if (!((double)power >= 0.) || !isfinite(power)) {
+  if (!(power >= 0) || !isfinite(power)) {
     AUBIO_ERR("pcen: power should be >= 0, got %f\n", (double)power);
     return AUBIO_FAIL;
   }
@@ -239,7 +239,7 @@ uint_t aubio_pcen_set_power(aubio_pcen_t *o, smpl_t power) {
 smpl_t aubio_pcen_get_power(const aubio_pcen_t *o) { return o->power; }
 
 uint_t aubio_pcen_set_eps(aubio_pcen_t *o, smpl_t eps) {
-  if (!((double)eps > 0.) || !isfinite(eps)) {
+  if (!(eps > 0) || !isfinite(eps)) {
     AUBIO_ERR("pcen: eps should be > 0, got %f\n", (double)eps);
     return AUBIO_FAIL;
   }

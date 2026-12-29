@@ -107,7 +107,7 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
   /* notes keeps the default peak picker: the low-latency one, the onset
    * default, was measured on onsets alone */
   aubio_onset_set_low_latency(o->onset, 0);
-  if ((double)o->onset_threshold != 0.)
+  if (o->onset_threshold != 0)
     aubio_onset_set_threshold(o->onset, o->onset_threshold);
   o->onset_output = new_fvec(1);
 
@@ -115,7 +115,7 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
                              o->samplerate);
   if (o->pitch == NULL)
     goto fail;
-  if ((double)o->pitch_tolerance != 0.)
+  if (o->pitch_tolerance != 0)
     aubio_pitch_set_tolerance(o->pitch, o->pitch_tolerance);
   aubio_pitch_set_unit(o->pitch, "midi");
   o->pitch_output = new_fvec(1);
@@ -174,7 +174,7 @@ smpl_t aubio_notes_get_minioi_ms(const aubio_notes_t *o) {
 uint_t aubio_notes_set_release_drop(aubio_notes_t *o,
                                     smpl_t release_drop_level) {
   uint_t err = AUBIO_OK;
-  if ((double)release_drop_level <= 0.) {
+  if (release_drop_level <= 0) {
     AUBIO_ERR("notes: release_drop should be >= 0, got %f\n",
               (double)release_drop_level);
     err = AUBIO_FAIL;
@@ -237,7 +237,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   curlevel = aubio_level_detection(input, o->silence_threshold);
   if (o->onset_output->data[0] != 0) {
     /* test for silence */
-    if ((double)curlevel == 1.) {
+    if (curlevel == 1) {
       if (o->median)
         o->isready = 0;
       /* send note off */

@@ -194,7 +194,7 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   aubio_specdesc_do(o->od, o->fftgrain, o->desc);
   aubio_peakpicker_do_level(o->pp, o->desc, level, onset);
   isonset = onset->data[0];
-  if ((double)isonset > 0.) {
+  if (isonset > 0) {
     if (aubio_onset_peak_is_silent(o)) {
       // AUBIO_DBG ("silent onset, not marking as onset\n");
       isonset = 0;
@@ -266,11 +266,11 @@ smpl_t aubio_onset_get_awhitening(aubio_onset_t *o) {
 }
 
 uint_t aubio_onset_set_compression(aubio_onset_t *o, smpl_t lambda) {
-  if ((double)lambda < 0.) {
+  if (lambda < 0) {
     return AUBIO_FAIL;
   }
   o->lambda_compression = lambda;
-  o->apply_compression = ((double)o->lambda_compression > 0.) ? 1 : 0;
+  o->apply_compression = (o->lambda_compression > 0) ? 1 : 0;
   return AUBIO_OK;
 }
 

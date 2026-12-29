@@ -152,13 +152,9 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
 
     /* slope step sizes; an edge of zero width has no bin on it */
     riseInc =
-        (smpl_t)((center > lower)
-                     ? (double)(triangle_heights->data[fn] / (center - lower))
-                     : 0.);
+        (center > lower) ? triangle_heights->data[fn] / (center - lower) : 0;
     downInc =
-        (smpl_t)((upper > center)
-                     ? (double)(triangle_heights->data[fn] / (upper - center))
-                     : 0.);
+        (upper > center) ? triangle_heights->data[fn] / (upper - center) : 0;
 
     for (bin = 0; bin < win_s; bin++) {
       freq = fft_freqs->data[bin];

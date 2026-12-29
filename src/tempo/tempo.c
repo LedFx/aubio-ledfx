@@ -640,8 +640,7 @@ static void aubio_tempo_advance_phase(aubio_tempo_t *o) {
   period = (double)aubio_beattracking_get_period(o->bt);
   if (period <= 0)
     return;
-  ph = (double)o->phase +
-       (double)o->advance * (double)o->samplerate / (double)period;
+  ph = (double)o->phase + (double)o->advance * (double)o->samplerate / period;
   ph -= floor(ph);
   if (ph >= 1. || ph <= 0.)
     ph = 1e-6;
@@ -823,7 +822,7 @@ smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o) {
     period = (double)aubio_beattracking_get_period(o->bt);
     if (period > 0) {
       pos = (double)o->bar_beat + (double)o->phase +
-            (double)o->advance * (double)o->samplerate / (double)period;
+            (double)o->advance * (double)o->samplerate / period;
       pos = fmod(pos, (double)o->barlen);
       if (pos < 0 || pos >= (double)o->barlen)
         pos = 0;

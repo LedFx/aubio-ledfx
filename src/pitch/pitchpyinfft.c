@@ -615,7 +615,7 @@ static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o) {
   // and every unvoiced state holds the same value, so the logarithm of each
   // distinct value is taken once: the same values as one log per state.
   for (m = 0; m < n; m++) {
-    o->log_obs[m] = (double)o->obs[m] == 0.
+    o->log_obs[m] = o->obs[m] == 0
                         ? o->log_obs_floor
                         : (smpl_t)log((double)o->obs[m] + PYIN_LOG_FLOOR);
   }
@@ -708,7 +708,7 @@ static void aubio_pitchpyinfft_forward(aubio_pitchpyinfft_t *o) {
   }
   for (j = 0; j < 2 * n; j++)
     total += o->alpha[j];
-  if ((double)total > 0. && isfinite(total)) {
+  if (total > 0 && isfinite(total)) {
     for (j = 0; j < 2 * n; j++)
       o->alpha[j] /= total;
   } else {

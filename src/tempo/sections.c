@@ -63,7 +63,7 @@
    near 0 at the start and after silence or a quiet passage, where one hop
    can read 1e6 against a median under 1: the cap keeps such a hop out of the
    beat series' long averages (99.9 % of the hops of music read under 70) */
-#define SEC_ODF_MAX 100.
+#define SEC_ODF_MAX 100
 /* a hop with a sample beyond this, or not finite, is broken, not loud: its
    spectrum overflows, and one infinite level stays in the averages and the
    networks' states for good. 32-bit integer samples stay under it */
@@ -362,9 +362,9 @@ void aubio_sections_reset(aubio_sections_t *o) {
 
 /* a drum onset function's value, capped */
 static smpl_t sections_odf(smpl_t v) {
-  if (!((double)v > 0.))
+  if (!(v > 0))
     return 0.; /* also NaN */
-  return (double)v < SEC_ODF_MAX ? v : (smpl_t)SEC_ODF_MAX;
+  return v < SEC_ODF_MAX ? v : SEC_ODF_MAX;
 }
 
 /* whether every sample of a hop is finite and of a possible size */
@@ -991,7 +991,7 @@ smpl_t aubio_sections_get_riser(const aubio_sections_t *o) {
 uint_t aubio_sections_get_beats(const aubio_sections_t *o) { return o->nbeats; }
 
 uint_t aubio_sections_set_silence(aubio_sections_t *o, smpl_t silence) {
-  if (!((double)silence <= 0.)) {
+  if (!(silence <= 0)) {
     AUBIO_ERR("sections: got a silence threshold of %f dB, but it must be"
               " at most 0\n",
               (double)silence);
