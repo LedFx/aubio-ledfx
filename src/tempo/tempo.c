@@ -77,6 +77,9 @@ struct _aubio_tempo_t {
   sint_t delay;           /** delay to remove to last beat, in samples */
   smpl_t latency;         /** analysis latency taken back, in frames */
   uint64_t last_tatum;    /** time of latest detected tatum, in samples */
+  uint64_t tatum_beat;    /** the beat the tatums are counted from */
+  uint64_t tatum_count;   /** tatums from it to the last one reported */
+  uint_t tatum;           /** this hop: 2 a beat, 1 a tatum, 0 neither */
   uint_t tatum_signature; /** number of tatum between each beats */
   uint_t reads_phase;     /** the descriptor reads fftgrain->phas */
   uint_t silent_hops;     /** hops in a row below the silence threshold */
@@ -795,8 +798,11 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   } else {
     o->last_out = o->last_beat;
   }
-  if (pos != 0)
-    o->last_tatum = o->last_out;
+  if (pos != 0) {
+    o->tatum_beat = o->last_tatum = o->last_out;
+    o->tatum_count = 0;
+  }
+  o->tatum = pos != 0 ? 2 : 0;
   tempo->data[0] = pos;
   o->total_frames += o->hop_size;
   return;
@@ -1253,22 +1259,34 @@ smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o) {
 }
 
 uint_t aubio_tempo_was_tatum(aubio_tempo_t *o) {
-  /* modulo 2^32, as before the counts were 64 bit */
-  uint_t last_tatum_distance = (uint_t)(o->total_frames - o->last_tatum);
-  smpl_t beat_period = aubio_tempo_get_period(o);
-  smpl_t tatum_period = beat_period / (smpl_t)o->tatum_signature;
-  if (last_tatum_distance < o->hop_size) {
-    o->last_tatum = o->last_out;
-    return 2;
-  } else if ((smpl_t)last_tatum_distance > tatum_period) {
-    if ((smpl_t)(last_tatum_distance + o->hop_size) > beat_period) {
-      // next beat is too close, pass
-      return 0;
-    }
-    o->last_tatum = o->total_frames;
-    return 1;
+  double period = aubio_tempo_get_period(o), passed;
+  uint64_t n;
+  /* already answered for this hop */
+  if (o->tatum != 0)
+    return o->tatum;
+  /* none before the first beat */
+  if (!(period > 0) || o->tatum_signature < 2 || o->tatum_beat == 0)
+    return 0;
+  /* the tatums from the beat to the end of this hop, each counted from the
+   * beat so that no lateness adds up */
+  passed =
+      (double)(o->total_frames - o->tatum_beat) * o->tatum_signature / period;
+  if (!(passed >= 1))
+    return 0;
+  /* 2^53, so that any count converts */
+  n = (uint64_t)MIN(passed, 9007199254740992.);
+  /* the place of a beat, which reports itself: the latest tatum before it */
+  if (n % o->tatum_signature == 0)
+    n--;
+  if (n > o->tatum_count) {
+    /* limited to 2^63 for the conversion, as after a very long skip */
+    double since =
+        MIN((double)n * period / o->tatum_signature, 9223372036854775808.);
+    o->tatum_count = n;
+    o->last_tatum = o->tatum_beat + (uint64_t)(since + .5);
+    o->tatum = 1;
   }
-  return 0;
+  return o->tatum;
 }
 
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o) {
