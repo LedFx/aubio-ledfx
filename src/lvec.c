@@ -71,7 +71,7 @@ void lvec_print(const lvec_t *s) {
 void lvec_set_all(lvec_t *s, smpl_t val) {
   uint_t j;
   for (j = 0; j < s->length; j++) {
-    s->data[j] = val;
+    s->data[j] = (lsmp_t)val;
   }
 }
 

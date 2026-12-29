@@ -22,16 +22,13 @@
 #include "fvec.h"
 #include "fmat.h"
 #include "spectral/dct.h"
-
-typedef struct _aubio_dct_plain_t aubio_dct_plain_t;
+#include "spectral/dct_priv.h"
 
 struct _aubio_dct_plain_t {
   uint_t size;
   fmat_t *dct_coeffs;  /** DCT type II orthonormal transform, size * size */
   fmat_t *idct_coeffs; /** DCT type III orthonormal transform, size * size */
 };
-
-void del_aubio_dct_plain(aubio_dct_plain_t *s);
 
 aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
   aubio_dct_plain_t *s = AUBIO_NEW(aubio_dct_plain_t);

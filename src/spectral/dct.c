@@ -33,54 +33,12 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 #include "spectral/dct.h"
+#include "spectral/dct_priv.h"
 
 // function pointers prototypes
 typedef void (*aubio_dct_do_t)(void *s, const fvec_t *input, fvec_t *output);
 typedef void (*aubio_dct_rdo_t)(void *s, const fvec_t *input, fvec_t *output);
 typedef void (*del_aubio_dct_t)(void *s);
-
-#if defined(HAVE_ACCELERATE)
-typedef struct _aubio_dct_accelerate_t aubio_dct_accelerate_t;
-extern aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size);
-extern void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s,
-                                    const fvec_t *input, fvec_t *output);
-extern void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s,
-                                     const fvec_t *input, fvec_t *output);
-extern void del_aubio_dct_accelerate(aubio_dct_accelerate_t *s);
-#elif defined(HAVE_FFTW3)
-typedef struct _aubio_dct_fftw_t aubio_dct_fftw_t;
-extern aubio_dct_fftw_t *new_aubio_dct_fftw(uint_t size);
-extern void aubio_dct_fftw_do(aubio_dct_fftw_t *s, const fvec_t *input,
-                              fvec_t *output);
-extern void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input,
-                               fvec_t *output);
-extern void del_aubio_dct_fftw(aubio_dct_fftw_t *s);
-#elif defined(HAVE_INTEL_IPP)
-typedef struct _aubio_dct_ipp_t aubio_dct_ipp_t;
-extern aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size);
-extern void aubio_dct_ipp_do(aubio_dct_ipp_t *s, const fvec_t *input,
-                             fvec_t *output);
-extern void aubio_dct_ipp_rdo(aubio_dct_ipp_t *s, const fvec_t *input,
-                              fvec_t *output);
-extern void del_aubio_dct_ipp(aubio_dct_ipp_t *s);
-#else
-typedef struct _aubio_dct_ooura_t aubio_dct_ooura_t;
-extern aubio_dct_ooura_t *new_aubio_dct_ooura(uint_t size);
-extern void aubio_dct_ooura_do(aubio_dct_ooura_t *s, const fvec_t *input,
-                               fvec_t *output);
-extern void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input,
-                                fvec_t *output);
-extern void del_aubio_dct_ooura(aubio_dct_ooura_t *s);
-#endif
-
-// plain mode
-typedef struct _aubio_dct_plain_t aubio_dct_plain_t;
-extern aubio_dct_plain_t *new_aubio_dct_plain(uint_t size);
-extern void aubio_dct_plain_do(aubio_dct_plain_t *s, const fvec_t *input,
-                               fvec_t *output);
-extern void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input,
-                                fvec_t *output);
-extern void del_aubio_dct_plain(aubio_dct_plain_t *s);
 
 // Each implementation as functions of the types above: its own take a pointer
 // to its own object, and a call through a pointer to another type of function

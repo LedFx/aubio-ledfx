@@ -397,9 +397,9 @@ static void drums_detect(aubio_drums_t *o, const cvec_t *fftgrain,
   for (i = 0; i < DRUMS_NFUNC + DRUMS_NCLASS; i++) {
     smpl_t v = i < DRUMS_NFUNC ? flux[i] : odf[i - DRUMS_NFUNC];
     if (o->filled == o->nmean)
-      o->sum[i] -= o->hist[i]->data[o->pos];
+      o->sum[i] -= (double)o->hist[i]->data[o->pos];
     o->hist[i]->data[o->pos] = v;
-    o->sum[i] += v;
+    o->sum[i] += (double)v;
   }
   o->pos = (o->pos + 1) % o->nmean;
   if (o->filled < o->nmean)
@@ -572,9 +572,9 @@ static void drums_kick_frame(aubio_drums_t *o, const cvec_t *g,
     fr->odfrel[i] = log1p(v / (mu + 1e-4));
     fr->hit[i] = i == 1 ? (smpl_t)o->untested : det[i];
     if (o->odf_filled == o->nodf)
-      o->odf_sum[i] -= o->odf_hist[i]->data[o->odf_pos];
+      o->odf_sum[i] -= (double)o->odf_hist[i]->data[o->odf_pos];
     o->odf_hist[i]->data[o->odf_pos] = det[3 + i];
-    o->odf_sum[i] += det[3 + i];
+    o->odf_sum[i] += (double)det[3 + i];
   }
   o->odf_pos = (o->odf_pos + 1) % o->nodf;
   if (o->odf_filled < o->nodf)
@@ -683,9 +683,9 @@ static void drums_kick_tmpl_features(const aubio_drums_t *o, smpl_t *x) {
     for (j = 0; j < DRUMS_KICK_NTMPL; j++) {
       smpl_t v = x[drums_kick_tmpl_cols[j]], t = o->tmpl[j];
       y[j] = v - t;
-      vt += (double)v * t;
-      vv += (double)v * v;
-      tt += (double)t * t;
+      vt += (double)v * (double)t;
+      vv += (double)v * (double)v;
+      tt += (double)t * (double)t;
     }
     /* from the last hit that updated it to this one */
     age = (o->kframe - DRUMS_KICK_DELAY - o->tmpl_last) * o->hop_size /
@@ -749,9 +749,9 @@ void aubio_drums_do_kick(aubio_drums_t *o, const cvec_t *fftgrain,
 }
 
 uint_t aubio_drums_set_threshold(aubio_drums_t *o, smpl_t sensitivity) {
-  if (!(sensitivity >= 0.25) || !(sensitivity <= 4.)) {
+  if (!((double)sensitivity >= 0.25) || !((double)sensitivity <= 4.)) {
     AUBIO_ERR("drums: threshold factor %f is not between 0.25 and 4\n",
-              sensitivity);
+              (double)sensitivity);
     return AUBIO_FAIL;
   }
   o->sensitivity = sensitivity;
@@ -763,8 +763,9 @@ smpl_t aubio_drums_get_threshold(const aubio_drums_t *o) {
 }
 
 uint_t aubio_drums_set_kick_threshold(aubio_drums_t *o, smpl_t threshold) {
-  if (!(threshold >= 0.) || !(threshold <= 1.)) {
-    AUBIO_ERR("drums: kick threshold %f is not between 0 and 1\n", threshold);
+  if (!((double)threshold >= 0.) || !((double)threshold <= 1.)) {
+    AUBIO_ERR("drums: kick threshold %f is not between 0 and 1\n",
+              (double)threshold);
     return AUBIO_FAIL;
   }
   o->kick_threshold = threshold;

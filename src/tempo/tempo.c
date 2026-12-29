@@ -484,7 +484,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
   /* sum of phdf[age] * phwin[age] * exp(2 pi j f age), the phasor turned
    * by one frame at each age, the same for each band, and the sums of
    * phdf[age] * phwin[age] */
-  f = 1. / period;
+  f = 1. / (double)period;
   cr = 1.;
   ci = 0.;
   sr = cos(2. * PI * f);
@@ -501,7 +501,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
   }
   pos = o->phpos;
   for (i = 0; i < len; i++) {
-    double w = o->phwin->data[i], x = o->phdf->data[pos] * w;
+    double w = (double)o->phwin->data[i], x = (double)o->phdf->data[pos] * w;
     re += x * cr;
     im += x * ci;
     sum += x;
@@ -513,7 +513,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
       hcr[h] = tmp;
     }
     for (b = 0; b < AUBIO_TEMPO_PHASE_BANDS; b++) {
-      x = o->phbdf[b]->data[pos] * w;
+      x = (double)o->phbdf[b]->data[pos] * w;
       bre[b] += x * cr;
       bim[b] += x * ci;
       bsum[b] += x;
@@ -555,7 +555,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
    * newest frame; the beat was heard latency frames before the detection
    * function showed it */
   ph = aubio_tempo_phase_peak(hre, him, atan2(im, re) / (2. * PI)) +
-       f * o->latency;
+       f * (double)o->latency;
   ph -= floor(ph);
   if (ph >= 1.)
     ph = 0.;
@@ -564,7 +564,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
       sqrt(bre[0] * bre[0] + bim[0] * bim[0]) >=
           AUBIO_TEMPO_PHASE_KICK_STEADY * bsum[0]) {
     double kick = atan2(bim[0], bre[0]) / (2. * PI) +
-                  f * (o->latency + o->kick_latency),
+                  f * (double)(o->latency + o->kick_latency),
            e;
     e = kick - ph;
     e -= floor(e + .5);
@@ -582,7 +582,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
         ph = 0.;
     }
   }
-  ph = aubio_tempo_hold_phase(o, ph, period,
+  ph = aubio_tempo_hold_phase(o, ph, (double)period,
                               strength < AUBIO_TEMPO_PHASE_UNSURE * o->phpeak);
   o->phase = (smpl_t)ph;
   if (o->phase >= 1)
@@ -611,7 +611,7 @@ static smpl_t aubio_tempo_phase_beat(aubio_tempo_t *o, smpl_t prev, smpl_t ph,
   smpl_t pos;
   uint64_t at;
   /* a phase of 0 is no phase */
-  if (prev <= 0 || ph <= 0 || ph - prev >= -.5)
+  if (prev <= 0 || ph <= 0 || (double)(ph - prev) >= -.5)
     return 0;
   pos = (1 - prev) / (ph + 1 - prev);
   if (aubio_tempo_beat_is_silent(o, pos))
@@ -637,10 +637,11 @@ static void aubio_tempo_advance_phase(aubio_tempo_t *o) {
   o->out_pulse = o->pulse;
   if (o->advance <= 0 || o->phase <= 0)
     return;
-  period = aubio_beattracking_get_period(o->bt);
+  period = (double)aubio_beattracking_get_period(o->bt);
   if (period <= 0)
     return;
-  ph = o->phase + o->advance * (double)o->samplerate / period;
+  ph = (double)o->phase +
+       (double)o->advance * (double)o->samplerate / (double)period;
   ph -= floor(ph);
   if (ph >= 1. || ph <= 0.)
     ph = 1e-6;
@@ -655,7 +656,7 @@ static void aubio_tempo_bar_hop(aubio_tempo_t *o) {
   for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++) {
     double s = 0.;
     for (j = o->baredge[b]; j < o->baredge[b + 1]; j++) {
-      double m = o->fftgrain->norm[j];
+      double m = (double)o->fftgrain->norm[j];
       if (m > 0)
         s += m * m; /* also skips NaN */
     }
@@ -772,7 +773,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   /* a huge threshold times the mean of very loud input still overflows: keep
    * the frame finite, as one infinity in it would fill the tracker's sums with
    * NaN for 6 s */
-  o->dfframe->data[winlen - step + o->blockpos] =
+  o->dfframe->data[winlen - step + (uint_t)o->blockpos] =
       isfinite(thresholded->data[0]) ? thresholded->data[0] : 0;
   if (aubio_silence_detection(input, o->silence) == 1) {
     if (o->silent_hops < UINT_MAX)
@@ -819,10 +820,10 @@ smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o) {
   double pos, period;
   /* the tracker's bar, at the advanced phase */
   if (o->advance > 0 && o->phase > 0) {
-    period = aubio_beattracking_get_period(o->bt);
+    period = (double)aubio_beattracking_get_period(o->bt);
     if (period > 0) {
-      pos = (double)o->bar_beat + o->phase +
-            o->advance * (double)o->samplerate / period;
+      pos = (double)o->bar_beat + (double)o->phase +
+            (double)o->advance * (double)o->samplerate / (double)period;
       pos = fmod(pos, (double)o->barlen);
       if (pos < 0 || pos >= (double)o->barlen)
         pos = 0;
@@ -907,7 +908,7 @@ uint_t aubio_tempo_set_delay_s(aubio_tempo_t *o, smpl_t delay) {
   if (!(samples >= (smpl_t)INT_MIN && samples < -(smpl_t)INT_MIN)) {
     AUBIO_ERR("tempo: delay should be a finite time that fits in samples,"
               " got %f\n",
-              delay);
+              (double)delay);
     return AUBIO_FAIL;
   }
   o->delay = (sint_t)samples;
@@ -938,7 +939,7 @@ smpl_t aubio_tempo_get_silence(aubio_tempo_t *o) { return o->silence; }
 uint_t aubio_tempo_set_threshold(aubio_tempo_t *o, smpl_t threshold) {
   if (!isfinite(threshold)) {
     AUBIO_ERR("tempo: peak-picking threshold should be finite, got %f\n",
-              threshold);
+              (double)threshold);
     return AUBIO_FAIL;
   }
   o->threshold = threshold;
@@ -1004,9 +1005,10 @@ smpl_t aubio_tempo_get_phase(aubio_tempo_t *o) { return o->out_phase; }
 smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o) { return o->out_pulse; }
 
 uint_t aubio_tempo_set_phase_advance_s(aubio_tempo_t *o, smpl_t advance) {
-  if (!(advance >= 0 && advance <= AUBIO_TEMPO_PHASE_ADVANCE_MAX + 1e-6)) {
+  if (!(advance >= 0 &&
+        (double)advance <= AUBIO_TEMPO_PHASE_ADVANCE_MAX + 1e-6)) {
     AUBIO_ERR("tempo: phase advance %.3f s is not between 0 and %.3f s\n",
-              advance, AUBIO_TEMPO_PHASE_ADVANCE_MAX);
+              (double)advance, AUBIO_TEMPO_PHASE_ADVANCE_MAX);
     return AUBIO_FAIL;
   }
   o->advance = advance;
@@ -1116,7 +1118,7 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
       d = -AUBIO_TEMPO_NN_DELAY_MAX;
     o->nndelay = d > 0 ? (uint_t)d : 0;
     o->fluxdelay = d < 0 ? (uint_t)(-d) : 0;
-    o->latency = nnlat + o->nndelay;
+    o->latency = nnlat + (smpl_t)o->nndelay;
     o->flux = new_fvec(1);
     if (!o->flux)
       goto beach;

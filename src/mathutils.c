@@ -506,7 +506,8 @@ uint_t fvec_peakpick(const fvec_t *onset, uint_t pos) {
   AUBIO_ASSERT(pos > 0);
   AUBIO_ASSERT_BOUNDS(pos, onset->length - 1);
   tmp = (onset->data[pos] > onset->data[pos - 1] &&
-         onset->data[pos] > onset->data[pos + 1] && onset->data[pos] > 0.);
+         onset->data[pos] > onset->data[pos + 1] &&
+         (double)onset->data[pos] > 0.);
   return tmp;
 }
 
@@ -517,7 +518,7 @@ smpl_t aubio_quadfrac(smpl_t s0, smpl_t s1, smpl_t s2, smpl_t pf) {
 
 smpl_t aubio_freqtomidi(smpl_t freq) {
   smpl_t midi;
-  if (freq < 2. || freq > 100000.)
+  if ((double)freq < 2. || (double)freq > 100000.)
     return 0.; // avoid nans and infs
   /* log(freq/A-2)/log(2) */
   midi = freq / (smpl_t)6.875;
@@ -529,7 +530,7 @@ smpl_t aubio_freqtomidi(smpl_t freq) {
 
 smpl_t aubio_miditofreq(smpl_t midi) {
   smpl_t freq;
-  if (midi > 140.)
+  if ((double)midi > 140.)
     return 0.; // avoid infs
   freq = (midi + 3) / 12;
   freq = EXP(freq * (smpl_t)0.6931471805599453);
@@ -602,15 +603,15 @@ smpl_t aubio_zero_crossing_rate(fvec_t *input) {
   uint_t zcr = 0;
   for (j = 1; j < input->length; j++) {
     // previous was strictly negative
-    if (input->data[j - 1] < 0.) {
+    if ((double)input->data[j - 1] < 0.) {
       // current is positive or null
-      if (input->data[j] >= 0.) {
+      if ((double)input->data[j] >= 0.) {
         zcr += 1;
       }
       // previous was positive or null
     } else {
       // current is strictly negative
-      if (input->data[j] < 0.) {
+      if ((double)input->data[j] < 0.) {
         zcr += 1;
       }
     }

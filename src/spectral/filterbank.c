@@ -127,10 +127,10 @@ static void aubio_filterbank_find_spans(aubio_filterbank_t *f) {
       /* the caller may write anywhere in the matrix, at any time */
       stop = length;
     } else {
-      while (start < length && row[start] == 0.)
+      while (start < length && (double)row[start] == 0.)
         start++;
       stop = length;
-      while (stop > start && row[stop - 1] == 0.)
+      while (stop > start && (double)row[stop - 1] == 0.)
         stop--;
     }
     f->start[k] = start;
@@ -147,7 +147,7 @@ void aubio_filterbank_do(aubio_filterbank_t *f, const cvec_t *in, fvec_t *out) {
   tmp.length = in->length;
   tmp.data = in->norm;
 
-  if (f->power != 1.) {
+  if ((double)f->power != 1.) {
     // raise a copy: the input spectrum is const, and the same cvec is often
     // passed on to other filterbanks, onset or pitch objects
     fvec_t powered;
@@ -201,7 +201,7 @@ fmat_t *aubio_filterbank_get_coeffs(const aubio_filterbank_t *f) {
   /* the caller may now write through the returned matrix at any time, so
      aubio_filterbank_do reads every coefficient from here on. Filterbanks
      are never const objects, only this argument is. */
-  aubio_filterbank_t *fb = (aubio_filterbank_t *)f;
+  aubio_filterbank_t *fb = (aubio_filterbank_t *)(uintptr_t)f;
   fb->shared = 1;
   fb->spans_valid = 0;
   return f->filters;

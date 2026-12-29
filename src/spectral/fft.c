@@ -23,6 +23,7 @@
 #include "cvec.h"
 #include "mathutils.h"
 #include "spectral/fft.h"
+#include "spectral/fft_priv.h"
 #include "spectral/spectral_priv.h"
 
 #ifdef HAVE_FFTW3 // using FFTW3
@@ -242,9 +243,9 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   s->fft_size = winsize;
   s->specdata = (fft_data_t *)fftw_malloc(sizeof(fft_data_t) * s->fft_size);
   if (s->specdata) {
-    s->pfw =
-        fftw_plan_r2r_1d(winsize, s->in, s->specdata, FFTW_R2HC, FFTW_ESTIMATE);
-    s->pbw = fftw_plan_r2r_1d(winsize, s->specdata, s->out, FFTW_HC2R,
+    s->pfw = fftw_plan_r2r_1d((int)winsize, s->in, s->specdata, FFTW_R2HC,
+                              FFTW_ESTIMATE);
+    s->pbw = fftw_plan_r2r_1d((int)winsize, s->specdata, s->out, FFTW_HC2R,
                               FFTW_ESTIMATE);
   }
 #endif
@@ -523,7 +524,7 @@ void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
     return;
   }
 #endif /* HAVE_PFFFT */
-  aubio_ooura_rdft(s->winsize, 1, s->in, s->ip, s->w);
+  aubio_ooura_rdft((int)s->winsize, 1, s->in, s->ip, s->w);
   compspec->data[0] = s->in[0];
   compspec->data[s->winsize / 2] = s->in[1];
   for (i = 1; i < s->fft_size - 1; i++) {
@@ -625,7 +626,7 @@ void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
     s->out[2 * i] = compspec->data[i];
     s->out[2 * i + 1] = -compspec->data[s->winsize - i];
   }
-  aubio_ooura_rdft(s->winsize, -1, s->out, s->ip, s->w);
+  aubio_ooura_rdft((int)s->winsize, -1, s->out, s->ip, s->w);
   for (i = 0; i < s->winsize; i++) {
     output->data[i] = s->out[i] * scale;
   }

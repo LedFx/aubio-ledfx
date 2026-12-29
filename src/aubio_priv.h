@@ -402,13 +402,14 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 #define VERY_SMALL_NUMBER 2.e-42 // 1.e-37
 
 /** if ABS(f) < VERY_SMALL_NUMBER, returns 1, else 0 */
-#define IS_DENORMAL(f) ABS(f) < VERY_SMALL_NUMBER
+#define IS_DENORMAL(f) (double)ABS(f) < VERY_SMALL_NUMBER
 
 /** if ABS(f) < VERY_SMALL_NUMBER, returns 0., else f */
 #define KILL_DENORMAL(f) IS_DENORMAL(f) ? 0 : f
 
 /** if f > VERY_SMALL_NUMBER, returns f, else returns VERY_SMALL_NUMBER */
-#define CEIL_DENORMAL(f) f < VERY_SMALL_NUMBER ? (smpl_t)VERY_SMALL_NUMBER : f
+#define CEIL_DENORMAL(f)                                                       \
+  (double)(f) < VERY_SMALL_NUMBER ? (smpl_t)VERY_SMALL_NUMBER : f
 
 #define SAFE_LOG10(f) LOG10(CEIL_DENORMAL(f))
 #define SAFE_LOG(f) LOG(CEIL_DENORMAL(f))

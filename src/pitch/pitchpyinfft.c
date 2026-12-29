@@ -541,7 +541,7 @@ static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o) {
       is_trough = y[m] < y[m - 1] && (m == n_lags - 1 || y[m] <= y[m + 1]);
     }
     if (is_trough) {
-      double h = y[m];
+      double h = (double)y[m];
       // first threshold (k + 1) / 100 the trough is under
       k = !(h > 0.) ? 0
                     : (!(h < 1.) ? PYIN_N_THRESHOLDS
@@ -591,8 +591,8 @@ static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o) {
         continue;
       // parabolic interpolation of the trough
       if (p > 0 && p < n_lags - 1) {
-        double a = (double)y[p + 1] + y[p - 1] - 2. * y[p];
-        double d = .5 * ((double)y[p + 1] - y[p - 1]);
+        double a = (double)y[p + 1] + (double)y[p - 1] - 2. * (double)y[p];
+        double d = .5 * ((double)y[p + 1] - (double)y[p - 1]);
         if (fabs(d) < fabs(a))
           shift = -d / a;
       }
@@ -604,7 +604,7 @@ static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o) {
       o->obs[bin] += (smpl_t)o->trough_prob[r];
     }
     for (m = 0; m < n; m++)
-      voiced += o->obs[m];
+      voiced += (double)o->obs[m];
     if (voiced > 1.)
       voiced = 1.;
   }
@@ -615,7 +615,7 @@ static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o) {
   // and every unvoiced state holds the same value, so the logarithm of each
   // distinct value is taken once: the same values as one log per state.
   for (m = 0; m < n; m++) {
-    o->log_obs[m] = o->obs[m] == 0.
+    o->log_obs[m] = (double)o->obs[m] == 0.
                         ? o->log_obs_floor
                         : (smpl_t)log((double)o->obs[m] + PYIN_LOG_FLOOR);
   }
@@ -637,7 +637,7 @@ void aubio_pitchpyinfft_band_max(const smpl_t *src, const smpl_t *weights,
                                  smpl_t *dst, uint_t n, uint_t half) {
   uint_t j, k;
   for (j = 0; j < n; j++)
-    dst[j] = -INFINITY;
+    dst[j] = (smpl_t)-INFINITY;
   for (k = 0; k < 2 * half + 1; k++) {
     /* j and j + half - k both in [0, n) */
     const sint_t shift = (sint_t)k - (sint_t)half;
@@ -708,7 +708,7 @@ static void aubio_pitchpyinfft_forward(aubio_pitchpyinfft_t *o) {
   }
   for (j = 0; j < 2 * n; j++)
     total += o->alpha[j];
-  if (total > 0. && isfinite(total)) {
+  if ((double)total > 0. && isfinite(total)) {
     for (j = 0; j < 2 * n; j++)
       o->alpha[j] /= total;
   } else {
@@ -753,7 +753,7 @@ static uint_t aubio_pitchpyinfft_predecessor(const aubio_pitchpyinfft_t *o,
   uint_t hi = j + half > n - 1 ? n - 1 : j + half;
   smpl_t best[2];
   for (c = 0; c < 2; c++) {
-    best[c] = -INFINITY;
+    best[c] = (smpl_t)-INFINITY;
     for (i = lo; i <= hi; i++) {
       smpl_t x =
           prev[c * n + i] + o->log_inv_norm[i] + o->log_tri[j + half - i];

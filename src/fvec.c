@@ -69,7 +69,7 @@ void fvec_print(const fvec_t *s) {
   uint_t j;
   AUBIO_ASSERT_NOT_NULL(s);
   for (j = 0; j < s->length; j++) {
-    AUBIO_MSG(AUBIO_SMPL_FMT " ", s->data[j]);
+    AUBIO_MSG(AUBIO_SMPL_FMT " ", (double)s->data[j]);
   }
   AUBIO_MSG("\n");
 }
