@@ -34,16 +34,14 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
 
   fmat_t *filters;
   uint_t n_filters, win_s;
-  fvec_t *lower_freqs, *upper_freqs, *center_freqs;
-  fvec_t *triangle_heights, *fft_freqs;
+  fvec_t *edges, *fft_freqs;
 
   uint_t fn;      /* filter counter */
   uint_t bin;     /* bin counter */
   uint_t n_bands; /* number of triangles freqs defines */
-  uint_t retval = AUBIO_OK;
 
   smpl_t lower, center, upper, freq;
-  smpl_t riseInc, downInc;
+  smpl_t norm, height, riseInc, downInc;
 
   if (!fb || !freqs) {
     return AUBIO_FAIL;
@@ -90,41 +88,19 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
     }
   }
 
-  /* convenience reference to lower/center/upper frequency for each triangle */
-  lower_freqs = new_fvec(n_filters);
-  upper_freqs = new_fvec(n_filters);
-  center_freqs = new_fvec(n_filters);
-
-  /* height of each triangle */
-  triangle_heights = new_fvec(n_filters);
-
+  /* the edges of the bands: a copy, as freqs may be a row of filters, which
+     are cleared below */
+  edges = new_fvec(n_bands + 2);
   /* lookup table of each bin frequency in hz */
   fft_freqs = new_fvec(win_s);
-
-  if (!lower_freqs || !upper_freqs || !center_freqs || !triangle_heights ||
-      !fft_freqs) {
-    retval = AUBIO_FAIL;
-    goto beach;
+  if (!edges || !fft_freqs) {
+    del_fvec(edges);
+    del_fvec(fft_freqs);
+    return AUBIO_FAIL;
   }
 
-  /* fill up the lower/center/upper */
-  for (fn = 0; fn < n_bands; fn++) {
-    lower_freqs->data[fn] = freqs->data[fn];
-    center_freqs->data[fn] = freqs->data[fn + 1];
-    upper_freqs->data[fn] = freqs->data[fn + 2];
-  }
-
-  /* compute triangle heights so that each triangle has unit area */
-  if (aubio_filterbank_get_norm(fb) != 0) {
-    for (fn = 0; fn < n_bands; fn++) {
-      /* an empty band (lower == upper) has no bin, and no height */
-      if (upper_freqs->data[fn] > lower_freqs->data[fn]) {
-        triangle_heights->data[fn] =
-            2 / (upper_freqs->data[fn] - lower_freqs->data[fn]);
-      }
-    }
-  } else {
-    fvec_ones(triangle_heights);
+  for (fn = 0; fn < n_bands + 2 && fn < freqs->length; fn++) {
+    edges->data[fn] = freqs->data[fn];
   }
 
   /* fill fft_freqs lookup table, which assigns the frequency in hz to each bin */
@@ -136,6 +112,8 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
   /* zeroing of all filters */
   fmat_zeros(filters);
 
+  norm = aubio_filterbank_get_norm(fb);
+
   /* building each filter table: each bin takes the value of the edge of the
      triangle it lies on, and stays zero outside of the band. Deciding per
      bin, as librosa.filters.mel does (librosa, ISC License, Copyright (c)
@@ -146,15 +124,23 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
      The rising and falling values are computed as they were, so wider bands
      keep their exact coefficients. */
   for (fn = 0; fn < n_bands; fn++) {
-    lower = lower_freqs->data[fn];
-    center = center_freqs->data[fn];
-    upper = upper_freqs->data[fn];
+    lower = edges->data[fn];
+    center = edges->data[fn + 1];
+    upper = edges->data[fn + 2];
+
+    /* with a norm, each triangle has unit area; an empty band
+       (lower == upper) has no bin, and no height */
+    if (norm == 0) {
+      height = 1;
+    } else if (upper > lower) {
+      height = 2 / (upper - lower);
+    } else {
+      height = 0;
+    }
 
     /* slope step sizes; an edge of zero width has no bin on it */
-    riseInc =
-        (center > lower) ? triangle_heights->data[fn] / (center - lower) : 0;
-    downInc =
-        (upper > center) ? triangle_heights->data[fn] / (upper - center) : 0;
+    riseInc = (center > lower) ? height / (center - lower) : 0;
+    downInc = (upper > center) ? height / (upper - center) : 0;
 
     for (bin = 0; bin < win_s; bin++) {
       freq = fft_freqs->data[bin];
@@ -168,16 +154,10 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
     }
   }
 
-beach:
-  /* destroy temporarly allocated vectors */
-  del_fvec(lower_freqs);
-  del_fvec(upper_freqs);
-  del_fvec(center_freqs);
-
-  del_fvec(triangle_heights);
+  del_fvec(edges);
   del_fvec(fft_freqs);
 
-  return retval;
+  return AUBIO_OK;
 }
 
 uint_t aubio_filterbank_set_mel_coeffs_slaney(aubio_filterbank_t *fb,

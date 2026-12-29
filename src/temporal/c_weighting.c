@@ -22,17 +22,10 @@
 #include "lvec.h"
 #include "temporal/filter.h"
 #include "temporal/c_weighting.h"
+#include "temporal/weighting_priv.h"
 
-/* The analog weighting curves of IEC 61672 (formerly IEC 651), with the
-   rounded pole frequencies and 1 kHz gains of the long-standing adsgn and
-   cdsgn designs, mapped to the samplerate with the bilinear transform. At
-   8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000 and
-   192000 Hz this gives the coefficients aubio used to ship as tables; any
-   other samplerate works too. */
-static const lsmp_t aubio_weighting_pi = (lsmp_t)3.14159265358979323846;
-static const lsmp_t aubio_weighting_f1 = (lsmp_t)20.598997;
-static const lsmp_t aubio_weighting_f4 = (lsmp_t)12194.217;
-
+/* the design is explained in weighting_priv.h; samplerates that aubio had no
+   table for give no warning here, unlike with the A weighting */
 uint_t aubio_filter_set_c_weighting(aubio_filter_t *f, uint_t samplerate) {
   uint_t order;
 

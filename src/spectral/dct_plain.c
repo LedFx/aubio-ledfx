@@ -64,16 +64,13 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
     s->dct_coeffs->data[0][i] = (smpl_t)(1. / sqrt(size));
   }
 
-  /* compute DCT type-III transformation matrix
+  /* the DCT type-III matrix is the transpose of the type-II one:
      idct_coeffs[j][i] = cos ( i * (j+.5) * PI / size )
   */
-  scaling = sqrt(2. / size);
   for (j = 0; j < size; j++) {
-    for (i = 1; i < size; i++) {
-      s->idct_coeffs->data[j][i] =
-          (smpl_t)(scaling * cos(i * (j + 0.5) * PI / size));
+    for (i = 0; i < size; i++) {
+      s->idct_coeffs->data[j][i] = s->dct_coeffs->data[i][j];
     }
-    s->idct_coeffs->data[j][0] = (smpl_t)(1. / sqrt(size));
   }
   return s;
 failure:

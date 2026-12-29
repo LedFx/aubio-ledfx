@@ -46,6 +46,7 @@
 #include "spectral/fft.h"
 #include "pitch/pitchpyinfft.h"
 #include "pitch/pitchpyinfft_priv.h"
+#include "pitch/pitchyinfft_priv.h"
 
 // pitch bins: C1 (MIDI 24) to C8 (MIDI 108), 10 bins per semitone
 #define PYIN_FMIN 32.703195662574829
@@ -66,14 +67,7 @@
 
 struct _aubio_pitchpyinfft_t {
   uint_t samplerate;
-  // yin function of yinfft
-  fvec_t *win;      /**< temporal weighting window */
-  fvec_t *winput;   /**< windowed input */
-  fvec_t *sqrmag;   /**< weighted squared magnitude spectrum */
-  fvec_t *weight;   /**< spectral weighting (psychoacoustic model) */
-  fvec_t *fftout;   /**< Fourier transform output */
-  aubio_fft_t *fft; /**< fft object */
-  fvec_t *yin;      /**< yin function */
+  aubio_yinfft_core_t core; /**< yin function of yinfft */
   // observation model
   uint_t min_period; /**< shortest period, in samples, for C8 */
   uint_t max_period; /**< longest period, in samples, for C1 */
@@ -113,25 +107,6 @@ struct _aubio_pitchpyinfft_t {
   smpl_t confidence; /**< voicing probability of the output frame */
 };
 
-// aubio's yinfft weighting (see pitchyinfft.c)
-// clang-format off
-static const double freqs[] = {
-     0.,    20.,    25.,   31.5,    40.,    50.,    63.,    80.,   100.,   125.,
-   160.,   200.,   250.,   315.,   400.,   500.,   630.,   800.,  1000.,  1250.,
-  1600.,  2000.,  2500.,  3150.,  4000.,  5000.,  6300.,  8000.,  9000., 10000.,
- 12500., 15000., 20000., 25100., -1.
-};
-
-static const double weight[] = {
-  -75.8,  -70.1,  -60.8,  -52.1,  -44.2,  -37.5,  -31.3,  -25.6,  -20.9,  -16.5,
-  -12.6,  -9.60,  -7.00,  -4.70,  -3.00,  -1.80,  -0.80,  -0.20,  -0.00,   0.50,
-   1.60,   3.20,   5.40,   7.80,   8.10,   5.30,  -2.40,  -11.1,  -12.8,  -12.2,
-  -7.40,  -17.8,  -17.8,  -17.8
-};
-// clang-format on
-
-static void aubio_pitchpyinfft_yin(aubio_pitchpyinfft_t *o,
-                                   const fvec_t *input);
 static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o);
 static void aubio_pitchpyinfft_forward(aubio_pitchpyinfft_t *o);
 static void aubio_pitchpyinfft_viterbi(aubio_pitchpyinfft_t *o,
@@ -155,10 +130,9 @@ static double beta_cdf(double x, uint_t a, uint_t b) {
 
 aubio_pitchpyinfft_t *new_aubio_pitchpyinfft(uint_t samplerate, uint_t bufsize,
                                              uint_t hopsize) {
-  const uint_t last = sizeof(weight) / sizeof(weight[0]) - 1;
   const uint_t n = PYIN_N_BINS;
-  uint_t i, j = 1, n_lags, max_semitones;
-  double freq, a0, a1, f0, f1, w, norm;
+  uint_t i, j, n_lags, max_semitones;
+  double w, norm;
   aubio_pitchpyinfft_t *o;
 
   if ((sint_t)samplerate < 1 || (sint_t)bufsize < 1 || (sint_t)hopsize < 1) {
@@ -190,15 +164,8 @@ aubio_pitchpyinfft_t *new_aubio_pitchpyinfft(uint_t samplerate, uint_t bufsize,
   }
   n_lags = o->max_period - o->min_period + 1;
 
-  o->fft = new_aubio_fft(bufsize);
-  if (!o->fft)
+  if (aubio_yinfft_core_init(&o->core, samplerate, bufsize) != AUBIO_OK)
     goto beach;
-  o->win = new_aubio_window("hanningz", bufsize);
-  o->winput = new_fvec(bufsize);
-  o->fftout = new_fvec(bufsize);
-  o->sqrmag = new_fvec(bufsize);
-  o->yin = new_fvec(bufsize / 2 + 1);
-  o->weight = new_fvec(bufsize / 2 + 1);
   o->decay = AUBIO_ARRAY(double, n_lags + 1);
   o->boltz_norm = AUBIO_ARRAY(double, n_lags + 1);
   o->trough = AUBIO_ARRAY(uint_t, n_lags);
@@ -215,36 +182,11 @@ aubio_pitchpyinfft_t *new_aubio_pitchpyinfft(uint_t samplerate, uint_t bufsize,
   o->sum_u = AUBIO_ARRAY(smpl_t, n);
   o->max_v = AUBIO_ARRAY(smpl_t, n);
   o->max_u = AUBIO_ARRAY(smpl_t, n);
-  if (!o->win || !o->winput || !o->fftout || !o->sqrmag || !o->yin ||
-      !o->weight || !o->decay || !o->boltz_norm || !o->trough ||
-      !o->trough_first || !o->trough_prob || !o->obs || !o->log_obs ||
-      !o->freqs || !o->inv_norm || !o->log_inv_norm || !o->alpha ||
-      !o->scaled || !o->sum_v || !o->sum_u || !o->max_v || !o->max_u)
+  if (!o->decay || !o->boltz_norm || !o->trough || !o->trough_first ||
+      !o->trough_prob || !o->obs || !o->log_obs || !o->freqs || !o->inv_norm ||
+      !o->log_inv_norm || !o->alpha || !o->scaled || !o->sum_v || !o->sum_u ||
+      !o->max_v || !o->max_u)
     goto beach;
-
-  // spectral weighting, as in new_aubio_pitchyinfft
-  for (i = 0; i < o->weight->length; i++) {
-    freq = (double)i / bufsize * samplerate;
-    while (j < last && freq > freqs[j]) {
-      j += 1;
-    }
-    if (freq >= freqs[last]) {
-      w = weight[last];
-    } else {
-      a0 = weight[j - 1];
-      f0 = freqs[j - 1];
-      a1 = weight[j];
-      f1 = freqs[j];
-      if (f0 == f1) {
-        w = a0;
-      } else if (f0 == 0) {
-        w = (a1 - a0) / f1 * freq + a0;
-      } else {
-        w = (a1 - a0) / (f1 - f0) * freq + (a0 - (a1 - a0) / (f1 / f0 - 1.));
-      }
-    }
-    o->weight->data[i] = (smpl_t)pow(10., w * 0.05);
-  }
 
   // beta prior over the thresholds 0.01, 0.02, ..., 1
   o->beta_cdf[0] = 0.;
@@ -320,20 +262,7 @@ beach:
 void del_aubio_pitchpyinfft(aubio_pitchpyinfft_t *o) {
   if (!o)
     return;
-  if (o->fft)
-    del_aubio_fft(o->fft);
-  if (o->win)
-    del_fvec(o->win);
-  if (o->winput)
-    del_fvec(o->winput);
-  if (o->fftout)
-    del_fvec(o->fftout);
-  if (o->sqrmag)
-    del_fvec(o->sqrmag);
-  if (o->yin)
-    del_fvec(o->yin);
-  if (o->weight)
-    del_fvec(o->weight);
+  aubio_yinfft_core_del(&o->core);
   if (o->decay)
     AUBIO_FREE(o->decay);
   if (o->boltz_norm)
@@ -423,7 +352,7 @@ void aubio_pitchpyinfft_do(aubio_pitchpyinfft_t *o, const fvec_t *input,
   uint_t i, slot, state, step;
   smpl_t *delta, best, voiced;
 
-  aubio_pitchpyinfft_yin(o, input);
+  aubio_yinfft_core_do(&o->core, input, NULL);
   aubio_pitchpyinfft_observe(o);
 
   if (o->frames == 0) {
@@ -482,50 +411,13 @@ void aubio_pitchpyinfft_do(aubio_pitchpyinfft_t *o, const fvec_t *input,
   o->confidence = o->pvoiced[slot];
 }
 
-// yinfft's cumulative mean normalized difference function, see
-// aubio_pitchyinfft_do
-static void aubio_pitchpyinfft_yin(aubio_pitchpyinfft_t *o,
-                                   const fvec_t *input) {
-  uint_t tau, l;
-  uint_t length = o->fftout->length;
-  fvec_t *fftout = o->fftout;
-  fvec_t *yin = o->yin;
-  smpl_t tmp = 0., sum = 0.;
-  fvec_weighted_copy(input, o->win, o->winput);
-  aubio_fft_do_complex(o->fft, o->winput, fftout);
-  o->sqrmag->data[0] = SQR(fftout->data[0]);
-  o->sqrmag->data[0] *= o->weight->data[0];
-  for (l = 1; l < length / 2; l++) {
-    o->sqrmag->data[l] = SQR(fftout->data[l]) + SQR(fftout->data[length - l]);
-    o->sqrmag->data[l] *= o->weight->data[l];
-    o->sqrmag->data[length - l] = o->sqrmag->data[l];
-  }
-  o->sqrmag->data[length / 2] = SQR(fftout->data[length / 2]);
-  o->sqrmag->data[length / 2] *= o->weight->data[length / 2];
-  for (l = 0; l < length / 2 + 1; l++) {
-    sum += o->sqrmag->data[l];
-  }
-  sum *= 2;
-  aubio_fft_do_complex(o->fft, o->sqrmag, fftout);
-  yin->data[0] = 1.;
-  for (tau = 1; tau < yin->length; tau++) {
-    yin->data[tau] = sum - fftout->data[tau];
-    tmp += yin->data[tau];
-    if (tmp != 0) {
-      yin->data[tau] *= (smpl_t)tau / tmp;
-    } else {
-      yin->data[tau] = 1.;
-    }
-  }
-}
-
 // pYIN observation probabilities from the yin function (librosa's
 // __pyin_helper): every trough of yin under a threshold is a candidate, the
 // shorter periods more likely, summed over the beta prior of thresholds
 static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o) {
   const uint_t n = PYIN_N_BINS;
   const uint_t n_lags = o->max_period - o->min_period + 1;
-  const smpl_t *y = o->yin->data + o->min_period;
+  const smpl_t *y = o->core.yin->data + o->min_period;
   uint_t m, r, k, nt = 0, below, rank, lowest = 0;
   double voiced = 0., unvoiced;
 

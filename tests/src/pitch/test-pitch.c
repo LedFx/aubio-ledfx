@@ -170,6 +170,30 @@ static int test_yinfft_bass(void) {
   return 0;
 }
 
+// a method that finds no period gives 0, not the samplerate over 0
+static int test_no_period(void) {
+  const uint_t win_s = 1024, samplerate = 44100;
+  uint_t i, err = 0;
+  fvec_t *in = new_fvec(win_s);
+  fvec_t *out = new_fvec(1);
+  aubio_pitch_t *o = new_aubio_pitch("yinfft", win_s, win_s, samplerate);
+  // nothing of the yin function of a tone is under a tolerance of -1
+  if (!in || !out || !o || aubio_pitch_set_tolerance(o, -1))
+    return 1;
+  for (i = 0; i < win_s; i++) {
+    in->data[i] = (smpl_t)(.5 * sin(2. * M_PI * 440. * i / samplerate));
+  }
+  aubio_pitch_do(o, in, out);
+  if (out->data[0] != 0.) {
+    PRINT_ERR("no period: %f Hz\n", out->data[0]);
+    err = 1;
+  }
+  del_aubio_pitch(o);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
 // mcomb looks for the pitch in the first hop_size samples of a block, and a
 // longer one is no error
 static int test_mcomb_long_block(void) {
@@ -344,6 +368,8 @@ int main(void) {
   if (test_units())
     return 1;
   if (test_yinfft_bass())
+    return 1;
+  if (test_no_period())
     return 1;
   if (test_mcomb_long_block())
     return 1;

@@ -129,16 +129,8 @@ void aubio_hist_dyn_notnull(aubio_hist_t *s, fvec_t *input) {
   for (i = 1; i < s->nelems; i++)
     s->cent->data[i] = s->cent->data[0] + (smpl_t)i * step;
 
-  /* scale */
-  aubio_scale_do(s->scaler, input);
-
-  /* reset data */
-  fvec_zeros(s->hist);
-  /* run accum */
-  for (i = 0; i < input->length; i++) {
-    if (input->data[i] != 0)
-      aubio_hist_count(s, input->data[i]);
-  }
+  /* scale and count */
+  aubio_hist_do_notnull(s, input);
 }
 
 void aubio_hist_weight(aubio_hist_t *s) {

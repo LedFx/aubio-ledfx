@@ -386,13 +386,45 @@ void aubio_specdesc_do(aubio_specdesc_t *o, const cvec_t *fftgrain,
   o->funcpointer(o, fftgrain, onset);
 }
 
+/* the names new_aubio_specdesc takes, and the function behind each */
+static const struct {
+  const char_t *name;
+  aubio_specdesc_type type;
+  void (*funcpointer)(aubio_specdesc_t *o, const cvec_t *fftgrain,
+                      fvec_t *onset);
+} aubio_specdesc_methods[] = {
+    {"energy", aubio_onset_energy, aubio_specdesc_energy},
+    {"specdiff", aubio_onset_specdiff, aubio_specdesc_specdiff},
+    {"hfc", aubio_onset_hfc, aubio_specdesc_hfc},
+    {"complexdomain", aubio_onset_complex, aubio_specdesc_complex},
+    {"complex", aubio_onset_complex, aubio_specdesc_complex},
+    {"phase", aubio_onset_phase, aubio_specdesc_phase},
+    {"wphase", aubio_onset_wphase, aubio_specdesc_wphase},
+    {"mkl", aubio_onset_mkl, aubio_specdesc_mkl},
+    {"kl", aubio_onset_kl, aubio_specdesc_kl},
+    {"specflux", aubio_onset_specflux, aubio_specdesc_specflux},
+    {"superflux", aubio_onset_superflux, aubio_specdesc_superflux},
+    {"centroid", aubio_specmethod_centroid, aubio_specdesc_centroid},
+    {"spread", aubio_specmethod_spread, aubio_specdesc_spread},
+    {"skewness", aubio_specmethod_skewness, aubio_specdesc_skewness},
+    {"kurtosis", aubio_specmethod_kurtosis, aubio_specdesc_kurtosis},
+    {"slope", aubio_specmethod_slope, aubio_specdesc_slope},
+    {"decrease", aubio_specmethod_decrease, aubio_specdesc_decrease},
+    {"rolloff", aubio_specmethod_rolloff, aubio_specdesc_rolloff},
+    {"flatness", aubio_specmethod_flatness, aubio_specdesc_flatness},
+    {"old_default", aubio_onset_default, aubio_specdesc_hfc},
+    {"default", aubio_onset_default, aubio_specdesc_hfc},
+};
+
 /* Allocate memory for an onset detection
  * depending on the choosen type, allocate memory as needed
  */
 aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
   aubio_specdesc_t *o;
   uint_t rsize = size / 2 + 1;
-  aubio_specdesc_type onset_type;
+  uint_t i;
+  const uint_t n_methods =
+      sizeof(aubio_specdesc_methods) / sizeof(aubio_specdesc_methods[0]);
 
   if (onset_mode == NULL) {
     AUBIO_ERR("specdesc: can not use NULL for the descriptor type\n");
@@ -404,71 +436,20 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     return NULL;
   }
 
-  if (strcmp(onset_mode, "energy") == 0)
-    onset_type = aubio_onset_energy;
-  else if (strcmp(onset_mode, "specdiff") == 0)
-    onset_type = aubio_onset_specdiff;
-  else if (strcmp(onset_mode, "hfc") == 0)
-    onset_type = aubio_onset_hfc;
-  else if (strcmp(onset_mode, "complexdomain") == 0)
-    onset_type = aubio_onset_complex;
-  else if (strcmp(onset_mode, "complex") == 0)
-    onset_type = aubio_onset_complex;
-  else if (strcmp(onset_mode, "phase") == 0)
-    onset_type = aubio_onset_phase;
-  else if (strcmp(onset_mode, "wphase") == 0)
-    onset_type = aubio_onset_wphase;
-  else if (strcmp(onset_mode, "mkl") == 0)
-    onset_type = aubio_onset_mkl;
-  else if (strcmp(onset_mode, "kl") == 0)
-    onset_type = aubio_onset_kl;
-  else if (strcmp(onset_mode, "specflux") == 0)
-    onset_type = aubio_onset_specflux;
-  else if (strcmp(onset_mode, "superflux") == 0)
-    onset_type = aubio_onset_superflux;
-  else if (strcmp(onset_mode, "centroid") == 0)
-    onset_type = aubio_specmethod_centroid;
-  else if (strcmp(onset_mode, "spread") == 0)
-    onset_type = aubio_specmethod_spread;
-  else if (strcmp(onset_mode, "skewness") == 0)
-    onset_type = aubio_specmethod_skewness;
-  else if (strcmp(onset_mode, "kurtosis") == 0)
-    onset_type = aubio_specmethod_kurtosis;
-  else if (strcmp(onset_mode, "slope") == 0)
-    onset_type = aubio_specmethod_slope;
-  else if (strcmp(onset_mode, "decrease") == 0)
-    onset_type = aubio_specmethod_decrease;
-  else if (strcmp(onset_mode, "rolloff") == 0)
-    onset_type = aubio_specmethod_rolloff;
-  else if (strcmp(onset_mode, "flatness") == 0)
-    onset_type = aubio_specmethod_flatness;
-  else if (strcmp(onset_mode, "old_default") == 0)
-    onset_type = aubio_onset_default;
-  else if (strcmp(onset_mode, "default") == 0)
-    onset_type = aubio_onset_default;
-  else {
+  for (i = 0; i < n_methods; i++) {
+    if (strcmp(onset_mode, aubio_specdesc_methods[i].name) == 0)
+      break;
+  }
+  if (i == n_methods) {
     AUBIO_ERR("specdesc: unknown spectral descriptor type '%s'\n", onset_mode);
     AUBIO_FREE(o);
     return NULL;
   }
-
-  /* initialize pointers to NULL for proper cleanup */
-  o->oldmag = NULL;
-  o->dev1 = NULL;
-  o->theta1 = NULL;
-  o->theta2 = NULL;
-  o->histog = NULL;
-  o->peak = 0.;
+  o->onset_type = aubio_specdesc_methods[i].type;
+  o->funcpointer = aubio_specdesc_methods[i].funcpointer;
   o->samplerate = 44100;
-  o->mel = NULL;
-  o->power = NULL;
-  o->melspec = NULL;
-  o->past = NULL;
-  o->past_pos = 0;
-  o->n_past = 0;
-  o->bins = 0;
 
-  switch (onset_type) {
+  switch (o->onset_type) {
   /* for both energy and hfc, only fftgrain->norm is required */
   case aubio_onset_energy:
     break;
@@ -488,6 +469,7 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     o->theta2 = new_fvec(rsize);
     if (!o->theta2)
       goto beach;
+    o->bins = rsize;
     break;
   case aubio_onset_phase:
   case aubio_onset_wphase:
@@ -504,6 +486,7 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     if (!o->histog)
       goto beach;
     o->threshold = (smpl_t)1e-3; /* of the running peak */
+    o->bins = rsize;
     break;
   case aubio_onset_specdiff:
     o->oldmag = new_fvec(rsize);
@@ -516,6 +499,7 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     if (!o->histog)
       goto beach;
     o->threshold = (smpl_t)1e-3; /* of the running peak */
+    o->bins = rsize;
     break;
   case aubio_onset_kl:
   case aubio_onset_mkl:
@@ -523,6 +507,7 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     o->oldmag = new_fvec(rsize);
     if (!o->oldmag)
       goto beach;
+    o->bins = rsize;
     break;
   case aubio_onset_superflux:
     o->mel = new_aubio_filterbank(AUBIO_SUPERFLUX_N_MELS, size);
@@ -541,108 +526,17 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     o->past = new_fvec(AUBIO_SUPERFLUX_N_MELS * AUBIO_SUPERFLUX_LAG);
     if (!o->past)
       goto beach;
-    break;
-  default:
-    break;
-  }
-
-  switch (onset_type) {
-  case aubio_onset_complex:
-  case aubio_onset_phase:
-  case aubio_onset_wphase:
-  case aubio_onset_specdiff:
-  case aubio_onset_kl:
-  case aubio_onset_mkl:
-  case aubio_onset_specflux:
-  case aubio_onset_superflux:
     o->bins = rsize;
     break;
   default:
     break;
   }
 
-  switch (onset_type) {
-  case aubio_onset_energy:
-    o->funcpointer = aubio_specdesc_energy;
-    break;
-  case aubio_onset_hfc:
-    o->funcpointer = aubio_specdesc_hfc;
-    break;
-  case aubio_onset_complex:
-    o->funcpointer = aubio_specdesc_complex;
-    break;
-  case aubio_onset_phase:
-    o->funcpointer = aubio_specdesc_phase;
-    break;
-  case aubio_onset_wphase:
-    o->funcpointer = aubio_specdesc_wphase;
-    break;
-  case aubio_onset_specdiff:
-    o->funcpointer = aubio_specdesc_specdiff;
-    break;
-  case aubio_onset_kl:
-    o->funcpointer = aubio_specdesc_kl;
-    break;
-  case aubio_onset_mkl:
-    o->funcpointer = aubio_specdesc_mkl;
-    break;
-  case aubio_onset_specflux:
-    o->funcpointer = aubio_specdesc_specflux;
-    break;
-  case aubio_onset_superflux:
-    o->funcpointer = aubio_specdesc_superflux;
-    break;
-  case aubio_specmethod_centroid:
-    o->funcpointer = aubio_specdesc_centroid;
-    break;
-  case aubio_specmethod_spread:
-    o->funcpointer = aubio_specdesc_spread;
-    break;
-  case aubio_specmethod_skewness:
-    o->funcpointer = aubio_specdesc_skewness;
-    break;
-  case aubio_specmethod_kurtosis:
-    o->funcpointer = aubio_specdesc_kurtosis;
-    break;
-  case aubio_specmethod_slope:
-    o->funcpointer = aubio_specdesc_slope;
-    break;
-  case aubio_specmethod_decrease:
-    o->funcpointer = aubio_specdesc_decrease;
-    break;
-  case aubio_specmethod_rolloff:
-    o->funcpointer = aubio_specdesc_rolloff;
-    break;
-  case aubio_specmethod_flatness:
-    o->funcpointer = aubio_specdesc_flatness;
-    break;
-  default:
-    break;
-  }
-  o->onset_type = onset_type;
   return o;
 
 beach:
   /* cleanup on allocation failure */
-  if (o->oldmag)
-    del_fvec(o->oldmag);
-  if (o->dev1)
-    del_fvec(o->dev1);
-  if (o->theta1)
-    del_fvec(o->theta1);
-  if (o->theta2)
-    del_fvec(o->theta2);
-  if (o->histog)
-    del_aubio_hist(o->histog);
-  if (o->mel)
-    del_aubio_filterbank(o->mel);
-  if (o->power)
-    del_cvec(o->power);
-  if (o->melspec)
-    del_fvec(o->melspec);
-  if (o->past)
-    del_fvec(o->past);
-  AUBIO_FREE(o);
+  del_aubio_specdesc(o);
   return NULL;
 }
 
@@ -660,42 +554,15 @@ uint_t aubio_specdesc_reads_phase(const aubio_specdesc_t *o) {
 void del_aubio_specdesc(aubio_specdesc_t *o) {
   if (!o)
     return;
-  switch (o->onset_type) {
-  case aubio_onset_energy:
-    break;
-  case aubio_onset_hfc:
-    break;
-  case aubio_onset_complex:
-    del_fvec(o->oldmag);
-    del_fvec(o->dev1);
-    del_fvec(o->theta1);
-    del_fvec(o->theta2);
-    break;
-  case aubio_onset_phase:
-  case aubio_onset_wphase:
-    del_fvec(o->dev1);
-    del_fvec(o->theta1);
-    del_fvec(o->theta2);
-    del_aubio_hist(o->histog);
-    break;
-  case aubio_onset_specdiff:
-    del_fvec(o->oldmag);
-    del_fvec(o->dev1);
-    del_aubio_hist(o->histog);
-    break;
-  case aubio_onset_kl:
-  case aubio_onset_mkl:
-  case aubio_onset_specflux:
-    del_fvec(o->oldmag);
-    break;
-  case aubio_onset_superflux:
-    del_aubio_filterbank(o->mel);
-    del_cvec(o->power);
-    del_fvec(o->melspec);
-    del_fvec(o->past);
-    break;
-  default:
-    break;
-  }
+  /* what the method does not use is NULL, which these accept */
+  del_fvec(o->oldmag);
+  del_fvec(o->dev1);
+  del_fvec(o->theta1);
+  del_fvec(o->theta2);
+  del_aubio_hist(o->histog);
+  del_aubio_filterbank(o->mel);
+  del_cvec(o->power);
+  del_fvec(o->melspec);
+  del_fvec(o->past);
   AUBIO_FREE(o);
 }

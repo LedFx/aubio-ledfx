@@ -6,6 +6,7 @@ static int test_superflux(void);
 static int test_flatness(void);
 static int test_no_result(void);
 static int test_null_method(void);
+static int test_names(void);
 
 int main(void) {
   uint_t win_s = 1024;          // window size
@@ -85,6 +86,7 @@ int main(void) {
   err |= test_flatness();
   err |= test_no_result();
   err |= test_null_method();
+  err |= test_names();
 
   aubio_cleanup();
 
@@ -320,4 +322,58 @@ static int test_no_result(void) {
 static int test_null_method(void) {
   EXPECT_LOGGED(if (new_aubio_specdesc(NULL, 512)) return 1);
   return 0;
+}
+
+// every name makes the object of its own method: the value of the last of
+// three frames of noise, against the one that method gives (in double
+// precision; single precision is within 1e-5 of it)
+static int test_names(void) {
+  static const struct {
+    const char_t *name;
+    double expected;
+  } cases[] = {
+      {"energy", 521.544858},        {"hfc", 44517.9611},
+      {"complexdomain", 467.488512}, {"complex", 467.488512},
+      {"phase", 77.3637799},         {"wphase", 203.258425},
+      {"specdiff", 38.308773},       {"kl", 272.169029},
+      {"mkl", 324.010117},           {"specflux", 99.3736037},
+      {"superflux", 0.321085078},    {"centroid", 145.128834},
+      {"spread", 19610.7757},        {"skewness", 0.991205518},
+      {"kurtosis", 2.87512759},      {"slope", -9.8548363e-06},
+      {"decrease", -0.173524771},    {"rolloff", 236},
+      {"flatness", 0.103994507},     {"old_default", 44517.9611},
+      {"default", 44517.9611},
+  };
+  const uint_t win_s = 1024, n_frames = 3;
+  uint_t i, j, f;
+  int err = 0;
+  cvec_t *in = new_cvec(win_s);
+  fvec_t *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    uint_t seed = 7;
+    aubio_specdesc_t *o = new_aubio_specdesc(cases[i].name, win_s);
+    if (!o)
+      return 1;
+    for (f = 0; f < n_frames; f++) {
+      for (j = 0; j < in->length; j++) {
+        in->norm[j] =
+            (smpl_t)((1. + utils_lcg_noise(&seed)) * 100. / (j + 20.));
+        in->phas[j] = (smpl_t)(M_PI * utils_lcg_noise(&seed));
+      }
+      aubio_specdesc_do(o, in, out);
+    }
+    if (!(fabs(out->data[0] - cases[i].expected) <=
+          1e-4 * fabs(cases[i].expected))) {
+      PRINT_ERR("%s: found %g, expected %g\n", cases[i].name,
+                (double)out->data[0], cases[i].expected);
+      err = 1;
+    }
+    del_aubio_specdesc(o);
+  }
+  EXPECT_LOGGED(if (new_aubio_specdesc("unknown", win_s)) return 1);
+  del_cvec(in);
+  del_fvec(out);
+  return err;
 }
