@@ -34,6 +34,7 @@
 #include "fvec.h"
 #include "spectral/dct.h"
 #include "spectral/dct_priv.h"
+#include "spectral/spectral_priv.h"
 
 // function pointers prototypes
 typedef void (*aubio_dct_do_t)(void *s, const fvec_t *input, fvec_t *output);
@@ -54,11 +55,11 @@ typedef void (*del_aubio_dct_t)(void *s);
     del_aubio_dct_##name((aubio_dct_##name##_t *)s);                           \
   }
 
-#if defined(HAVE_ACCELERATE)
-AUBIO_DCT_CALLBACKS(accelerate)
-#elif defined(HAVE_FFTW3)
+#if defined(AUBIO_DCT_FFTW)
 AUBIO_DCT_CALLBACKS(fftw)
-#elif defined(HAVE_INTEL_IPP)
+#elif defined(AUBIO_DCT_ACCELERATE)
+AUBIO_DCT_CALLBACKS(accelerate)
+#elif defined(AUBIO_DCT_IPP)
 AUBIO_DCT_CALLBACKS(ipp)
 #else
 AUBIO_DCT_CALLBACKS(ooura)
@@ -80,28 +81,7 @@ aubio_dct_t *new_aubio_dct(uint_t size) {
     return NULL;
   }
   s->size = size;
-#if defined(HAVE_ACCELERATE)
-  // vDSP supports sizes = f * 2 ** n, where n >= 4 and f in [1, 3, 5, 15]
-  // see https://developer.apple.com/documentation/accelerate/1449930-vdsp_dct_createsetup
-  {
-    uint_t radix = size;
-    uint_t order = 0;
-    while ((radix >= 1) && ((radix / 2) * 2 == radix)) {
-      radix /= 2;
-      order++;
-    }
-    if (order < 4 || (radix != 1 && radix != 3 && radix != 5 && radix != 15)) {
-      goto plain;
-    }
-  }
-  s->dct = (void *)new_aubio_dct_accelerate(size);
-  if (s->dct) {
-    s->dct_do = accelerate_do;
-    s->dct_rdo = accelerate_rdo;
-    s->del_dct = accelerate_del;
-    return s;
-  }
-#elif defined(HAVE_FFTW3)
+#if defined(AUBIO_DCT_FFTW)
   // fftw supports any positive integer size
   s->dct = (void *)new_aubio_dct_fftw(size);
   if (s->dct) {
@@ -114,7 +94,19 @@ aubio_dct_t *new_aubio_dct(uint_t size) {
               size);
     goto plain;
   }
-#elif defined(HAVE_INTEL_IPP)
+#elif defined(AUBIO_DCT_ACCELERATE)
+  // see https://developer.apple.com/documentation/accelerate/1449930-vdsp_dct_createsetup
+  if (!aubio_is_vdsp_size(size)) {
+    goto plain;
+  }
+  s->dct = (void *)new_aubio_dct_accelerate(size);
+  if (s->dct) {
+    s->dct_do = accelerate_do;
+    s->dct_rdo = accelerate_rdo;
+    s->del_dct = accelerate_del;
+    return s;
+  }
+#elif defined(AUBIO_DCT_IPP)
   // unclear from the docs, but intel ipp seems to support any size
   s->dct = (void *)new_aubio_dct_ipp(size);
   if (s->dct) {

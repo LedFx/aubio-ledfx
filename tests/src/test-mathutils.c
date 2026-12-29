@@ -9,6 +9,8 @@ int test_aubio_window(void);
 int test_quadratic_peak_mag_boundary(void);
 int test_quadratic_peak_mag_last_half_sample(void);
 int test_quadratic_peak_pos_flat(void);
+int test_quadratic_peak_pos_outside(void);
+int test_quadratic_peak_pos_inner(void);
 
 int test_next_power_of_two(void) {
   uint_t a, b;
@@ -312,6 +314,40 @@ int test_quadratic_peak_pos_flat(void) {
   return 0;
 }
 
+// a position at or past the end is returned as it is, without reading there
+int test_quadratic_peak_pos_outside(void) {
+  const uint_t lengths[] = {1, 2, 3, 8};
+  uint_t i, j;
+  for (i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+    const uint_t n = lengths[i];
+    const uint_t positions[] = {n, n + 1, (uint_t)-1};
+    fvec_t *x = new_fvec(n);
+    fvec_set_all(x, 1.);
+    for (j = 0; j < sizeof(positions) / sizeof(positions[0]); j++)
+      assert(fvec_quadratic_peak_pos(x, positions[j]) == (smpl_t)positions[j]);
+    /* nor have the first and the last value a neighbour on each side */
+    assert(fvec_quadratic_peak_pos(x, 0) == 0);
+    assert(fvec_quadratic_peak_pos(x, n - 1) == (smpl_t)(n - 1));
+    del_fvec(x);
+  }
+  return 0;
+}
+
+// the vertex of the parabola through a peak and its two neighbours
+int test_quadratic_peak_pos_inner(void) {
+  fvec_t *x = new_fvec(8);
+  fvec_zeros(x);
+  fvec_set_sample(x, 1., 2);
+  fvec_set_sample(x, 4., 3);
+  fvec_set_sample(x, 3., 4);
+  assert(fvec_quadratic_peak_pos(x, 3) == (smpl_t)3.25);
+  /* the last position with a neighbour on each side */
+  fvec_set_sample(x, 2., 6);
+  assert(fvec_quadratic_peak_pos(x, 6) == 6);
+  del_fvec(x);
+  return 0;
+}
+
 int main(void) {
   test_next_power_of_two();
   test_miditofreq();
@@ -322,5 +358,7 @@ int main(void) {
   test_quadratic_peak_mag_no_position();
   test_moving_thres_any_length();
   test_quadratic_peak_pos_flat();
+  test_quadratic_peak_pos_outside();
+  test_quadratic_peak_pos_inner();
   return 0;
 }

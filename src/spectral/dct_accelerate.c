@@ -22,12 +22,9 @@
 #include "fvec.h"
 #include "spectral/dct.h"
 #include "spectral/dct_priv.h"
+#include "spectral/spectral_priv.h"
 
-#if defined(HAVE_ACCELERATE)
-
-#if HAVE_AUBIO_DOUBLE
-#warning "no double-precision dct with accelerate"
-#endif
+#ifdef AUBIO_DCT_ACCELERATE
 
 struct _aubio_dct_accelerate_t {
   uint_t size;
@@ -43,9 +40,9 @@ aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size) {
     return NULL;
   }
 
-  if ((sint_t)size < 16 || !aubio_is_power_of_two(size)) {
-    AUBIO_ERR("dct: can only create with sizes greater than 16 and"
-              " that are powers of two, requested %d\n",
+  if (!aubio_is_vdsp_size(size)) {
+    AUBIO_ERR("dct: can only create with sizes f * 2 ** n, where n >= 4 and f"
+              " in [1, 3, 5, 15], requested %d\n",
               size);
     goto beach;
   }
@@ -76,7 +73,7 @@ void del_aubio_dct_accelerate(aubio_dct_accelerate_t *s) {
 void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s, const fvec_t *input,
                              fvec_t *output) {
 
-  vDSP_DCT_Execute(s->setup, (const float *)input->data, (float *)output->data);
+  vDSP_DCT_Execute(s->setup, input->data, output->data);
 
   // apply orthonormal scaling
   output->data[0] *= SQRT((smpl_t)(1. / s->size));
@@ -95,12 +92,11 @@ void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s, const fvec_t *input,
   aubio_vDSP_vsmul(input->data + 1, 1, &scaler, output->data + 1, 1,
                    output->length - 1);
 
-  vDSP_DCT_Execute(s->setupInv, (const float *)output->data,
-                   (float *)output->data);
+  vDSP_DCT_Execute(s->setupInv, output->data, output->data);
 
   scaler = (smpl_t)(2. / s->size);
 
   aubio_vDSP_vsmul(output->data, 1, &scaler, output->data, 1, output->length);
 }
 
-#endif // defined(HAVE_ACCELERATE)
+#endif // AUBIO_DCT_ACCELERATE

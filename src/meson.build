@@ -29,6 +29,9 @@ aubio_sources += files(
   'pitch/pitchpyinfft.c',
   'spectral/awhitening.c',
   'spectral/dct.c',
+  'spectral/dct_accelerate.c',
+  'spectral/dct_fftw.c',
+  'spectral/dct_ipp.c',
   'spectral/fft.c',
   'spectral/filterbank.c',
   'spectral/filterbank_mel.c',
@@ -54,20 +57,12 @@ aubio_sources += files(
 )
 
 # FFT implementation sources
-# Always compile plain/ooura as fallback for all cases
+# Always compile plain/ooura as fallback for all cases. Like the other dct_*.c
+# files above, dct_ooura.c is empty unless spectral/dct_priv.h chooses it.
 aubio_sources += files(
   'spectral/dct_plain.c',
   'spectral/dct_ooura.c',
 )
-
-# Add optimized backend if available
-if conf_data.has('HAVE_FFTW3') or conf_data.has('HAVE_FFTW3F')
-  aubio_sources += files('spectral/dct_fftw.c')
-elif conf_data.has('HAVE_ACCELERATE')
-  aubio_sources += files('spectral/dct_accelerate.c')
-elif conf_data.has('HAVE_INTEL_IPP')
-  aubio_sources += files('spectral/dct_ipp.c')
-endif
 
 # Windows-specific sources
 if host_system == 'windows'

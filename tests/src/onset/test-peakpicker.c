@@ -52,8 +52,8 @@ static int test_spike_recovery(void) {
       return 1;
     // a peak must be over before the frames after it can tell anything: this
     // is refused, and changes nothing
-    if (!aubio_peakpicker_set_spike_recovery(p, 3, 3, gap, 0))
-      return 1;
+    EXPECT_LOGGED(
+        if (!aubio_peakpicker_set_spike_recovery(p, 3, 3, gap, 0)) return 1);
     for (i = 0; i < n; i++) {
       smpl_t level = (smpl_t).01;
       in->data[0] = i == spike ? (smpl_t)10. : (smpl_t)(i % 8 == 4);
@@ -113,8 +113,8 @@ static int test_louder_before(void) {
     if (aubio_peakpicker_set_spike_recovery(p, hold, settle, gap, forget))
       return 1;
     // refused, as above: the first of these frames still hold the louder music
-    if (!aubio_peakpicker_set_spike_recovery(p, hold, settle, gap, settle))
-      return 1;
+    EXPECT_LOGGED(if (!aubio_peakpicker_set_spike_recovery(p, hold, settle, gap,
+                                                           settle)) return 1);
     for (i = 0; i < 260; i++) {
       double level = i < drop ? 1. : quiet[c], peak = i < drop ? 10. : 1.;
       if (c == ACCENTS && i % 48 == 0)

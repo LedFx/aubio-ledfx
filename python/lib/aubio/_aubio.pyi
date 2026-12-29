@@ -9,7 +9,10 @@ wheels). Inputs must be 1-D arrays of that type (2-D for filterbank
 coefficients); a call raises ValueError for anything else.
 
 Objects that analyze audio return the same output array on every call and
-overwrite it on the next one. Copy it to keep it. The multi-value outputs
+overwrite it on the next one. Copy it to keep it, and do not resize it: a call
+raises ValueError if its output array, or the norm or phas of the cvec it
+returns, was resized or made read-only (digital_filter makes a new array when
+the length differs). The multi-value outputs
 (drums, sections, notes) also have getters that name each value, and index
 constants (``drums.KICK``, ``sections.DROP``, ...) for code that keeps the
 arrays. mypy's stubtest checks this file against the built module in CI.

@@ -91,6 +91,10 @@ typedef struct {
  * by 0.006 (window 2048) and 0.024 (4096) of F, but lost 0.05 on the MDB
  * Drums full mixes; 1.0 is second on both windows */
 #define AUBIO_ONSET_SUPERFLUX_THRESHOLD 1.0
+/* the largest compression factor the magnitudes are given, 2^64: the phase
+ * vocoder limits samples to 1e10, so their product stays finite for windows
+ * up to 2^30. A larger factor overflows, and the descriptor with it. */
+#define AUBIO_ONSET_COMPRESSION_MAX ((smpl_t)18446744073709551616.)
 
 /* clang-format off */
 static const aubio_onset_low_latency_threshold_t
@@ -189,7 +193,8 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
     aubio_spectral_whitening_do(o->spectral_whitening, o->fftgrain);
   }
   if (o->apply_compression) {
-    cvec_logmag(o->fftgrain, o->lambda_compression);
+    cvec_logmag(o->fftgrain,
+                MIN(o->lambda_compression, AUBIO_ONSET_COMPRESSION_MAX));
   }
   aubio_specdesc_do(o->od, o->fftgrain, o->desc);
   aubio_peakpicker_do_level(o->pp, o->desc, level, onset);
@@ -266,7 +271,9 @@ smpl_t aubio_onset_get_awhitening(aubio_onset_t *o) {
 }
 
 uint_t aubio_onset_set_compression(aubio_onset_t *o, smpl_t lambda) {
-  if (lambda < 0) {
+  if (!isfinite(lambda) || lambda < 0) {
+    AUBIO_ERR("onset: compression should be 0 or more and finite, got %f\n",
+              (double)lambda);
     return AUBIO_FAIL;
   }
   o->lambda_compression = lambda;
@@ -553,8 +560,11 @@ uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
   /* set some default parameter */
   aubio_onset_set_minioi_ms(o, 50.);
   aubio_onset_set_silence(o, -70.);
-  // disable spectral whitening
+  // disable spectral whitening, with the relax time and floor of a new one, as
+  // in awhitening.c
   aubio_onset_set_awhitening(o, 0);
+  aubio_spectral_whitening_set_relax_time(o->spectral_whitening, 250);
+  aubio_spectral_whitening_set_floor(o->spectral_whitening, (smpl_t)1.e-4);
   // disable logarithmic magnitude
   aubio_onset_set_compression(o, 0.);
 

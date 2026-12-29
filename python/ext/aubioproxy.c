@@ -158,6 +158,50 @@ int PyAubio_ArrayToCFvec(PyObject *input, fvec_t *out) {
   return 1;
 }
 
+int PyAubio_OutputToCFvec(PyObject *array, uint_t length, fvec_t *out) {
+  fvec_t vec;
+  if (!PyAubio_ArrayToCFvec(array, &vec)) {
+    return 0;
+  }
+  // PyArray_SIZE, not vec.length, which a huge array would wrap around
+  if (PyArray_SIZE((PyArrayObject *)array) != (npy_intp)length) {
+    PyErr_Format(PyExc_ValueError,
+                 "output array was resized: it has length %" NPY_INTP_FMT
+                 ", but should have length %u",
+                 PyArray_SIZE((PyArrayObject *)array), length);
+    return 0;
+  }
+  *out = vec;
+  return 1;
+}
+
+int PyAubio_OutputToCCvec(PyObject *cvec, cvec_t *out,
+                          PyAubio_CvecArrays *arrays) {
+  PyArrayObject *parts[2];
+  int i;
+  if (!PyAubio_PyCvecToCCvec(cvec, out, arrays)) {
+    return 0;
+  }
+  parts[0] = (PyArrayObject *)arrays->norm;
+  parts[1] = (PyArrayObject *)arrays->phas;
+  for (i = 0; i < 2; i++) {
+    if (!PyAubio_IsWritableArray(parts[i])) {
+      PyAubio_ReleaseCvec(arrays);
+      return 0;
+    }
+    if (PyArray_SIZE(parts[i]) != (npy_intp)out->length) {
+      PyErr_Format(PyExc_ValueError,
+                   "output cvec was resized: its %s has length %" NPY_INTP_FMT
+                   ", but should have length %u",
+                   i == 0 ? "norm" : "phas", PyArray_SIZE(parts[i]),
+                   out->length);
+      PyAubio_ReleaseCvec(arrays);
+      return 0;
+    }
+  }
+  return 1;
+}
+
 PyObject *PyAubio_CFmatToArray(const fmat_t *input) {
   // the array first: numpy can detach while it allocates, or while it copies
   // many values, and another call can then write into aubio's matrix. So the

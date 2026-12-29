@@ -23,8 +23,7 @@
 #include "spectral/dct.h"
 #include "spectral/dct_priv.h"
 
-#if !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3) &&                       \
-    !defined(HAVE_INTEL_IPP)
+#ifdef AUBIO_DCT_OOURA
 
 extern void aubio_ooura_ddct(int, int, smpl_t *, int *, smpl_t *);
 
@@ -109,4 +108,4 @@ void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input,
   fvec_copy(s->input, output);
 }
 
-#endif // !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3)
+#endif // AUBIO_DCT_OOURA

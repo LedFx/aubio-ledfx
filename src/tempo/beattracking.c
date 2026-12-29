@@ -600,15 +600,25 @@ smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t *bt) {
 uint_t aubio_beattracking_set_prior(aubio_beattracking_t *bt, smpl_t centre_bpm,
                                     smpl_t width) {
   smpl_t rayparam;
-  if (!(centre_bpm > 0) || !(width > 0))
+  if (!(centre_bpm > 0) || !(width > 0)) {
+    AUBIO_ERR("beattracking: the prior's tempo and width should be above 0,"
+              " got %f bpm and %f\n",
+              (double)centre_bpm, (double)width);
     return AUBIO_FAIL;
+  }
+  /* the prior in place passes, also where it is out of range: the default one
+   * is with a long hop, and aubio_tempo_set_fast_response sets it again */
+  if (centre_bpm == bt->prior_bpm && width == bt->prior_width)
+    return AUBIO_OK;
   rayparam = (smpl_t)(60. * bt->samplerate / (double)centre_bpm / bt->hop_size);
   /* the prior has to peak inside the filterbank, which spans lags 1 to
    * laglen - 2 */
-  if (rayparam < 2 || rayparam > (smpl_t)bt->rwv->length - 1)
+  if (rayparam < 2 || rayparam > (smpl_t)bt->rwv->length - 1) {
+    AUBIO_ERR("beattracking: a prior at %f bpm is out of the range of"
+              " periods\n",
+              (double)centre_bpm);
     return AUBIO_FAIL;
-  if (centre_bpm == bt->prior_bpm && width == bt->prior_width)
-    return AUBIO_OK;
+  }
   bt->prior_bpm = centre_bpm;
   bt->prior_width = width;
   bt->rayparam = rayparam;

@@ -24,7 +24,7 @@
 #include "spectral/dct_priv.h"
 #include "spectral/fft_priv.h"
 
-#ifdef HAVE_FFTW3
+#ifdef AUBIO_DCT_FFTW
 
 #include <fftw3.h>
 
@@ -136,4 +136,4 @@ void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input,
   fvec_copy(s->out, output);
 }
 
-#endif // HAVE_FFTW3
+#endif // AUBIO_DCT_FFTW

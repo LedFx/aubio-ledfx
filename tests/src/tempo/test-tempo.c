@@ -9,6 +9,7 @@ int test_hop_larger_than_win_message(void);
 int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate);
 int test_past_2_32_samples(void);
 int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate);
+int test_complexdomain(void);
 int test_prior(void);
 int test_fast_response(void);
 int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate);
@@ -134,6 +135,9 @@ int test_wrong_params(void) {
   if (test_gapped_clicks(1024, 512, 44100))
     return 1;
   if (test_gapped_clicks(2048, 1024, 48000))
+    return 1;
+
+  if (test_complexdomain())
     return 1;
 
   if (test_prior())
@@ -344,6 +348,46 @@ int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate) {
   return err;
 }
 
+// "complexdomain" is another name of "complex", but had no latency of its own:
+// its beats came with the latency of "specflux"
+int test_complexdomain(void) {
+  uint_t samplerate = 30000, hop_size = 500, i, j, n = 0, beats = 0;
+  aubio_tempo_t *a = new_aubio_tempo("complex", 4096, hop_size, samplerate);
+  aubio_tempo_t *b =
+      new_aubio_tempo("complexdomain", 4096, hop_size, samplerate);
+  fvec_t *in = new_fvec(hop_size);
+  fvec_t *oa = new_fvec(1), *ob = new_fvec(1);
+  int err = 0;
+  if (!a || !b || !in || !oa || !ob)
+    return 1;
+  for (i = 0; i < 16 * samplerate / hop_size; i++) {
+    for (j = 0; j < hop_size; j++, n++) {
+      double s = (double)(n % (samplerate / 2)) / samplerate;
+      in->data[j] =
+          (smpl_t)(0.5 * sin(2. * M_PI * 1000. * s) * exp(-s / 0.005));
+    }
+    aubio_tempo_do(a, in, oa);
+    aubio_tempo_do(b, in, ob);
+    beats += oa->data[0] != 0;
+    if (oa->data[0] != ob->data[0] ||
+        aubio_tempo_get_last(a) != aubio_tempo_get_last(b)) {
+      PRINT_ERR("complexdomain differs from complex at hop %d\n", i);
+      err = 1;
+      break;
+    }
+  }
+  if (!err && beats < 20) {
+    PRINT_ERR("complex: only %d beats\n", beats);
+    err = 1;
+  }
+  del_aubio_tempo(a);
+  del_aubio_tempo(b);
+  del_fvec(in);
+  del_fvec(oa);
+  del_fvec(ob);
+  return err;
+}
+
 // noise bursts at bpm, every other one at weak times the level, as a tempo
 // object at 30000/500/4096 reads them after 20 s; prior > 0 sets the prior
 static smpl_t accented_bpm(double bpm, double weak, double prior) {
@@ -389,14 +433,10 @@ int test_prior(void) {
   if (aubio_tempo_get_prior(t) != 120. || aubio_tempo_get_prior_width(t) != 1.)
     return 1;
   // out of the range of periods, or not positive
-  if (!aubio_tempo_set_prior(t, 0., 1.))
-    return 1;
-  if (!aubio_tempo_set_prior(t, 20., 1.))
-    return 1;
-  if (!aubio_tempo_set_prior(t, 5000., 1.))
-    return 1;
-  if (!aubio_tempo_set_prior(t, 90, 0))
-    return 1;
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 0., 1.)) return 1);
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 20., 1.)) return 1);
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 5000., 1.)) return 1);
+  EXPECT_LOGGED(if (!aubio_tempo_set_prior(t, 90, 0)) return 1);
   if (aubio_tempo_get_prior(t) != 120.)
     return 1;
   if (aubio_tempo_set_prior(t, 90, (smpl_t).5))
@@ -439,8 +479,7 @@ int test_fast_response(void) {
   if (aubio_tempo_get_prior(t) != 90.)
     return 1;
   aubio_tempo_do(t, in, out);
-  if (!aubio_tempo_set_fast_response(t, 1))
-    return 1;
+  EXPECT_LOGGED(if (!aubio_tempo_set_fast_response(t, 1)) return 1);
   if (aubio_tempo_get_fast_response(t) != 0)
     return 1;
   del_aubio_tempo(t);

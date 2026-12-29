@@ -141,6 +141,67 @@ static int test_zero(void) {
   return err;
 }
 
+/* 16 s of clicks at 120 bpm: on each beat the last tatum is the last beat,
+   with the delay and the advance, and the first tatum after a beat lies within
+   a hop of a quarter beat after it. The later tatums are not checked: each is
+   counted from the hop of the one before, so their lateness adds up */
+static int test_tatum(sint_t delay, smpl_t advance_s) {
+  uint_t n, i, k, j, nbeats = 0, ntatums = 0, checked = 0;
+  double beats[MAXBEATS], tatums[4 * MAXBEATS], worst = 0.;
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
+  if (!in || !out || !o)
+    return 1;
+  if (aubio_tempo_set_delay(o, delay) ||
+      aubio_tempo_set_phase_advance_s(o, advance_s))
+    err = 1;
+  for (n = 0; n + HOP <= 16 * SR; n += HOP) {
+    uint_t tatum;
+    for (i = 0; i < HOP; i++) {
+      double t = (double)((n + i) % (SR / 2)) / SR;
+      in->data[i] =
+          (smpl_t)(0.6 * exp(-t / 0.004) * sin(6.283185307179586 * 1500. * t));
+    }
+    aubio_tempo_do(o, in, out);
+    tatum = aubio_tempo_was_tatum(o);
+    if (out->data[0] != 0 && nbeats < MAXBEATS) {
+      smpl_t last_tatum = aubio_tempo_get_last_tatum(o);
+      if (last_tatum != (smpl_t)aubio_tempo_get_last(o)) {
+        PRINT_ERR("delay %d, advance %.1f s: last tatum %.0f, last beat %u\n",
+                  delay, advance_s, last_tatum, aubio_tempo_get_last(o));
+        err = 1;
+      }
+      beats[nbeats++] = (double)aubio_tempo_get_last(o) - delay;
+    } else if (tatum == 1 && ntatums < 4 * MAXBEATS) {
+      tatums[ntatums++] = (double)aubio_tempo_get_last_tatum(o) - delay;
+    }
+  }
+  /* once the tempo is found, after 4 s */
+  for (k = 0, j = 0; k + 1 < nbeats; k++) {
+    double d;
+    if (beats[k] < 4. * SR)
+      continue;
+    while (j < ntatums && tatums[j] <= beats[k])
+      j++;
+    if (j >= ntatums || tatums[j] >= beats[k + 1])
+      continue;
+    d = fabs(tatums[j] - beats[k] - (beats[k + 1] - beats[k]) / 4.);
+    if (d > worst)
+      worst = d;
+    checked++;
+  }
+  PRINT_MSG("delay %d, advance %.1f s: %d beats, %d first tatums, at most "
+            "%.0f samples off a quarter beat\n",
+            delay, advance_s, nbeats, checked, worst);
+  if (checked < 20 || worst > HOP)
+    err = 1;
+  del_aubio_tempo(o);
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
 static int test_params(void) {
   int err = 0;
   aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
@@ -171,6 +232,14 @@ int main(void) {
   err |= test_advance(15.);
   err |= test_advance(26.);
   err |= test_advance(40.);
+  {
+    const sint_t delays[] = {0, 1000, -1000};
+    uint_t i;
+    for (i = 0; i < 3; i++) {
+      err |= test_tatum(delays[i], 0);
+      err |= test_tatum(delays[i], (smpl_t).1);
+    }
+  }
   aubio_cleanup();
   return err;
 }

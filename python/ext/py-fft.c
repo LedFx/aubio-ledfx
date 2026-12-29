@@ -124,7 +124,7 @@ static PyObject *Py_fft_do(Py_fft *self, PyObject *args,
     return NULL;
   }
 
-  if (!PyAubio_PyCvecToCCvec(self->doout, &c_out, &arrays)) {
+  if (!PyAubio_OutputToCCvec(self->doout, &c_out, &arrays)) {
     Py_DECREF(owner);
     return NULL;
   }
@@ -169,7 +169,7 @@ static PyObject *Py_fft_rdo(Py_fft *self, PyObject *args) {
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvec(self->rdoout, &out)) {
+  if (!PyAubio_OutputToCFvec(self->rdoout, self->win_s, &out)) {
     PyAubio_ReleaseCvec(&arrays);
     return NULL;
   }

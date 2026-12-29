@@ -311,7 +311,8 @@ jobs:
                 # backend (Accelerate on macOS), and their tests: macOS too.
                 # #137's FFT tests passed on Linux and Windows and failed on
                 # the macOS wheels of the release PR, the first to build them.
-                src/spectral/fft.c|src/spectral/dct*.c|src/spectral/dct_priv.h|src/spectral/filterbank.c|src/mathutils.c \
+                src/spectral/fft.c|src/spectral/dct*.c|src/spectral/dct_priv.h|src/spectral/spectral_priv.h \
+                  |src/spectral/filterbank.c|src/mathutils.c \
                   |tests/src/spectral/test-fft*.c|tests/src/spectral/test-dct*.c) build_all; macos=true ;;
                 python/tests/test_fft.py|python/tests/test_dct.py|python/tests/test_filterbank.py) build_wheels; macos=true ;;
                 src/utils/windll.c) windows=true ;;
@@ -390,14 +391,15 @@ jobs:
             c_tests=false sanitizers=false coverage=false clang_tidy=false
             typing=false docs=false python=false wheels='[]'
           fi
-          # The builds of the C tests. FFTW is off by default (ooura measured as
-          # fast at aubio's usual power-of-two sizes); keep the opt-in backend
-          # building and passing. -Dwerror=true: a new warning fails here, never
-          # in a user's build. GCC only: Clang's and MSVC's warnings fail nothing.
+          # The builds of the C tests. FFTW and BLAS are off by default (ooura
+          # measured as fast as FFTW at aubio's usual power-of-two sizes); keep
+          # the two opt-in backends building and passing. -Dwerror=true: a new
+          # warning fails here, never in a user's build. GCC only: Clang's and
+          # MSVC's warnings fail nothing.
           c_matrix=$(jq -c . <<'JSON'
           [{"name": "release", "setup": "-Dbuildtype=release -Dwerror=true"},
            {"name": "double precision", "setup": "-Dbuildtype=release -Ddouble=true -Dwerror=true"},
-           {"name": "fftw3f", "setup": "-Dbuildtype=release -Dfftw3f=enabled -Dwerror=true"}]
+           {"name": "fftw3f and BLAS", "setup": "-Dbuildtype=release -Dfftw3f=enabled -Dblas=enabled -Dwerror=true"}]
           JSON
           )
 
@@ -487,13 +489,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install FFTW (the fftw3f build)
+      - name: Install FFTW and OpenBLAS (the fftw3f and BLAS build)
         if: contains(matrix.setup, 'fftw3f')
         run: |
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libfftw3-dev
+          sudo apt-get install -y -q --no-install-recommends libfftw3-dev libopenblas-dev
       - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           version: 2026.12.7

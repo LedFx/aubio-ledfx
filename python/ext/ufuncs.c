@@ -123,36 +123,37 @@ static void *Py_miditofreq_data[] = {
     (void *)aubio_miditofreq,
 };
 
-void add_ufuncs(PyObject *m) {
-  int err = 0;
-  PyObject *dict, *f, *g, *h;
+// adds a ufunc of one input to the dictionary; -1 with an exception set
+static int add_ufunc(PyObject *dict, const char *name, void **data,
+                     const char *doc) {
+  int err;
+  PyObject *f = PyUFunc_FromFuncAndData(
+      Py_aubio_unary_functions, data, Py_aubio_unary_types,
+      Py_aubio_unary_n_types, Py_aubio_unary_n_inputs, Py_aubio_unary_n_outputs,
+      PyUFunc_None, name, doc, 0);
+  if (f == NULL) {
+    return -1;
+  }
+  err = PyDict_SetItemString(dict, name, f);
+  Py_DECREF(f);
+  return err;
+}
 
-  err = _import_umath();
-  if (err != 0) {
-    fprintf(stderr,
-            "Unable to import Numpy umath from aubio module (error %d)\n", err);
+int add_ufuncs(PyObject *m) {
+  PyObject *dict;
+
+  if (_import_umath() < 0) {
+    PyAubio_RaiseNumpyImportError();
+    return -1;
   }
 
   dict = PyModule_GetDict(m);
-  f = PyUFunc_FromFuncAndData(Py_aubio_unary_functions, Py_unwrap2pi_data,
-                              Py_aubio_unary_types, Py_aubio_unary_n_types,
-                              Py_aubio_unary_n_inputs, Py_aubio_unary_n_outputs,
-                              PyUFunc_None, "unwrap2pi", Py_unwrap2pi_doc, 0);
-  PyDict_SetItemString(dict, "unwrap2pi", f);
-  Py_DECREF(f);
-
-  g = PyUFunc_FromFuncAndData(Py_aubio_unary_functions, Py_freqtomidi_data,
-                              Py_aubio_unary_types, Py_aubio_unary_n_types,
-                              Py_aubio_unary_n_inputs, Py_aubio_unary_n_outputs,
-                              PyUFunc_None, "freqtomidi", Py_freqtomidi_doc, 0);
-  PyDict_SetItemString(dict, "freqtomidi", g);
-  Py_DECREF(g);
-
-  h = PyUFunc_FromFuncAndData(Py_aubio_unary_functions, Py_miditofreq_data,
-                              Py_aubio_unary_types, Py_aubio_unary_n_types,
-                              Py_aubio_unary_n_inputs, Py_aubio_unary_n_outputs,
-                              PyUFunc_None, "miditofreq", Py_miditofreq_doc, 0);
-  PyDict_SetItemString(dict, "miditofreq", h);
-  Py_DECREF(h);
-  return;
+  if (add_ufunc(dict, "unwrap2pi", Py_unwrap2pi_data, Py_unwrap2pi_doc) < 0 ||
+      add_ufunc(dict, "freqtomidi", Py_freqtomidi_data, Py_freqtomidi_doc) <
+          0 ||
+      add_ufunc(dict, "miditofreq", Py_miditofreq_data, Py_miditofreq_doc) <
+          0) {
+    return -1;
+  }
+  return 0;
 }

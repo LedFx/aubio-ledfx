@@ -1,4 +1,5 @@
 #include <aubio.h>
+#include "spectral/spectral_priv.h"
 #include "utils_tests.h"
 
 int test_hop_above_half_window(void);
@@ -72,8 +73,61 @@ int test_invalid_input(void) {
   return err;
 }
 
+int test_spectrum_length(void);
+
+// a spectrum with another number of bins is refused, and the phase vocoder
+// goes on as one that never got it
+int test_spectrum_length(void) {
+  uint_t win_s = 32, hop_s = 8, i, n, err = 0;
+  aubio_pvoc_t *pv = new_aubio_pvoc(win_s, hop_s);
+  aubio_pvoc_t *ref = new_aubio_pvoc(win_s, hop_s);
+  fvec_t *in = new_fvec(hop_s), *other = new_fvec(hop_s);
+  fvec_t *out = new_fvec(hop_s), *refout = new_fvec(hop_s);
+  cvec_t *g = new_cvec(win_s), *h = new_cvec(win_s);
+  cvec_t *shorter = new_cvec(win_s - 2), *longer = new_cvec(win_s + 2);
+  if (!pv || !ref || !in || !other || !out || !refout || !g || !h || !shorter ||
+      !longer)
+    return 1;
+  fvec_set_all(other, (smpl_t)0.5);
+  cvec_norm_set_all(shorter, 1.);
+  for (n = 0; n < 12; n++) {
+    for (i = 0; i < hop_s; i++)
+      in->data[i] = (smpl_t)(((i * 7 + n * 13) % 17) / 8.5 - 1.);
+    aubio_pvoc_do(pv, in, g);
+    aubio_pvoc_do(ref, in, h);
+    aubio_pvoc_rdo(pv, g, out);
+    aubio_pvoc_rdo(ref, h, refout);
+    EXPECT_LOGGED(aubio_pvoc_do(pv, other, shorter));
+    EXPECT_LOGGED(aubio_pvoc_do(pv, other, longer));
+    EXPECT_LOGGED(aubio_pvoc_do_norm(pv, other, shorter));
+    EXPECT_LOGGED(aubio_pvoc_do_norm(pv, other, longer));
+    EXPECT_LOGGED(aubio_pvoc_rdo(pv, shorter, out));
+    for (i = 0; i < g->length; i++)
+      if (g->norm[i] != h->norm[i] || g->phas[i] != h->phas[i])
+        err = 1;
+    for (i = 0; i < hop_s; i++)
+      if (out->data[i] != refout->data[i])
+        err = 1;
+  }
+  if (err)
+    PRINT_ERR("a refused spectrum changed the phase vocoder or its output\n");
+  del_aubio_pvoc(pv);
+  del_aubio_pvoc(ref);
+  del_fvec(in);
+  del_fvec(other);
+  del_fvec(out);
+  del_fvec(refout);
+  del_cvec(g);
+  del_cvec(h);
+  del_cvec(shorter);
+  del_cvec(longer);
+  return err;
+}
+
 int main(void) {
   if (test_hop_above_half_window())
+    return 1;
+  if (test_spectrum_length())
     return 1;
   if (test_invalid_input())
     return 1;

@@ -161,7 +161,7 @@ void fvec_copy(const fvec_t *s, fvec_t *t) {
 #elif defined(HAVE_ACCELERATE)
   aubio_vDSP_mmov(s->data, t->data, 1, s->length, 1, 1);
 #elif defined(HAVE_BLAS)
-  aubio_cblas_copy(s->length, s->data, 1, t->data, 1);
+  aubio_cblas_copy((int)s->length, s->data, 1, t->data, 1);
 #elif defined(HAVE_MEMCPY_HACKS)
   memcpy(t->data, s->data, t->length * sizeof(smpl_t));
 #else

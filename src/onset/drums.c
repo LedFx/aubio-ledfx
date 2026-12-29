@@ -70,6 +70,9 @@ static const double drums_gap[DRUMS_NCLASS] = {0.08, 0.08, 0.05};
 #define DRUMS_STEADY_S 0.75
 #define DRUMS_STEADY_SPREAD 4.5
 #define DRUMS_NORM_EPS ((smpl_t)1e-3)
+/* larger magnitudes, infinity included, are read as this one: an infinity
+   would stay in the running means */
+#define DRUMS_MAGNITUDE_MAX 1e30
 
 /* kick or bass: the features of a kick hit, each frame's own measures kept
    for the frames from 2 before a hit to DRUMS_KICK_DELAY after it. The
@@ -286,9 +289,18 @@ static double drums_pow(smpl_t m, double scale) {
   double v = (double)m;
   if (!(v > 0.))
     v = 0.; /* also NaN */
-  if (!(v < 1e30))
-    v = 1e30;
+  if (!(v < DRUMS_MAGNITUDE_MAX))
+    v = DRUMS_MAGNITUDE_MAX;
   return v * v * scale + 1e-12;
+}
+
+/* a bin's magnitude, compressed */
+static smpl_t drums_log_magnitude(smpl_t m, smpl_t lambda) {
+  if (!(m > 0))
+    m = 0.; /* also NaN */
+  if (m > (smpl_t)DRUMS_MAGNITUDE_MAX)
+    m = (smpl_t)DRUMS_MAGNITUDE_MAX;
+  return DRUMS_LOG1P(lambda * m);
 }
 
 /* the band flux of function f on this frame, from the previous frame's log
@@ -297,10 +309,7 @@ static smpl_t drums_flux(aubio_drums_t *o, const cvec_t *g, uint_t f) {
   uint_t j, last = g->length - 1;
   smpl_t lam = o->lambda[f], acc = 0.;
   for (j = o->lo[f]; j < o->hi[f]; j++) {
-    smpl_t m = g->norm[j], l, p;
-    if (!(m > 0))
-      m = 0.; /* also NaN */
-    l = DRUMS_LOG1P(lam * m);
+    smpl_t l = drums_log_magnitude(g->norm[j], lam), p;
     /* the largest of the three neighbours in the previous frame */
     p = o->prev->data[j];
     if (j > 0 && o->prev->data[j - 1] > p)
@@ -344,12 +353,8 @@ static void drums_detect(aubio_drums_t *o, const cvec_t *fftgrain,
   for (i = 0; i < DRUMS_NFUNC; i++) {
     uint_t a = o->lo[i] > 0 ? o->lo[i] - 1 : 0;
     uint_t b = MIN(o->hi[i] + 1, fftgrain->length);
-    for (j = a; j < b; j++) {
-      smpl_t m = fftgrain->norm[j];
-      if (!(m > 0))
-        m = 0.;
-      o->prev->data[j] = DRUMS_LOG1P(o->lambda[i] * m);
-    }
+    for (j = a; j < b; j++)
+      o->prev->data[j] = drums_log_magnitude(fftgrain->norm[j], o->lambda[i]);
   }
   o->has_prev = 1;
   for (i = 0; i < DRUMS_NFUNC + DRUMS_NCLASS; i++)

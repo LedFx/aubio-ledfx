@@ -307,7 +307,7 @@ static PyObject *Py_filterbank_do(Py_filterbank *self, PyObject *args,
     return NULL;
   }
 
-  if (!PyAubio_ArrayToCFvec(self->out, &c_out)) {
+  if (!PyAubio_OutputToCFvec(self->out, self->n_filters, &c_out)) {
     PyAubio_ReleaseCvec(&arrays);
     return NULL;
   }

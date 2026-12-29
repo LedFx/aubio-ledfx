@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2026 aubio-ledfx contributors
+  Copyright (C) 2026 the aubio-ledfx contributors
 
   This file is part of aubio.
 
@@ -20,15 +20,31 @@
 
 /** \file
 
-  Private: the implementations of the DCT, which spectral/dct.c calls. A build
-  has the plain one and one of the others. Not installed (see src/meson.build).
+  Private: which library computes the DCT, and the prototypes of all its
+  implementations. A build has the plain one and one of the others. Not
+  installed (see src/meson.build).
+
+  Exactly one of the AUBIO_DCT_ macros below is defined, in the order in which
+  fft.c picks the FFT. dct.c and the dct_*.c files use only these.
 
 */
 
 #ifndef AUBIO_DCT_PRIV_H
 #define AUBIO_DCT_PRIV_H
 
+#include "aubio_priv.h"
 #include "fvec.h"
+
+#if defined(HAVE_FFTW3)
+#define AUBIO_DCT_FFTW 1
+#elif defined(HAVE_ACCELERATE) && !defined(HAVE_AUBIO_DOUBLE)
+// vDSP has no DCT in double precision
+#define AUBIO_DCT_ACCELERATE 1
+#elif defined(HAVE_INTEL_IPP)
+#define AUBIO_DCT_IPP 1
+#else
+#define AUBIO_DCT_OOURA 1
+#endif
 
 typedef struct _aubio_dct_accelerate_t aubio_dct_accelerate_t;
 aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size);

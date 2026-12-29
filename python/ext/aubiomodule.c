@@ -208,6 +208,24 @@ static char Py_min_removal_doc[] =
     "array([0., 1., 2.], dtype=" AUBIO_NPY_SMPL_STR ")\n"
     "";
 
+void PyAubio_RaiseNumpyImportError(void) {
+  PyObject *reason;
+#if PY_VERSION_HEX >= 0x030C0000
+  reason = PyErr_GetRaisedException();
+#else
+  PyObject *type, *traceback;
+  PyErr_Fetch(&type, &reason, &traceback);
+  Py_XDECREF(type);
+  Py_XDECREF(traceback);
+#endif
+  if (reason == NULL) {
+    PyErr_SetString(PyExc_ImportError, "numpy's C API didn't load");
+    return;
+  }
+  PyErr_Format(PyExc_ImportError, "numpy's C API didn't load: %S", reason);
+  Py_DECREF(reason);
+}
+
 static PyObject *Py_alpha_norm(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
@@ -490,7 +508,6 @@ static void aubio_log_function(int level, const char *message,
 
 static PyObject *initaubio(void) {
   PyObject *m = NULL;
-  int err;
 
   // fvec is defined in __init__.py
   if ((PyType_Ready(&Py_cvecType) < 0) || (PyType_Ready(&Py_filterType) < 0) ||
@@ -525,10 +542,10 @@ static PyObject *initaubio(void) {
   PyUnstable_Module_SetGIL(m, Py_MOD_GIL_NOT_USED);
 #endif
 
-  err = _import_array();
-  if (err != 0) {
-    fprintf(stderr,
-            "Unable to import Numpy array from aubio module (error %d)\n", err);
+  if (_import_array() < 0) {
+    PyAubio_RaiseNumpyImportError();
+    Py_DECREF(m);
+    return NULL;
   }
 
   Py_INCREF(&Py_cvecType);
@@ -555,7 +572,10 @@ static PyObject *initaubio(void) {
   add_generated_objects(m);
 
   // add ufunc
-  add_ufuncs(m);
+  if (add_ufuncs(m) < 0) {
+    Py_DECREF(m);
+    return NULL;
+  }
 
   aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_log_function, NULL);
   aubio_log_set_level_function(AUBIO_LOG_WRN, aubio_log_function, NULL);
