@@ -37,7 +37,7 @@
 
 #if defined(HAVE_FFTW3)
 #define AUBIO_DCT_FFTW 1
-#elif defined(HAVE_ACCELERATE) && !defined(HAVE_AUBIO_DOUBLE)
+#elif defined(HAVE_ACCELERATE) && !HAVE_AUBIO_DOUBLE
 // vDSP has no DCT in double precision
 #define AUBIO_DCT_ACCELERATE 1
 #elif defined(HAVE_INTEL_IPP)
