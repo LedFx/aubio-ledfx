@@ -24,13 +24,14 @@
 #include "temporal/a_weighting.h"
 #include "temporal/weighting_priv.h"
 
-/* A only, see weighting_priv.h for the rest: samplerates other than the ones
-   below get a filter designed the same way, with a warning, as they are not
-   among the documented ones. */
+/* the poles that only the A weighting has; weighting_priv.h has the others and
+   explains the design */
 static const lsmp_t aubio_weighting_f2 = (lsmp_t)107.65265;
 static const lsmp_t aubio_weighting_f3 = (lsmp_t)737.86223;
 
-/* the samplerates aubio shipped coefficient tables for */
+/* the samplerates aubio shipped coefficient tables for. Others get a filter
+   designed the same way, with a warning, as they are not among the documented
+   ones. */
 static const uint_t aubio_a_weighting_rates[] = {8000,  11025, 16000, 22050,
                                                  24000, 32000, 44100, 48000,
                                                  88200, 96000, 192000};

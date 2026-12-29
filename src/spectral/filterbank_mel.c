@@ -103,6 +103,8 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
   /* zeroing of all filters */
   fmat_zeros(filters);
 
+  norm = aubio_filterbank_get_norm(fb);
+
   /* building each filter table: each bin takes the value of the edge of the
      triangle it lies on, and stays zero outside of the band. Deciding per
      bin, as librosa.filters.mel does (librosa, ISC License, Copyright (c)
@@ -112,7 +114,6 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
      past the upper edge, up to several times the height of the triangle.
      The rising and falling values are computed as they were, so wider bands
      keep their exact coefficients. */
-  norm = aubio_filterbank_get_norm(fb);
   for (fn = 0; fn < n_bands; fn++) {
     lower = freqs->data[fn];
     center = freqs->data[fn + 1];

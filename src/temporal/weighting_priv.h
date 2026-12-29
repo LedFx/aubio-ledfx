@@ -28,6 +28,8 @@
 #ifndef AUBIO_WEIGHTING_PRIV_H
 #define AUBIO_WEIGHTING_PRIV_H
 
+#include "aubio_priv.h"
+
 /* The analog weighting curves of IEC 61672 (formerly IEC 651), with the
    rounded pole frequencies and 1 kHz gains of the long-standing adsgn and
    cdsgn designs, mapped to the samplerate with the bilinear transform. At

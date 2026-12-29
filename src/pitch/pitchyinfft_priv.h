@@ -68,7 +68,7 @@ static const double aubio_yinfft_weight_db[] = {
    aubio_yinfft_core_del frees what was made. */
 static uint_t aubio_yinfft_core_init(aubio_yinfft_core_t *c, uint_t samplerate,
                                      uint_t bufsize) {
-  // last entry of the weighting table (the frequencies have an extra -1 terminator)
+  // last entry of the table (the frequencies have an extra -1 at the end)
   const uint_t last =
       sizeof(aubio_yinfft_weight_db) / sizeof(aubio_yinfft_weight_db[0]) - 1;
   uint_t i, j = 1;

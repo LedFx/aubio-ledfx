@@ -317,7 +317,7 @@ uint_t aubio_onset_set_minioi(aubio_onset_t *o, uint_t minioi) {
 
 uint_t aubio_onset_get_minioi(const aubio_onset_t *o) { return o->minioi; }
 
-/* the time in seconds of the setting name, in samples */
+/* convert time, in seconds, to samples; name is the setting, for the errors */
 static uint_t aubio_onset_time_to_samples(const aubio_onset_t *o,
                                           const char_t *name, smpl_t time,
                                           uint_t *samples) {

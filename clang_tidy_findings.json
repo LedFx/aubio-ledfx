@@ -51,7 +51,7 @@
   "src/pitch/pitch.c": {
     "bugprone-branch-clone": 1,
     "bugprone-macro-parentheses": 1,
-    "bugprone-narrowing-conversions": 13
+    "bugprone-narrowing-conversions": 4
   },
   "src/pitch/pitchfcomb.c": {
     "bugprone-narrowing-conversions": 3
@@ -62,7 +62,7 @@
   },
   "src/pitch/pitchpyinfft.c": {
     "bugprone-implicit-widening-of-multiplication-result": 9,
-    "bugprone-narrowing-conversions": 12
+    "bugprone-narrowing-conversions": 8
   },
   "src/pitch/pitchschmitt.c": {
     "bugprone-signed-bitwise": 1,
@@ -78,7 +78,10 @@
     "bugprone-narrowing-conversions": 3
   },
   "src/pitch/pitchyinfft.c": {
-    "bugprone-narrowing-conversions": 9
+    "bugprone-narrowing-conversions": 5
+  },
+  "src/pitch/pitchyinfft_priv.h": {
+    "bugprone-narrowing-conversions": 4
   },
   "src/spectral/awhitening.h": {
     "bugprone-reserved-identifier": 1
@@ -104,9 +107,9 @@
     "bugprone-signed-bitwise": 1
   },
   "src/spectral/specdesc.c": {
-    "bugprone-branch-clone": 4,
+    "bugprone-branch-clone": 1,
     "bugprone-implicit-widening-of-multiplication-result": 1,
-    "bugprone-narrowing-conversions": 16
+    "bugprone-narrowing-conversions": 15
   },
   "src/spectral/statistics.c": {
     "bugprone-narrowing-conversions": 14

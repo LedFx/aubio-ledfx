@@ -24,9 +24,8 @@
 #include "temporal/c_weighting.h"
 #include "temporal/weighting_priv.h"
 
-/* C only, see weighting_priv.h for the rest: any samplerate works, without
-   the warning of the A weighting. */
-
+/* the design is explained in weighting_priv.h; samplerates that aubio had no
+   table for give no warning here, unlike with the A weighting */
 uint_t aubio_filter_set_c_weighting(aubio_filter_t *f, uint_t samplerate) {
   uint_t order;
 
