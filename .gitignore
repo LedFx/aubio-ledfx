@@ -6,18 +6,8 @@
 *.gcno
 *.gcda
 python/lib/aubio/_aubio.*.so
-.coverage
 # gcovr's report (CONTRIBUTING.md, "Checks and tests")
 /coverage/
-
-# ignore compiled examples
-
-# ignore compiled test programs
-RE:tests/src/test-[a-z_-]*$
-RE:tests/cpp/test-[a-z_-]*$
-
-# only sgml manpages count
-doc/*.1
 
 # cachegrind/callgrind stuff
 **/cachegrind.out.[0-9]*
@@ -25,32 +15,12 @@ doc/*.1
 
 # builds
 build/
-
-# doxygen
-doc/web/
-doc/full/
-doc/_build/
-
-python/gen
-python/dist
-python/MANIFEST
-python/*.db
-python/*.wav
-
-pip-delete-this-directory.txt
-
-aubio-*.tar.bz2
-aubio-*.zip
-dist/*.tar.gz
-dist/*.whl
-
-
-aubio.egg-info
-.eggs
-.cache
-
-# Meson build artifacts
 builddir/
 builddir_*/
-_codeql_detected_source_root
+dist/
+
+# documentation
+doc/web/
+doc/_build/
+
 .vscode/settings.json
