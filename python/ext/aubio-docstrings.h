@@ -93,7 +93,7 @@
   "`sections.OTHER` to `sections.RISER` index the array.\n"                    \
   "\n"                                                                         \
   "Nothing looks ahead: a section change is reported a beat or more\n"         \
-  "after it happens, a drop start a median of 1.4 to 1.5 s after it on\n"      \
+  "after it happens, a drop start a median of 1.1 s after it on\n"             \
   "held-out EDM. Trained on EDM at 30 kHz with a 1024-point window and\n"      \
   "a hop of 500; at 44.1 kHz use a hop of 512 and a window of 1024 or\n"       \
   "2048.\n"                                                                    \
@@ -324,7 +324,8 @@
   "- `decrease`: perceptual based measurement of the decreasing rate,\n"       \
   "- `rolloff`: 95th energy percentile,\n"                                     \
   "- `flatness`: geometric over arithmetic mean of the power spectrum,\n"      \
-  "  0 for a single tone, 1 for white noise.\n"                                \
+  "  0 for a single tone, 1 for a flat spectrum (about 0.56 for one frame\n"   \
+  "  of white noise).\n"                                                       \
   "\n"                                                                         \
   "Parameters\n"                                                               \
   "----------\n"                                                               \

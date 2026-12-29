@@ -152,7 +152,7 @@ which starts at 0.4, the intensity of ``OTHER``. ``drums.NOUT``, ``drums.KICK_NO
 An early drop start
 ...................
 
-``sections.get_drop_start()`` comes about 1.5 s into a drop. After
+``sections.get_drop_start()`` comes about 1.1 s into a drop. After
 ``sections.set_provisional(True)`` there is an early signal beside it, which
 may be wrong and is settled afterwards; the outputs of the call stay the same.
 
