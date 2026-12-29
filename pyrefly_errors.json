@@ -603,27 +603,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "python/tests/_tools.py",
-      "name": "missing-module-attribute",
-      "concise_description": "Could not import `dec` from `numpy.testing`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "python/tests/_tools.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`skipTest` is missing an annotation for parameter `msg`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "python/tests/_tools.py",
-      "name": "missing-module-attribute",
-      "concise_description": "Could not import `run_module_suite` from `numpy.testing`",
-      "severity": "error"
-    },
-    {
       "column": 11,
       "path": "python/tests/test_bindings_safety.py",
       "name": "implicit-any-parameter",
@@ -1251,20 +1230,6 @@
       "path": "python/tests/test_note2midi.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_note2midi_known_values` is missing an annotation for parameter `midi`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "python/tests/test_note2midi.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_note2midi_known_values_with_unicode_issues` is missing an annotation for parameter `note`",
-      "severity": "error"
-    },
-    {
-      "column": 69,
-      "path": "python/tests/test_note2midi.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_note2midi_known_values_with_unicode_issues` is missing an annotation for parameter `midi`",
       "severity": "error"
     },
     {
@@ -2882,13 +2847,6 @@
       "path": "python/tests/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`sound_path` is missing an annotation for parameter `name`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "python/tests/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`array_from_yaml_file` is missing an annotation for parameter `filename`",
       "severity": "error"
     },
     {

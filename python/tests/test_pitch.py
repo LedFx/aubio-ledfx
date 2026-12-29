@@ -6,7 +6,7 @@ from aubio import fvec, pitch, freqtomidi, float_type
 
 class aubio_pitch_Good_Values(TestCase):
 
-    def skip_test_new_default(self):
+    def test_new_default(self):
         " creating a pitch object without parameters "
         p = pitch()
         assert_equal ( [p.method, p.buf_size, p.hop_size, p.samplerate],

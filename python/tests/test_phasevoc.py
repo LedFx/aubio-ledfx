@@ -1,7 +1,7 @@
 #! /usr/bin/env python
 
 from numpy.testing import TestCase, assert_equal, assert_array_less
-from _tools import parametrize, skipTest
+import pytest
 from aubio import fvec, cvec, pvoc, float_type
 import numpy as np
 
@@ -51,7 +51,7 @@ class Test_aubio_pvoc_test_case(object):
                 assert_equal (s.phas[s.phas > 0], +np.pi)
                 assert_equal (s.phas[s.phas < 0], -np.pi)
                 assert_equal (np.abs(s.phas[np.abs(s.phas) != np.pi]), 0)
-                skipTest('pvoc(fvec(%d)).phas != +0, ' % win_s \
+                pytest.skip('pvoc(fvec(%d)).phas != +0, ' % win_s \
                         + 'This is expected when using fftw3 on powerpc.')
             assert_equal ( r, 0.)
 
@@ -89,7 +89,7 @@ class Test_aubio_pvoc_test_case(object):
             (8192, 2),
             ]
 
-    @parametrize(resynth_noise_args, resynth_noise_values)
+    @pytest.mark.parametrize(resynth_noise_args, resynth_noise_values)
     def test_resynth_steps_noise(self, hop_s, ratio):
         """ check the resynthesis of a random signal is correct """
         sigin = create_noise(hop_s)
@@ -113,7 +113,7 @@ class Test_aubio_pvoc_test_case(object):
             (96000, 1024, 8,    20),
             ]
 
-    @parametrize(resynth_sine_args, resynth_sine_values)
+    @pytest.mark.parametrize(resynth_sine_args, resynth_sine_values)
     def test_resynth_steps_sine(self, samplerate, hop_s, ratio, freq):
         """ check the resynthesis of a sine is correct """
         sigin = create_sine(hop_s, freq, samplerate)
