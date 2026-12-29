@@ -52,19 +52,8 @@ jobs:
       # Without build.yml's "-t offline": the published pages link to NumPy's.
       - name: Build the manual
         run: uv run --locked --no-editable --python 3.14 --group docs sphinx-build -E -W --keep-going -b html doc "$RUNNER_TEMP/html"
-      - name: Install Doxygen
-        run: |
-          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
-          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends doxygen
       - name: Build the C reference
-        working-directory: doc
-        run: |
-          # shellcheck disable=SC1091
-          AUBIO_VERSION=$(. ../VERSION && echo "$AUBIO_MAJOR_VERSION.$AUBIO_MINOR_VERSION.$AUBIO_PATCH_VERSION$AUBIO_VERSION_STATUS")
-          export AUBIO_VERSION
-          { cat web.cfg; echo "OUTPUT_DIRECTORY = $RUNNER_TEMP/html"; echo "HTML_OUTPUT = api"; } | doxygen -
+        run: sh ci/c-reference.sh "$RUNNER_TEMP/html"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/html

@@ -52,8 +52,11 @@ export ASAN_OPTIONS=detect_leaks=1:symbolize=1:abort_on_error=1:detect_stack_use
 export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:report_error_type=1
 ```
 
+If mise is not active in your shell, write `mise exec -- uv` for `uv`.
+
 **ASan and UBSan** find buffer overflows, use after free, leaks and undefined
-behavior. Run at least these for every change in C:
+behavior. Run at least these for every change in C. They work on macOS too, there
+without `detect_leaks=1`, which Apple's compiler doesn't support:
 
 ```sh
 uv run --no-sync meson setup builddir_asan -Dtests=true -Dpython=false -Dassertions=true -Db_sanitize=address,undefined -Dbuildtype=debugoptimized
