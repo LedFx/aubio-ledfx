@@ -68,6 +68,10 @@ void del_aubio_notes(aubio_notes_t *o);
    - 1. the note velocity
    - 2. the midi note to turn off
 
+  A block of fewer than hop_size samples or of more than 4 * buf_size, and an
+  output of fewer than 3 values, are refused: an error is logged, the output is
+  0 and the object is as it was before the call.
+
 */
 void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *output);
 

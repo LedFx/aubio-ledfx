@@ -75,8 +75,8 @@ int test_invalid_input(void) {
 
 int test_spectrum_length(void);
 
-// a spectrum with another number of bins is refused, and the phase vocoder
-// goes on as one that never got it
+// a spectrum with another number of bins, or a block shorter than the hop, is
+// refused, and the phase vocoder goes on as one that never got it
 int test_spectrum_length(void) {
   uint_t win_s = 32, hop_s = 8, i, n, err = 0;
   aubio_pvoc_t *pv = new_aubio_pvoc(win_s, hop_s);
@@ -85,8 +85,9 @@ int test_spectrum_length(void) {
   fvec_t *out = new_fvec(hop_s), *refout = new_fvec(hop_s);
   cvec_t *g = new_cvec(win_s), *h = new_cvec(win_s);
   cvec_t *shorter = new_cvec(win_s - 2), *longer = new_cvec(win_s + 2);
+  fvec_t *brief = new_fvec(hop_s - 1);
   if (!pv || !ref || !in || !other || !out || !refout || !g || !h || !shorter ||
-      !longer)
+      !longer || !brief)
     return 1;
   fvec_set_all(other, (smpl_t)0.5);
   cvec_norm_set_all(shorter, 1.);
@@ -102,6 +103,13 @@ int test_spectrum_length(void) {
     EXPECT_LOGGED(aubio_pvoc_do_norm(pv, other, shorter));
     EXPECT_LOGGED(aubio_pvoc_do_norm(pv, other, longer));
     EXPECT_LOGGED(aubio_pvoc_rdo(pv, shorter, out));
+    fvec_set_all(brief, (smpl_t)0.5);
+    EXPECT_LOGGED(aubio_pvoc_do(pv, brief, g));
+    EXPECT_LOGGED(aubio_pvoc_do_norm(pv, brief, g));
+    EXPECT_LOGGED(aubio_pvoc_rdo(pv, g, brief));
+    for (i = 0; i < brief->length; i++)
+      if (brief->data[i] != (smpl_t)0.5)
+        err = 1;
     for (i = 0; i < g->length; i++)
       if (g->norm[i] != h->norm[i] || g->phas[i] != h->phas[i])
         err = 1;
@@ -110,7 +118,7 @@ int test_spectrum_length(void) {
         err = 1;
   }
   if (err)
-    PRINT_ERR("a refused spectrum changed the phase vocoder or its output\n");
+    PRINT_ERR("a refused call changed the phase vocoder or its output\n");
   del_aubio_pvoc(pv);
   del_aubio_pvoc(ref);
   del_fvec(in);
@@ -121,6 +129,7 @@ int test_spectrum_length(void) {
   del_cvec(h);
   del_cvec(shorter);
   del_cvec(longer);
+  del_fvec(brief);
   return err;
 }
 

@@ -91,6 +91,11 @@ aubio_onset_t *new_aubio_onset(const char_t *method, uint_t buf_size,
   `delay` is the current delay of the onset object, as returned by
   aubio_onset_get_delay().
 
+  A block of fewer than hop_size samples is refused: an error is logged, the
+  output is 0 and the object is as it was before the call, so the getters
+  (aubio_onset_get_last() and the others) still speak of the last block that
+  was accepted.
+
 */
 void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset);
 

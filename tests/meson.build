@@ -9,6 +9,7 @@ tests_inc = include_directories('.', '../src')
 # List all test source files explicitly
 test_sources = files(
   # Base tests
+  'src/test-block-lengths.c',
   'src/test-cvec.c',
   'src/test-fmat.c',
   'src/test-fvec.c',
@@ -112,16 +113,14 @@ if assertions
     c_args: ['-DHAVE_CONFIG_H=1'] + strict_c_args,
     install: false,
   )
-  foreach name : ['bounds', 'null', 'length', 'fvec-set', 'cvec-norm-set',
+  foreach name : ['bounds', 'null', 'fvec-set', 'cvec-norm-set',
       'cvec-phas-set', 'cvec-norm-get', 'cvec-phas-get', 'fmat-set-channel',
       'fmat-set-position', 'fmat-get-channel', 'fmat-get-position',
       'fmat-channel', 'fmat-channel-data', 'lvec-set', 'lvec-get',
-      'peakpick-first', 'peakpick-last', 'pvoc-rdo', 'complex', 'phase',
+      'peakpick-first', 'peakpick-last', 'complex', 'phase',
       'wphase', 'specdiff', 'kl', 'mkl', 'specflux', 'superflux', 'tss-input',
-      'tss-trans', 'tss-stead',
-      'filtfilt', 'notes', 'pitch-slideblock', 'pitchfcomb',
-      'pitchmcomb', 'pitchspecacf', 'pitchyin',
-      'vecmul-output', 'vecmul-scale', 'moving-thres', 'autocorr']
+      'pitchfcomb', 'pitchmcomb', 'pitchspecacf', 'pitchyin',
+      'moving-thres', 'autocorr']
     test('security-assertions-' + name, security_exe, args: [name])
   endforeach
 endif

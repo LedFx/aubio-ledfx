@@ -76,8 +76,9 @@ void del_aubio_pvoc(aubio_pvoc_t *pv);
   \param in new input signal (hop_s long)
   \param fftgrain output spectral frame
 
-  \p fftgrain needs exactly win_s / 2 + 1 bins. Otherwise an error is logged,
-  and \p pv and \p fftgrain are left as they were.
+  \p fftgrain needs exactly win_s / 2 + 1 bins and \p in at least hop_s values
+  (the values after hop_s are not used). Otherwise an error is logged, and
+  \p pv and \p fftgrain are left as they were.
 
 */
 void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *in, cvec_t *fftgrain);
@@ -92,8 +93,9 @@ void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *in, cvec_t *fftgrain);
   \param fftgrain input spectral frame
   \param out output signal (hop_s long)
 
-  \p fftgrain needs at least win_s / 2 + 1 bins. Otherwise an error is logged,
-  and \p pv and \p out are left as they were.
+  \p fftgrain needs at least win_s / 2 + 1 bins and \p out at least hop_s values
+  (the values after hop_s are not used). Otherwise an error is logged, and
+  \p pv and \p out are left as they were.
 
 */
 void aubio_pvoc_rdo(aubio_pvoc_t *pv, cvec_t *fftgrain, fvec_t *out);

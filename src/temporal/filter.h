@@ -94,6 +94,9 @@ void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in, fvec_t *out);
   \param in ::fvec_t input vector to filter
   \param tmp memory space to use for computation
 
+  A \p tmp shorter than \p in is refused: an error is logged, and \p f, \p in
+  and \p tmp are left as they were.
+
 */
 void aubio_filter_do_filtfilt(aubio_filter_t *f, fvec_t *in, fvec_t *tmp);
 
