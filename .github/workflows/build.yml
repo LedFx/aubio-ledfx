@@ -591,9 +591,9 @@ jobs:
         run: uv run --no-sync meson test -C builddir --no-suite fuzz --timeout-multiplier=3 --print-errorlogs
       # One pass finds both the memory errors, which fail a test, and the
       # leaks, which don't (--errors-for-leak-kinds=none). Valgrind runs the
-      # tests 30 to 50 times slower: test-tempo takes 19-29 s under it, near
-      # meson's 30 s default, so the timeouts are scaled here rather than
-      # raised for the native runs.
+      # tests 30 to 50 times slower: the slowest take longer than meson's 30 s
+      # default, so the timeouts are scaled here rather than raised for the
+      # native runs.
       - name: Test under Valgrind
         id: valgrind
         if: matrix.name == 'Valgrind'
