@@ -189,15 +189,16 @@ static PyObject *Py_filter_reset(Py_filter *self, PyObject *Py_UNUSED(unused)) {
 
 static PyObject *Py_filter_set_c_weighting(Py_filter *self, PyObject *args) {
   uint_t err = 0;
-  uint_t samplerate;
+  int samplerate;
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  if (!PyArg_ParseTuple(args, "I", &samplerate)) {
+  if (!PyArg_ParseTuple(args, "i", &samplerate)) {
     return NULL;
   }
 
-  err = aubio_filter_set_c_weighting(self->o, samplerate);
+  // aubio refuses a samplerate of 0 or less, and says why
+  err = aubio_filter_set_c_weighting(self->o, (uint_t)samplerate);
   if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString(PyExc_ValueError,
@@ -218,15 +219,16 @@ static PyObject *Py_filter_set_c_weighting(Py_filter *self, PyObject *args) {
 
 static PyObject *Py_filter_set_a_weighting(Py_filter *self, PyObject *args) {
   uint_t err = 0;
-  uint_t samplerate;
+  int samplerate;
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  if (!PyArg_ParseTuple(args, "I", &samplerate)) {
+  if (!PyArg_ParseTuple(args, "i", &samplerate)) {
     return NULL;
   }
 
-  err = aubio_filter_set_a_weighting(self->o, samplerate);
+  // aubio refuses a samplerate of 0 or less, and says why
+  err = aubio_filter_set_a_weighting(self->o, (uint_t)samplerate);
   if (err > 0 || PyErr_Occurred() != NULL) {
     if (PyErr_Occurred() == NULL) {
       PyErr_SetString(PyExc_ValueError,
@@ -277,7 +279,6 @@ static PyObject *Py_filter_set_biquad(Py_filter *self, PyObject *args) {
 }
 
 static PyMemberDef Py_filter_members[] = {
-    // TODO remove READONLY flag and define getter/setter
     {"order", T_INT, offsetof(Py_filter, order), READONLY,
      "order of the filter"},
     {0} /* Sentinel */

@@ -33,7 +33,7 @@ while True:
         # read data from audio input
         _, data = recorder.read()
         # convert data to aubio float samples
-        samples = np.fromstring(data, dtype=aubio.float_type)
+        samples = np.frombuffer(data, dtype=aubio.float_type)
         # pitch of current frame
         freq = pitcher(samples)[0]
         # compute energy of current block

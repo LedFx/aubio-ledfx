@@ -86,6 +86,14 @@ static inline char_t *PyAubio_StrDup(const char_t *s) {
   return copy;
 }
 
+// the setters raise what aubio reports as a ValueError, warnings too
+static inline void PyAubio_RaiseAsValueError(void) {
+  PyObject *type, *value, *traceback;
+  PyErr_Fetch(&type, &value, &traceback);
+  Py_XDECREF(type);
+  PyErr_Restore(Py_NewRef(PyExc_ValueError), value, traceback);
+}
+
 // Free-threaded Python (3.13t and later) runs two calls on one object at once.
 // There, every entry point in a type table, tp_init too, holds a critical
 // section on the object: the table has PYAUBIO_LOCKED (name), the wrapper
@@ -119,14 +127,6 @@ extern void PyAubio_BeginCall(PyAubio_Call *call);
 // gives the call's warnings. -1 if the call had not failed and a warning
 // became an exception, which is then set.
 extern int PyAubio_EndCall(PyAubio_Call *call, int failed);
-
-// the setters raise what aubio reports as a ValueError, warnings too
-static inline void PyAubio_RaiseAsValueError(void) {
-  PyObject *type, *value, *traceback;
-  PyErr_Fetch(&type, &value, &traceback);
-  Py_XDECREF(type);
-  PyErr_Restore(Py_NewRef(PyExc_ValueError), value, traceback);
-}
 
 #define PYAUBIO_LOCKED(name) name##_locked
 
@@ -206,7 +206,7 @@ PyObject *new_py_fvec(uint_t length);
 PyObject *new_py_cvec(uint_t length);
 PyObject *new_py_fmat(uint_t height, uint_t length);
 
-// defined in aubio-proxy.c
+// defined in aubioproxy.c
 extern int PyAubio_IsValidVector(PyObject *input);
 
 extern PyObject *PyAubio_CFvecToArray(fvec_t *self);

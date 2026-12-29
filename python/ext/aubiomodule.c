@@ -502,7 +502,11 @@ static void aubio_log_function(int level, const char *message,
       return;
     }
 #endif
-    PyErr_WarnEx(PyExc_UserWarning, text, 1);
+    // an earlier warning can be an exception by now: PyErr_WarnEx must not
+    // run while one is pending, so the later warnings are dropped
+    if (PyErr_Occurred() == NULL) {
+      PyErr_WarnEx(PyExc_UserWarning, text, 1);
+    }
   }
 }
 

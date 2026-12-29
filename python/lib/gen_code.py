@@ -35,7 +35,7 @@ member_types = {
 
 pyfromtype_fn = {
         'smpl_t': 'PyFloat_FromDouble',
-        'uint_t': 'PyLong_FromLong', # was: 'PyInt_FromLong',
+        'uint_t': 'PyLong_FromUnsignedLong',
         'sint_t': 'PyLong_FromLong',
         'fvec_t*': 'PyAubio_CFvecToArray',
         'fmat_t*': 'PyAubio_CFmatToArray',
@@ -74,7 +74,7 @@ param_init = {
 
 pyargparse_chars = {
         'smpl_t': 'f', # if not usedouble else 'd',
-        'uint_t': 'I',
+        'uint_t': 'i',
         'sint_t': 'i',
         'char_t*': 's',
         'fmat_t*': 'O',
@@ -309,9 +309,12 @@ Py_{shortname}_new (PyTypeObject * pytype, PyObject * args, PyObject * kwds)
     Py_{shortname} *self;
 """.format(**self.__dict__)
         params = self.input_params
+        # uint_t arguments are parsed signed, so that a negative value is
+        # refused instead of wrapping around ("I" does no range check)
         for p in params:
             out += """
-    {type} {name} = {defval};""".format(defval = param_init[p['type']], **p)
+    {0} {1} = {2};""".format('sint_t' if p['type'] == 'uint_t' else p['type'],
+                p['name'], param_init[p['type']])
         plist = ", ".join(["\"%s\"" % p['name'] for p in params])
         out += """
     static char *kwlist[] = {{ {plist}, NULL }};""".format(plist = plist)
@@ -357,9 +360,9 @@ Py_{shortname}_new (PyTypeObject * pytype, PyObject * args, PyObject * kwds)
         name = p['name']
         return """
     self->{name} = {defval};
-    if ((sint_t){name} > 0) {{
+    if ({name} > 0) {{
         self->{name} = {name};
-    }} else if ((sint_t){name} < 0) {{
+    }} else if ({name} < 0) {{
         PyErr_SetString (PyExc_ValueError, "can not use negative value for {name}");
         {error_return}
     }}
@@ -415,6 +418,13 @@ Py_{shortname}_init (Py_{shortname} * self, PyObject * Py_UNUSED(args),
     return -1;
   }}
 """.format(paramchars = paramchars, paramvals = paramvals, **self.__dict__)
+        out += """
+  // a warning turned into an exception
+  if (PyErr_Occurred()) {{
+    {del_fn}(o);
+    return -1;
+  }}
+""".format(del_fn = get_name(self.del_proto))
         output_create = ""
         for o in self.outputs:
             output_create += """
@@ -622,8 +632,7 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
         for set_param in self.prototypes['set']:
             params = get_params_types_names(set_param)[1:]
             param = self.shortname.split('_set_')[-1]
-            # uint_t arguments are parsed signed, so that a negative value is
-            # refused instead of wrapping around ("I" does no range check)
+            # uint_t arguments are parsed signed, as in gen_new
             paramdecls = "".join(["""
    {0} {1};""".format('sint_t' if p['type'] == 'uint_t' else p['type'],
                 p['name']) for p in params])
@@ -634,8 +643,8 @@ Pyaubio_{shortname}_{method}  (Py_{shortname} * self, PyObject * args{kwds})
                 else "%s") % p['name'] for p in params])
             if len(params):
                 paramlist = "," + paramlist
-            pyparamtypes = ''.join(['i' if p['type'] == 'uint_t'
-                else pyargparse_chars[p['type']] for p in params])
+            pyparamtypes = ''.join([pyargparse_chars[p['type']]
+                for p in params])
             check_negative = "".join(["""
   if ({name} < 0) {{
     PyErr_SetString (PyExc_ValueError,

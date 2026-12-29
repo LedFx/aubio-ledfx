@@ -198,7 +198,7 @@ static PyObject *Py_notefinder_get_count(Py_notefinder *self,
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  return PyLong_FromLong((long)aubio_notefinder_get_count(self->o));
+  return PyLong_FromUnsignedLong(aubio_notefinder_get_count(self->o));
 }
 
 // a setter refused its value: aubio's error, if it logged one, as a

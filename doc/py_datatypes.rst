@@ -37,7 +37,7 @@ This section contains the documentation for :data:`version`,
 .. autoclass:: fvec
   :members:
 
-.. defined in `python/ext/py-cvec.h`
+.. defined in `python/ext/py-cvec.c`
 
 .. autoclass:: cvec
   :members:

@@ -317,7 +317,7 @@ static PyObject *Py_drums_get_kick_delay(Py_drums *self,
   if (!PyAubio_IsInitialised((PyObject *)self, self->o)) {
     return NULL;
   }
-  return PyLong_FromLong((long)aubio_drums_get_kick_delay(self->o));
+  return PyLong_FromUnsignedLong(aubio_drums_get_kick_delay(self->o));
 }
 
 // The getters of the last hop's values: each reads one value of the array

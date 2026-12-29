@@ -44,7 +44,8 @@ def note2midi(note):
     TypeError
         If `note` was not a string.
     ValueError
-        If an error was found while converting `note`.
+        If an error was found while converting `note`, or if the note is
+        outside of the range `C-1` to `G9` (midi notes 0 to 127).
 
     See Also
     --------
@@ -91,8 +92,8 @@ def note2midi(note):
 
     midi = (octave + 1) * 12 + _valid_notenames[notename] \
                              + _valid_modifiers[modifier]
-    if midi > 127:
-        raise ValueError("%s is outside of the range C-2 to G8" % note)
+    if not 0 <= midi <= 127:
+        raise ValueError("%s is outside of the range C-1 to G9" % note)
     return midi
 
 
@@ -130,7 +131,7 @@ def midi2note(midi):
     if not isinstance(midi, int_instances):
         raise TypeError("an integer is required, got %s" % midi)
     if midi not in range(0, 128):
-        msg = "an integer between 0 and 127 is excepted, got {:d}"
+        msg = "an integer between 0 and 127 is expected, got {:d}"
         raise ValueError(msg.format(midi))
     _valid_notenames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#',
                         'A', 'A#', 'B']
@@ -173,6 +174,11 @@ def note2freq(note):
     -------
     freq : float [0, 23000[
         frequency, in Hz
+
+    Raises
+    ------
+    TypeError, ValueError
+        As `note2midi`.
 
     Example
     -------

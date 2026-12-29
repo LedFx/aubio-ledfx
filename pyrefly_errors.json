@@ -1,13 +1,6 @@
 {
   "errors": [
     {
-      "column": 32,
-      "path": "python/demos/demo_alsa.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._core.multiarray.fromstring` called with arguments: (Unknown, dtype=str)",
-      "severity": "error"
-    },
-    {
       "column": 14,
       "path": "python/demos/demo_bench_yin.py",
       "name": "implicit-any-parameter",
