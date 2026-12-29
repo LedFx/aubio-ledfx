@@ -80,17 +80,7 @@ aubio_filterbank_t *new_aubio_filterbank(uint_t n_filters, uint_t win_s) {
 
   return fb;
 fail:
-  if (fb) {
-    if (fb->filters)
-      del_fmat(fb->filters);
-    if (fb->powered)
-      del_fvec(fb->powered);
-    if (fb->start)
-      AUBIO_FREE(fb->start);
-    if (fb->stop)
-      AUBIO_FREE(fb->stop);
-  }
-  AUBIO_FREE(fb);
+  del_aubio_filterbank(fb);
   return NULL;
 }
 

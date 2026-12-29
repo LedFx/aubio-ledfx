@@ -207,15 +207,7 @@ aubio_filter_t *new_aubio_filter(uint_t order) {
 
 beach:
   /* cleanup on allocation failure */
-  if (f->a)
-    del_lvec(f->a);
-  if (f->b)
-    del_lvec(f->b);
-  if (f->x)
-    del_lvec(f->x);
-  if (f->y)
-    del_lvec(f->y);
-  AUBIO_FREE(f);
+  del_aubio_filter(f);
   return NULL;
 }
 
