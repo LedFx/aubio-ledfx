@@ -130,6 +130,9 @@ static smpl_t freqconvmidi(smpl_t f, uint_t samplerate, uint_t bufsize);
 static smpl_t freqconvcent(smpl_t f, uint_t samplerate, uint_t bufsize);
 static smpl_t freqconvpass(smpl_t f, uint_t samplerate, uint_t bufsize);
 
+/* the pitch in Hz of a period in samples, 0 when no pitch was found */
+static smpl_t aubio_pitch_period_to_freq(const aubio_pitch_t *p, smpl_t period);
+
 /* adapter to stack ibuf new samples at the end of buf, and trim `buf` to `bufsize` */
 static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf);
 
@@ -453,56 +456,28 @@ void aubio_pitch_do_mcomb(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
 }
 
 void aubio_pitch_do_yin(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
-  smpl_t pitch = 0.;
   aubio_pitch_slideblock(p, ibuf);
   aubio_pitchyin_do(p->p_object, p->buf, obuf);
-  pitch = obuf->data[0];
-  if (pitch > 0) {
-    pitch = (smpl_t)p->samplerate / pitch;
-  } else {
-    pitch = 0.;
-  }
-  obuf->data[0] = pitch;
+  obuf->data[0] = aubio_pitch_period_to_freq(p, obuf->data[0]);
 }
 
 void aubio_pitch_do_yinfft(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
-  smpl_t pitch = 0.;
   aubio_pitch_slideblock(p, ibuf);
   aubio_pitchyinfft_do(p->p_object, p->buf, obuf);
-  pitch = obuf->data[0];
-  if (pitch > 0) {
-    pitch = (smpl_t)p->samplerate / pitch;
-  } else {
-    pitch = 0.;
-  }
-  obuf->data[0] = pitch;
+  obuf->data[0] = aubio_pitch_period_to_freq(p, obuf->data[0]);
 }
 
 void aubio_pitch_do_yinfast(aubio_pitch_t *p, const fvec_t *ibuf,
                             fvec_t *obuf) {
-  smpl_t pitch = 0.;
   aubio_pitch_slideblock(p, ibuf);
   aubio_pitchyinfast_do(p->p_object, p->buf, obuf);
-  pitch = obuf->data[0];
-  if (pitch > 0) {
-    pitch = (smpl_t)p->samplerate / pitch;
-  } else {
-    pitch = 0.;
-  }
-  obuf->data[0] = pitch;
+  obuf->data[0] = aubio_pitch_period_to_freq(p, obuf->data[0]);
 }
 
 void aubio_pitch_do_specacf(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *out) {
-  smpl_t pitch = 0., period;
   aubio_pitch_slideblock(p, ibuf);
   aubio_pitchspecacf_do(p->p_object, p->buf, out);
-  period = out->data[0];
-  if (period > 0) {
-    pitch = (smpl_t)p->samplerate / period;
-  } else {
-    pitch = 0.;
-  }
-  out->data[0] = pitch;
+  out->data[0] = aubio_pitch_period_to_freq(p, out->data[0]);
 }
 
 void aubio_pitch_do_pyinfft(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *out) {
@@ -519,16 +494,16 @@ void aubio_pitch_do_fcomb(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *out) {
 }
 
 void aubio_pitch_do_schmitt(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *out) {
-  smpl_t period, pitch = 0.;
   aubio_pitch_slideblock(p, ibuf);
   aubio_pitchschmitt_do(p->p_object, p->buf, out);
-  period = out->data[0];
+  out->data[0] = aubio_pitch_period_to_freq(p, out->data[0]);
+}
+
+smpl_t aubio_pitch_period_to_freq(const aubio_pitch_t *p, smpl_t period) {
   if (period > 0) {
-    pitch = (smpl_t)p->samplerate / period;
-  } else {
-    pitch = 0.;
+    return (smpl_t)p->samplerate / period;
   }
-  out->data[0] = pitch;
+  return 0.;
 }
 
 /* conversion callbacks */
