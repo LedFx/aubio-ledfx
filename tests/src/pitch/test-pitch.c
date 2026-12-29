@@ -170,8 +170,8 @@ static int test_yinfft_bass(void) {
   return 0;
 }
 
-// mcomb uses the first hop_size samples of a block, and a longer one is no
-// error
+// mcomb looks for the pitch in the first hop_size samples of a block, and a
+// longer one is no error
 static int test_mcomb_long_block(void) {
   const uint_t win_s = 4096, hop_s = 512, samplerate = 44100;
   uint_t n, i, t = 0, err = 0;

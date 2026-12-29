@@ -33,7 +33,7 @@
   },
   "src/notes/notes.c": {
     "bugprone-macro-parentheses": 1,
-    "bugprone-narrowing-conversions": 4
+    "bugprone-narrowing-conversions": 2
   },
   "src/notes/notes.h": {
     "bugprone-reserved-identifier": 1
@@ -58,7 +58,7 @@
   },
   "src/pitch/pitchmcomb.c": {
     "bugprone-multi-level-implicit-pointer-conversion": 1,
-    "bugprone-narrowing-conversions": 17
+    "bugprone-narrowing-conversions": 14
   },
   "src/pitch/pitchpyinfft.c": {
     "bugprone-implicit-widening-of-multiplication-result": 9,
@@ -138,7 +138,6 @@
     "bugprone-narrowing-conversions": 1
   },
   "src/utils/scale.c": {
-    "bugprone-narrowing-conversions": 1,
-    "clang-analyzer-deadcode.DeadStores": 1
+    "bugprone-narrowing-conversions": 1
   }
 }

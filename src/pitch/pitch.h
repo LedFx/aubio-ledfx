@@ -118,11 +118,12 @@ typedef struct _aubio_pitch_t aubio_pitch_t;
   \param in input signal of size [hop_size]
   \param out output pitch candidates of size [1]
 
-  `mcomb` needs a block of hop_size samples: it refuses a shorter one, and uses
-  only the first hop_size samples of a longer one. The other methods refuse a
-  block of more than buf_size samples. For a refused block an error is logged,
-  \p out is 0 (no pitch) and \p o is as it was before the call, so the
-  confidence stays that of the last block that was accepted.
+  `mcomb` needs a block of hop_size samples: it refuses a shorter one, and
+  looks for the pitch in the first hop_size samples of a longer one, but
+  compares the level of the whole block with the silence threshold. The other
+  methods refuse a block of more than buf_size samples. For a refused block an
+  error is logged, \p out is 0 (no pitch) and \p o is as it was before the
+  call, so the confidence stays that of the last block that was accepted.
 
 */
 void aubio_pitch_do(aubio_pitch_t *o, const fvec_t *in, fvec_t *out);

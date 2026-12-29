@@ -69,7 +69,6 @@ struct _aubio_spectralcandidate_t {
   smpl_t ebin;   /**< interpolated bin */
   smpl_t *ecomb; /**< comb */
   smpl_t ene;    /**< candidate energy */
-  smpl_t len;    /**< length */
 };
 
 void aubio_pitchmcomb_do(aubio_pitchmcomb_t *p, const cvec_t *fftgrain,
@@ -154,8 +153,7 @@ static void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p,
   /* now calculate the energy of each of the 5 combs */
   for (l = 0; l < M; l++) {
     smpl_t scaler = 1 / (smpl_t)(l + 1);
-    candidate[l]->ene = 0.; /* reset ene and len sums */
-    candidate[l]->len = 0.;
+    candidate[l]->ene = 0.; /* reset ene sum */
     candidate[l]->ebin = scaler * peaks[root_peak].ebin;
     /* if less than N peaks available, curlen < N */
     if (candidate[l]->ebin != 0)
@@ -179,13 +177,12 @@ static void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p,
         }
       }
       /* for a Q factor of 17, maintaining "constant Q filtering",
-       * and sum energy and length over non null combs */
+       * and sum energy over non null combs */
       if (17 * xx < candidate[l]->ecomb[k]) {
         candidate[l]->ecomb[k] = peaks[position].ebin;
         candidate[l]->ene += /* ecomb rounded to nearest int */
             POW(newmag->data[(uint_t)ROUND(candidate[l]->ecomb[k])],
                 (smpl_t)0.25);
-        candidate[l]->len += 1 / (smpl_t)curlen;
       } else
         candidate[l]->ecomb[k] = 0.;
     }
@@ -297,7 +294,6 @@ aubio_pitchmcomb_t *new_aubio_pitchmcomb(uint_t bufsize, uint_t hopsize) {
     }
     p->candidates[i]->ene = 0.;
     p->candidates[i]->ebin = 0.;
-    p->candidates[i]->len = 0.;
   }
   return p;
 
