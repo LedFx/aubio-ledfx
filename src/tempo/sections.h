@@ -134,8 +134,8 @@ typedef enum {
   \return a new object, or NULL if a parameter is not valid
 
 */
-aubio_sections_t *new_aubio_sections (uint_t buf_size, uint_t hop_size,
-    uint_t samplerate);
+aubio_sections_t *new_aubio_sections(uint_t buf_size, uint_t hop_size,
+                                     uint_t samplerate);
 
 /** analyse one hop
 
@@ -149,8 +149,8 @@ aubio_sections_t *new_aubio_sections (uint_t buf_size, uint_t hop_size,
   otherwise) and the riser (0 to 1, see aubio_sections_get_riser())
 
 */
-void aubio_sections_do (aubio_sections_t *o, const fvec_t *input,
-    aubio_tempo_t *tempo, fvec_t *out);
+void aubio_sections_do(aubio_sections_t *o, const fvec_t *input,
+                       aubio_tempo_t *tempo, fvec_t *out);
 
 /** get the current section
 
@@ -160,7 +160,7 @@ void aubio_sections_do (aubio_sections_t *o, const fvec_t *input,
   probable class at the last beat, 0 before the first beat
 
 */
-uint_t aubio_sections_get_section (const aubio_sections_t *o);
+uint_t aubio_sections_get_section(const aubio_sections_t *o);
 
 /** get the intensity
 
@@ -170,7 +170,7 @@ uint_t aubio_sections_get_section (const aubio_sections_t *o);
   (breakdown) to 1 (drop); 0.4 before the first beat
 
 */
-smpl_t aubio_sections_get_intensity (const aubio_sections_t *o);
+smpl_t aubio_sections_get_intensity(const aubio_sections_t *o);
 
 /** get the breakdown flag
 
@@ -179,7 +179,7 @@ smpl_t aubio_sections_get_intensity (const aubio_sections_t *o);
   \return 1 while in a breakdown, 0 otherwise
 
 */
-uint_t aubio_sections_get_breakdown (const aubio_sections_t *o);
+uint_t aubio_sections_get_breakdown(const aubio_sections_t *o);
 
 /** get the riser
 
@@ -190,14 +190,14 @@ uint_t aubio_sections_get_breakdown (const aubio_sections_t *o);
   next 32 beats; 0 before the first beat
 
 */
-smpl_t aubio_sections_get_riser (const aubio_sections_t *o);
+smpl_t aubio_sections_get_riser(const aubio_sections_t *o);
 
 /** get the number of beats analysed since creation or the last reset
 
   \param o object, as returned by new_aubio_sections()
 
 */
-uint_t aubio_sections_get_beats (const aubio_sections_t *o);
+uint_t aubio_sections_get_beats(const aubio_sections_t *o);
 
 /** set the silence threshold
 
@@ -213,7 +213,7 @@ uint_t aubio_sections_get_beats (const aubio_sections_t *o);
   \return 0 if successful, non-zero otherwise
 
 */
-uint_t aubio_sections_set_silence (aubio_sections_t *o, smpl_t silence);
+uint_t aubio_sections_set_silence(aubio_sections_t *o, smpl_t silence);
 
 /** get the silence threshold
 
@@ -222,14 +222,14 @@ uint_t aubio_sections_set_silence (aubio_sections_t *o, smpl_t silence);
   \return the threshold in dB, see aubio_sections_set_silence()
 
 */
-smpl_t aubio_sections_get_silence (const aubio_sections_t *o);
+smpl_t aubio_sections_get_silence(const aubio_sections_t *o);
 
 /** forget the past, to start on a new song
 
   \param o object, as returned by new_aubio_sections()
 
 */
-void aubio_sections_reset (aubio_sections_t *o);
+void aubio_sections_reset(aubio_sections_t *o);
 
 /** get the features of the last beat
 
@@ -241,8 +241,7 @@ void aubio_sections_reset (aubio_sections_t *o);
   the first beat
 
 */
-void aubio_sections_get_features (const aubio_sections_t *o,
-    fvec_t *features);
+void aubio_sections_get_features(const aubio_sections_t *o, fvec_t *features);
 
 /** classify one beat from its features
 
@@ -255,8 +254,8 @@ void aubio_sections_get_features (const aubio_sections_t *o,
   \param out output of ::AUBIO_SECTIONS_NOUT values, as aubio_sections_do()
 
 */
-void aubio_sections_do_features (aubio_sections_t *o,
-    const fvec_t *features, fvec_t *out);
+void aubio_sections_do_features(aubio_sections_t *o, const fvec_t *features,
+                                fvec_t *out);
 
 /** listen for provisional drop starts
 
@@ -277,7 +276,7 @@ void aubio_sections_do_features (aubio_sections_t *o,
   \return 0 if successful, non-zero otherwise
 
 */
-uint_t aubio_sections_set_provisional (aubio_sections_t *o, uint_t enable);
+uint_t aubio_sections_set_provisional(aubio_sections_t *o, uint_t enable);
 
 /** whether it listens for provisional drop starts
 
@@ -286,7 +285,7 @@ uint_t aubio_sections_set_provisional (aubio_sections_t *o, uint_t enable);
   \return 1 if it does, see aubio_sections_set_provisional(), 0 otherwise
 
 */
-uint_t aubio_sections_get_provisional (const aubio_sections_t *o);
+uint_t aubio_sections_get_provisional(const aubio_sections_t *o);
 
 /** get the provisional drop start of the last hop
 
@@ -317,7 +316,7 @@ uint_t aubio_sections_get_provisional (const aubio_sections_t *o);
   \return a value of ::aubio_sections_provisional_t
 
 */
-uint_t aubio_sections_get_provisional_drop_start (const aubio_sections_t *o);
+uint_t aubio_sections_get_provisional_drop_start(const aubio_sections_t *o);
 
 /** get the probability behind the provisional drop start
 
@@ -328,14 +327,14 @@ uint_t aubio_sections_get_provisional_drop_start (const aubio_sections_t *o);
   \param o object, as returned by new_aubio_sections()
 
 */
-smpl_t aubio_sections_get_provisional_probability (const aubio_sections_t *o);
+smpl_t aubio_sections_get_provisional_probability(const aubio_sections_t *o);
 
 /** delete a song section object
 
   \param o object, as returned by new_aubio_sections()
 
 */
-void del_aubio_sections (aubio_sections_t *o);
+void del_aubio_sections(aubio_sections_t *o);
 
 #ifdef __cplusplus
 }

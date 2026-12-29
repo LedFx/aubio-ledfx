@@ -32,8 +32,7 @@
 #include "mathutils.h"
 #include "pitch/pitchyin.h"
 
-struct _aubio_pitchyin_t
-{
+struct _aubio_pitchyin_t {
   fvec_t *yin;
   smpl_t tol;
   uint_t peak_pos;
@@ -63,23 +62,21 @@ void aubio_pitchyin_getcum (fvec_t * yinbuf);
 uint_t aubio_pitchyin_getpitch (const fvec_t * yinbuf);
 #endif
 
-aubio_pitchyin_t *
-new_aubio_pitchyin (uint_t bufsize)
-{
+aubio_pitchyin_t *new_aubio_pitchyin(uint_t bufsize) {
   aubio_pitchyin_t *o;
 
   // the difference function has bufsize / 2 lags, at least one
   if ((sint_t)bufsize < 2) {
-    AUBIO_ERR ("pitchyin: got buffer_size %d, but can not be < 2\n", bufsize);
+    AUBIO_ERR("pitchyin: got buffer_size %d, but can not be < 2\n", bufsize);
     return NULL;
   }
-  o = AUBIO_NEW (aubio_pitchyin_t);
+  o = AUBIO_NEW(aubio_pitchyin_t);
   if (!o) {
     return NULL;
   }
-  o->yin = new_fvec (bufsize / 2);
+  o->yin = new_fvec(bufsize / 2);
   if (!o->yin) {
-    AUBIO_FREE (o);
+    AUBIO_FREE(o);
     return NULL;
   }
   o->tol = (smpl_t)0.15;
@@ -87,12 +84,11 @@ new_aubio_pitchyin (uint_t bufsize)
   return o;
 }
 
-void
-del_aubio_pitchyin (aubio_pitchyin_t * o)
-{
-  if (!o) return;
-  del_fvec (o->yin);
-  AUBIO_FREE (o);
+void del_aubio_pitchyin(aubio_pitchyin_t *o) {
+  if (!o)
+    return;
+  del_fvec(o->yin);
+  AUBIO_FREE(o);
 }
 
 #if 0
@@ -148,11 +144,9 @@ aubio_pitchyin_getpitch (const fvec_t * yin)
 #endif
 
 /* all the above in one */
-void
-aubio_pitchyin_do (aubio_pitchyin_t * o, const fvec_t * input, fvec_t * out)
-{
+void aubio_pitchyin_do(aubio_pitchyin_t *o, const fvec_t *input, fvec_t *out) {
   const smpl_t tol = o->tol;
-  fvec_t* yin = o->yin;
+  fvec_t *yin = o->yin;
   const smpl_t *input_data = input->data;
   const uint_t length = yin->length;
   smpl_t *yin_data = yin->data;
@@ -160,13 +154,13 @@ aubio_pitchyin_do (aubio_pitchyin_t * o, const fvec_t * input, fvec_t * out)
   sint_t period;
   smpl_t tmp, tmp2 = 0.;
 
-  AUBIO_ASSERT (input->length / 2 == o->yin->length);
+  AUBIO_ASSERT(input->length / 2 == o->yin->length);
   yin_data[0] = 1.;
   for (tau = 1; tau < length; tau++) {
     yin_data[tau] = 0.;
     for (j = 0; j < length; j++) {
       tmp = input_data[j] - input_data[j + tau];
-      yin_data[tau] += SQR (tmp);
+      yin_data[tau] += SQR(tmp);
     }
     tmp2 += yin_data[tau];
     if (tmp2 != 0) {
@@ -178,32 +172,25 @@ aubio_pitchyin_do (aubio_pitchyin_t * o, const fvec_t * input, fvec_t * out)
     if (tau > 4 && (yin_data[period] < tol) &&
         (yin_data[period] < yin_data[period + 1])) {
       o->peak_pos = (uint_t)period;
-      out->data[0] = fvec_quadratic_peak_pos (yin, o->peak_pos);
+      out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
       return;
     }
   }
-  o->peak_pos = (uint_t)fvec_min_elem (yin);
-  out->data[0] = fvec_quadratic_peak_pos (yin, o->peak_pos);
+  o->peak_pos = (uint_t)fvec_min_elem(yin);
+  out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
 }
 
-smpl_t
-aubio_pitchyin_get_confidence (aubio_pitchyin_t * o) {
+smpl_t aubio_pitchyin_get_confidence(aubio_pitchyin_t *o) {
   return 1 - o->yin->data[o->peak_pos];
 }
 
-uint_t
-aubio_pitchyin_set_tolerance (aubio_pitchyin_t * o, smpl_t tol)
-{
+uint_t aubio_pitchyin_set_tolerance(aubio_pitchyin_t *o, smpl_t tol) {
   if (!isfinite(tol)) {
-    AUBIO_ERR ("pitchyin: tolerance must be a finite number\n");
+    AUBIO_ERR("pitchyin: tolerance must be a finite number\n");
     return AUBIO_FAIL;
   }
   o->tol = tol;
   return AUBIO_OK;
 }
 
-smpl_t
-aubio_pitchyin_get_tolerance (aubio_pitchyin_t * o)
-{
-  return o->tol;
-}
+smpl_t aubio_pitchyin_get_tolerance(aubio_pitchyin_t *o) { return o->tol; }

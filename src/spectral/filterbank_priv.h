@@ -42,11 +42,11 @@ extern "C" {
 #endif
 
 /** the coefficients, read only; the filterbank keeps its spans */
-const fmat_t *aubio_filterbank_peek_coeffs (const aubio_filterbank_t * f);
+const fmat_t *aubio_filterbank_peek_coeffs(const aubio_filterbank_t *f);
 
 /** the coefficients, to write before the next aubio_filterbank_do(); the
   filterbank finds its spans again then */
-fmat_t *aubio_filterbank_coeffs_to_update (aubio_filterbank_t * f);
+fmat_t *aubio_filterbank_coeffs_to_update(aubio_filterbank_t *f);
 
 #ifdef __cplusplus
 }

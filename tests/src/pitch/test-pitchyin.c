@@ -5,18 +5,17 @@
 
 #include <aubio.h>
 
-int main (void)
-{
-  uint_t n = 10; // compute n times
+int main(void) {
+  uint_t n = 10;       // compute n times
   uint_t win_s = 1024; // window size
   // create some vectors
-  fvec_t * input_signal = new_fvec (win_s); // input signal
-  fvec_t * output_cands = new_fvec (1); // output candidates
+  fvec_t *input_signal = new_fvec(win_s); // input signal
+  fvec_t *output_cands = new_fvec(1);     // output candidates
   // create pitch object
-  aubio_pitchyin_t *p = new_aubio_pitchyin (win_s);
+  aubio_pitchyin_t *p = new_aubio_pitchyin(win_s);
 
-  while ( n-- ) {
-    aubio_pitchyin_do (p, input_signal, output_cands);
+  while (n--) {
+    aubio_pitchyin_do(p, input_signal, output_cands);
   };
 
   fvec_print(output_cands);
@@ -26,10 +25,13 @@ int main (void)
   del_aubio_pitchyin(p);
 
   // a 1-sample buffer has no lag to compare: rejected, not a NULL yin vector
-  if (new_aubio_pitchyin(1)) return 1;
-  if (new_aubio_pitchyin(0)) return 1;
+  if (new_aubio_pitchyin(1))
+    return 1;
+  if (new_aubio_pitchyin(0))
+    return 1;
   p = new_aubio_pitchyin(2);
-  if (!p) return 1;
+  if (!p)
+    return 1;
   del_aubio_pitchyin(p);
 
   aubio_cleanup();

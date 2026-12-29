@@ -103,7 +103,7 @@ typedef struct {
 } aubio_nn_trees_t;
 
 /** y = W x + b; x and y must not overlap */
-void aubio_nn_dense (const aubio_nn_dense_t *l, const float *x, float *y);
+void aubio_nn_dense(const aubio_nn_dense_t *l, const float *x, float *y);
 
 /** one step of a causal convolution: store the input x (nin values) in its
     history and compute y (nout values)
@@ -112,35 +112,35 @@ void aubio_nn_dense (const aubio_nn_dense_t *l, const float *x, float *y);
   last inputs, and pos the slot the next input goes to. Zeros in hist and
   pos = 0 start it as if the inputs before the first were zero. x and y may
   be the same. */
-void aubio_nn_conv_step (const aubio_nn_conv_t *c, const float *x,
-    float *hist, uint_t *pos, float *y);
+void aubio_nn_conv_step(const aubio_nn_conv_t *c, const float *x, float *hist,
+                        uint_t *pos, float *y);
 
 /** one step of a GRU: update its state h (nh values) from the input x (nin
     values), with scratch space of AUBIO_NN_GRU_SCRATCH(nh) floats */
-void aubio_nn_gru_step (const aubio_nn_gru_t *g, const float *x, float *h,
-    float *scratch);
+void aubio_nn_gru_step(const aubio_nn_gru_t *g, const float *x, float *h,
+                       float *scratch);
 
 /** y = (x - mu) * isd, a NaN in x read as 0; x and y may be the same */
-void aubio_nn_scale (const aubio_nn_scale_t *s, const float *x, float *y);
+void aubio_nn_scale(const aubio_nn_scale_t *s, const float *x, float *y);
 
 /** the trees' raw scores, summed by class into score[0 .. nclass - 1] */
-void aubio_nn_trees_sum (const aubio_nn_trees_t *t, const float *x,
-    double *score);
+void aubio_nn_trees_sum(const aubio_nn_trees_t *t, const float *x,
+                        double *score);
 
 /** v = tanh (v), n values */
-void aubio_nn_tanh (float *v, uint_t n);
+void aubio_nn_tanh(float *v, uint_t n);
 
 /** v = max (v, 0), n values */
-void aubio_nn_relu (float *v, uint_t n);
+void aubio_nn_relu(float *v, uint_t n);
 
 /** v = softmax (v), n values */
-void aubio_nn_softmax (double *v, uint_t n);
+void aubio_nn_softmax(double *v, uint_t n);
 
 /** the logistic function, in single precision */
-float aubio_nn_sigmoidf (float x);
+float aubio_nn_sigmoidf(float x);
 
 /** the logistic function, in double precision */
-double aubio_nn_sigmoid (double x);
+double aubio_nn_sigmoid(double x);
 
 #ifdef __cplusplus
 }

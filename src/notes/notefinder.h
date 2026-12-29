@@ -83,8 +83,7 @@ typedef struct _aubio_notefinder_t aubio_notefinder_t;
   \return a new object, or NULL if a parameter is not valid
 
 */
-aubio_notefinder_t *new_aubio_notefinder (uint_t buf_size,
-    uint_t samplerate);
+aubio_notefinder_t *new_aubio_notefinder(uint_t buf_size, uint_t samplerate);
 
 /** find the notes of one spectral frame
 
@@ -95,8 +94,8 @@ aubio_notefinder_t *new_aubio_notefinder (uint_t buf_size,
   each pitch class, from 0 to 1, 0 for none
 
 */
-void aubio_notefinder_do (aubio_notefinder_t *o, const cvec_t *fftgrain,
-    fvec_t *out);
+void aubio_notefinder_do(aubio_notefinder_t *o, const cvec_t *fftgrain,
+                         fvec_t *out);
 
 /** find the notes of one spectral frame from given pitch class strengths
 
@@ -110,15 +109,16 @@ void aubio_notefinder_do (aubio_notefinder_t *o, const cvec_t *fftgrain,
   \param out 12 values, as aubio_notefinder_do() gives
 
 */
-void aubio_notefinder_do_activations (aubio_notefinder_t *o,
-    const cvec_t *fftgrain, const fvec_t *activations, fvec_t *out);
+void aubio_notefinder_do_activations(aubio_notefinder_t *o,
+                                     const cvec_t *fftgrain,
+                                     const fvec_t *activations, fvec_t *out);
 
 /** number of notes found at the last call
 
   \param o object, as returned by new_aubio_notefinder()
 
 */
-uint_t aubio_notefinder_get_count (const aubio_notefinder_t *o);
+uint_t aubio_notefinder_get_count(const aubio_notefinder_t *o);
 
 /** each note's position, from 0 (C) to 12, or -1 for an unused slot
 
@@ -127,8 +127,7 @@ uint_t aubio_notefinder_get_count (const aubio_notefinder_t *o);
   it lasts
 
 */
-void aubio_notefinder_get_positions (const aubio_notefinder_t *o,
-    fvec_t *out);
+void aubio_notefinder_get_positions(const aubio_notefinder_t *o, fvec_t *out);
 
 /** each note's strength, from 0 to 1 (0 for an unused slot)
 
@@ -137,8 +136,7 @@ void aubio_notefinder_get_positions (const aubio_notefinder_t *o,
   aubio_notefinder_get_positions()
 
 */
-void aubio_notefinder_get_amplitudes (const aubio_notefinder_t *o,
-    fvec_t *out);
+void aubio_notefinder_get_amplitudes(const aubio_notefinder_t *o, fvec_t *out);
 
 /** each note's slower strength, from 0 to 1, for sizes rather than flashes
 
@@ -147,8 +145,8 @@ void aubio_notefinder_get_amplitudes (const aubio_notefinder_t *o,
   aubio_notefinder_get_positions()
 
 */
-void aubio_notefinder_get_slow_amplitudes (const aubio_notefinder_t *o,
-    fvec_t *out);
+void aubio_notefinder_get_slow_amplitudes(const aubio_notefinder_t *o,
+                                          fvec_t *out);
 
 /** each note's number: the same from the hop it starts to the hop it ends,
   never 0 for a note, 0 for an unused slot
@@ -158,7 +156,7 @@ void aubio_notefinder_get_slow_amplitudes (const aubio_notefinder_t *o,
   aubio_notefinder_get_positions()
 
 */
-void aubio_notefinder_get_ids (const aubio_notefinder_t *o, fvec_t *out);
+void aubio_notefinder_get_ids(const aubio_notefinder_t *o, fvec_t *out);
 
 /** the 12 pitch class strengths the front end gave at the last call
 
@@ -166,8 +164,7 @@ void aubio_notefinder_get_ids (const aubio_notefinder_t *o, fvec_t *out);
   \param out 12 values from 0 to 1, C first
 
 */
-void aubio_notefinder_get_activations (const aubio_notefinder_t *o,
-    fvec_t *out);
+void aubio_notefinder_get_activations(const aubio_notefinder_t *o, fvec_t *out);
 
 /** the bands of the last call, in dB below the loudest band, scaled
   so that 0 dB reads 1 and 80 dB below reads 0
@@ -176,8 +173,7 @@ void aubio_notefinder_get_activations (const aubio_notefinder_t *o,
   \param out AUBIO_NOTEFINDER_NBANDS values, C1 first, 24 an octave
 
 */
-void aubio_notefinder_get_spectrum (const aubio_notefinder_t *o,
-    fvec_t *out);
+void aubio_notefinder_get_spectrum(const aubio_notefinder_t *o, fvec_t *out);
 
 /** the level of the last call's loudest band, in dB: 0 for a full scale
   sine at the band's centre, -200 for silence (and before the first call)
@@ -185,7 +181,7 @@ void aubio_notefinder_get_spectrum (const aubio_notefinder_t *o,
   \param o object, as returned by new_aubio_notefinder()
 
 */
-smpl_t aubio_notefinder_get_level (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_level(const aubio_notefinder_t *o);
 
 /** the folded octave of the last call, divided by its largest value
 
@@ -193,7 +189,7 @@ smpl_t aubio_notefinder_get_level (const aubio_notefinder_t *o);
   \param out AUBIO_NOTEFINDER_BPO values, C first, a quarter tone apart
 
 */
-void aubio_notefinder_get_folded (const aubio_notefinder_t *o, fvec_t *out);
+void aubio_notefinder_get_folded(const aubio_notefinder_t *o, fvec_t *out);
 
 /** choose the front end, and the tracker parameters that go with it
 
@@ -217,15 +213,15 @@ void aubio_notefinder_get_folded (const aubio_notefinder_t *o, fvec_t *out);
   \return 0 on success, non-zero if \p frontend is not known
 
 */
-uint_t aubio_notefinder_set_frontend (aubio_notefinder_t *o,
-    const char_t *frontend);
+uint_t aubio_notefinder_set_frontend(aubio_notefinder_t *o,
+                                     const char_t *frontend);
 
 /** get the front end, "dsp" or "nn"
 
   \param o object, as returned by new_aubio_notefinder()
 
 */
-const char_t *aubio_notefinder_get_frontend (const aubio_notefinder_t *o);
+const char_t *aubio_notefinder_get_frontend(const aubio_notefinder_t *o);
 
 /** set the range the "dsp" front end folds, in Hz (default 100 to 1500,
   less above the Nyquist frequency)
@@ -238,14 +234,14 @@ const char_t *aubio_notefinder_get_frontend (const aubio_notefinder_t *o);
   \return 0 on success, non-zero if the range is not valid
 
 */
-uint_t aubio_notefinder_set_range (aubio_notefinder_t *o, smpl_t fmin,
-    smpl_t fmax);
+uint_t aubio_notefinder_set_range(aubio_notefinder_t *o, smpl_t fmin,
+                                  smpl_t fmax);
 
 /** get the lowest frequency of the range, in Hz */
-smpl_t aubio_notefinder_get_fmin (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_fmin(const aubio_notefinder_t *o);
 
 /** get the highest frequency of the range, in Hz */
-smpl_t aubio_notefinder_get_fmax (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_fmax(const aubio_notefinder_t *o);
 
 /** set the tuning: the frequency of A4, between 400 and 480 Hz
   (default 440); both front ends follow it
@@ -254,21 +250,20 @@ smpl_t aubio_notefinder_get_fmax (const aubio_notefinder_t *o);
   memory for the new weights; the tuning is then as it was
 
 */
-uint_t aubio_notefinder_set_tuning (aubio_notefinder_t *o, smpl_t a4);
+uint_t aubio_notefinder_set_tuning(aubio_notefinder_t *o, smpl_t a4);
 
 /** get the frequency of A4, in Hz */
-smpl_t aubio_notefinder_get_tuning (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_tuning(const aubio_notefinder_t *o);
 
 /** set the strength a pitch class needs to start or hold a note, 0 to 1
 
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_threshold (aubio_notefinder_t *o,
-    smpl_t threshold);
+uint_t aubio_notefinder_set_threshold(aubio_notefinder_t *o, smpl_t threshold);
 
 /** get the threshold */
-smpl_t aubio_notefinder_get_threshold (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_threshold(const aubio_notefinder_t *o);
 
 /** set how much of a note's strength is lost each hop it finds nothing,
   0 to 1
@@ -276,21 +271,20 @@ smpl_t aubio_notefinder_get_threshold (const aubio_notefinder_t *o);
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_release (aubio_notefinder_t *o,
-    smpl_t release);
+uint_t aubio_notefinder_set_release(aubio_notefinder_t *o, smpl_t release);
 
 /** get the release */
-smpl_t aubio_notefinder_get_release (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_release(const aubio_notefinder_t *o);
 
 /** set how far a note moves towards what it finds each hop, 0 to 1
 
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_attack (aubio_notefinder_t *o, smpl_t attack);
+uint_t aubio_notefinder_set_attack(aubio_notefinder_t *o, smpl_t attack);
 
 /** get the attack */
-smpl_t aubio_notefinder_get_attack (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_attack(const aubio_notefinder_t *o);
 
 /** set the "dsp" front end's smoothing over time: the part of the last
   hop's folded octave kept, 0 to 0.99 (default 0.5)
@@ -298,11 +292,10 @@ smpl_t aubio_notefinder_get_attack (const aubio_notefinder_t *o);
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_smoothing (aubio_notefinder_t *o,
-    smpl_t smoothing);
+uint_t aubio_notefinder_set_smoothing(aubio_notefinder_t *o, smpl_t smoothing);
 
 /** get the smoothing */
-smpl_t aubio_notefinder_get_smoothing (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_smoothing(const aubio_notefinder_t *o);
 
 /** set the "dsp" front end's blur: the part of each folded band taken
   from its two neighbours, 0 to 1 (default 0.3)
@@ -310,10 +303,10 @@ smpl_t aubio_notefinder_get_smoothing (const aubio_notefinder_t *o);
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_blur (aubio_notefinder_t *o, smpl_t blur);
+uint_t aubio_notefinder_set_blur(aubio_notefinder_t *o, smpl_t blur);
 
 /** get the blur */
-smpl_t aubio_notefinder_get_blur (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_blur(const aubio_notefinder_t *o);
 
 /** set the "dsp" front end's contrast: how many times the folded octave's
   mean a peak needs to read 1, more than 1 (default 2)
@@ -321,11 +314,10 @@ smpl_t aubio_notefinder_get_blur (const aubio_notefinder_t *o);
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_contrast (aubio_notefinder_t *o,
-    smpl_t contrast);
+uint_t aubio_notefinder_set_contrast(aubio_notefinder_t *o, smpl_t contrast);
 
 /** get the contrast */
-smpl_t aubio_notefinder_get_contrast (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_contrast(const aubio_notefinder_t *o);
 
 /** set the exponent of the band magnitudes the "dsp" front end folds,
   0.25 to 2 (1: magnitude, 2: power; default 0.5)
@@ -333,21 +325,20 @@ smpl_t aubio_notefinder_get_contrast (const aubio_notefinder_t *o);
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_exponent (aubio_notefinder_t *o,
-    smpl_t exponent);
+uint_t aubio_notefinder_set_exponent(aubio_notefinder_t *o, smpl_t exponent);
 
 /** get the exponent */
-smpl_t aubio_notefinder_get_exponent (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_exponent(const aubio_notefinder_t *o);
 
 /** set how far, in semitones, a note can jump to what it finds, 0.1 to 3
 
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_jump (aubio_notefinder_t *o, smpl_t jump);
+uint_t aubio_notefinder_set_jump(aubio_notefinder_t *o, smpl_t jump);
 
 /** get the jump */
-smpl_t aubio_notefinder_get_jump (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_jump(const aubio_notefinder_t *o);
 
 /** set the level, in dB below a full scale sine, under which a spectrum
   is silence and finds nothing, -150 to 0
@@ -355,21 +346,20 @@ smpl_t aubio_notefinder_get_jump (const aubio_notefinder_t *o);
   \return 0 on success, non-zero if out of range
 
 */
-uint_t aubio_notefinder_set_silence (aubio_notefinder_t *o,
-    smpl_t silence);
+uint_t aubio_notefinder_set_silence(aubio_notefinder_t *o, smpl_t silence);
 
 /** get the silence level */
-smpl_t aubio_notefinder_get_silence (const aubio_notefinder_t *o);
+smpl_t aubio_notefinder_get_silence(const aubio_notefinder_t *o);
 
 /** forget all notes and the front end's state */
-void aubio_notefinder_reset (aubio_notefinder_t *o);
+void aubio_notefinder_reset(aubio_notefinder_t *o);
 
 /** delete a note finder
 
   \param o object, as returned by new_aubio_notefinder()
 
 */
-void del_aubio_notefinder (aubio_notefinder_t *o);
+void del_aubio_notefinder(aubio_notefinder_t *o);
 
 #ifdef __cplusplus
 }

@@ -24,16 +24,21 @@
 #include "mathutils.h"
 #include "pitch/pitchmcomb.h"
 
-#define CAND_SWAP(a,b) { register aubio_spectralcandidate_t *t=(a);(a)=(b);(b)=t; }
+#define CAND_SWAP(a, b)                                                        \
+  {                                                                            \
+    register aubio_spectralcandidate_t *t = (a);                               \
+    (a) = (b);                                                                 \
+    (b) = t;                                                                   \
+  }
 
 typedef struct _aubio_spectralpeak_t aubio_spectralpeak_t;
 typedef struct _aubio_spectralcandidate_t aubio_spectralcandidate_t;
-uint_t aubio_pitchmcomb_get_root_peak (aubio_spectralpeak_t * peaks,
-    uint_t length);
-uint_t aubio_pitchmcomb_quadpick (aubio_spectralpeak_t * spectral_peaks,
-    const fvec_t * X);
-void aubio_pitchmcomb_spectral_pp (aubio_pitchmcomb_t * p, const fvec_t * oldmag);
-void aubio_pitchmcomb_combdet (aubio_pitchmcomb_t * p, const fvec_t * newmag);
+uint_t aubio_pitchmcomb_get_root_peak(aubio_spectralpeak_t *peaks,
+                                      uint_t length);
+uint_t aubio_pitchmcomb_quadpick(aubio_spectralpeak_t *spectral_peaks,
+                                 const fvec_t *X);
+void aubio_pitchmcomb_spectral_pp(aubio_pitchmcomb_t *p, const fvec_t *oldmag);
+void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p, const fvec_t *newmag);
 /* not used but useful : sort by amplitudes (or anything else)
  * sort_pitchpeak(peaks, length);
  */
@@ -48,36 +53,36 @@ uint_t aubio_pitch_cands (aubio_pitchmcomb_t * p, const cvec_t * fftgrain,
 #endif
 
 /** sort spectral_candidate against their comb ene */
-void aubio_pitchmcomb_sort_cand_ene (aubio_spectralcandidate_t ** candidates,
-    uint_t nbins);
+void aubio_pitchmcomb_sort_cand_ene(aubio_spectralcandidate_t **candidates,
+                                    uint_t nbins);
 #if 0
 /** sort spectral_candidate against their frequency */
 void aubio_pitchmcomb_sort_cand_freq (aubio_spectralcandidate_t ** candidates,
     uint_t nbins);
 #endif
 
-struct _aubio_pitchmcomb_t
-{
-  smpl_t threshold;                        /**< offset threshold [0.033 or 0.01]     */
-  smpl_t alpha;                            /**< normalisation exponent [9]           */
-  smpl_t cutoff;                           /**< low-pass filter cutoff [0.34, 1]     */
-  smpl_t tol;                              /**< tolerance [0.05]                     */
+struct _aubio_pitchmcomb_t {
+  smpl_t threshold; /**< offset threshold [0.033 or 0.01]     */
+  smpl_t alpha;     /**< normalisation exponent [9]           */
+  smpl_t cutoff;    /**< low-pass filter cutoff [0.34, 1]     */
+  smpl_t tol;       /**< tolerance [0.05]                     */
   // smpl_t tau;                              /**< frequency precision [44100/4096]     */
-  uint_t win_post;                         /**< median filter window length          */
-  uint_t win_pre;                          /**< median filter window                 */
-  uint_t ncand;                            /**< maximum number of candidates (combs) */
-  uint_t npartials;                        /**< maximum number of partials per combs */
-  uint_t count;                            /**< picked picks                         */
-  uint_t goodcandidate;                    /**< best candidate                       */
-  uint_t spec_partition;                   /**< spectrum partition to consider       */
-  aubio_spectralpeak_t *peaks;             /**< up to length win/spec_partition      */
-  aubio_spectralcandidate_t **candidates;  /** up to five candidates                 */
+  uint_t win_post;             /**< median filter window length          */
+  uint_t win_pre;              /**< median filter window                 */
+  uint_t ncand;                /**< maximum number of candidates (combs) */
+  uint_t npartials;            /**< maximum number of partials per combs */
+  uint_t count;                /**< picked picks                         */
+  uint_t goodcandidate;        /**< best candidate                       */
+  uint_t spec_partition;       /**< spectrum partition to consider       */
+  aubio_spectralpeak_t *peaks; /**< up to length win/spec_partition      */
+  /** up to five candidates */
+  aubio_spectralcandidate_t **candidates;
   /* some scratch pads */
   /** \bug  (unnecessary copied from fftgrain?) */
-  fvec_t *newmag;                          /**< vec to store mag                     */
-  fvec_t *scratch;                         /**< vec to store modified mag            */
-  fvec_t *scratch2;                        /**< vec to compute moving median         */
-  fvec_t *theta;                          /**< vec to store phase                     */
+  fvec_t *newmag;   /**< vec to store mag                     */
+  fvec_t *scratch;  /**< vec to store modified mag            */
+  fvec_t *scratch2; /**< vec to compute moving median         */
+  fvec_t *theta;    /**< vec to store phase                     */
   smpl_t phasediff;
   smpl_t phasefreq;
   /** threshfn: name or handle of fn for computing adaptive threshold [median] */
@@ -87,52 +92,47 @@ struct _aubio_pitchmcomb_t
 };
 
 /** spectral peak object */
-struct _aubio_spectralpeak_t
-{
-  uint_t bin;     /**< bin [0-(length-1)] */
-  smpl_t ebin;    /**< estimated bin */
-  smpl_t mag;     /**< peak magnitude */
+struct _aubio_spectralpeak_t {
+  uint_t bin;  /**< bin [0-(length-1)] */
+  smpl_t ebin; /**< estimated bin */
+  smpl_t mag;  /**< peak magnitude */
 };
 
 /** spectral candidates array object */
-struct _aubio_spectralcandidate_t
-{
-  smpl_t ebin;    /**< interpolated bin */
-  smpl_t *ecomb;  /**< comb */
-  smpl_t ene;     /**< candidate energy */
-  smpl_t len;     /**< length */
+struct _aubio_spectralcandidate_t {
+  smpl_t ebin;   /**< interpolated bin */
+  smpl_t *ecomb; /**< comb */
+  smpl_t ene;    /**< candidate energy */
+  smpl_t len;    /**< length */
 };
 
-
-void
-aubio_pitchmcomb_do (aubio_pitchmcomb_t * p, const cvec_t * fftgrain, fvec_t * output)
-{
+void aubio_pitchmcomb_do(aubio_pitchmcomb_t *p, const cvec_t *fftgrain,
+                         fvec_t *output) {
   uint_t j;
   smpl_t instfreq;
-  fvec_t *newmag = (fvec_t *) p->newmag;
-  //smpl_t hfc; //fe=instfreq(theta1,theta,ops); //theta1=theta;
+  fvec_t *newmag = (fvec_t *)p->newmag;
+  // smpl_t hfc; //fe=instfreq(theta1,theta,ops); //theta1=theta;
   AUBIO_ASSERT_LENGTH(fftgrain, p->theta->length);
   /* copy incoming grain to newmag */
   for (j = 0; j < newmag->length; j++)
     newmag->data[j] = fftgrain->norm[j];
   /* detect only if local energy > 10. */
-  //if (aubio_level_lin (newmag) * newmag->length > 10.) {
-  //hfc = fvec_local_hfc(newmag); //not used
-  aubio_pitchmcomb_spectral_pp (p, newmag);
-  aubio_pitchmcomb_combdet (p, newmag);
-  //aubio_pitchmcomb_sort_cand_freq(p->candidates,p->ncand);
-  //return p->candidates[p->goodcandidate]->ebin;
-  j = (uint_t) ROUND (p->candidates[p->goodcandidate]->ebin);
-  instfreq = aubio_unwrap2pi (fftgrain->phas[j]
-      - p->theta->data[j] - (smpl_t)j * p->phasediff);
+  // if (aubio_level_lin (newmag) * newmag->length > 10.) {
+  // hfc = fvec_local_hfc(newmag); //not used
+  aubio_pitchmcomb_spectral_pp(p, newmag);
+  aubio_pitchmcomb_combdet(p, newmag);
+  // aubio_pitchmcomb_sort_cand_freq(p->candidates,p->ncand);
+  // return p->candidates[p->goodcandidate]->ebin;
+  j = (uint_t)ROUND(p->candidates[p->goodcandidate]->ebin);
+  instfreq = aubio_unwrap2pi(fftgrain->phas[j] - p->theta->data[j] -
+                             (smpl_t)j * p->phasediff);
   instfreq *= p->phasefreq;
   /* store phase for next run */
   for (j = 0; j < p->theta->length; j++) {
     p->theta->data[j] = fftgrain->phas[j];
   }
-  //return p->candidates[p->goodcandidate]->ebin;
-  output->data[0] =
-      ROUND (p->candidates[p->goodcandidate]->ebin) + instfreq;
+  // return p->candidates[p->goodcandidate]->ebin;
+  output->data[0] = ROUND(p->candidates[p->goodcandidate]->ebin) + instfreq;
   /*} else {
      return -1.;
      } */
@@ -171,27 +171,26 @@ aubio_pitch_cands (aubio_pitchmcomb_t * p, const cvec_t * fftgrain, smpl_t * can
 }
 #endif
 
-void
-aubio_pitchmcomb_spectral_pp (aubio_pitchmcomb_t * p, const fvec_t * newmag)
-{
-  fvec_t *mag = (fvec_t *) p->scratch;
-  fvec_t *tmp = (fvec_t *) p->scratch2;
+void aubio_pitchmcomb_spectral_pp(aubio_pitchmcomb_t *p, const fvec_t *newmag) {
+  fvec_t *mag = (fvec_t *)p->scratch;
+  fvec_t *tmp = (fvec_t *)p->scratch2;
   uint_t j;
   uint_t length = mag->length;
   /* copy newmag to mag (scracth) */
   for (j = 0; j < length; j++) {
     mag->data[j] = newmag->data[j];
   }
-  fvec_min_removal (mag);       /* min removal          */
-  fvec_alpha_normalise (mag, p->alpha); /* alpha normalisation  */
-  /* skipped *//* low pass filtering   */
-  fvec_adapt_thres (mag, tmp, p->win_post, p->win_pre);      /* adaptative threshold */
-  fvec_add (mag, -p->threshold);        /* fixed threshold      */
+  fvec_min_removal(mag);               /* min removal          */
+  fvec_alpha_normalise(mag, p->alpha); /* alpha normalisation  */
+  /* skipped */                        /* low pass filtering   */
+  fvec_adapt_thres(mag, tmp, p->win_post,
+                   p->win_pre); /* adaptative threshold */
+  fvec_add(mag, -p->threshold); /* fixed threshold      */
   {
-    aubio_spectralpeak_t *peaks = (aubio_spectralpeak_t *) p->peaks;
+    aubio_spectralpeak_t *peaks = (aubio_spectralpeak_t *)p->peaks;
     uint_t count;
     /*  return bin and ebin */
-    count = aubio_pitchmcomb_quadpick (peaks, mag);
+    count = aubio_pitchmcomb_quadpick(peaks, mag);
     for (j = 0; j < count; j++)
       peaks[j].mag = newmag->data[peaks[j].bin];
     /* reset non peaks */
@@ -202,16 +201,14 @@ aubio_pitchmcomb_spectral_pp (aubio_pitchmcomb_t * p, const fvec_t * newmag)
   }
 }
 
-void
-aubio_pitchmcomb_combdet (aubio_pitchmcomb_t * p, const fvec_t * newmag)
-{
-  aubio_spectralpeak_t *peaks = (aubio_spectralpeak_t *) p->peaks;
+void aubio_pitchmcomb_combdet(aubio_pitchmcomb_t *p, const fvec_t *newmag) {
+  aubio_spectralpeak_t *peaks = (aubio_spectralpeak_t *)p->peaks;
   aubio_spectralcandidate_t **candidate =
-      (aubio_spectralcandidate_t **) p->candidates;
+      (aubio_spectralcandidate_t **)p->candidates;
 
   /* parms */
-  uint_t N = p->npartials;      /* maximum number of partials to be considered 10 */
-  uint_t M = p->ncand;          /* maximum number of combs to be considered 5 */
+  uint_t N = p->npartials; /* maximum number of partials to be considered 10 */
+  uint_t M = p->ncand;     /* maximum number of combs to be considered 5 */
   uint_t length = newmag->length;
   uint_t count = p->count;
   uint_t k;
@@ -228,19 +225,19 @@ aubio_pitchmcomb_combdet (aubio_pitchmcomb_t * p, const fvec_t * newmag)
   smpl_t tmpene = 0.;
 
   /* get the biggest peak in the spectrum */
-  root_peak = aubio_pitchmcomb_get_root_peak (peaks, count);
+  root_peak = aubio_pitchmcomb_get_root_peak(peaks, count);
   /* not enough partials in highest notes, could be forced */
-  //if (peaks[root_peak].ebin >= aubio_miditofreq(85.)/p->tau) N=2;
-  //if (peaks[root_peak].ebin >= aubio_miditofreq(90.)/p->tau) N=1;
+  // if (peaks[root_peak].ebin >= aubio_miditofreq(85.)/p->tau) N=2;
+  // if (peaks[root_peak].ebin >= aubio_miditofreq(90.)/p->tau) N=1;
   /* now calculate the energy of each of the 5 combs */
   for (l = 0; l < M; l++) {
     smpl_t scaler = 1 / (smpl_t)(l + 1);
-    candidate[l]->ene = 0.;     /* reset ene and len sums */
+    candidate[l]->ene = 0.; /* reset ene and len sums */
     candidate[l]->len = 0.;
     candidate[l]->ebin = scaler * peaks[root_peak].ebin;
     /* if less than N peaks available, curlen < N */
     if (candidate[l]->ebin != 0.)
-      curlen = (uint_t) FLOOR ((smpl_t)length / candidate[l]->ebin);
+      curlen = (uint_t)FLOOR((smpl_t)length / candidate[l]->ebin);
     curlen = (N < curlen) ? N : curlen;
     /* fill candidate[l]->ecomb[k] with (k+1)*candidate[l]->ebin */
     for (k = 0; k < curlen; k++)
@@ -253,7 +250,7 @@ aubio_pitchmcomb_combdet (aubio_pitchmcomb_t * p, const fvec_t * newmag)
       /** get the candidate->ecomb the closer to peaks.ebin
        * (to cope with the inharmonicity)*/
       for (d = 0; d < count; d++) {
-        delta2 = ABS (candidate[l]->ecomb[k] - peaks[d].ebin);
+        delta2 = ABS(candidate[l]->ecomb[k] - peaks[d].ebin);
         if (delta2 <= xx) {
           position = d;
           xx = delta2;
@@ -263,9 +260,9 @@ aubio_pitchmcomb_combdet (aubio_pitchmcomb_t * p, const fvec_t * newmag)
        * and sum energy and length over non null combs */
       if (17 * xx < candidate[l]->ecomb[k]) {
         candidate[l]->ecomb[k] = peaks[position].ebin;
-        candidate[l]->ene +=    /* ecomb rounded to nearest int */
-            POW (newmag->data[(uint_t) ROUND (candidate[l]->ecomb[k])],
-            (smpl_t)0.25);
+        candidate[l]->ene += /* ecomb rounded to nearest int */
+            POW(newmag->data[(uint_t)ROUND(candidate[l]->ecomb[k])],
+                (smpl_t)0.25);
         candidate[l]->len += 1 / (smpl_t)curlen;
       } else
         candidate[l]->ecomb[k] = 0.;
@@ -280,8 +277,8 @@ aubio_pitchmcomb_combdet (aubio_pitchmcomb_t * p, const fvec_t * newmag)
       tmpene = candidate[l]->ene;
     }
   }
-  //p->candidates=candidate;
-  //p->peaks=peaks;
+  // p->candidates=candidate;
+  // p->peaks=peaks;
   p->goodcandidate = tmpl;
 }
 
@@ -290,25 +287,23 @@ aubio_pitchmcomb_combdet (aubio_pitchmcomb_t * p, const fvec_t * newmag)
  *
  * \bug peak-picking too picky, sometimes counts too many peaks ?
  */
-uint_t
-aubio_pitchmcomb_quadpick (aubio_spectralpeak_t * spectral_peaks, const fvec_t * X)
-{
+uint_t aubio_pitchmcomb_quadpick(aubio_spectralpeak_t *spectral_peaks,
+                                 const fvec_t *X) {
   uint_t j, ispeak, count = 0;
   for (j = 1; j < X->length - 1; j++) {
-    ispeak = fvec_peakpick (X, j);
+    ispeak = fvec_peakpick(X, j);
     if (ispeak) {
       count += ispeak;
       spectral_peaks[count - 1].bin = j;
-      spectral_peaks[count - 1].ebin = fvec_quadratic_peak_pos (X, j);
+      spectral_peaks[count - 1].ebin = fvec_quadratic_peak_pos(X, j);
     }
   }
   return count;
 }
 
 /* get predominant partial */
-uint_t
-aubio_pitchmcomb_get_root_peak (aubio_spectralpeak_t * peaks, uint_t length)
-{
+uint_t aubio_pitchmcomb_get_root_peak(aubio_spectralpeak_t *peaks,
+                                      uint_t length) {
   uint_t i, pos = 0;
   smpl_t tmp = 0.;
   for (i = 0; i < length; i++)
@@ -364,19 +359,17 @@ aubio_pitchmcomb_sort_cand_freq (aubio_spectralcandidate_t ** candidates,
 }
 #endif
 
-aubio_pitchmcomb_t *
-new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
-{
+aubio_pitchmcomb_t *new_aubio_pitchmcomb(uint_t bufsize, uint_t hopsize) {
   aubio_pitchmcomb_t *p;
   uint_t i, j;
   uint_t spec_size;
 
   if (hopsize < 1) {
-    AUBIO_ERR ("pitchmcomb: got hop_size %d, but can not be < 1\n", hopsize);
+    AUBIO_ERR("pitchmcomb: got hop_size %d, but can not be < 1\n", hopsize);
     return NULL;
   }
 
-  p = AUBIO_NEW (aubio_pitchmcomb_t);
+  p = AUBIO_NEW(aubio_pitchmcomb_t);
   if (!p) {
     return NULL;
   }
@@ -399,37 +392,40 @@ new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
   // each bin (fvec_moving_thres): a spectrum shorter than that would be compared
   // with the zeros that stand for the missing bins
   if (spec_size < p->win_post + p->win_pre + 1) {
-    AUBIO_ERR ("pitchmcomb: got buffer_size %d, but can not be < %d\n",
-        bufsize, (p->win_post + p->win_pre) * p->spec_partition);
-    AUBIO_FREE (p);
+    AUBIO_ERR("pitchmcomb: got buffer_size %d, but can not be < %d\n", bufsize,
+              (p->win_post + p->win_pre) * p->spec_partition);
+    AUBIO_FREE(p);
     return NULL;
   }
-  //p->pickerfn = quadpick;
-  //p->biquad = new_biquad(0.1600,0.3200,0.1600, -0.5949, 0.2348);
+  // p->pickerfn = quadpick;
+  // p->biquad = new_biquad(0.1600,0.3200,0.1600, -0.5949, 0.2348);
   /* allocate temp memory */
-  p->newmag = new_fvec (spec_size);
+  p->newmag = new_fvec(spec_size);
   /* array for median */
-  p->scratch = new_fvec (spec_size);
+  p->scratch = new_fvec(spec_size);
   /* array for phase */
-  p->theta = new_fvec (spec_size);
+  p->theta = new_fvec(spec_size);
   /* array for adaptative threshold */
-  p->scratch2 = new_fvec (p->win_post + p->win_pre + 1);
+  p->scratch2 = new_fvec(p->win_post + p->win_pre + 1);
   /* array of spectral peaks */
-  p->peaks = AUBIO_ARRAY (aubio_spectralpeak_t, spec_size);
+  p->peaks = AUBIO_ARRAY(aubio_spectralpeak_t, spec_size);
   /* array of pointers to spectral candidates */
-  p->candidates = AUBIO_ARRAY (aubio_spectralcandidate_t *, p->ncand);
-  if (!p->newmag || !p->scratch || !p->theta || !p->scratch2 || !p->peaks
-      || !p->candidates) goto beach;
+  p->candidates = AUBIO_ARRAY(aubio_spectralcandidate_t *, p->ncand);
+  if (!p->newmag || !p->scratch || !p->theta || !p->scratch2 || !p->peaks ||
+      !p->candidates)
+    goto beach;
   for (i = 0; i < spec_size; i++) {
     p->peaks[i].bin = 0.;
     p->peaks[i].ebin = 0.;
     p->peaks[i].mag = 0.;
   }
   for (i = 0; i < p->ncand; i++) {
-    p->candidates[i] = AUBIO_NEW (aubio_spectralcandidate_t);
-    if (!p->candidates[i]) goto beach;
-    p->candidates[i]->ecomb = AUBIO_ARRAY (smpl_t, spec_size);
-    if (!p->candidates[i]->ecomb) goto beach;
+    p->candidates[i] = AUBIO_NEW(aubio_spectralcandidate_t);
+    if (!p->candidates[i])
+      goto beach;
+    p->candidates[i]->ecomb = AUBIO_ARRAY(smpl_t, spec_size);
+    if (!p->candidates[i]->ecomb)
+      goto beach;
     for (j = 0; j < spec_size; j++) {
       p->candidates[i]->ecomb[j] = 0.;
     }
@@ -440,25 +436,24 @@ new_aubio_pitchmcomb (uint_t bufsize, uint_t hopsize)
   return p;
 
 beach:
-  del_aubio_pitchmcomb (p);
+  del_aubio_pitchmcomb(p);
   return NULL;
 }
 
-
-void
-del_aubio_pitchmcomb (aubio_pitchmcomb_t * p)
-{
+void del_aubio_pitchmcomb(aubio_pitchmcomb_t *p) {
   uint_t i;
-  if (!p) return;
-  del_fvec (p->newmag);
-  del_fvec (p->scratch);
-  del_fvec (p->theta);
-  del_fvec (p->scratch2);
-  AUBIO_FREE (p->peaks);
+  if (!p)
+    return;
+  del_fvec(p->newmag);
+  del_fvec(p->scratch);
+  del_fvec(p->theta);
+  del_fvec(p->scratch2);
+  AUBIO_FREE(p->peaks);
   for (i = 0; p->candidates && i < p->ncand; i++) {
-    if (p->candidates[i]) AUBIO_FREE (p->candidates[i]->ecomb);
-    AUBIO_FREE (p->candidates[i]);
+    if (p->candidates[i])
+      AUBIO_FREE(p->candidates[i]->ecomb);
+    AUBIO_FREE(p->candidates[i]);
   }
-  AUBIO_FREE (p->candidates);
-  AUBIO_FREE (p);
+  AUBIO_FREE(p->candidates);
+  AUBIO_FREE(p);
 }

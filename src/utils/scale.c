@@ -37,25 +37,23 @@ struct _aubio_scale_t {
      */
 };
 
-aubio_scale_t * new_aubio_scale (smpl_t ilow, smpl_t ihig,
-    smpl_t olow, smpl_t ohig) {
-  aubio_scale_t * s = AUBIO_NEW(aubio_scale_t);
+aubio_scale_t *new_aubio_scale(smpl_t ilow, smpl_t ihig, smpl_t olow,
+                               smpl_t ohig) {
+  aubio_scale_t *s = AUBIO_NEW(aubio_scale_t);
 
   if (!s) {
     return NULL;
   }
-  aubio_scale_set_limits (s, ilow, ihig, olow, ohig);
+  aubio_scale_set_limits(s, ilow, ihig, olow, ohig);
   return s;
 }
 
-void del_aubio_scale(aubio_scale_t *s) {
-  AUBIO_FREE(s);
-}
+void del_aubio_scale(aubio_scale_t *s) { AUBIO_FREE(s); }
 
-uint_t aubio_scale_set_limits (aubio_scale_t *s, smpl_t ilow, smpl_t ihig,
-    smpl_t olow, smpl_t ohig) {
+uint_t aubio_scale_set_limits(aubio_scale_t *s, smpl_t ilow, smpl_t ihig,
+                              smpl_t olow, smpl_t ohig) {
   smpl_t inputrange = ihig - ilow;
-  smpl_t outputrange= ohig - olow;
+  smpl_t outputrange = ohig - olow;
   s->ilow = ilow;
   s->ihig = ihig;
   s->olow = olow;
@@ -63,7 +61,7 @@ uint_t aubio_scale_set_limits (aubio_scale_t *s, smpl_t ilow, smpl_t ihig,
   if (inputrange == 0) {
     s->scaler = 0.0;
   } else {
-    s->scaler = outputrange/inputrange;
+    s->scaler = outputrange / inputrange;
     if (inputrange < 0) {
       inputrange = inputrange * -1.0f;
     }
@@ -71,10 +69,9 @@ uint_t aubio_scale_set_limits (aubio_scale_t *s, smpl_t ilow, smpl_t ihig,
   return AUBIO_OK;
 }
 
-void aubio_scale_do (aubio_scale_t *s, fvec_t *input)
-{
+void aubio_scale_do(aubio_scale_t *s, fvec_t *input) {
   uint_t j;
-  for (j=0;  j < input->length; j++){
+  for (j = 0; j < input->length; j++) {
     input->data[j] -= s->ilow;
     input->data[j] *= s->scaler;
     input->data[j] += s->olow;

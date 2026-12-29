@@ -18,7 +18,6 @@
 
 */
 
-
 /* Requires lsmp_t to be long or double. float will NOT give reliable
  * results */
 
@@ -28,8 +27,7 @@
 #include "mathutils.h"
 #include "temporal/filter.h"
 
-struct _aubio_filter_t
-{
+struct _aubio_filter_t {
   uint_t order;
   uint_t samplerate;
   lvec_t *a;
@@ -38,16 +36,13 @@ struct _aubio_filter_t
   lvec_t *x;
 };
 
-void
-aubio_filter_do_outplace (aubio_filter_t * f, const fvec_t * in, fvec_t * out)
-{
-  fvec_copy (in, out);
-  aubio_filter_do (f, out);
+void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in,
+                              fvec_t *out) {
+  fvec_copy(in, out);
+  aubio_filter_do(f, out);
 }
 
-void
-aubio_filter_do (aubio_filter_t * f, fvec_t * in)
-{
+void aubio_filter_do(aubio_filter_t *f, fvec_t *in) {
   uint_t j, l, order = f->order;
   lsmp_t *x = f->x->data;
   lsmp_t *y = f->y->data;
@@ -56,7 +51,7 @@ aubio_filter_do (aubio_filter_t * f, fvec_t * in)
 
   for (j = 0; j < in->length; j++) {
     /* new input */
-    x[0] = KILL_DENORMAL (in->data[j]);
+    x[0] = KILL_DENORMAL(in->data[j]);
     y[0] = b[0] * x[0];
     for (l = 1; l < order; l++) {
       y[0] += b[l] * x[l];
@@ -74,67 +69,47 @@ aubio_filter_do (aubio_filter_t * f, fvec_t * in)
      later output would be NaN: once the newest output is not finite, clear
      the memory so that the next call starts clean. A finite y[0] means every
      term of the last sum, and so every value kept in x and y, was finite. */
-  if (!isfinite (y[0])) {
-    aubio_filter_do_reset (f);
+  if (!isfinite(y[0])) {
+    aubio_filter_do_reset(f);
   }
 }
 
 /* The rough way: reset memory of filter between each run to avoid end effects. */
-void
-aubio_filter_do_filtfilt (aubio_filter_t * f, fvec_t * in, fvec_t * tmp)
-{
+void aubio_filter_do_filtfilt(aubio_filter_t *f, fvec_t *in, fvec_t *tmp) {
   uint_t j;
   uint_t length = in->length;
-  AUBIO_ASSERT (tmp->length >= in->length);
+  AUBIO_ASSERT(tmp->length >= in->length);
   /* apply filtering */
-  aubio_filter_do (f, in);
-  aubio_filter_do_reset (f);
+  aubio_filter_do(f, in);
+  aubio_filter_do_reset(f);
   /* mirror */
   for (j = 0; j < length; j++)
     tmp->data[length - j - 1] = in->data[j];
   /* apply filtering on mirrored */
-  aubio_filter_do (f, tmp);
-  aubio_filter_do_reset (f);
+  aubio_filter_do(f, tmp);
+  aubio_filter_do_reset(f);
   /* invert back */
   for (j = 0; j < length; j++)
     in->data[j] = tmp->data[length - j - 1];
 }
 
-lvec_t *
-aubio_filter_get_feedback (const aubio_filter_t * f)
-{
-  return f->a;
-}
+lvec_t *aubio_filter_get_feedback(const aubio_filter_t *f) { return f->a; }
 
-lvec_t *
-aubio_filter_get_feedforward (const aubio_filter_t * f)
-{
-  return f->b;
-}
+lvec_t *aubio_filter_get_feedforward(const aubio_filter_t *f) { return f->b; }
 
-uint_t
-aubio_filter_get_order (const aubio_filter_t * f)
-{
-  return f->order;
-}
+uint_t aubio_filter_get_order(const aubio_filter_t *f) { return f->order; }
 
-uint_t
-aubio_filter_get_samplerate (const aubio_filter_t * f)
-{
+uint_t aubio_filter_get_samplerate(const aubio_filter_t *f) {
   return f->samplerate;
 }
 
-uint_t
-aubio_filter_set_samplerate (aubio_filter_t * f, uint_t samplerate)
-{
+uint_t aubio_filter_set_samplerate(aubio_filter_t *f, uint_t samplerate) {
   f->samplerate = samplerate;
   return AUBIO_OK;
 }
 
-uint_t
-aubio_filter_set_analog (aubio_filter_t * f, const lsmp_t * num,
-    const lsmp_t * den, uint_t degree)
-{
+uint_t aubio_filter_set_analog(aubio_filter_t *f, const lsmp_t *num,
+                               const lsmp_t *den, uint_t degree) {
   /* the analog H(s) = num(s) / den(s), coefficients by ascending power of s,
      mapped to z with the bilinear transform s = 2 fs (1 - z^-1) / (1 + z^-1):
      each s^i becomes (2 fs)^i (1 - z^-1)^i (1 + z^-1)^(degree - i), once
@@ -143,10 +118,11 @@ aubio_filter_set_analog (aubio_filter_t * f, const lsmp_t * num,
   lsmp_t *b = f->b->data, *a = f->a->data;
   lsmp_t two_fs = 2. * f->samplerate, scale = 1.;
   uint_t i, j, k;
-  if (degree > AUBIO_FILTER_MAX_ANALOG_DEGREE || f->order != degree + 1
-      || f->samplerate == 0) {
+  if (degree > AUBIO_FILTER_MAX_ANALOG_DEGREE || f->order != degree + 1 ||
+      f->samplerate == 0) {
     AUBIO_ERR("filter: can not set a degree %d analog design on an order %d "
-        "filter at %dHz\n", degree, f->order, f->samplerate);
+              "filter at %dHz\n",
+              degree, f->order, f->samplerate);
     return AUBIO_FAIL;
   }
   for (j = 0; j <= degree; j++) {
@@ -156,10 +132,12 @@ aubio_filter_set_analog (aubio_filter_t * f, const lsmp_t * num,
   for (i = 0; i <= degree; i++) {
     /* term = (1 - x)^i (1 + x)^(degree - i), x = z^-1 */
     term[0] = 1.;
-    for (j = 1; j <= degree; j++) term[j] = 0.;
+    for (j = 1; j <= degree; j++)
+      term[j] = 0.;
     for (k = 0; k < degree; k++) {
       lsmp_t sign = (k < i) ? -1. : 1.;
-      for (j = k + 1; j > 0; j--) term[j] += sign * term[j - 1];
+      for (j = k + 1; j > 0; j--)
+        term[j] += sign * term[j - 1];
     }
     for (j = 0; j <= degree; j++) {
       b[j] += num[i] * scale * term[j];
@@ -178,17 +156,13 @@ aubio_filter_set_analog (aubio_filter_t * f, const lsmp_t * num,
   return AUBIO_OK;
 }
 
-void
-aubio_filter_do_reset (aubio_filter_t * f)
-{
-  lvec_zeros (f->x);
-  lvec_zeros (f->y);
+void aubio_filter_do_reset(aubio_filter_t *f) {
+  lvec_zeros(f->x);
+  lvec_zeros(f->y);
 }
 
-aubio_filter_t *
-new_aubio_filter (uint_t order)
-{
-  aubio_filter_t *f = AUBIO_NEW (aubio_filter_t);
+aubio_filter_t *new_aubio_filter(uint_t order) {
+  aubio_filter_t *f = AUBIO_NEW(aubio_filter_t);
 
   /* validate order parameter to prevent unrealistic allocations */
   if ((sint_t)order < 1) {
@@ -207,14 +181,18 @@ new_aubio_filter (uint_t order)
     return NULL;
   }
   /* allocate filter buffers and check each allocation */
-  f->x = new_lvec (order);
-  if (!f->x) goto beach;
-  f->y = new_lvec (order);
-  if (!f->y) goto beach;
-  f->a = new_lvec (order);
-  if (!f->a) goto beach;
-  f->b = new_lvec (order);
-  if (!f->b) goto beach;
+  f->x = new_lvec(order);
+  if (!f->x)
+    goto beach;
+  f->y = new_lvec(order);
+  if (!f->y)
+    goto beach;
+  f->a = new_lvec(order);
+  if (!f->a)
+    goto beach;
+  f->b = new_lvec(order);
+  if (!f->b)
+    goto beach;
   /* by default, samplerate is not set */
   f->samplerate = 0;
   f->order = order;
@@ -225,22 +203,25 @@ new_aubio_filter (uint_t order)
 
 beach:
   /* cleanup on allocation failure */
-  if (f->a) del_lvec(f->a);
-  if (f->b) del_lvec(f->b);
-  if (f->x) del_lvec(f->x);
-  if (f->y) del_lvec(f->y);
+  if (f->a)
+    del_lvec(f->a);
+  if (f->b)
+    del_lvec(f->b);
+  if (f->x)
+    del_lvec(f->x);
+  if (f->y)
+    del_lvec(f->y);
   AUBIO_FREE(f);
   return NULL;
 }
 
-void
-del_aubio_filter (aubio_filter_t * f)
-{
-  if (!f) return;
-  del_lvec (f->a);
-  del_lvec (f->b);
-  del_lvec (f->x);
-  del_lvec (f->y);
-  AUBIO_FREE (f);
+void del_aubio_filter(aubio_filter_t *f) {
+  if (!f)
+    return;
+  del_lvec(f->a);
+  del_lvec(f->b);
+  del_lvec(f->x);
+  del_lvec(f->y);
+  AUBIO_FREE(f);
   return;
 }

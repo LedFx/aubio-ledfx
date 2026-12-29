@@ -22,7 +22,8 @@
 #include "fvec.h"
 #include "spectral/dct.h"
 
-#if !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3) && !defined(HAVE_INTEL_IPP)
+#if !defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3) &&                       \
+    !defined(HAVE_INTEL_IPP)
 
 typedef struct _aubio_dct_ooura_t aubio_dct_ooura_t;
 
@@ -36,16 +37,17 @@ struct _aubio_dct_ooura_t {
   smpl_t scalers[5];
 };
 
-void del_aubio_dct_ooura (aubio_dct_ooura_t *s);
+void del_aubio_dct_ooura(aubio_dct_ooura_t *s);
 
-aubio_dct_ooura_t * new_aubio_dct_ooura (uint_t size) {
-  aubio_dct_ooura_t * s = AUBIO_NEW(aubio_dct_ooura_t);
+aubio_dct_ooura_t *new_aubio_dct_ooura(uint_t size) {
+  aubio_dct_ooura_t *s = AUBIO_NEW(aubio_dct_ooura_t);
 
   if (!s) {
     return NULL;
   }
   if (aubio_is_power_of_two(size) != 1 || (sint_t)size <= 0) {
-    AUBIO_ERR("dct_ooura: can only create with sizes power of two, requested %d\n",
+    AUBIO_ERR(
+        "dct_ooura: can only create with sizes power of two, requested %d\n",
         size);
     goto beach;
   }
@@ -63,10 +65,10 @@ aubio_dct_ooura_t * new_aubio_dct_ooura (uint_t size) {
     goto beach;
   }
   s->ip[0] = 0;
-  s->scalers[0] = (smpl_t)(2. * sqrt(1./(4.*s->size)));
-  s->scalers[1] = (smpl_t)(2. * sqrt(1./(2.*s->size)));
-  s->scalers[2] = (smpl_t)(1. / (2. * sqrt(1./(4.*s->size))));
-  s->scalers[3] = (smpl_t)(1. / (2. * sqrt(1./(2.*s->size))));
+  s->scalers[0] = (smpl_t)(2. * sqrt(1. / (4. * s->size)));
+  s->scalers[1] = (smpl_t)(2. * sqrt(1. / (2. * s->size)));
+  s->scalers[2] = (smpl_t)(1. / (2. * sqrt(1. / (4. * s->size))));
+  s->scalers[3] = (smpl_t)(1. / (2. * sqrt(1. / (2. * s->size))));
   s->scalers[4] = (smpl_t)(2. / s->size);
   return s;
 beach:
@@ -81,7 +83,8 @@ void del_aubio_dct_ooura(aubio_dct_ooura_t *s) {
   AUBIO_FREE(s);
 }
 
-void aubio_dct_ooura_do(aubio_dct_ooura_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_ooura_do(aubio_dct_ooura_t *s, const fvec_t *input,
+                        fvec_t *output) {
   uint_t i = 0;
   fvec_copy(input, s->input);
   aubio_ooura_ddct(s->size, -1, s->input->data, s->ip, s->w);
@@ -93,7 +96,8 @@ void aubio_dct_ooura_do(aubio_dct_ooura_t *s, const fvec_t *input, fvec_t *outpu
   fvec_copy(s->input, output);
 }
 
-void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input,
+                         fvec_t *output) {
   uint_t i = 0;
   fvec_copy(input, s->input);
   s->input->data[0] *= s->scalers[2];
@@ -108,4 +112,4 @@ void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input, fvec_t *outp
   fvec_copy(s->input, output);
 }
 
-#endif //!defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3)
+#endif //! defined(HAVE_ACCELERATE) && !defined(HAVE_FFTW3)

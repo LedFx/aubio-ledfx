@@ -43,8 +43,8 @@ extern "C" {
   \param boxes scratch space, n + half + 1 values
 
 */
-void aubio_pitchpyinfft_triangle (const smpl_t * src, smpl_t * dst, uint_t n,
-    uint_t half, double * prefix, double * boxes);
+void aubio_pitchpyinfft_triangle(const smpl_t *src, smpl_t *dst, uint_t n,
+                                 uint_t half, double *prefix, double *boxes);
 
 /** dst[j] = max over |i - j| <= half of src[i] + weights[j + half - i], for
   j < n: the transition band of pitchpyinfft's Viterbi step
@@ -56,8 +56,8 @@ void aubio_pitchpyinfft_triangle (const smpl_t * src, smpl_t * dst, uint_t n,
   \param half half width of the band
 
 */
-void aubio_pitchpyinfft_band_max (const smpl_t * src, const smpl_t * weights,
-    smpl_t * dst, uint_t n, uint_t half);
+void aubio_pitchpyinfft_band_max(const smpl_t *src, const smpl_t *weights,
+                                 smpl_t *dst, uint_t n, uint_t half);
 
 #ifdef __cplusplus
 }

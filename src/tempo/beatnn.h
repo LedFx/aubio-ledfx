@@ -55,7 +55,7 @@ typedef struct _aubio_beatnn_t aubio_beatnn_t;
   to the samplerate, but its outputs are best near 60 hops per second.
 
 */
-aubio_beatnn_t * new_aubio_beatnn (uint_t hop_size, uint_t samplerate);
+aubio_beatnn_t *new_aubio_beatnn(uint_t hop_size, uint_t samplerate);
 
 /** process one hop of input
 
@@ -63,20 +63,20 @@ aubio_beatnn_t * new_aubio_beatnn (uint_t hop_size, uint_t samplerate);
   \param input new samples, of length hop_size
 
 */
-void aubio_beatnn_do (aubio_beatnn_t * o, const fvec_t * input);
+void aubio_beatnn_do(aubio_beatnn_t *o, const fvec_t *input);
 
 /** probability of a beat at the last hop, from 0 to 1 */
-smpl_t aubio_beatnn_get_beat (const aubio_beatnn_t * o);
+smpl_t aubio_beatnn_get_beat(const aubio_beatnn_t *o);
 
 /** probability of a downbeat aubio_beatnn_get_latency() hops before the end
     of the last hop, from 0 to 1 */
-smpl_t aubio_beatnn_get_downbeat (const aubio_beatnn_t * o);
+smpl_t aubio_beatnn_get_downbeat(const aubio_beatnn_t *o);
 
 /** how many hops before the end of the last hop the activation refers to */
-smpl_t aubio_beatnn_get_latency (const aubio_beatnn_t * o);
+smpl_t aubio_beatnn_get_latency(const aubio_beatnn_t *o);
 
 /** delete a beat activation network */
-void del_aubio_beatnn (aubio_beatnn_t * o);
+void del_aubio_beatnn(aubio_beatnn_t *o);
 
 #ifdef __cplusplus
 }

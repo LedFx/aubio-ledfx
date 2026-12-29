@@ -10,7 +10,7 @@ const char_t *hdr2 = "OTHER HEADER: ";
  * aubio debug messages on stdout instead of stderr */
 void logging(int level, const char_t *message, void *data) {
   FILE *out;
-  //fprintf(stdout, "using custom logging function\n");
+  // fprintf(stdout, "using custom logging function\n");
   if (level == AUBIO_LOG_ERR) {
     out = stderr;
   } else {
@@ -41,14 +41,13 @@ void nested_logging(int level, const char_t *message, void *data) {
     nested_depth--;
     if (strcmp(message, expected) != 0) {
       fprintf(stderr, "outer message was overwritten: \"%s\" became \"%s\"\n",
-          expected, message);
+              expected, message);
       nested_ok = 0;
     }
   }
 }
 
-int main (void)
-{
+int main(void) {
   fprintf(stdout, "### testing normal logging\n");
   AUBIO_ERR("testing normal AUBIO_LOG_ERR\n");
   AUBIO_INF("testing normal AUBIO_LOG_INF\n");

@@ -37,19 +37,19 @@
 #endif /* HAVE_FFTW3F */
 
 #ifdef HAVE_FFTW3F
-#define fftw_malloc            fftwf_malloc
-#define fftw_free              fftwf_free
-#define fftw_execute           fftwf_execute
-#define fftw_plan_dft_r2c_1d   fftwf_plan_dft_r2c_1d
-#define fftw_plan_dft_c2r_1d   fftwf_plan_dft_c2r_1d
-#define fftw_plan_r2r_1d       fftwf_plan_r2r_1d
-#define fftw_plan              fftwf_plan
-#define fftw_destroy_plan      fftwf_destroy_plan
+#define fftw_malloc fftwf_malloc
+#define fftw_free fftwf_free
+#define fftw_execute fftwf_execute
+#define fftw_plan_dft_r2c_1d fftwf_plan_dft_r2c_1d
+#define fftw_plan_dft_c2r_1d fftwf_plan_dft_c2r_1d
+#define fftw_plan_r2r_1d fftwf_plan_r2r_1d
+#define fftw_plan fftwf_plan
+#define fftw_destroy_plan fftwf_destroy_plan
 #endif
 
 // defined in src/spectral/fft.c: FFTW's planner is not thread-safe
-void aubio_fftw_lock (void);
-void aubio_fftw_unlock (void);
+void aubio_fftw_lock(void);
+void aubio_fftw_unlock(void);
 
 typedef struct _aubio_dct_fftw_t aubio_dct_fftw_t;
 
@@ -61,17 +61,16 @@ struct _aubio_dct_fftw_t {
   smpl_t scalers[5];
 };
 
-void del_aubio_dct_fftw (aubio_dct_fftw_t *s);
+void del_aubio_dct_fftw(aubio_dct_fftw_t *s);
 
-aubio_dct_fftw_t * new_aubio_dct_fftw (uint_t size) {
-  aubio_dct_fftw_t * s = AUBIO_NEW(aubio_dct_fftw_t);
+aubio_dct_fftw_t *new_aubio_dct_fftw(uint_t size) {
+  aubio_dct_fftw_t *s = AUBIO_NEW(aubio_dct_fftw_t);
 
   if (!s) {
     return NULL;
   }
   if ((sint_t)size <= 0) {
-    AUBIO_ERR("dct_fftw: can only create with size > 0, requested %d\n",
-        size);
+    AUBIO_ERR("dct_fftw: can only create with size > 0, requested %d\n", size);
     goto beach;
   }
   s->size = size;
@@ -83,17 +82,17 @@ aubio_dct_fftw_t * new_aubio_dct_fftw (uint_t size) {
   aubio_fftw_lock();
   s->data = (smpl_t *)fftw_malloc(sizeof(smpl_t) * size);
   if (s->data) {
-    s->pfw = fftw_plan_r2r_1d(size, s->in->data,  s->data, FFTW_REDFT10,
-        FFTW_ESTIMATE);
+    s->pfw = fftw_plan_r2r_1d(size, s->in->data, s->data, FFTW_REDFT10,
+                              FFTW_ESTIMATE);
     s->pbw = fftw_plan_r2r_1d(size, s->data, s->out->data, FFTW_REDFT01,
-        FFTW_ESTIMATE);
+                              FFTW_ESTIMATE);
   }
   aubio_fftw_unlock();
   if (!s->data || !s->pfw || !s->pbw) {
     goto beach;
   }
-  s->scalers[0] = SQRT(1./(4.*s->size));
-  s->scalers[1] = SQRT(1./(2.*s->size));
+  s->scalers[0] = SQRT(1. / (4. * s->size));
+  s->scalers[1] = SQRT(1. / (2. * s->size));
   s->scalers[2] = 1. / s->scalers[0];
   s->scalers[3] = 1. / s->scalers[1];
   s->scalers[4] = .5 / s->size;
@@ -114,11 +113,12 @@ void del_aubio_dct_fftw(aubio_dct_fftw_t *s) {
   AUBIO_FREE(s);
 }
 
-void aubio_dct_fftw_do(aubio_dct_fftw_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_fftw_do(aubio_dct_fftw_t *s, const fvec_t *input,
+                       fvec_t *output) {
   uint_t i;
   fvec_copy(input, s->in);
   fftw_execute(s->pfw);
-  //fvec_copy(s->out, output);
+  // fvec_copy(s->out, output);
   s->data[0] *= s->scalers[0];
   for (i = 1; i < s->size; i++) {
     s->data[i] *= s->scalers[1];
@@ -126,10 +126,11 @@ void aubio_dct_fftw_do(aubio_dct_fftw_t *s, const fvec_t *input, fvec_t *output)
   memcpy(output->data, s->data, output->length * sizeof(smpl_t));
 }
 
-void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input, fvec_t *output) {
+void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input,
+                        fvec_t *output) {
   uint_t i;
   memcpy(s->data, input->data, input->length * sizeof(smpl_t));
-  //s->data[0] *= .5;
+  // s->data[0] *= .5;
   s->data[0] *= s->scalers[2];
   for (i = 1; i < s->size; i++) {
     s->data[i] *= s->scalers[3];
@@ -141,4 +142,4 @@ void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input, fvec_t *output
   fvec_copy(s->out, output);
 }
 
-#endif //HAVE_FFTW3
+#endif // HAVE_FFTW3

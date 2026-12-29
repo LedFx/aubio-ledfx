@@ -67,8 +67,8 @@ typedef struct _aubio_pitchpyinfft_t aubio_pitchpyinfft_t;
   that frame is unvoiced
 
 */
-void aubio_pitchpyinfft_do (aubio_pitchpyinfft_t * o, const fvec_t * samples_in,
-    fvec_t * pitch_out);
+void aubio_pitchpyinfft_do(aubio_pitchpyinfft_t *o, const fvec_t *samples_in,
+                           fvec_t *pitch_out);
 
 /** creation of the pYIN pitch detection object
 
@@ -84,15 +84,15 @@ void aubio_pitchpyinfft_do (aubio_pitchpyinfft_t * o, const fvec_t * samples_in,
   allocated. No parameter may be over 2147483647.
 
 */
-aubio_pitchpyinfft_t *new_aubio_pitchpyinfft (uint_t samplerate,
-    uint_t buf_size, uint_t hop_size);
+aubio_pitchpyinfft_t *new_aubio_pitchpyinfft(uint_t samplerate, uint_t buf_size,
+                                             uint_t hop_size);
 
 /** deletion of the pYIN pitch detection object
 
   \param o pitch detection object as returned by new_aubio_pitchpyinfft()
 
 */
-void del_aubio_pitchpyinfft (aubio_pitchpyinfft_t * o);
+void del_aubio_pitchpyinfft(aubio_pitchpyinfft_t *o);
 
 /** get the probability that the frame of the last output is voiced
 
@@ -101,7 +101,7 @@ void del_aubio_pitchpyinfft (aubio_pitchpyinfft_t * o);
   \return filtered probability of voicing, between 0 and 1
 
 */
-smpl_t aubio_pitchpyinfft_get_confidence (aubio_pitchpyinfft_t * o);
+smpl_t aubio_pitchpyinfft_get_confidence(aubio_pitchpyinfft_t *o);
 
 /** set the decoding lag
 
@@ -112,7 +112,7 @@ smpl_t aubio_pitchpyinfft_get_confidence (aubio_pitchpyinfft_t * o);
   \return 0 if successful, non-zero otherwise
 
 */
-uint_t aubio_pitchpyinfft_set_lag (aubio_pitchpyinfft_t * o, uint_t lag);
+uint_t aubio_pitchpyinfft_set_lag(aubio_pitchpyinfft_t *o, uint_t lag);
 
 /** get the decoding lag
 
@@ -121,7 +121,7 @@ uint_t aubio_pitchpyinfft_set_lag (aubio_pitchpyinfft_t * o, uint_t lag);
   \return number of hops the output trails the input
 
 */
-uint_t aubio_pitchpyinfft_get_lag (aubio_pitchpyinfft_t * o);
+uint_t aubio_pitchpyinfft_get_lag(aubio_pitchpyinfft_t *o);
 
 #ifdef __cplusplus
 }

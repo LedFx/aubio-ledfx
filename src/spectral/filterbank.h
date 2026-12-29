@@ -33,8 +33,7 @@
 #define AUBIO_FILTERBANK_H
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
 /** filterbank object
@@ -50,14 +49,14 @@ typedef struct _aubio_filterbank_t aubio_filterbank_t;
   \param win_s size of analysis buffer (and length the FFT transform)
 
 */
-aubio_filterbank_t *new_aubio_filterbank (uint_t n_filters, uint_t win_s);
+aubio_filterbank_t *new_aubio_filterbank(uint_t n_filters, uint_t win_s);
 
 /** destroy filterbank object
 
   \param f filterbank object, as returned by new_aubio_filterbank()
 
 */
-void del_aubio_filterbank (aubio_filterbank_t * f);
+void del_aubio_filterbank(aubio_filterbank_t *f);
 
 /** compute filterbank
 
@@ -66,7 +65,7 @@ void del_aubio_filterbank (aubio_filterbank_t * f);
   \param out output vector containing the energy found in each band, `nfilt` output values
 
 */
-void aubio_filterbank_do (aubio_filterbank_t * f, const cvec_t * in, fvec_t * out);
+void aubio_filterbank_do(aubio_filterbank_t *f, const cvec_t *in, fvec_t *out);
 
 /** return a pointer to the matrix object containing all filter coefficients
 
@@ -81,7 +80,7 @@ void aubio_filterbank_do (aubio_filterbank_t * f, const cvec_t * in, fvec_t * ou
   setters. The Python method get_coeffs() returns a copy and keeps it.
 
  */
-fmat_t *aubio_filterbank_get_coeffs (const aubio_filterbank_t * f);
+fmat_t *aubio_filterbank_get_coeffs(const aubio_filterbank_t *f);
 
 /** copy filter coefficients to the filterbank
 
@@ -91,7 +90,8 @@ fmat_t *aubio_filterbank_get_coeffs (const aubio_filterbank_t * f);
   \return 0 on success, non-zero if filters has another shape
 
  */
-uint_t aubio_filterbank_set_coeffs (aubio_filterbank_t * f, const fmat_t * filters);
+uint_t aubio_filterbank_set_coeffs(aubio_filterbank_t *f,
+                                   const fmat_t *filters);
 
 /** set norm parameter
 
@@ -107,7 +107,7 @@ uint_t aubio_filterbank_set_coeffs (aubio_filterbank_t * f, const fmat_t * filte
   aubio_filterbank_set_mel_coeffs_slaney().
 
  */
-uint_t aubio_filterbank_set_norm (aubio_filterbank_t *f, smpl_t norm);
+uint_t aubio_filterbank_set_norm(aubio_filterbank_t *f, smpl_t norm);
 
 /** get norm parameter
 
@@ -115,7 +115,7 @@ uint_t aubio_filterbank_set_norm (aubio_filterbank_t *f, smpl_t norm);
   \returns `1` if norm is set, `0` otherwise. Defaults to `1`.
 
  */
-smpl_t aubio_filterbank_get_norm (aubio_filterbank_t *f);
+smpl_t aubio_filterbank_get_norm(aubio_filterbank_t *f);
 
 /** set power parameter
 
@@ -127,7 +127,7 @@ smpl_t aubio_filterbank_get_norm (aubio_filterbank_t *f);
   spectrum passed to aubio_filterbank_do() is left unchanged.
 
  */
-uint_t aubio_filterbank_set_power (aubio_filterbank_t *f, smpl_t power);
+uint_t aubio_filterbank_set_power(aubio_filterbank_t *f, smpl_t power);
 
 /** get power parameter
 
@@ -135,7 +135,7 @@ uint_t aubio_filterbank_set_power (aubio_filterbank_t *f, smpl_t power);
   \return current power parameter. Defaults to `1`.
 
  */
-smpl_t aubio_filterbank_get_power (aubio_filterbank_t *f);
+smpl_t aubio_filterbank_get_power(aubio_filterbank_t *f);
 
 #ifdef __cplusplus
 }

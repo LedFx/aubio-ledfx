@@ -85,8 +85,8 @@ typedef struct _aubio_pcen_t aubio_pcen_t;
   \p hop_size and \p samplerate.
 
 */
-aubio_pcen_t *new_aubio_pcen (uint_t n_channels, uint_t hop_size,
-    uint_t samplerate);
+aubio_pcen_t *new_aubio_pcen(uint_t n_channels, uint_t hop_size,
+                             uint_t samplerate);
 
 /** normalise one frame
 
@@ -98,14 +98,14 @@ aubio_pcen_t *new_aubio_pcen (uint_t n_channels, uint_t hop_size,
   smoothed level of each channel to its input.
 
 */
-void aubio_pcen_do (aubio_pcen_t *o, const fvec_t *in, fvec_t *out);
+void aubio_pcen_do(aubio_pcen_t *o, const fvec_t *in, fvec_t *out);
 
 /** forget the smoothed levels: the next frame seeds them again
 
   \param o object, as returned by new_aubio_pcen()
 
 */
-void aubio_pcen_reset (aubio_pcen_t *o);
+void aubio_pcen_reset(aubio_pcen_t *o);
 
 /** set the time constant of the smoother
 
@@ -119,7 +119,7 @@ void aubio_pcen_reset (aubio_pcen_t *o);
   frames.
 
 */
-uint_t aubio_pcen_set_time_constant (aubio_pcen_t *o, smpl_t time_constant);
+uint_t aubio_pcen_set_time_constant(aubio_pcen_t *o, smpl_t time_constant);
 
 /** get the time constant of the smoother
 
@@ -128,7 +128,7 @@ uint_t aubio_pcen_set_time_constant (aubio_pcen_t *o, smpl_t time_constant);
   \return time constant in seconds
 
 */
-smpl_t aubio_pcen_get_time_constant (const aubio_pcen_t *o);
+smpl_t aubio_pcen_get_time_constant(const aubio_pcen_t *o);
 
 /** set the smoothing coefficient directly
 
@@ -141,7 +141,7 @@ smpl_t aubio_pcen_get_time_constant (const aubio_pcen_t *o);
   The time constant is updated to match \p b.
 
 */
-uint_t aubio_pcen_set_smoothing (aubio_pcen_t *o, smpl_t b);
+uint_t aubio_pcen_set_smoothing(aubio_pcen_t *o, smpl_t b);
 
 /** get the smoothing coefficient
 
@@ -150,7 +150,7 @@ uint_t aubio_pcen_set_smoothing (aubio_pcen_t *o, smpl_t b);
   \return smoothing coefficient \c b
 
 */
-smpl_t aubio_pcen_get_smoothing (const aubio_pcen_t *o);
+smpl_t aubio_pcen_get_smoothing(const aubio_pcen_t *o);
 
 /** set the gain, the exponent of the automatic gain control
 
@@ -160,7 +160,7 @@ smpl_t aubio_pcen_get_smoothing (const aubio_pcen_t *o);
   \return 0 on success, non-zero if \p gain is not valid
 
 */
-uint_t aubio_pcen_set_gain (aubio_pcen_t *o, smpl_t gain);
+uint_t aubio_pcen_set_gain(aubio_pcen_t *o, smpl_t gain);
 
 /** get the gain
 
@@ -169,7 +169,7 @@ uint_t aubio_pcen_set_gain (aubio_pcen_t *o, smpl_t gain);
   \return gain
 
 */
-smpl_t aubio_pcen_get_gain (const aubio_pcen_t *o);
+smpl_t aubio_pcen_get_gain(const aubio_pcen_t *o);
 
 /** set the bias of the compression
 
@@ -179,7 +179,7 @@ smpl_t aubio_pcen_get_gain (const aubio_pcen_t *o);
   \return 0 on success, non-zero if \p bias is not valid
 
 */
-uint_t aubio_pcen_set_bias (aubio_pcen_t *o, smpl_t bias);
+uint_t aubio_pcen_set_bias(aubio_pcen_t *o, smpl_t bias);
 
 /** get the bias
 
@@ -188,7 +188,7 @@ uint_t aubio_pcen_set_bias (aubio_pcen_t *o, smpl_t bias);
   \return bias
 
 */
-smpl_t aubio_pcen_get_bias (const aubio_pcen_t *o);
+smpl_t aubio_pcen_get_bias(const aubio_pcen_t *o);
 
 /** set the power of the compression
 
@@ -198,7 +198,7 @@ smpl_t aubio_pcen_get_bias (const aubio_pcen_t *o);
   \return 0 on success, non-zero if \p power is not valid
 
 */
-uint_t aubio_pcen_set_power (aubio_pcen_t *o, smpl_t power);
+uint_t aubio_pcen_set_power(aubio_pcen_t *o, smpl_t power);
 
 /** get the power
 
@@ -207,7 +207,7 @@ uint_t aubio_pcen_set_power (aubio_pcen_t *o, smpl_t power);
   \return power
 
 */
-smpl_t aubio_pcen_get_power (const aubio_pcen_t *o);
+smpl_t aubio_pcen_get_power(const aubio_pcen_t *o);
 
 /** set eps, the floor added to the smoothed level
 
@@ -217,7 +217,7 @@ smpl_t aubio_pcen_get_power (const aubio_pcen_t *o);
   \return 0 on success, non-zero if \p eps is not valid
 
 */
-uint_t aubio_pcen_set_eps (aubio_pcen_t *o, smpl_t eps);
+uint_t aubio_pcen_set_eps(aubio_pcen_t *o, smpl_t eps);
 
 /** get eps
 
@@ -226,14 +226,14 @@ uint_t aubio_pcen_set_eps (aubio_pcen_t *o, smpl_t eps);
   \return eps
 
 */
-smpl_t aubio_pcen_get_eps (const aubio_pcen_t *o);
+smpl_t aubio_pcen_get_eps(const aubio_pcen_t *o);
 
 /** delete a per-channel energy normalisation object
 
   \param o object, as returned by new_aubio_pcen()
 
 */
-void del_aubio_pcen (aubio_pcen_t *o);
+void del_aubio_pcen(aubio_pcen_t *o);
 
 #ifdef __cplusplus
 }

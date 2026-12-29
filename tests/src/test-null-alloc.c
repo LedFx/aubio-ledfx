@@ -14,17 +14,18 @@
 int test_count = 0;
 int test_passed = 0;
 
-#define TEST(name, expr) do { \
-  test_count++; \
-  fprintf(stdout, "Testing %s... ", name); \
-  if (expr) { \
-    fprintf(stdout, "OK\n"); \
-    test_passed++; \
-  } else { \
-    fprintf(stderr, "FAILED\n"); \
-    return 1; \
-  } \
-} while(0)
+#define TEST(name, expr)                                                       \
+  do {                                                                         \
+    test_count++;                                                              \
+    fprintf(stdout, "Testing %s... ", name);                                   \
+    if (expr) {                                                                \
+      fprintf(stdout, "OK\n");                                                 \
+      test_passed++;                                                           \
+    } else {                                                                   \
+      fprintf(stderr, "FAILED\n");                                             \
+      return 1;                                                                \
+    }                                                                          \
+  } while (0)
 
 /* Test core vector allocations */
 int test_core_vectors(void) {
@@ -91,7 +92,8 @@ int test_spectral(void) {
   TEST("new_aubio_filterbank", fb != NULL);
   del_aubio_filterbank(fb);
 
-  aubio_spectral_whitening_t *sw = new_aubio_spectral_whitening(win_s, hop_s, 44100);
+  aubio_spectral_whitening_t *sw =
+      new_aubio_spectral_whitening(win_s, hop_s, 44100);
   TEST("new_aubio_spectral_whitening", sw != NULL);
   del_aubio_spectral_whitening(sw);
 
@@ -213,32 +215,44 @@ int test_invalid_params(void) {
   /* Test that order=0 is rejected */
   f = new_aubio_filter(0);
   TEST("new_aubio_filter(0) returns NULL", f == NULL);
-  if (f) del_aubio_filter(f);
+  if (f)
+    del_aubio_filter(f);
 
   /* Test that order > 512 is rejected */
   EXPECT_LOGGED(f = new_aubio_filter(1024));
   TEST("new_aubio_filter(1024) returns NULL", f == NULL);
-  if (f) del_aubio_filter(f);
+  if (f)
+    del_aubio_filter(f);
 
   /* Test negative size */
   fvec_t *fv = new_fvec(0);
   TEST("new_fvec(0) returns NULL", fv == NULL);
-  if (fv) del_fvec(fv);
+  if (fv)
+    del_fvec(fv);
 
   return 0;
 }
 
 int main(void) {
-  fprintf(stdout, "=== Testing NULL Pointer Allocation Fixes (Issue #433) ===\n\n");
+  fprintf(stdout,
+          "=== Testing NULL Pointer Allocation Fixes (Issue #433) ===\n\n");
 
-  if (test_core_vectors()) return 1;
-  if (test_filters()) return 1;
-  if (test_spectral()) return 1;
-  if (test_pitch()) return 1;
-  if (test_onset_tempo()) return 1;
-  if (test_notes()) return 1;
-  if (test_utils()) return 1;
-  if (test_invalid_params()) return 1;
+  if (test_core_vectors())
+    return 1;
+  if (test_filters())
+    return 1;
+  if (test_spectral())
+    return 1;
+  if (test_pitch())
+    return 1;
+  if (test_onset_tempo())
+    return 1;
+  if (test_notes())
+    return 1;
+  if (test_utils())
+    return 1;
+  if (test_invalid_params())
+    return 1;
 
   fprintf(stdout, "\n=== Summary ===\n");
   fprintf(stdout, "Passed: %d/%d tests\n", test_passed, test_count);

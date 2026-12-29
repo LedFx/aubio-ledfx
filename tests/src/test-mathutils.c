@@ -2,27 +2,34 @@
 #include "aubio.h"
 #include "utils_tests.h"
 
-int test_next_power_of_two (void);
-int test_miditofreq (void);
-int test_freqtomidi (void);
-int test_aubio_window (void);
-int test_quadratic_peak_mag_boundary (void);
-int test_quadratic_peak_mag_last_half_sample (void);
-int test_quadratic_peak_pos_flat (void);
+int test_next_power_of_two(void);
+int test_miditofreq(void);
+int test_freqtomidi(void);
+int test_aubio_window(void);
+int test_quadratic_peak_mag_boundary(void);
+int test_quadratic_peak_mag_last_half_sample(void);
+int test_quadratic_peak_pos_flat(void);
 
-int test_next_power_of_two (void)
-{
+int test_next_power_of_two(void) {
   uint_t a, b;
-  a = 15; b = aubio_next_power_of_two(a); assert(b == 16);
+  a = 15;
+  b = aubio_next_power_of_two(a);
+  assert(b == 16);
   fprintf(stdout, "aubio_next_power_of_two(%d) = %d\n", a, b);
 
-  a = 17; b = aubio_next_power_of_two(a); assert(b == 32);
+  a = 17;
+  b = aubio_next_power_of_two(a);
+  assert(b == 32);
   fprintf(stdout, "aubio_next_power_of_two(%d) = %d\n", a, b);
 
-  a = 31; b = aubio_next_power_of_two(a); assert(b == 32);
+  a = 31;
+  b = aubio_next_power_of_two(a);
+  assert(b == 32);
   fprintf(stdout, "aubio_next_power_of_two(%d) = %d\n", a, b);
 
-  a = 32; b = aubio_next_power_of_two(a); assert(b == 32);
+  a = 32;
+  b = aubio_next_power_of_two(a);
+  assert(b == 32);
   fprintf(stdout, "aubio_next_power_of_two(%d) = %d\n", a, b);
 
   // the highest power of two that a uint_t holds, and nothing above it
@@ -37,17 +44,18 @@ int test_next_power_of_two (void)
   assert(aubio_power_of_two_order(0x80000000u) == 31);
   assert(aubio_power_of_two_order(0x80000001u) == 0);
 
-  a = 33; b = aubio_next_power_of_two(a); assert(b == 64);
+  a = 33;
+  b = aubio_next_power_of_two(a);
+  assert(b == 64);
   fprintf(stdout, "aubio_next_power_of_two(%d) = %d\n", a, b);
 
   return 0;
 }
 
-int test_miditofreq (void)
-{
+int test_miditofreq(void) {
   smpl_t a, b;
   fprintf(stdout, "b = aubio_miditofreq(a): [");
-  for ( a = -123; a < 400; a += 20 ) {
+  for (a = -123; a < 400; a += 20) {
     b = aubio_miditofreq(a);
     fprintf(stdout, "(%.2f,  %.2f), ", a, b);
   }
@@ -74,11 +82,10 @@ int test_miditofreq (void)
   return 0;
 }
 
-int test_freqtomidi (void)
-{
+int test_freqtomidi(void) {
   smpl_t midi, freq;
   fprintf(stdout, "b = aubio_freqtomidi(a): [");
-  for ( freq = 0; freq < 30000; freq += 440 ) {
+  for (freq = 0; freq < 30000; freq += 440) {
     midi = aubio_freqtomidi(freq);
     fprintf(stdout, "(%.2f,  %.2f), ", freq, midi);
   }
@@ -106,10 +113,9 @@ int test_freqtomidi (void)
   return 0;
 }
 
-int test_aubio_window (void)
-{
+int test_aubio_window(void) {
   uint_t window_size = 16;
-  fvec_t * window = new_aubio_window("default", window_size);
+  fvec_t *window = new_aubio_window("default", window_size);
   del_fvec(window);
 
   window = new_fvec(window_size);
@@ -123,28 +129,26 @@ int test_aubio_window (void)
   del_fvec(window);
 
   window = new_aubio_window("rectangle", 16);
-  del_fvec (window);
+  del_fvec(window);
   return 0;
 }
 
-int test_quadratic_peak_mag_no_position (void);
+int test_quadratic_peak_mag_no_position(void);
 
 // a position that is not one gives 0, without being converted to an index
-int test_quadratic_peak_mag_no_position (void)
-{
-  const smpl_t positions[] = { NAN, INFINITY, -INFINITY, (smpl_t)1e30,
-    (smpl_t)-1e30, -1, 4 };
-  fvec_t *x = new_fvec (4);
+int test_quadratic_peak_mag_no_position(void) {
+  const smpl_t positions[] = {NAN,           INFINITY, -INFINITY, (smpl_t)1e30,
+                              (smpl_t)-1e30, -1,       4};
+  fvec_t *x = new_fvec(4);
   uint_t i;
-  fvec_set_all (x, 1);
-  for (i = 0; i < sizeof (positions) / sizeof (positions[0]); i++)
-    assert (fvec_quadratic_peak_mag (x, positions[i]) == 0);
-  del_fvec (x);
+  fvec_set_all(x, 1);
+  for (i = 0; i < sizeof(positions) / sizeof(positions[0]); i++)
+    assert(fvec_quadratic_peak_mag(x, positions[i]) == 0);
+  del_fvec(x);
   return 0;
 }
 
-int test_quadratic_peak_mag_boundary (void)
-{
+int test_quadratic_peak_mag_boundary(void) {
   // Test that fvec_quadratic_peak_mag handles boundary conditions safely
   fvec_t *x = new_fvec(10);
   smpl_t mag;
@@ -152,7 +156,7 @@ int test_quadratic_peak_mag_boundary (void)
 
   // Fill with test data - simple linear ramp
   for (i = 0; i < x->length; i++) {
-    x->data[i] = (smpl_t)i + 1;  // Values 1.0 to 10.0
+    x->data[i] = (smpl_t)i + 1; // Values 1.0 to 10.0
   }
 
   // Test at first position (boundary)
@@ -170,13 +174,15 @@ int test_quadratic_peak_mag_boundary (void)
   // When pos=9, index=(uint_t)(9-0.5)+1 = 8+1 = 9
   // This would try to access x[8], x[9], x[10] - x[10] is OOB!
   mag = fvec_quadratic_peak_mag(x, (smpl_t)(x->length - 1));
-  fprintf(stdout, "quadratic_peak_mag at pos %d = %f (should not crash)\n", x->length - 1, mag);
+  fprintf(stdout, "quadratic_peak_mag at pos %d = %f (should not crash)\n",
+          x->length - 1, mag);
   // Should return x->data[9] safely without accessing x[10]
   assert(mag == x->data[x->length - 1]);
 
   // Test near last position (fractional, should trigger bounds check)
   mag = fvec_quadratic_peak_mag(x, (smpl_t)x->length - (smpl_t)1.5);
-  fprintf(stdout, "quadratic_peak_mag at pos %f = %f (should not crash)\n", x->length - 1.5, mag);
+  fprintf(stdout, "quadratic_peak_mag at pos %f = %f (should not crash)\n",
+          x->length - 1.5, mag);
   // Should return safely without crash
 
   // Test at valid middle position
@@ -185,7 +191,8 @@ int test_quadratic_peak_mag_boundary (void)
 
   // Test with fractional position in middle
   mag = fvec_quadratic_peak_mag(x, 5.5);
-  fprintf(stdout, "quadratic_peak_mag at pos 5.5 = %f (should interpolate)\n", mag);
+  fprintf(stdout, "quadratic_peak_mag at pos 5.5 = %f (should interpolate)\n",
+          mag);
   // Should interpolate and not crash
 
   // Test out of bounds (negative)
@@ -195,7 +202,8 @@ int test_quadratic_peak_mag_boundary (void)
 
   // Test out of bounds (beyond length)
   mag = fvec_quadratic_peak_mag(x, (smpl_t)(x->length + 1));
-  fprintf(stdout, "quadratic_peak_mag at pos %d = %f (expected 0.0)\n", x->length + 1, mag);
+  fprintf(stdout, "quadratic_peak_mag at pos %d = %f (expected 0.0)\n",
+          x->length + 1, mag);
   assert(mag == 0.0);
 
   del_fvec(x);
@@ -203,8 +211,7 @@ int test_quadratic_peak_mag_boundary (void)
   return 0;
 }
 
-int test_quadratic_peak_mag_last_half_sample (void)
-{
+int test_quadratic_peak_mag_last_half_sample(void) {
   uint_t i;
   fvec_t *x = new_fvec(10);
   fvec_t *one = new_fvec(1);
@@ -228,9 +235,8 @@ int test_quadratic_peak_mag_last_half_sample (void)
 /* the moving median, worked out by sorting: post elements before pos, pos
    itself and pre elements after it. 0 stands for the elements that the vector
    doesn't have, and for its first one, which the function never counts. */
-static smpl_t sorted_moving_thres (const smpl_t *data, uint_t length,
-    uint_t post, uint_t pre, uint_t pos)
-{
+static smpl_t sorted_moving_thres(const smpl_t *data, uint_t length,
+                                  uint_t post, uint_t pre, uint_t pos) {
   smpl_t window[16];
   uint_t i, j, win_length = post + pre + 1;
   assert(win_length <= 16);
@@ -245,11 +251,10 @@ static smpl_t sorted_moving_thres (const smpl_t *data, uint_t length,
   return window[(win_length - 1) / 2];
 }
 
-int test_moving_thres_any_length (void)
-{
+int test_moving_thres_any_length(void) {
   // elements before and after the position: 8 and 7 are those of pitchmcomb
-  const uint_t windows[][2] = {{8, 7}, {7, 8}, {5, 1}, {1, 5}, {3, 0}, {0, 3},
-    {1, 1}, {0, 0}};
+  const uint_t windows[][2] = {{8, 7}, {7, 8}, {5, 1}, {1, 5},
+                               {3, 0}, {0, 3}, {1, 1}, {0, 0}};
   uint_t w, i, length;
   for (w = 0; w < sizeof(windows) / sizeof(windows[0]); w++) {
     uint_t post = windows[w][0], pre = windows[w][1];
@@ -277,7 +282,7 @@ int test_moving_thres_any_length (void)
       // each result is stored before the next one is worked out
       for (i = 0; i < length; i++) {
         expected->data[i] -=
-          sorted_moving_thres(expected->data, length, post, pre, i);
+            sorted_moving_thres(expected->data, length, post, pre, i);
       }
       fvec_adapt_thres(vec, tmp, post, pre);
       fvec_adapt_thres(&start, tmp, post, pre);
@@ -294,22 +299,20 @@ int test_moving_thres_any_length (void)
   return 0;
 }
 
-int test_quadratic_peak_pos_flat (void)
-{
-  fvec_t *x = new_fvec (3);
-  fvec_set_all (x, 1.);
+int test_quadratic_peak_pos_flat(void) {
+  fvec_t *x = new_fvec(3);
+  fvec_set_all(x, 1.);
   /* three equal values have no vertex: the position itself, not 0 / 0 */
-  assert (fvec_quadratic_peak_pos (x, 1) == 1);
+  assert(fvec_quadratic_peak_pos(x, 1) == 1);
   /* nor have three on a line: not 2 / 0 */
-  fvec_set_sample (x, 2., 1);
-  fvec_set_sample (x, 3., 2);
-  assert (fvec_quadratic_peak_pos (x, 1) == 1);
-  del_fvec (x);
+  fvec_set_sample(x, 2., 1);
+  fvec_set_sample(x, 3., 2);
+  assert(fvec_quadratic_peak_pos(x, 1) == 1);
+  del_fvec(x);
   return 0;
 }
 
-int main (void)
-{
+int main(void) {
   test_next_power_of_two();
   test_miditofreq();
   test_freqtomidi();

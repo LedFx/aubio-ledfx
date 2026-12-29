@@ -35,56 +35,66 @@
 #include "spectral/dct.h"
 
 // function pointers prototypes
-typedef void (*aubio_dct_do_t)(void * s, const fvec_t * input, fvec_t * output);
-typedef void (*aubio_dct_rdo_t)(void * s, const fvec_t * input, fvec_t * output);
-typedef void (*del_aubio_dct_t)(void * s);
+typedef void (*aubio_dct_do_t)(void *s, const fvec_t *input, fvec_t *output);
+typedef void (*aubio_dct_rdo_t)(void *s, const fvec_t *input, fvec_t *output);
+typedef void (*del_aubio_dct_t)(void *s);
 
 #if defined(HAVE_ACCELERATE)
 typedef struct _aubio_dct_accelerate_t aubio_dct_accelerate_t;
-extern aubio_dct_accelerate_t * new_aubio_dct_accelerate (uint_t size);
-extern void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s, const fvec_t *input, fvec_t *output);
-extern void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s, const fvec_t *input, fvec_t *output);
-extern void del_aubio_dct_accelerate (aubio_dct_accelerate_t *s);
+extern aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size);
+extern void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s,
+                                    const fvec_t *input, fvec_t *output);
+extern void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s,
+                                     const fvec_t *input, fvec_t *output);
+extern void del_aubio_dct_accelerate(aubio_dct_accelerate_t *s);
 #elif defined(HAVE_FFTW3)
 typedef struct _aubio_dct_fftw_t aubio_dct_fftw_t;
-extern aubio_dct_fftw_t * new_aubio_dct_fftw (uint_t size);
-extern void aubio_dct_fftw_do(aubio_dct_fftw_t *s, const fvec_t *input, fvec_t *output);
-extern void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input, fvec_t *output);
-extern void del_aubio_dct_fftw (aubio_dct_fftw_t *s);
+extern aubio_dct_fftw_t *new_aubio_dct_fftw(uint_t size);
+extern void aubio_dct_fftw_do(aubio_dct_fftw_t *s, const fvec_t *input,
+                              fvec_t *output);
+extern void aubio_dct_fftw_rdo(aubio_dct_fftw_t *s, const fvec_t *input,
+                               fvec_t *output);
+extern void del_aubio_dct_fftw(aubio_dct_fftw_t *s);
 #elif defined(HAVE_INTEL_IPP)
 typedef struct _aubio_dct_ipp_t aubio_dct_ipp_t;
-extern aubio_dct_ipp_t * new_aubio_dct_ipp (uint_t size);
-extern void aubio_dct_ipp_do(aubio_dct_ipp_t *s, const fvec_t *input, fvec_t *output);
-extern void aubio_dct_ipp_rdo(aubio_dct_ipp_t *s, const fvec_t *input, fvec_t *output);
-extern void del_aubio_dct_ipp (aubio_dct_ipp_t *s);
+extern aubio_dct_ipp_t *new_aubio_dct_ipp(uint_t size);
+extern void aubio_dct_ipp_do(aubio_dct_ipp_t *s, const fvec_t *input,
+                             fvec_t *output);
+extern void aubio_dct_ipp_rdo(aubio_dct_ipp_t *s, const fvec_t *input,
+                              fvec_t *output);
+extern void del_aubio_dct_ipp(aubio_dct_ipp_t *s);
 #else
 typedef struct _aubio_dct_ooura_t aubio_dct_ooura_t;
-extern aubio_dct_ooura_t * new_aubio_dct_ooura (uint_t size);
-extern void aubio_dct_ooura_do(aubio_dct_ooura_t *s, const fvec_t *input, fvec_t *output);
-extern void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input, fvec_t *output);
-extern void del_aubio_dct_ooura (aubio_dct_ooura_t *s);
+extern aubio_dct_ooura_t *new_aubio_dct_ooura(uint_t size);
+extern void aubio_dct_ooura_do(aubio_dct_ooura_t *s, const fvec_t *input,
+                               fvec_t *output);
+extern void aubio_dct_ooura_rdo(aubio_dct_ooura_t *s, const fvec_t *input,
+                                fvec_t *output);
+extern void del_aubio_dct_ooura(aubio_dct_ooura_t *s);
 #endif
 
 // plain mode
 typedef struct _aubio_dct_plain_t aubio_dct_plain_t;
-extern aubio_dct_plain_t * new_aubio_dct_plain (uint_t size);
-extern void aubio_dct_plain_do(aubio_dct_plain_t *s, const fvec_t *input, fvec_t *output);
-extern void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input, fvec_t *output);
-extern void del_aubio_dct_plain (aubio_dct_plain_t *s);
+extern aubio_dct_plain_t *new_aubio_dct_plain(uint_t size);
+extern void aubio_dct_plain_do(aubio_dct_plain_t *s, const fvec_t *input,
+                               fvec_t *output);
+extern void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input,
+                                fvec_t *output);
+extern void del_aubio_dct_plain(aubio_dct_plain_t *s);
 
 // Each implementation as functions of the types above: its own take a pointer
 // to its own object, and a call through a pointer to another type of function
 // is undefined.
-#define AUBIO_DCT_CALLBACKS(name) \
-static void name##_do(void *s, const fvec_t *input, fvec_t *output) { \
-  aubio_dct_##name##_do ((aubio_dct_##name##_t *)s, input, output); \
-} \
-static void name##_rdo(void *s, const fvec_t *input, fvec_t *output) { \
-  aubio_dct_##name##_rdo ((aubio_dct_##name##_t *)s, input, output); \
-} \
-static void name##_del(void *s) { \
-  del_aubio_dct_##name ((aubio_dct_##name##_t *)s); \
-}
+#define AUBIO_DCT_CALLBACKS(name)                                              \
+  static void name##_do(void *s, const fvec_t *input, fvec_t *output) {        \
+    aubio_dct_##name##_do((aubio_dct_##name##_t *)s, input, output);           \
+  }                                                                            \
+  static void name##_rdo(void *s, const fvec_t *input, fvec_t *output) {       \
+    aubio_dct_##name##_rdo((aubio_dct_##name##_t *)s, input, output);          \
+  }                                                                            \
+  static void name##_del(void *s) {                                            \
+    del_aubio_dct_##name((aubio_dct_##name##_t *)s);                           \
+  }
 
 #if defined(HAVE_ACCELERATE)
 AUBIO_DCT_CALLBACKS(accelerate)
@@ -105,8 +115,8 @@ struct _aubio_dct_t {
   del_aubio_dct_t del_dct;
 };
 
-aubio_dct_t* new_aubio_dct (uint_t size) {
-  aubio_dct_t * s = AUBIO_NEW(aubio_dct_t);
+aubio_dct_t *new_aubio_dct(uint_t size) {
+  aubio_dct_t *s = AUBIO_NEW(aubio_dct_t);
 
   if (!s) {
     return NULL;
@@ -126,7 +136,7 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
       goto plain;
     }
   }
-  s->dct = (void *)new_aubio_dct_accelerate (size);
+  s->dct = (void *)new_aubio_dct_accelerate(size);
   if (s->dct) {
     s->dct_do = accelerate_do;
     s->dct_rdo = accelerate_rdo;
@@ -135,7 +145,7 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
   }
 #elif defined(HAVE_FFTW3)
   // fftw supports any positive integer size
-  s->dct = (void *)new_aubio_dct_fftw (size);
+  s->dct = (void *)new_aubio_dct_fftw(size);
   if (s->dct) {
     s->dct_do = fftw_do;
     s->dct_rdo = fftw_rdo;
@@ -143,12 +153,12 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
     return s;
   } else {
     AUBIO_WRN("dct: unexpected error while creating dct_fftw with size %d\n",
-        size);
+              size);
     goto plain;
   }
 #elif defined(HAVE_INTEL_IPP)
   // unclear from the docs, but intel ipp seems to support any size
-  s->dct = (void *)new_aubio_dct_ipp (size);
+  s->dct = (void *)new_aubio_dct_ipp(size);
   if (s->dct) {
     s->dct_do = ipp_do;
     s->dct_rdo = ipp_rdo;
@@ -156,7 +166,7 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
     return s;
   } else {
     AUBIO_WRN("dct: unexpected error while creating dct_ipp with size %d\n",
-        size);
+              size);
     goto plain;
   }
 #else
@@ -164,7 +174,7 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
   if (aubio_is_power_of_two(size) != 1 || size == 1) {
     goto plain;
   }
-  s->dct = (void *)new_aubio_dct_ooura (size);
+  s->dct = (void *)new_aubio_dct_ooura(size);
   if (s->dct) {
     s->dct_do = ooura_do;
     s->dct_rdo = ooura_rdo;
@@ -176,9 +186,9 @@ aubio_dct_t* new_aubio_dct (uint_t size) {
 #endif
   // falling back to plain mode
   AUBIO_WRN("dct: no optimised implementation could be created for size %d\n",
-      size);
+            size);
 plain:
-  s->dct = (void *)new_aubio_dct_plain (size);
+  s->dct = (void *)new_aubio_dct_plain(size);
   if (s->dct) {
     s->dct_do = plain_do;
     s->dct_rdo = plain_rdo;
@@ -194,28 +204,32 @@ beach:
 }
 
 void del_aubio_dct(aubio_dct_t *s) {
-  if (!s) return;
-  if (s->dct && s->del_dct) s->del_dct (s->dct);
-  AUBIO_FREE (s);
+  if (!s)
+    return;
+  if (s->dct && s->del_dct)
+    s->del_dct(s->dct);
+  AUBIO_FREE(s);
 }
 
 // the implementations read and write size values, whatever the vectors hold
-static uint_t aubio_dct_check_lengths(const aubio_dct_t *s,
-    const fvec_t *input, const fvec_t *output) {
+static uint_t aubio_dct_check_lengths(const aubio_dct_t *s, const fvec_t *input,
+                                      const fvec_t *output) {
   if (input->length != s->size || output->length != s->size) {
     AUBIO_ERR("dct: expected an input and an output of %d, got %d and %d\n",
-        s->size, input->length, output->length);
+              s->size, input->length, output->length);
     return AUBIO_FAIL;
   }
   return AUBIO_OK;
 }
 
 void aubio_dct_do(aubio_dct_t *s, const fvec_t *input, fvec_t *output) {
-  if (aubio_dct_check_lengths (s, input, output)) return;
-  s->dct_do (s->dct, input, output);
+  if (aubio_dct_check_lengths(s, input, output))
+    return;
+  s->dct_do(s->dct, input, output);
 }
 
 void aubio_dct_rdo(aubio_dct_t *s, const fvec_t *input, fvec_t *output) {
-  if (aubio_dct_check_lengths (s, input, output)) return;
-  s->dct_rdo (s->dct, input, output);
+  if (aubio_dct_check_lengths(s, input, output))
+    return;
+  s->dct_rdo(s->dct, input, output);
 }

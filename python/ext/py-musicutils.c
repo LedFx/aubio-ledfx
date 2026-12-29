@@ -1,20 +1,18 @@
 #include "aubio-types.h"
 
-PyObject *
-Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args) {
   const char_t *wintype = NULL;
   uint_t winlen = 0;
   fvec_t *window = NULL;
   PyObject *array;
 
-  if (!PyArg_ParseTuple (args, "|sI", &wintype, &winlen)) {
+  if (!PyArg_ParseTuple(args, "|sI", &wintype, &winlen)) {
     return NULL;
   }
 
   window = new_aubio_window(wintype, winlen);
   if (window == NULL) {
-    PyErr_SetString (PyExc_ValueError, "failed computing window");
+    PyErr_SetString(PyExc_ValueError, "failed computing window");
     return NULL;
   }
 
@@ -23,15 +21,13 @@ Py_aubio_window(PyObject *Py_UNUSED(self), PyObject *args)
   return array;
 }
 
-PyObject *
-Py_aubio_level_lin(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_level_lin(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
   PyObject *owner;
   PyObject *level_lin;
 
-  if (!PyArg_ParseTuple (args, "O:level_lin", &input)) {
+  if (!PyArg_ParseTuple(args, "O:level_lin", &input)) {
     return NULL;
   }
 
@@ -46,22 +42,20 @@ Py_aubio_level_lin(PyObject *Py_UNUSED(self), PyObject *args)
   level_lin = PyFloat_FromDouble(aubio_level_lin(&vec));
   Py_DECREF(owner);
   if (level_lin == NULL) {
-    PyErr_SetString (PyExc_ValueError, "failed computing level_lin");
+    PyErr_SetString(PyExc_ValueError, "failed computing level_lin");
     return NULL;
   }
 
   return level_lin;
 }
 
-PyObject *
-Py_aubio_db_spl(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_db_spl(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
   PyObject *owner;
   PyObject *db_spl;
 
-  if (!PyArg_ParseTuple (args, "O:db_spl", &input)) {
+  if (!PyArg_ParseTuple(args, "O:db_spl", &input)) {
     return NULL;
   }
 
@@ -76,23 +70,23 @@ Py_aubio_db_spl(PyObject *Py_UNUSED(self), PyObject *args)
   db_spl = PyFloat_FromDouble(aubio_db_spl(&vec));
   Py_DECREF(owner);
   if (db_spl == NULL) {
-    PyErr_SetString (PyExc_ValueError, "failed computing db_spl");
+    PyErr_SetString(PyExc_ValueError, "failed computing db_spl");
     return NULL;
   }
 
   return db_spl;
 }
 
-PyObject *
-Py_aubio_silence_detection(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_silence_detection(PyObject *Py_UNUSED(self),
+                                     PyObject *args) {
   PyObject *input;
   fvec_t vec;
   PyObject *owner;
   PyObject *silence_detection;
   smpl_t threshold;
 
-  if (!PyArg_ParseTuple (args, "O" AUBIO_NPY_SMPL_CHR ":silence_detection", &input, &threshold)) {
+  if (!PyArg_ParseTuple(args, "O" AUBIO_NPY_SMPL_CHR ":silence_detection",
+                        &input, &threshold)) {
     return NULL;
   }
 
@@ -107,23 +101,22 @@ Py_aubio_silence_detection(PyObject *Py_UNUSED(self), PyObject *args)
   silence_detection = PyLong_FromLong(aubio_silence_detection(&vec, threshold));
   Py_DECREF(owner);
   if (silence_detection == NULL) {
-    PyErr_SetString (PyExc_ValueError, "failed computing silence_detection");
+    PyErr_SetString(PyExc_ValueError, "failed computing silence_detection");
     return NULL;
   }
 
   return silence_detection;
 }
 
-PyObject *
-Py_aubio_level_detection(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_level_detection(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
   PyObject *owner;
   PyObject *level_detection;
   smpl_t threshold;
 
-  if (!PyArg_ParseTuple (args, "O" AUBIO_NPY_SMPL_CHR ":level_detection", &input, &threshold)) {
+  if (!PyArg_ParseTuple(args, "O" AUBIO_NPY_SMPL_CHR ":level_detection", &input,
+                        &threshold)) {
     return NULL;
   }
 
@@ -138,20 +131,18 @@ Py_aubio_level_detection(PyObject *Py_UNUSED(self), PyObject *args)
   level_detection = PyFloat_FromDouble(aubio_level_detection(&vec, threshold));
   Py_DECREF(owner);
   if (level_detection == NULL) {
-    PyErr_SetString (PyExc_ValueError, "failed computing level_detection");
+    PyErr_SetString(PyExc_ValueError, "failed computing level_detection");
     return NULL;
   }
 
   return level_detection;
 }
 
-PyObject *
-Py_aubio_shift(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_shift(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
 
-  if (!PyArg_ParseTuple (args, "O:shift", &input)) {
+  if (!PyArg_ParseTuple(args, "O:shift", &input)) {
     return NULL;
   }
 
@@ -166,16 +157,14 @@ Py_aubio_shift(PyObject *Py_UNUSED(self), PyObject *args)
   fvec_shift(&vec);
 
   // a view of the array, not of vec's data alone: it keeps the array alive
-  return PyArray_View((PyArrayObject *) input, NULL, &PyArray_Type);
+  return PyArray_View((PyArrayObject *)input, NULL, &PyArray_Type);
 }
 
-PyObject *
-Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args) {
   PyObject *input;
   fvec_t vec;
 
-  if (!PyArg_ParseTuple (args, "O:shift", &input)) {
+  if (!PyArg_ParseTuple(args, "O:shift", &input)) {
     return NULL;
   }
 
@@ -190,18 +179,16 @@ Py_aubio_ishift(PyObject *Py_UNUSED(self), PyObject *args)
   fvec_ishift(&vec);
 
   // a view of the array, not of vec's data alone: it keeps the array alive
-  return PyArray_View((PyArrayObject *) input, NULL, &PyArray_Type);
+  return PyArray_View((PyArrayObject *)input, NULL, &PyArray_Type);
 }
 
-PyObject*
-Py_aubio_hztomel(PyObject *Py_UNUSED(self), PyObject *args, PyObject *kwds)
-{
+PyObject *Py_aubio_hztomel(PyObject *Py_UNUSED(self), PyObject *args,
+                           PyObject *kwds) {
   smpl_t v;
   PyObject *htk = NULL;
   static char *kwlist[] = {"f", "htk", NULL};
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|O",
-        kwlist, &v, &htk))
-  {
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|O", kwlist,
+                                   &v, &htk)) {
     return NULL;
   }
   if (htk != NULL && PyObject_IsTrue(htk) == 1)
@@ -210,15 +197,13 @@ Py_aubio_hztomel(PyObject *Py_UNUSED(self), PyObject *args, PyObject *kwds)
     return PyFloat_FromDouble(aubio_hztomel(v));
 }
 
-PyObject*
-Py_aubio_meltohz(PyObject *Py_UNUSED(self), PyObject *args, PyObject *kwds)
-{
+PyObject *Py_aubio_meltohz(PyObject *Py_UNUSED(self), PyObject *args,
+                           PyObject *kwds) {
   smpl_t v;
   PyObject *htk = NULL;
   static char *kwlist[] = {"m", "htk", NULL};
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|O",
-        kwlist, &v, &htk))
-  {
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, AUBIO_NPY_SMPL_CHR "|O", kwlist,
+                                   &v, &htk)) {
     return NULL;
   }
   if (htk != NULL && PyObject_IsTrue(htk) == 1)
@@ -227,9 +212,7 @@ Py_aubio_meltohz(PyObject *Py_UNUSED(self), PyObject *args, PyObject *kwds)
     return PyFloat_FromDouble(aubio_meltohz(v));
 }
 
-PyObject*
-Py_aubio_hztomel_htk(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_hztomel_htk(PyObject *Py_UNUSED(self), PyObject *args) {
   smpl_t v;
   if (!PyArg_ParseTuple(args, AUBIO_NPY_SMPL_CHR, &v)) {
     return NULL;
@@ -237,9 +220,7 @@ Py_aubio_hztomel_htk(PyObject *Py_UNUSED(self), PyObject *args)
   return PyFloat_FromDouble(aubio_hztomel_htk(v));
 }
 
-PyObject*
-Py_aubio_meltohz_htk(PyObject *Py_UNUSED(self), PyObject *args)
-{
+PyObject *Py_aubio_meltohz_htk(PyObject *Py_UNUSED(self), PyObject *args) {
   smpl_t v;
   if (!PyArg_ParseTuple(args, AUBIO_NPY_SMPL_CHR, &v)) {
     return NULL;
