@@ -65,7 +65,7 @@
 #endif
 
 #ifdef HAVE_LIMITS_H
-#include <limits.h> // INT_MIN, INT_MAX, UINT_MAX and, on some systems, PATH_MAX
+#include <limits.h> // INT_MIN, INT_MAX, UINT_MAX
 #endif
 
 #ifdef HAVE_STDARG_H
@@ -261,10 +261,6 @@ uint_t aubio_log(sint_t level, const char_t *fmt, ...);
 /* the same, as smpl_t: for per-sample math, which stays in smpl_t */
 #define SMPL_PI ((smpl_t)PI)
 #define SMPL_TWO_PI ((smpl_t)TWO_PI)
-
-#ifndef PATH_MAX
-#define PATH_MAX 1024
-#endif
 
 /* aliases to math.h functions */
 #if !HAVE_AUBIO_DOUBLE

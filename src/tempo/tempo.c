@@ -365,6 +365,15 @@ static void aubio_tempo_band_flux(aubio_tempo_t *o) {
 #define AUBIO_TEMPO_PHASE_UNSURE 0.6
 #define AUBIO_TEMPO_PHASE_PEAK_DECAY 4.
 
+/* x in periods, wrapped into [0, 1) */
+static double aubio_tempo_wrap_phase(double x) {
+  x -= floor(x);
+  /* a tiny negative x rounds up to 1 */
+  if (x >= 1.)
+    x = 0.;
+  return x;
+}
+
 static double aubio_tempo_hold_phase(aubio_tempo_t *o, double ph, double period,
                                      uint_t unsure) {
   double f = 1. / period, a, e, s;
@@ -377,11 +386,8 @@ static double aubio_tempo_hold_phase(aubio_tempo_t *o, double ph, double period,
     return ph;
   }
   /* the anchor one hop on, and how far the phase is from it, in beats */
-  a = o->anchor + f;
-  a -= floor(a);
+  a = aubio_tempo_wrap_phase(o->anchor + f);
   if (unsure) {
-    if (a >= 1.)
-      a = 0.;
     o->anchor = a;
     return a;
   }
@@ -399,9 +405,7 @@ static double aubio_tempo_hold_phase(aubio_tempo_t *o, double ph, double period,
     s = AUBIO_TEMPO_PHASE_SLEW * f;
     a += e > s ? s : (e < -s ? -s : e);
   }
-  a -= floor(a);
-  if (a >= 1.)
-    a = 0.;
+  a = aubio_tempo_wrap_phase(a);
   o->anchor = a;
   e = ph - a;
   e -= floor(e + .5);
@@ -559,9 +563,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
    * function showed it */
   ph = aubio_tempo_phase_peak(hre, him, atan2(im, re) / (2. * PI)) +
        f * (double)o->latency;
-  ph -= floor(ph);
-  if (ph >= 1.)
-    ph = 0.;
+  ph = aubio_tempo_wrap_phase(ph);
   /* on the kick, when the low band pulses steadily near the phase */
   if (!o->nn && bsum[0] > 0. &&
       sqrt(bre[0] * bre[0] + bim[0] * bim[0]) >=
@@ -580,9 +582,7 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
     if (fabs(e) <= AUBIO_TEMPO_PHASE_KICK_NEAR) {
       if (o->kick_lag < 0.)
         kick -= o->kick_lag;
-      ph = kick - floor(kick);
-      if (ph >= 1.)
-        ph = 0.;
+      ph = aubio_tempo_wrap_phase(kick);
     }
   }
   ph = aubio_tempo_hold_phase(o, ph, (double)period,
@@ -1054,7 +1054,7 @@ uint_t aubio_tempo_get_fast_response(aubio_tempo_t *o) {
 aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
                                uint_t hop_size, uint_t samplerate) {
   aubio_tempo_t *o = AUBIO_NEW(aubio_tempo_t);
-  char_t specdesc_func[PATH_MAX];
+  const char_t *specdesc_func;
 
   if (!o) {
     return NULL;
@@ -1095,24 +1095,17 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
   o->fftgrain = new_cvec(buf_size);
   o->pv = new_aubio_pvoc(buf_size, hop_size);
   o->pp = new_aubio_peakpicker();
-  if (!o->pp) {
-    AUBIO_ERR("tempo: failed creating tempo object\n");
-    goto beach;
-  }
+  if (!o->pp)
+    goto failed;
   aubio_peakpicker_set_threshold(o->pp, o->threshold);
-  if (strcmp(tempo_mode, "default") == 0) {
-    strncpy(specdesc_func, "specflux", PATH_MAX - 1);
-    specdesc_func[PATH_MAX - 1] = '\0';
-  } else {
-    strncpy(specdesc_func, tempo_mode, PATH_MAX - 1);
-    specdesc_func[PATH_MAX - 1] = '\0';
-  }
+  specdesc_func = tempo_mode;
+  if (strcmp(tempo_mode, "default") == 0 || strcmp(tempo_mode, "beatnn") == 0)
+    specdesc_func = "specflux";
   if (strcmp(tempo_mode, "beatnn") == 0) {
     /* the beat activation network, mixed with the spectral flux */
     o->nn = new_aubio_beatnn(hop_size, samplerate);
     if (!o->nn)
       goto beach;
-    strncpy(specdesc_func, "specflux", PATH_MAX - 1);
   }
   o->od = new_aubio_specdesc(specdesc_func, buf_size);
   o->latency =
@@ -1143,10 +1136,8 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
       phlen = 2;
     o->phdf = new_fvec(phlen);
     o->phwin = new_fvec(phlen);
-    if (!o->phdf || !o->phwin) {
-      AUBIO_ERR("tempo: failed creating tempo object\n");
-      goto beach;
-    }
+    if (!o->phdf || !o->phwin)
+      goto failed;
     for (i = 0; i < phlen; i++) {
       double s = sin(.5 * PI * (phlen - 1. - i) / (phlen - 1.));
       o->phwin->data[i] = (smpl_t)(s * s);
@@ -1161,16 +1152,12 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
         exp(-(double)hop_size / (AUBIO_TEMPO_PHASE_PEAK_DECAY * samplerate));
     for (i = 0; i < AUBIO_TEMPO_PHASE_BANDS; i++) {
       o->phbdf[i] = new_fvec(phlen);
-      if (!o->phbdf[i]) {
-        AUBIO_ERR("tempo: failed creating tempo object\n");
-        goto beach;
-      }
+      if (!o->phbdf[i])
+        goto failed;
     }
     o->phmag = new_fvec(buf_size / 2 + 1);
-    if (!o->phmag) {
-      AUBIO_ERR("tempo: failed creating tempo object\n");
-      goto beach;
-    }
+    if (!o->phmag)
+      goto failed;
     /* the first bin of each band, then the number of bins */
     o->phedge[0] = 0;
     o->phedge[3] = buf_size / 2 + 1;
@@ -1184,15 +1171,11 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
         (double)o->phedge[3]);
   }
   /* fast_response is on by default: see aubio_tempo_set_fast_response */
-  if (aubio_tempo_new_tracker(o, 1) != AUBIO_OK) {
-    AUBIO_ERR("tempo: failed creating tempo object\n");
-    goto beach;
-  }
+  if (aubio_tempo_new_tracker(o, 1) != AUBIO_OK)
+    goto failed;
   if (!o->dfframe || !o->fftgrain || !o->out || !o->pv || !o->pp || !o->od ||
-      !o->of || !o->bt || !o->onset) {
-    AUBIO_ERR("tempo: failed creating tempo object\n");
-    goto beach;
-  }
+      !o->of || !o->bt || !o->onset)
+    goto failed;
   o->reads_phase = aubio_specdesc_reads_phase(o->od);
   o->silent_hops = 0;
   o->last_tatum = 0;
@@ -1218,6 +1201,8 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
   }
   return o;
 
+failed:
+  AUBIO_ERR("tempo: failed creating tempo object\n");
 beach:
   del_aubio_tempo(o);
   return NULL;

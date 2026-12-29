@@ -400,6 +400,41 @@ static uint_t test_fast_response_keeps_prior(void) {
   return err;
 }
 
+/* what was logged, in order */
+typedef struct {
+  uint_t count;
+  char text[4][256];
+} messages_t;
+
+static void keep_message(sint_t level, const char_t *message, void *data) {
+  messages_t *m = (messages_t *)data;
+  (void)level;
+  if (m->count < 4)
+    snprintf(m->text[m->count], sizeof(m->text[0]), "%s", message);
+  m->count++;
+}
+
+/* a method that does not exist: the descriptor says why, then tempo fails */
+static uint_t test_unknown_method(void) {
+  messages_t m = {0, {""}};
+  aubio_tempo_t *o;
+  aubio_log_set_level_function(AUBIO_LOG_ERR, keep_message, &m);
+  aubio_log_set_level_function(AUBIO_LOG_WRN, keep_message, &m);
+  o = new_aubio_tempo("abcd", 1024, 512, 44100);
+  aubio_log_reset();
+  if (o || m.count != 2 ||
+      strcmp(m.text[0], "AUBIO ERROR: specdesc: unknown spectral descriptor "
+                        "type 'abcd'\n") != 0 ||
+      strcmp(m.text[1], "AUBIO ERROR: tempo: failed creating tempo object\n") !=
+          0) {
+    PRINT_ERR("unknown method: %d messages, %s%s", m.count, m.text[0],
+              m.text[1]);
+    del_aubio_tempo(o);
+    return 1;
+  }
+  return 0;
+}
+
 int main(void) {
   static const char_t *methods[2] = {"default", "beatnn"};
   static uint_t clean[NHOPS], got[NHOPS];
@@ -438,6 +473,7 @@ int main(void) {
   err |= test_fast_response_long_hop();
   err |= test_fast_response_keeps_prior();
   err |= test_delay_limits();
+  err |= test_unknown_method();
   aubio_cleanup();
   return err;
 }
