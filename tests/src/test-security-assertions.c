@@ -148,12 +148,13 @@ static void case_peakpick_last(void) {
 }
 
 /* These descriptors keep a value per bin from one call to the next, so every
- * spectrum needs the number of bins they were made for. */
+ * spectrum needs the number of bins they were made for. More are refused in
+ * all builds, fewer are stopped here. */
 static void specdesc(const char *method) {
   aubio_specdesc_t *o = new_aubio_specdesc(method, WIN);
   if (!o)
     return;
-  aubio_specdesc_do(o, grain(WIN + 2), vec(1));
+  aubio_specdesc_do(o, grain(WIN - 2), vec(1));
 }
 
 static void case_complex(void) { specdesc("complex"); }
@@ -165,17 +166,12 @@ static void case_mkl(void) { specdesc("mkl"); }
 static void case_specflux(void) { specdesc("specflux"); }
 static void case_superflux(void) { specdesc("superflux"); }
 
-/* The sizes are those of the windows the three spectra come from. */
-static void tss(uint_t input, uint_t trans, uint_t stead) {
+static void case_tss_input(void) {
   aubio_tss_t *o = new_aubio_tss(WIN, HOP);
   if (!o)
     return;
-  aubio_tss_do(o, grain(input), grain(trans), grain(stead));
+  aubio_tss_do(o, grain(WIN - 2), grain(WIN), grain(WIN));
 }
-
-static void case_tss_input(void) { tss(WIN + 2, WIN, WIN); }
-static void case_tss_trans(void) { tss(WIN, WIN - 2, WIN); }
-static void case_tss_stead(void) { tss(WIN, WIN, WIN - 2); }
 
 static void case_filtfilt(void) {
   aubio_filter_t *f = new_aubio_filter(3);
@@ -211,10 +207,6 @@ static void case_pitchyin(void) {
     return;
   aubio_pitchyin_do(o, vec(WIN - 1), vec(1));
 }
-
-static void case_vecmul_output(void) { fmat_vecmul(mat(), vec(10), vec(1)); }
-
-static void case_vecmul_scale(void) { fmat_vecmul(mat(), vec(9), vec(2)); }
 
 static void case_moving_thres(void) {
   fvec_moving_thres(vec(10), vec(2), 1, 1, 5);
@@ -261,27 +253,23 @@ static const struct {
      "mathutils.c:"},
     {"peakpick-last", case_peakpick_last,
      "bounds check failed: index 9 >= length 9 at ", "mathutils.c:"},
-    {"complex", case_complex, "length check failed: got 514, expected 513 at ",
+    {"complex", case_complex, "length check failed: got 512, expected 513 at ",
      "specdesc.c:"},
-    {"phase", case_phase, "length check failed: got 514, expected 513 at ",
+    {"phase", case_phase, "length check failed: got 512, expected 513 at ",
      "specdesc.c:"},
-    {"wphase", case_wphase, "length check failed: got 514, expected 513 at ",
+    {"wphase", case_wphase, "length check failed: got 512, expected 513 at ",
      "specdesc.c:"},
     {"specdiff", case_specdiff,
-     "length check failed: got 514, expected 513 at ", "specdesc.c:"},
-    {"kl", case_kl, "length check failed: got 514, expected 513 at ",
+     "length check failed: got 512, expected 513 at ", "specdesc.c:"},
+    {"kl", case_kl, "length check failed: got 512, expected 513 at ",
      "specdesc.c:"},
-    {"mkl", case_mkl, "length check failed: got 514, expected 513 at ",
+    {"mkl", case_mkl, "length check failed: got 512, expected 513 at ",
      "specdesc.c:"},
     {"specflux", case_specflux,
-     "length check failed: got 514, expected 513 at ", "specdesc.c:"},
+     "length check failed: got 512, expected 513 at ", "specdesc.c:"},
     {"superflux", case_superflux,
-     "length check failed: got 514, expected 513 at ", "specdesc.c:"},
+     "length check failed: got 512, expected 513 at ", "specdesc.c:"},
     {"tss-input", case_tss_input,
-     "length check failed: got 514, expected 513 at ", "tss.c:"},
-    {"tss-trans", case_tss_trans,
-     "length check failed: got 512, expected 513 at ", "tss.c:"},
-    {"tss-stead", case_tss_stead,
      "length check failed: got 512, expected 513 at ", "tss.c:"},
     {"filtfilt", case_filtfilt,
      "assertion failed: tmp->length >= in->length at ", "filter.c:"},
@@ -294,10 +282,6 @@ static const struct {
     {"pitchyin", case_pitchyin,
      "assertion failed: input->length / 2 == o->yin->length at ",
      "pitchyin.c:"},
-    {"vecmul-output", case_vecmul_output,
-     "length check failed: got 1, expected 2 at ", "fmat.c:"},
-    {"vecmul-scale", case_vecmul_scale,
-     "length check failed: got 9, expected 10 at ", "fmat.c:"},
     {"moving-thres", case_moving_thres,
      "length check failed: got 2, expected 3 at ", "mathutils.c:"},
     {"autocorr", case_autocorr,

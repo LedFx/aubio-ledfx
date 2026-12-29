@@ -51,9 +51,15 @@ void aubio_tss_do(aubio_tss_t *o, const cvec_t *input, cvec_t *trans,
   smpl_t *oft2 = (smpl_t *)o->oft2->data;
   smpl_t *theta1 = (smpl_t *)o->theta1->data;
   smpl_t *theta2 = (smpl_t *)o->theta2->data;
+  if (nbins > o->dev->length || trans->length < nbins ||
+      stead->length < nbins) {
+    AUBIO_ERR(
+        "tss: expected an input of at most %d bins and outputs no shorter "
+        "than it, got %d, %d and %d\n",
+        o->dev->length, nbins, trans->length, stead->length);
+    return;
+  }
   AUBIO_ASSERT_LENGTH(input, o->dev->length);
-  AUBIO_ASSERT_LENGTH(trans, o->dev->length);
-  AUBIO_ASSERT_LENGTH(stead, o->dev->length);
   /* second phase derivative */
   for (j = 0; j < nbins; j++) {
     dev[j] = aubio_unwrap2pi(input->phas[j] - 2 * theta1[j] + theta2[j]);

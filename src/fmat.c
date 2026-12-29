@@ -176,8 +176,13 @@ void fmat_copy(const fmat_t *s, fmat_t *t) {
 
 void fmat_vecmul(const fmat_t *s, const fvec_t *scale, fvec_t *output) {
   uint_t k;
-  AUBIO_ASSERT_LENGTH(output, s->height);
-  AUBIO_ASSERT_LENGTH(scale, s->length);
+  if (scale->length < s->length || output->length < s->height) {
+    AUBIO_ERR(
+        "fmat: expected a vector of %d values and an output of %d, got %d "
+        "and %d\n",
+        s->length, s->height, scale->length, output->length);
+    return;
+  }
 #if !defined(HAVE_ACCELERATE) && !defined(HAVE_BLAS)
   uint_t j;
   fvec_zeros(output);

@@ -263,6 +263,143 @@ static int test_pitch(const char_t *method) {
   return 0;
 }
 
+static int refused_specdesc(aubio_specdesc_t *o, uint_t win) {
+  cvec_t *grain = new_cvec(win);
+  fvec_t *out = new_fvec(1);
+  EXPECT(grain && out);
+  cvec_norm_set_all(grain, 1.);
+  out->data[0] = MARK;
+  EXPECT_ONE_ERROR(aubio_specdesc_do(o, grain, out));
+  EXPECT(out->data[0] == 0);
+  del_cvec(grain);
+  del_fvec(out);
+  return 0;
+}
+
+static int test_specdesc(const char_t *method, int has_memory) {
+  aubio_specdesc_t *a = new_aubio_specdesc(method, WIN);
+  aubio_specdesc_t *b = new_aubio_specdesc(method, WIN);
+  aubio_pvoc_t *pv = new_aubio_pvoc(WIN, HOP);
+  cvec_t *grain = new_cvec(WIN), *more = new_cvec(WIN + 4);
+  fvec_t *in = new_fvec(HOP), *x = new_fvec(1), *y = new_fvec(1);
+  uint_t n, found = 0;
+  EXPECT(a && b && pv && grain && more && in && x && y);
+  cvec_norm_set_all(more, 1.);
+  for (n = 0; n < 100; n++) {
+    fill(in, n);
+    aubio_pvoc_do(pv, in, grain);
+    aubio_specdesc_do(a, grain, x);
+    aubio_specdesc_do(b, grain, y);
+    EXPECT(SAME(x->data[0], y->data[0]));
+    found += x->data[0] != 0;
+    if (n % 7 != 2)
+      continue;
+    if (has_memory) {
+      EXPECT(!refused_specdesc(a, WIN + 2));
+      EXPECT(!refused_specdesc(a, 2 * WIN));
+    } else {
+      /* any number of bins */
+      EXPECT_NO_ERROR(aubio_specdesc_do(a, more, x));
+      EXPECT_NO_ERROR(aubio_specdesc_do(b, more, y));
+      EXPECT(SAME(x->data[0], y->data[0]));
+    }
+  }
+  EXPECT(found > 0);
+  del_aubio_specdesc(a);
+  del_aubio_specdesc(b);
+  del_aubio_pvoc(pv);
+  del_cvec(grain);
+  del_cvec(more);
+  del_fvec(in);
+  del_fvec(x);
+  del_fvec(y);
+  return 0;
+}
+
+static int refused_tss(aubio_tss_t *o, uint_t input, uint_t trans,
+                       uint_t stead) {
+  cvec_t *in = new_cvec(input), *t = new_cvec(trans), *s = new_cvec(stead);
+  EXPECT(in && t && s);
+  cvec_norm_set_all(in, 1.);
+  cvec_norm_set_all(t, MARK);
+  cvec_phas_set_all(t, MARK);
+  cvec_norm_set_all(s, MARK);
+  cvec_phas_set_all(s, MARK);
+  EXPECT_ONE_ERROR(aubio_tss_do(o, in, t, s));
+  EXPECT(all_equal(t->norm, t->length, MARK));
+  EXPECT(all_equal(t->phas, t->length, MARK));
+  EXPECT(all_equal(s->norm, s->length, MARK));
+  EXPECT(all_equal(s->phas, s->length, MARK));
+  del_cvec(in);
+  del_cvec(t);
+  del_cvec(s);
+  return 0;
+}
+
+static int test_tss(void) {
+  aubio_tss_t *a = new_aubio_tss(WIN, HOP), *b = new_aubio_tss(WIN, HOP);
+  aubio_pvoc_t *pv = new_aubio_pvoc(WIN, HOP);
+  cvec_t *grain = new_cvec(WIN);
+  cvec_t *t = new_cvec(WIN), *s = new_cvec(WIN);
+  cvec_t *u = new_cvec(WIN), *v = new_cvec(WIN);
+  fvec_t *in = new_fvec(HOP);
+  uint_t n;
+  EXPECT(a && b && pv && grain && t && s && u && v && in);
+  for (n = 0; n < 50; n++) {
+    fill(in, n);
+    aubio_pvoc_do(pv, in, grain);
+    aubio_tss_do(a, grain, t, s);
+    aubio_tss_do(b, grain, u, v);
+    EXPECT(same_data(t->norm, u->norm, t->length));
+    EXPECT(same_data(t->phas, u->phas, t->length));
+    EXPECT(same_data(s->norm, v->norm, s->length));
+    EXPECT(same_data(s->phas, v->phas, s->length));
+    if (n % 7 == 2) {
+      EXPECT(!refused_tss(a, WIN + 2, WIN + 2, WIN + 2));
+      EXPECT(!refused_tss(a, WIN, WIN - 2, WIN));
+      EXPECT(!refused_tss(a, WIN, WIN, WIN - 2));
+    }
+  }
+  del_aubio_tss(a);
+  del_aubio_tss(b);
+  del_aubio_pvoc(pv);
+  del_cvec(grain);
+  del_cvec(t);
+  del_cvec(s);
+  del_cvec(u);
+  del_cvec(v);
+  del_fvec(in);
+  return 0;
+}
+
+static int test_vecmul(void) {
+  fmat_t *m = new_fmat(20, 30);
+  fvec_t *scale = new_fvec(30), *out = new_fvec(20), *ref = new_fvec(20);
+  fvec_t *short_scale = new_fvec(29), *short_out = new_fvec(19);
+  uint_t i, j;
+  EXPECT(m && scale && out && ref && short_scale && short_out);
+  for (i = 0; i < m->height; i++)
+    for (j = 0; j < m->length; j++)
+      m->data[i][j] = (smpl_t)(i + j);
+  fvec_set_all(scale, (smpl_t)0.5);
+  fmat_vecmul(m, scale, ref);
+  fvec_set_all(out, MARK);
+  EXPECT_ONE_ERROR(fmat_vecmul(m, short_scale, out));
+  EXPECT(all_equal(out->data, out->length, MARK));
+  fvec_set_all(short_out, MARK);
+  EXPECT_ONE_ERROR(fmat_vecmul(m, scale, short_out));
+  EXPECT(all_equal(short_out->data, short_out->length, MARK));
+  fmat_vecmul(m, scale, out);
+  EXPECT(same_data(out->data, ref->data, out->length));
+  del_fmat(m);
+  del_fvec(scale);
+  del_fvec(out);
+  del_fvec(ref);
+  del_fvec(short_scale);
+  del_fvec(short_out);
+  return 0;
+}
+
 /* the values after hop_s are not used, and not written */
 static int test_pvoc_longer(void) {
   aubio_pvoc_t *a = new_aubio_pvoc(WIN, HOP), *b = new_aubio_pvoc(WIN, HOP);
@@ -305,6 +442,12 @@ int main(void) {
   static const char_t *const pitches[] = {"yin",     "yinfast", "yinfft",
                                           "fcomb",   "mcomb",   "schmitt",
                                           "specacf", "pyinfft"};
+  static const char_t *const remember[] = {"complex",  "phase",    "wphase",
+                                           "specdiff", "kl",       "mkl",
+                                           "specflux", "superflux"};
+  static const char_t *const others[] = {
+      "energy",   "hfc",   "centroid", "spread",  "skewness",
+      "kurtosis", "slope", "decrease", "rolloff", "flatness"};
   size_t i;
   int err = 0;
 
@@ -316,6 +459,12 @@ int main(void) {
   err |= test_notes();
   for (i = 0; i < sizeof(pitches) / sizeof(pitches[0]); i++)
     err |= test_pitch(pitches[i]);
+  for (i = 0; i < sizeof(remember) / sizeof(remember[0]); i++)
+    err |= test_specdesc(remember[i], 1);
+  for (i = 0; i < sizeof(others) / sizeof(others[0]); i++)
+    err |= test_specdesc(others[i], 0);
+  err |= test_tss();
+  err |= test_vecmul();
 
   aubio_cleanup();
   return err;
