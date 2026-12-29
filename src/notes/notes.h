@@ -42,7 +42,7 @@ typedef struct _aubio_notes_t aubio_notes_t;
   \param hop_size hop size for phase vocoder
   \param samplerate sampling rate of the input signal
 
-  \return newly created ::aubio_notes_t
+  \return newly created ::aubio_notes_t, or NULL if it can't be made
 
 */
 aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
@@ -62,9 +62,9 @@ void del_aubio_notes(aubio_notes_t *o);
   \param output output notes, fvec of length 3
 
   The notes output is a vector of length 3 containing:
-   - 0. the midi note value, or 0 if no note was found
-   - 1. the note velocity
-   - 2. the midi note to turn off
+   - 0. the midi note that starts on this block, or 0 if none does
+   - 1. the note velocity, from 1 to 127, or 0
+   - 2. the midi note to turn off, 0 for none; the first sent is -1, no note
 
 */
 void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *output);
@@ -73,6 +73,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *output);
 
   \param o notes detection object as returned by new_aubio_notes()
   \param silence new silence detection threshold, in dB, from -200 to 0
+  (default -70)
 
   \return 0 on success, non-zero otherwise
 
@@ -102,7 +103,7 @@ smpl_t aubio_notes_get_minioi_ms(const aubio_notes_t *o);
 /** set notes detection minimum inter-onset interval, in millisecond
 
   \param o notes detection object as returned by new_aubio_notes()
-  \param minioi_ms new inter-onset interval
+  \param minioi_ms new inter-onset interval, in milliseconds (default 30)
 
   \return 0 on success, non-zero otherwise
 
@@ -123,10 +124,9 @@ smpl_t aubio_notes_get_release_drop(const aubio_notes_t *o);
 
 /** set note release drop level, in dB
 
-  This function sets the release_drop_level parameter, in dB. When a new note
-  is found, the current level in dB is measured. If the measured level drops
-  under that initial level - release_drop_level, then a note-off will be
-  emitted.
+  This function sets the release_drop_level parameter, in dB. At each onset,
+  the current level in dB is measured. If the measured level drops under that
+  initial level - release_drop_level, then a note-off will be emitted.
 
   Defaults to `10`, in dB.
 

@@ -59,14 +59,14 @@ aubio_pitchyinfast_t *new_aubio_pitchyinfast(uint_t buf_size);
 
 /** deletion of the pitch detection object
 
-  \param o pitch detection object as returned by new_aubio_pitchyin()
+  \param o pitch detection object as returned by new_aubio_pitchyinfast()
 
 */
 void del_aubio_pitchyinfast(aubio_pitchyinfast_t *o);
 
 /** execute pitch detection an input buffer
 
-  \param o pitch detection object as returned by new_aubio_pitchyin()
+  \param o pitch detection object as returned by new_aubio_pitchyinfast()
   \param samples_in input signal vector (length as specified at creation time)
   \param cands_out pitch period candidates, in samples
 

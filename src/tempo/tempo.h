@@ -102,6 +102,11 @@ smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *o);
 
   \param o tempo detection object as returned by ::new_aubio_tempo
 
+  \return the time of the beat plus the delay of aubio_tempo_set_delay(); before
+  the first beat, the delay alone (in both cases plus the phase advance, see
+  aubio_tempo_set_phase_advance_s()). Returned modulo 2^32: use
+  aubio_tempo_get_last_s() or aubio_tempo_get_last_ms() for longer streams
+
 */
 uint_t aubio_tempo_get_last(aubio_tempo_t *o);
 
@@ -122,7 +127,7 @@ smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
 /** set tempo detection silence threshold
 
   \param o beat tracking object
-  \param silence new silence threshold, in dB
+  \param silence new silence threshold, in dB (default -90)
 
   \return `0` if successful, non-zero otherwise: a value that is not finite is
   refused, and the threshold is kept
@@ -142,7 +147,7 @@ smpl_t aubio_tempo_get_silence(aubio_tempo_t *o);
 /** set tempo detection peak picking threshold
 
   \param o beat tracking object
-  \param threshold new threshold
+  \param threshold new threshold (default 0.3)
 
   \return `0` if successful, non-zero otherwise
 
@@ -164,8 +169,8 @@ smpl_t aubio_tempo_get_threshold(aubio_tempo_t *o);
 
   \param bt beat tracking object
 
-  Returns the currently observed period, in samples, or 0 if no consistent
-  value is found.
+  Returns the currently observed period, in samples, or 0 before the first
+  estimate.
 
 */
 smpl_t aubio_tempo_get_period(aubio_tempo_t *bt);
@@ -174,8 +179,8 @@ smpl_t aubio_tempo_get_period(aubio_tempo_t *bt);
 
   \param bt beat tracking object
 
-  Returns the currently observed period, in seconds, or 0 if no consistent
-  value is found.
+  Returns the currently observed period, in seconds, or 0 before the first
+  estimate.
 
 */
 smpl_t aubio_tempo_get_period_s(aubio_tempo_t *bt);
@@ -184,7 +189,8 @@ smpl_t aubio_tempo_get_period_s(aubio_tempo_t *bt);
 
   \param o beat tracking object
 
-  \return the currently observed tempo, or `0` if no consistent value is found
+  \return the currently observed tempo, in bpm, or `0` before the first
+  estimate
 
 */
 smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
@@ -209,12 +215,14 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
   averaged over the last seconds, is taken back. It corrects itself when the music drifts or
   the period changes, so it can drive an animation directly. The beats of
   aubio_tempo_do() are where it wraps from 1 to 0. It is advanced by the
-  time set with aubio_tempo_set_phase_advance_s(), 0 by default.
+  time set with aubio_tempo_set_phase_advance_s(), 0 by default. With
+  "beatnn", the three bands and the low band are not used: the phase comes from
+  the network's mix alone.
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
   \return the beat phase, from 0 to 1 (excluded); 0 while no tempo has been
-  found, or in silence
+  found, or after about 6 s of digital silence
 
 */
 smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
@@ -225,7 +233,7 @@ smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
 
   \return max (cos (2 pi phase), 0) for the phase of aubio_tempo_get_phase():
   1 on the beat, falling to 0 a quarter of a beat either side of it; 0 while
-  no tempo has been found, or in silence
+  no tempo has been found, or after about 6 s of digital silence
 
 */
 smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o);
@@ -330,7 +338,7 @@ smpl_t aubio_tempo_get_bar_confidence(aubio_tempo_t *o);
 /** set the number of beats in a bar
 
   \param o tempo detection object as returned by new_aubio_tempo()
-  \param beats beats in a bar, from 2 to 16 (default 4); the tracker
+  \param beats beats in a bar, from 2 to 16 (default 4); the bar tracker
   starts again
 
   \return 0 on success, non-zero if \p beats is out of range
@@ -349,8 +357,9 @@ uint_t aubio_tempo_get_bar_length(aubio_tempo_t *o);
 
   \param o beat tracking object
 
-  \return confidence with which the tempo has been observed, the higher the
-  more confidence, `0` if no consistent value is found.
+  \return confidence with which the tempo has been observed, from 0 to 1, the
+  higher the more confidence: `0` until the tracker has locked on a consistent
+  period, even while aubio_tempo_get_bpm() already gives a tempo
 
 */
 smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
@@ -367,7 +376,7 @@ smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
   within the range of tempos the tracker can find, about 41 to 1800 bpm at
   30000Hz with a hop of 500
   \param width 1 for the default shape, smaller for a narrower preference,
-  larger for a wider one
+  larger for a wider one, above 0
 
   \return `0` if successful, non-zero otherwise (the prior is unchanged).
   Setting the prior already in place always succeeds
@@ -448,7 +457,7 @@ uint_t aubio_tempo_get_fast_response(aubio_tempo_t *o);
 /** set number of tatum per beat
 
    \param o beat tracking object
-   \param signature number of tatum per beat (between 1 and 64)
+   \param signature number of tatum per beat (between 1 and 64, default 4)
 
    \return `0` if successful, non-zero otherwise (the number is kept)
 
@@ -478,7 +487,8 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o);
    \return the time of the last beat, or of a tatum that
    aubio_tempo_was_tatum() reported since: the time of the tatum itself, not
    of the hop that reported it, with the delay and the phase advance added,
-   as in aubio_tempo_get_last()
+   as in aubio_tempo_get_last(). In single precision it is rounded past 2^24
+   samples
 
 */
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o);
@@ -487,7 +497,8 @@ smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o);
 
   \param o beat tracking object
 
-  \return current delay, in samples
+  \return the delay set with aubio_tempo_set_delay(), in samples (default 0);
+  the latency of the analysis is not part of it
 
  */
 sint_t aubio_tempo_get_delay(aubio_tempo_t *o);

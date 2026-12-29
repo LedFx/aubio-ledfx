@@ -25,8 +25,8 @@
   The following routines compute the onset detection function and detect peaks
   in these functions. When onsets are found above a given silence threshold,
   and after a minimum inter-onset interval, the output vector returned by
-  aubio_onset_do() is filled with `1`. Otherwise, the output vector remains
-  `0`.
+  aubio_onset_do() is filled with a value above 0. Otherwise, the output vector
+  remains `0`.
 
   The peak-picking threshold, the silence threshold, and the minimum
   inter-onset interval can be adjusted during the execution of the
@@ -64,13 +64,17 @@ aubio_onset_t *new_aubio_onset(const char_t *method, uint_t buf_size,
   \param o onset detection object as returned by new_aubio_onset()
   \param input new audio vector of length hop_size
   \param onset output vector of length 1, containing 0 if no onset was found,
-  and a value equal or greater than 1 otherwise
+  and a value above 0 otherwise
 
   When no onset was detected, the first element of the output vector `onset`
   is set to 0.
 
   When an onset is found, the first element of the output vector `onset` is set
-  to `offset = 1 + a` where `a` is a number in the range`[0, 1]`.
+  to `offset`, its place in hops: 1 with the low-latency peak picker (the
+  default for most methods), and `1 + a` with the other one, where `a` is in
+  `[-0.5, 0.5]`. At the start of the input, while no more than `delay` samples
+  came before a block, a block that is not silent can also be reported, with
+  `offset = delay / hop_size`.
 
   The final onset detection time, in samples, can be obtained with
   aubio_onset_get_last(). It can also be derived from `offset` as
@@ -80,7 +84,8 @@ aubio_onset_t *new_aubio_onset(const char_t *method, uint_t buf_size,
     t = total_frames + offset * hop_size - delay
   \endcode
 
-  where `total_frames` is the total number of frames processed so far, and
+  where `total_frames` counts the samples of the earlier calls (`t` is 0 if the
+  result is negative), and
   `delay` is the current delay of the onset object, as returned by
   aubio_onset_get_delay().
 
@@ -162,7 +167,7 @@ smpl_t aubio_onset_get_compression(aubio_onset_t *o);
 /** set onset detection silence threshold
 
   \param o onset detection object as returned by new_aubio_onset()
-  \param silence new silence detection threshold
+  \param silence new silence detection threshold, in dB
 
   \return 0 if successful, 1 otherwise
 
@@ -377,7 +382,21 @@ uint_t aubio_onset_get_low_latency(const aubio_onset_t *o);
   \param o onset detection object as returned by new_aubio_onset()
   \param onset_mode detection mode to adjust
 
-  This function is called at the end of new_aubio_onset().
+  This function is called at the end of new_aubio_onset(). It changes the
+  settings only: the detection function stays the one of new_aubio_onset().
+
+  - minimum inter-onset interval 50 ms (`old_default`: 20 ms), silence -70 dB
+  - compression 1 for `hfc`, `default`, `complex` and `complexdomain`, 0.02 for
+    `mkl` and `kl`, 10 for `specflux`, 0 (off) for the others
+  - adaptive whitening on for `complex`, `complexdomain`, `mkl`, `kl` and
+    `specflux`, off for the others
+  - the low-latency peak picker, except for `energy`, `wphase`, `old_default`
+    and unknown modes: delay buf_size / 4, and a threshold from 0.04 to 0.6
+    that depends on the method and the window
+  - without it: delay 4.3 hops (`complex`, `complexdomain`: 4.6), threshold
+    0.058 for `hfc` and `default`, 0.15 for `complex` and `complexdomain`, 0.05
+    for `mkl`, 0.35 for `kl`, 0.18 for `specflux`, 1 for `superflux`, 0.3 for
+    the others
 
   \return 0 if successful, non-zero otherwise: an unknown mode sets general
   defaults, and NULL is refused and changes nothing

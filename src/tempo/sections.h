@@ -121,15 +121,15 @@ typedef enum {
 /** create a song section object
 
   \param buf_size size of the FFT window it computes on each hop, a power
-  of two: 1024 at 30 kHz (34 ms) is what it was trained on; at 44.1 kHz
-  with a hop of 512, 1024 and 2048 both scored within 0.01 of it. A window
-  more than twice as long or as short (outside 17 to 68 ms) still works
+  of two, 32 or more: 1024 at 30 kHz (34 ms) is what it was trained on; at
+  44.1 kHz with a hop of 512, 1024 and 2048 both scored within 0.01 of it. A
+  window more than twice as long or as short (outside 17 to 68 ms) still works
   but reads the music differently, and is warned about: 4096 points at
   30 kHz missed a breakdown that 1024 points found
   \param hop_size number of samples given to each aubio_sections_do(), the
-  same as the tempo object's
+  same as the tempo object's, from 1 to \p buf_size
   \param samplerate sampling rate of the signal, the same as the tempo
-  object's
+  object's, 8000 or more
 
   \return a new object, or NULL if a parameter is not valid
 
@@ -295,7 +295,8 @@ uint_t aubio_sections_get_provisional(const aubio_sections_t *o);
   - ::aubio_sections_provisional_confirmed, on the hop of the drop start
     (the output of aubio_sections_do()) that confirms it;
   - ::aubio_sections_provisional_withdrawn, after 6 beats without a drop
-    start, or sooner when the beats stop or the input is silent for a second;
+    start, after the time of 8 beats if the beats stop, or once the input has
+    been silent for a second;
 
   unless aubio_sections_reset() or aubio_sections_set_provisional() makes it
   forget. So an effect can start on the first, carry on with the second and

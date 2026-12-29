@@ -175,8 +175,10 @@ void aubio_notefinder_get_activations(const aubio_notefinder_t *o, fvec_t *out);
 */
 void aubio_notefinder_get_spectrum(const aubio_notefinder_t *o, fvec_t *out);
 
-/** the level of the last call's loudest band, in dB: 0 for a full scale
-  sine at the band's centre, -200 for silence (and before the first call)
+/** the level of the last call's loudest band, in dB, -200 for silence (and
+  before the first call). A full scale sine reads at most about 0: a band
+  averages the FFT bins under it, so it reads lower in wide bands (with 4096
+  points at 44100 Hz, about -1 dB at 440 Hz and -8 dB at 3520 Hz)
 
   \param o object, as returned by new_aubio_notefinder()
 
@@ -276,7 +278,8 @@ uint_t aubio_notefinder_set_release(aubio_notefinder_t *o, smpl_t release);
 /** get the release */
 smpl_t aubio_notefinder_get_release(const aubio_notefinder_t *o);
 
-/** set how far a note moves towards what it finds each hop, 0 to 1
+/** set how far a note moves towards what it finds each hop, above 0, at
+  most 1
 
   \return 0 on success, non-zero if out of range
 
@@ -309,7 +312,7 @@ uint_t aubio_notefinder_set_blur(aubio_notefinder_t *o, smpl_t blur);
 smpl_t aubio_notefinder_get_blur(const aubio_notefinder_t *o);
 
 /** set the "dsp" front end's contrast: how many times the folded octave's
-  mean a peak needs to read 1, more than 1 (default 2)
+  mean a peak needs to read 1, more than 1, at most 100 (default 2)
 
   \return 0 on success, non-zero if out of range
 
@@ -340,8 +343,8 @@ uint_t aubio_notefinder_set_jump(aubio_notefinder_t *o, smpl_t jump);
 /** get the jump */
 smpl_t aubio_notefinder_get_jump(const aubio_notefinder_t *o);
 
-/** set the level, in dB below a full scale sine, under which a spectrum
-  is silence and finds nothing, -150 to 0
+/** set the level, as aubio_notefinder_get_level() reads it, in dB, under
+  which a spectrum is silence and finds nothing, -150 to 0
 
   \return 0 on success, non-zero if out of range
 

@@ -49,7 +49,8 @@ typedef struct _aubio_beattracking_t aubio_beattracking_t;
 /** create beat tracking object
 
   \param winlen length of the onset detection window
-  \param hop_size number of onset detection samples [512]
+  \param hop_size number of audio samples between two values of the onset
+  detection function [512]
   \param samplerate samplerate of the input signal
 
 */
@@ -62,7 +63,10 @@ aubio_beattracking_t *new_aubio_beattracking(uint_t winlen, uint_t hop_size,
   \param dfframes current input detection function frame, smoothed by
   adaptive median threshold, of \p winlen values: another length is refused,
   with an error in the log and no beats
-  \param out stored detected beat locations
+  \param out stored detected beat locations: out[0] is 1 plus the number of
+  beats that follow it, each a position in detection function frames counted
+  from the end of \p dfframes; out[0] is 0 when no beat can be predicted. Beats
+  that don't fit in \p out are left out
 
 */
 void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframes,
@@ -72,8 +76,8 @@ void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframes,
 
   \param bt beat tracking object
 
-  Returns the currently observed period, in samples, or 0 if no consistent
-  value is found.
+  Returns the currently observed period, in samples, or 0 before the first
+  estimate.
 
 */
 smpl_t aubio_beattracking_get_period(const aubio_beattracking_t *bt);
@@ -82,8 +86,8 @@ smpl_t aubio_beattracking_get_period(const aubio_beattracking_t *bt);
 
   \param bt beat tracking object
 
-  Returns the currently observed period, in seconds, or 0 if no consistent
-  value is found.
+  Returns the currently observed period, in seconds, or 0 before the first
+  estimate.
 
 */
 smpl_t aubio_beattracking_get_period_s(const aubio_beattracking_t *bt);
@@ -92,8 +96,8 @@ smpl_t aubio_beattracking_get_period_s(const aubio_beattracking_t *bt);
 
   \param bt beat tracking object
 
-  Returns the currently observed tempo, in beats per minutes, or 0 if no
-  consistent value is found.
+  Returns the currently observed tempo, in beats per minutes, or 0 before the
+  first estimate.
 
 */
 smpl_t aubio_beattracking_get_bpm(const aubio_beattracking_t *bt);
@@ -102,8 +106,9 @@ smpl_t aubio_beattracking_get_bpm(const aubio_beattracking_t *bt);
 
   \param bt beat tracking object
 
-  Returns the confidence with which the tempo has been observed, 0 if no
-  consistent value is found.
+  Returns the confidence with which the tempo has been observed, from 0 to 1:
+  0 until the tracker has locked on a consistent period, even while
+  aubio_beattracking_get_bpm() already gives a tempo.
 
 */
 smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t *bt);
@@ -121,7 +126,7 @@ smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t *bt);
   must lie inside the filterbank: from 2 frames to a quarter of `winlen`
   less one
   \param width 1 for the Rayleigh distribution, smaller for a narrower
-  prior, larger for a wider one
+  prior, larger for a wider one, above 0
 
   \return `0` if successful, non-zero otherwise (the prior is unchanged)
 
