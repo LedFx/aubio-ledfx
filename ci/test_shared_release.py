@@ -234,8 +234,8 @@ def test_a_change_of_the_c_reference_script_builds_only_the_documentation() -> N
         # The whole line: nothing after it may hide a failure.
         assert re.search(
             r'\n +run: sh ci/c-reference\.sh "\$RUNNER_TEMP/html"\n', code
-        ), name
-        assert "doxygen" not in code.lower(), name
+        ), f"{name} doesn't run ci/c-reference.sh"
+        assert "doxygen" not in code.lower(), f"{name}: that is the script's work"
     # The plan's loop over the changed files, with what it starts from.
     workflow = (workflows / "build.yml").read_text()
     match = re.search(
