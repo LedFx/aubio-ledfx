@@ -28,31 +28,30 @@
 
 /** phasevocoder internal object */
 struct _aubio_pvoc_t {
-  uint_t win_s;       /** grain length */
-  uint_t hop_s;       /** overlap step */
-  aubio_fft_t * fft;  /** fft object */
-  fvec_t * data;      /** current input grain, [win_s] frames */
-  fvec_t * dataold;   /** memory of past grain, [win_s-hop_s] frames */
-  fvec_t * synth;     /** current output grain, [win_s] frames */
-  fvec_t * synthold;  /** memory of past grain, [win_s-hop_s] frames */
-  fvec_t * w;         /** grain window [win_s] */
-  uint_t start;       /** where to start additive synthesis */
-  uint_t end;         /** where to end it */
-  smpl_t scale;       /** scaling factor for synthesis */
-  uint_t end_datasize;  /** size of memory to end */
-  uint_t hop_datasize;  /** size of memory to hop_s */
-  uint_t valid;       /** the last block was used, not read as silence */
+  uint_t win_s;        /** grain length */
+  uint_t hop_s;        /** overlap step */
+  aubio_fft_t *fft;    /** fft object */
+  fvec_t *data;        /** current input grain, [win_s] frames */
+  fvec_t *dataold;     /** memory of past grain, [win_s-hop_s] frames */
+  fvec_t *synth;       /** current output grain, [win_s] frames */
+  fvec_t *synthold;    /** memory of past grain, [win_s-hop_s] frames */
+  fvec_t *w;           /** grain window [win_s] */
+  uint_t start;        /** where to start additive synthesis */
+  uint_t end;          /** where to end it */
+  smpl_t scale;        /** scaling factor for synthesis */
+  uint_t end_datasize; /** size of memory to end */
+  uint_t hop_datasize; /** size of memory to hop_s */
+  uint_t valid;        /** the last block was used, not read as silence */
 };
-
 
 /** returns data and dataold slided by hop_s */
 static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new);
 
 /** do additive synthesis from 'old' and 'cur' */
-static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t * synthnew);
+static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t *synthnew);
 
 /* slide, window and shift the analysis frame, ready for the fft */
-static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t * datanew) {
+static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t *datanew) {
   AUBIO_ASSERT_LENGTH(datanew, pv->hop_s);
   /* slide  */
   aubio_pvoc_swapbuffers(pv, datanew);
@@ -62,22 +61,23 @@ static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t * datanew) {
   fvec_shift(pv->data);
 }
 
-void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t * datanew, cvec_t *fftgrain) {
+void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *datanew, cvec_t *fftgrain) {
   aubio_pvoc_frame(pv, datanew);
   /* calculate fft */
-  aubio_fft_do (pv->fft,pv->data,fftgrain);
+  aubio_fft_do(pv->fft, pv->data, fftgrain);
 }
 
-void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t * datanew, cvec_t *fftgrain) {
+void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t *datanew,
+                        cvec_t *fftgrain) {
   aubio_pvoc_frame(pv, datanew);
   /* calculate fft, magnitudes only */
-  aubio_fft_do_norm (pv->fft,pv->data,fftgrain);
+  aubio_fft_do_norm(pv->fft, pv->data, fftgrain);
 }
 
-void aubio_pvoc_rdo(aubio_pvoc_t *pv,cvec_t * fftgrain, fvec_t * synthnew) {
+void aubio_pvoc_rdo(aubio_pvoc_t *pv, cvec_t *fftgrain, fvec_t *synthnew) {
   AUBIO_ASSERT_LENGTH(synthnew, pv->hop_s);
   /* calculate rfft */
-  aubio_fft_rdo(pv->fft,fftgrain,pv->synth);
+  aubio_fft_rdo(pv->fft, fftgrain, pv->synth);
   /* unshift */
   fvec_ishift(pv->synth);
   /* windowing */
@@ -89,13 +89,12 @@ void aubio_pvoc_rdo(aubio_pvoc_t *pv,cvec_t * fftgrain, fvec_t * synthnew) {
   aubio_pvoc_addsynth(pv, synthnew);
 }
 
-aubio_pvoc_t * new_aubio_pvoc (uint_t win_s, uint_t hop_s) {
-  aubio_pvoc_t * pv = AUBIO_NEW(aubio_pvoc_t);
+aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s) {
+  aubio_pvoc_t *pv = AUBIO_NEW(aubio_pvoc_t);
 
   if (!pv) {
     return NULL;
   }
-
 
   /* if (win_s < 2*hop_s) {
     AUBIO_WRN("Hop size bigger than half the window size!\n");
@@ -108,51 +107,56 @@ aubio_pvoc_t * new_aubio_pvoc (uint_t win_s, uint_t hop_s) {
     AUBIO_ERR("pvoc: got buffer_size %d, but can not be < 2\n", win_s);
     goto beach;
   } else if (win_s < hop_s) {
-    AUBIO_ERR("pvoc: hop size (%d) is larger than win size (%d)\n", hop_s, win_s);
+    AUBIO_ERR("pvoc: hop size (%d) is larger than win size (%d)\n", hop_s,
+              win_s);
     goto beach;
   }
 
-  pv->fft      = new_aubio_fft (win_s);
+  pv->fft = new_aubio_fft(win_s);
   if (pv->fft == NULL) {
     goto beach;
   }
 
   /* remember old */
-  pv->data     = new_fvec (win_s);
-  pv->synth    = new_fvec (win_s);
+  pv->data = new_fvec(win_s);
+  pv->synth = new_fvec(win_s);
 
   /* new input output */
   if (win_s > hop_s) {
-    pv->dataold  = new_fvec  (win_s-hop_s);
-    pv->synthold = new_fvec (win_s-hop_s);
+    pv->dataold = new_fvec(win_s - hop_s);
+    pv->synthold = new_fvec(win_s - hop_s);
   } else {
-    pv->dataold  = new_fvec  (1);
-    pv->synthold = new_fvec (1);
+    pv->dataold = new_fvec(1);
+    pv->synthold = new_fvec(1);
   }
-  pv->w        = new_aubio_window ("hanningz", win_s);
+  pv->w = new_aubio_window("hanningz", win_s);
   if (!pv->data || !pv->synth || !pv->dataold || !pv->synthold || !pv->w) {
     goto beach;
   }
 
-  pv->hop_s    = hop_s;
-  pv->win_s    = win_s;
+  pv->hop_s = hop_s;
+  pv->win_s = win_s;
 
   /* more than 50% overlap, overlap anyway */
-  if (win_s < 2 * hop_s) pv->start = 0;
+  if (win_s < 2 * hop_s)
+    pv->start = 0;
   /* less than 50% overlap, reset latest grain trail */
-  else pv->start = win_s - hop_s - hop_s;
+  else
+    pv->start = win_s - hop_s - hop_s;
 
-  if (win_s > hop_s) pv->end = win_s - hop_s;
-  else pv->end = 0;
+  if (win_s > hop_s)
+    pv->end = win_s - hop_s;
+  else
+    pv->end = 0;
 
   pv->end_datasize = pv->end * sizeof(smpl_t);
   pv->hop_datasize = pv->hop_s * sizeof(smpl_t);
 
   // for reconstruction with 75% overlap
   if (win_s == hop_s * 4) {
-    pv->scale = (smpl_t)(2./3.);
+    pv->scale = (smpl_t)(2. / 3.);
   } else if (win_s == hop_s * 8) {
-    pv->scale = (smpl_t)(1./3.);
+    pv->scale = (smpl_t)(1. / 3.);
   } else if (win_s == hop_s * 2) {
     pv->scale = 1.;
   } else {
@@ -162,7 +166,7 @@ aubio_pvoc_t * new_aubio_pvoc (uint_t win_s, uint_t hop_s) {
   return pv;
 
 beach:
-  del_aubio_pvoc (pv);
+  del_aubio_pvoc(pv);
   return NULL;
 }
 
@@ -171,7 +175,8 @@ uint_t aubio_pvoc_set_window(aubio_pvoc_t *pv, const char_t *window) {
 }
 
 void del_aubio_pvoc(aubio_pvoc_t *pv) {
-  if (!pv) return;
+  if (!pv)
+    return;
   del_fvec(pv->data);
   del_fvec(pv->synth);
   del_fvec(pv->dataold);
@@ -189,26 +194,22 @@ void del_aubio_pvoc(aubio_pvoc_t *pv) {
  * after it, and drums and onset no hits. */
 #define AUBIO_PVOC_INPUT_MAX ((smpl_t)1e10)
 
-static uint_t aubio_pvoc_is_valid (const smpl_t *x, uint_t length)
-{
+static uint_t aubio_pvoc_is_valid(const smpl_t *x, uint_t length) {
   uint_t i, bad = 0;
   /* also true of NaN */
-  for (i = 0; i < length; i++) bad |= !(ABS (x[i]) <= AUBIO_PVOC_INPUT_MAX);
+  for (i = 0; i < length; i++)
+    bad |= !(ABS(x[i]) <= AUBIO_PVOC_INPUT_MAX);
   return !bad;
 }
 
-uint_t aubio_pvoc_input_was_valid (const aubio_pvoc_t *pv)
-{
-  return pv->valid;
-}
+uint_t aubio_pvoc_input_was_valid(const aubio_pvoc_t *pv) { return pv->valid; }
 
-static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new)
-{
+static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new) {
   /* some convenience pointers */
-  smpl_t * data = pv->data->data;
-  smpl_t * dataold = pv->dataold->data;
-  smpl_t * datanew = new->data;
-  uint_t i, valid = aubio_pvoc_is_valid (datanew, pv->hop_s);
+  smpl_t *data = pv->data->data;
+  smpl_t *dataold = pv->dataold->data;
+  smpl_t *datanew = new->data;
+  uint_t i, valid = aubio_pvoc_is_valid(datanew, pv->hop_s);
   pv->valid = valid;
 #ifndef HAVE_MEMCPY_HACKS
   for (i = 0; i < pv->end; i++)
@@ -223,7 +224,8 @@ static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new)
   if (valid) {
     memcpy(data, datanew, pv->hop_datasize);
   } else {
-    for (i = 0; i < pv->hop_s; i++) data[i] = 0;
+    for (i = 0; i < pv->hop_s; i++)
+      data[i] = 0;
   }
   data -= pv->end;
   data += pv->hop_s;
@@ -231,20 +233,20 @@ static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new)
 #endif
 }
 
-static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t *synth_new)
-{
+static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t *synth_new) {
   uint_t i;
   /* some convenience pointers */
-  smpl_t * synth    = pv->synth->data;
-  smpl_t * synthold = pv->synthold->data;
-  smpl_t * synthnew = synth_new->data;
+  smpl_t *synth = pv->synth->data;
+  smpl_t *synthold = pv->synthold->data;
+  smpl_t *synthnew = synth_new->data;
 
   /* put new result in synthnew */
   for (i = 0; i < pv->hop_s; i++)
     synthnew[i] = synth[i] * pv->scale;
 
   /* no overlap, nothing else to do */
-  if (pv->end == 0) return;
+  if (pv->end == 0)
+    return;
 
   /* add new synth to old one; synthold holds the end = win_s - hop_s
      samples still overlapping, fewer than hop_s when hop_s > win_s / 2 */
@@ -264,12 +266,6 @@ static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t *synth_new)
     synthold[i] += synth[i + pv->hop_s] * pv->scale;
 }
 
-uint_t aubio_pvoc_get_win(aubio_pvoc_t* pv)
-{
-  return pv->win_s;
-}
+uint_t aubio_pvoc_get_win(aubio_pvoc_t *pv) { return pv->win_s; }
 
-uint_t aubio_pvoc_get_hop(aubio_pvoc_t* pv)
-{
-  return pv->hop_s;
-}
+uint_t aubio_pvoc_get_hop(aubio_pvoc_t *pv) { return pv->hop_s; }

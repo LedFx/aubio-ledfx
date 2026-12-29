@@ -1,30 +1,28 @@
 #include "aubio.h"
 #include "utils_tests.h"
 
-void assert_fvec_all_equal(fvec_t *vec, smpl_t scalar)
-{
+void assert_fvec_all_equal(fvec_t *vec, smpl_t scalar) {
   uint_t i;
   for (i = 0; i < vec->length; i++) {
     assert(vec->data[i] == scalar);
   }
 }
 
-int main (void)
-{
+int main(void) {
   uint_t length = 10;
   uint_t i;
 
-  fvec_t * vec = new_fvec (length);
-  fvec_t * other_vec = new_fvec (length);
+  fvec_t *vec = new_fvec(length);
+  fvec_t *other_vec = new_fvec(length);
 
-  assert (vec);
-  assert (other_vec);
+  assert(vec);
+  assert(other_vec);
 
   // vec->length matches requested size
   assert(vec->length == length);
 
   // all elements are initialized to `0.`
-  for ( i = 0; i < vec->length; i++ ) {
+  for (i = 0; i < vec->length; i++) {
     assert(vec->data[i] == 0.);
   }
 
@@ -37,7 +35,7 @@ int main (void)
   assert_fvec_all_equal(vec, 0.);
 
   // each element can be accessed directly
-  for ( i = 0; i < vec->length; i++ ) {
+  for (i = 0; i < vec->length; i++) {
     vec->data[i] = (smpl_t)i;
     assert(vec->data[i] == (smpl_t)i);
   }

@@ -4,24 +4,22 @@
 // create a new matrix and fill it with i * 1. + j * .1, where i is the row,
 // and j the column.
 
-void assert_fmat_all_equal(fmat_t *mat, smpl_t scalar)
-{
+void assert_fmat_all_equal(fmat_t *mat, smpl_t scalar) {
   uint_t i, j;
-  for ( i = 0; i < mat->height; i++ ) {
-    for ( j = 0; j < mat->length; j++ ) {
+  for (i = 0; i < mat->height; i++) {
+    for (j = 0; j < mat->length; j++) {
       assert(mat->data[i][j] == scalar);
     }
   }
 }
 
-int main (void)
-{
+int main(void) {
   uint_t i, j;
   uint_t height = 3, length = 9;
 
   // create fmat_t object
-  fmat_t * mat = new_fmat(height, length);
-  fmat_t * other_mat = new_fmat(height, length);
+  fmat_t *mat = new_fmat(height, length);
+  fmat_t *other_mat = new_fmat(height, length);
 
   assert(mat);
   assert(other_mat);
@@ -85,8 +83,8 @@ int main (void)
   assert(new_fmat(height, -1) == NULL);
 
   // methods for wrappers with opaque structure
-  assert (fmat_get_channel_data(mat, 0) == mat->data[0]);
-  assert (fmat_get_data(mat) == mat->data);
+  assert(fmat_get_channel_data(mat, 0) == mat->data[0]);
+  assert(fmat_get_data(mat) == mat->data);
 
   if (mat)
     del_fmat(mat);

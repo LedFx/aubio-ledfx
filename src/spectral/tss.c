@@ -26,8 +26,7 @@
 #include "mathutils.h"
 #include "spectral/tss.h"
 
-struct _aubio_tss_t
-{
+struct _aubio_tss_t {
   smpl_t threshold;
   smpl_t alpha;
   smpl_t beta;
@@ -40,31 +39,29 @@ struct _aubio_tss_t
   fvec_t *dev;
 };
 
-void aubio_tss_do(aubio_tss_t *o, const cvec_t * input,
-    cvec_t * trans, cvec_t * stead)
-{
+void aubio_tss_do(aubio_tss_t *o, const cvec_t *input, cvec_t *trans,
+                  cvec_t *stead) {
   uint_t j;
-  uint_t nbins     = input->length;
-  smpl_t alpha     = o->alpha;
-  smpl_t beta      = o->beta;
-  smpl_t parm      = o->parm;
-  smpl_t * dev    = (smpl_t *)o->dev->data;
-  smpl_t * oft1   = (smpl_t *)o->oft1->data;
-  smpl_t * oft2   = (smpl_t *)o->oft2->data;
-  smpl_t * theta1 = (smpl_t *)o->theta1->data;
-  smpl_t * theta2 = (smpl_t *)o->theta2->data;
+  uint_t nbins = input->length;
+  smpl_t alpha = o->alpha;
+  smpl_t beta = o->beta;
+  smpl_t parm = o->parm;
+  smpl_t *dev = (smpl_t *)o->dev->data;
+  smpl_t *oft1 = (smpl_t *)o->oft1->data;
+  smpl_t *oft2 = (smpl_t *)o->oft2->data;
+  smpl_t *theta1 = (smpl_t *)o->theta1->data;
+  smpl_t *theta2 = (smpl_t *)o->theta2->data;
   AUBIO_ASSERT_LENGTH(input, o->dev->length);
   AUBIO_ASSERT_LENGTH(trans, o->dev->length);
   AUBIO_ASSERT_LENGTH(stead, o->dev->length);
   /* second phase derivative */
-  for (j=0;j<nbins; j++){
-    dev[j] = aubio_unwrap2pi(input->phas[j]
-        -2*theta1[j]+theta2[j]);
+  for (j = 0; j < nbins; j++) {
+    dev[j] = aubio_unwrap2pi(input->phas[j] - 2 * theta1[j] + theta2[j]);
     theta2[j] = theta1[j];
     theta1[j] = input->phas[j];
 
     /* transient analysis */
-    if (ABS(dev[j]) > parm*oft1[j]) {
+    if (ABS(dev[j]) > parm * oft1[j]) {
       trans->norm[j] = input->norm[j];
       trans->phas[j] = input->phas[j];
     } else {
@@ -73,7 +70,7 @@ void aubio_tss_do(aubio_tss_t *o, const cvec_t * input,
     }
 
     /* steady state analysis */
-    if (ABS(dev[j]) < parm*oft2[j]) {
+    if (ABS(dev[j]) < parm * oft2[j]) {
       stead->norm[j] = input->norm[j];
       stead->phas[j] = input->phas[j];
     } else {
@@ -83,36 +80,39 @@ void aubio_tss_do(aubio_tss_t *o, const cvec_t * input,
 
     /*increase probability for transient */
     oft1[j] = (trans->norm[j] == 0) ? 1 : 0;
-    if (trans->norm[j] > 0) oft1[j] += alpha;
-    if (oft1[j] > 1 && trans->norm[j] > 0) oft1[j] += beta;
+    if (trans->norm[j] > 0)
+      oft1[j] += alpha;
+    if (oft1[j] > 1 && trans->norm[j] > 0)
+      oft1[j] += beta;
 
     /*increase probability for steady states */
     oft2[j] = (stead->norm[j] == 0) ? 1 : 0;
-    if (stead->norm[j] > 0) oft2[j] += alpha;
-    if (oft2[j] > 1 && stead->norm[j] > 0) oft2[j] += beta;
+    if (stead->norm[j] > 0)
+      oft2[j] += alpha;
+    if (oft2[j] > 1 && stead->norm[j] > 0)
+      oft2[j] += beta;
   }
 }
 
-uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t threshold){
+uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t threshold) {
   o->threshold = threshold;
   o->parm = o->threshold * o->thrsfact;
   return AUBIO_OK;
 }
 
-aubio_tss_t * new_aubio_tss(uint_t buf_size, uint_t hop_size)
-{
-  aubio_tss_t * o = AUBIO_NEW(aubio_tss_t);
+aubio_tss_t *new_aubio_tss(uint_t buf_size, uint_t hop_size) {
+  aubio_tss_t *o = AUBIO_NEW(aubio_tss_t);
 
   if (!o) {
     return NULL;
   }
 
-  uint_t rsize = buf_size/2+1;
+  uint_t rsize = buf_size / 2 + 1;
   o->threshold = (smpl_t)0.25;
-  o->thrsfact = (smpl_t)(TWO_PI*hop_size/rsize);
+  o->thrsfact = (smpl_t)(TWO_PI * hop_size / rsize);
   o->alpha = 3.;
   o->beta = 4.;
-  o->parm = o->threshold*o->thrsfact;
+  o->parm = o->threshold * o->thrsfact;
   o->theta1 = new_fvec(rsize);
   o->theta2 = new_fvec(rsize);
   o->oft1 = new_fvec(rsize);
@@ -125,9 +125,9 @@ aubio_tss_t * new_aubio_tss(uint_t buf_size, uint_t hop_size)
   return o;
 }
 
-void del_aubio_tss(aubio_tss_t *s)
-{
-  if (!s) return;
+void del_aubio_tss(aubio_tss_t *s) {
+  if (!s)
+    return;
   del_fvec(s->theta1);
   del_fvec(s->theta2);
   del_fvec(s->oft1);
@@ -136,12 +136,12 @@ void del_aubio_tss(aubio_tss_t *s)
   AUBIO_FREE(s);
 }
 
-uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha){
+uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha) {
   o->alpha = alpha;
   return AUBIO_OK;
 }
 
-uint_t aubio_tss_set_beta(aubio_tss_t *o, smpl_t beta){
+uint_t aubio_tss_set_beta(aubio_tss_t *o, smpl_t beta) {
   o->beta = beta;
   return AUBIO_OK;
 }

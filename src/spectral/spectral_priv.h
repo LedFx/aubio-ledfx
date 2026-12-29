@@ -45,17 +45,17 @@ extern "C" {
 #endif
 
 /** forward FFT that fills spectrum->norm only, leaving spectrum->phas as it was */
-void aubio_fft_do_norm (aubio_fft_t *s, const fvec_t * input, cvec_t * spectrum);
+void aubio_fft_do_norm(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);
 
 /** aubio_pvoc_do, filling fftgrain->norm only, leaving fftgrain->phas as it was */
-void aubio_pvoc_do_norm (aubio_pvoc_t *pv, const fvec_t * in, cvec_t * fftgrain);
+void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t *in, cvec_t *fftgrain);
 
 /** 0 if the last block given to pv was read as silence, because a sample was
  * not finite or absurdly large, else 1 */
-uint_t aubio_pvoc_input_was_valid (const aubio_pvoc_t *pv);
+uint_t aubio_pvoc_input_was_valid(const aubio_pvoc_t *pv);
 
 /** 1 if the descriptor reads fftgrain->phas (complex, phase, wphase), else 0 */
-uint_t aubio_specdesc_reads_phase (const aubio_specdesc_t * o);
+uint_t aubio_specdesc_reads_phase(const aubio_specdesc_t *o);
 
 #ifdef __cplusplus
 }

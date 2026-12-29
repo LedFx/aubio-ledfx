@@ -59,13 +59,13 @@ typedef struct _aubio_fft_t aubio_fft_t;
   if memory can't be allocated
 
 */
-aubio_fft_t * new_aubio_fft (uint_t size);
+aubio_fft_t *new_aubio_fft(uint_t size);
 /** delete FFT object
 
   \param s fft object as returned by new_aubio_fft
 
 */
-void del_aubio_fft(aubio_fft_t * s);
+void del_aubio_fft(aubio_fft_t *s);
 
 /** compute forward FFT
 
@@ -74,7 +74,7 @@ void del_aubio_fft(aubio_fft_t * s);
   \param spectrum output spectrum
 
 */
-void aubio_fft_do (aubio_fft_t *s, const fvec_t * input, cvec_t * spectrum);
+void aubio_fft_do(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);
 /** compute backward (inverse) FFT
 
   \param s fft object as returned by new_aubio_fft
@@ -82,7 +82,7 @@ void aubio_fft_do (aubio_fft_t *s, const fvec_t * input, cvec_t * spectrum);
   \param output output signal
 
 */
-void aubio_fft_rdo (aubio_fft_t *s, const cvec_t * spectrum, fvec_t * output);
+void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output);
 
 /** compute forward FFT
 
@@ -91,7 +91,8 @@ void aubio_fft_rdo (aubio_fft_t *s, const cvec_t * spectrum, fvec_t * output);
   \param compspec complex output fft real/imag
 
 */
-void aubio_fft_do_complex (aubio_fft_t *s, const fvec_t * input, fvec_t * compspec);
+void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
+                          fvec_t *compspec);
 /** compute backward (inverse) FFT from real/imag
 
   \param s fft object as returned by new_aubio_fft
@@ -99,7 +100,8 @@ void aubio_fft_do_complex (aubio_fft_t *s, const fvec_t * input, fvec_t * compsp
   \param output real output array
 
 */
-void aubio_fft_rdo_complex (aubio_fft_t *s, const fvec_t * compspec, fvec_t * output);
+void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
+                           fvec_t *output);
 
 /** convert real/imag spectrum to norm/phas spectrum
 
@@ -107,14 +109,14 @@ void aubio_fft_rdo_complex (aubio_fft_t *s, const fvec_t * compspec, fvec_t * ou
   \param spectrum cvec norm/phas output array
 
 */
-void aubio_fft_get_spectrum(const fvec_t * compspec, cvec_t * spectrum);
+void aubio_fft_get_spectrum(const fvec_t *compspec, cvec_t *spectrum);
 /** convert real/imag spectrum to norm/phas spectrum
 
   \param compspec real/imag input fft array
   \param spectrum cvec norm/phas output array
 
 */
-void aubio_fft_get_realimag(const cvec_t * spectrum, fvec_t * compspec);
+void aubio_fft_get_realimag(const cvec_t *spectrum, fvec_t *compspec);
 
 /** compute phas spectrum from real/imag parts
 
@@ -122,14 +124,14 @@ void aubio_fft_get_realimag(const cvec_t * spectrum, fvec_t * compspec);
   \param spectrum cvec norm/phas output array
 
 */
-void aubio_fft_get_phas(const fvec_t * compspec, cvec_t * spectrum);
+void aubio_fft_get_phas(const fvec_t *compspec, cvec_t *spectrum);
 /** compute imaginary part from the norm/phas cvec
 
   \param spectrum norm/phas input array
   \param compspec real/imag output fft array
 
 */
-void aubio_fft_get_imag(const cvec_t * spectrum, fvec_t * compspec);
+void aubio_fft_get_imag(const cvec_t *spectrum, fvec_t *compspec);
 
 /** compute norm component from real/imag parts
 
@@ -137,14 +139,14 @@ void aubio_fft_get_imag(const cvec_t * spectrum, fvec_t * compspec);
   \param spectrum cvec norm/phas output array
 
 */
-void aubio_fft_get_norm(const fvec_t * compspec, cvec_t * spectrum);
+void aubio_fft_get_norm(const fvec_t *compspec, cvec_t *spectrum);
 /** compute real part from norm/phas components
 
   \param spectrum norm/phas input array
   \param compspec real/imag output fft array
 
 */
-void aubio_fft_get_real(const cvec_t * spectrum, fvec_t * compspec);
+void aubio_fft_get_real(const cvec_t *spectrum, fvec_t *compspec);
 
 #ifdef __cplusplus
 }

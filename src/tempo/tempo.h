@@ -57,8 +57,8 @@ typedef struct _aubio_tempo_t aubio_tempo_t;
   \return newly created ::aubio_tempo_t if successful, `NULL` otherwise
 
 */
-aubio_tempo_t * new_aubio_tempo (const char_t * method,
-    uint_t buf_size, uint_t hop_size, uint_t samplerate);
+aubio_tempo_t *new_aubio_tempo(const char_t *method, uint_t buf_size,
+                               uint_t hop_size, uint_t samplerate);
 
 /** execute tempo detection
 
@@ -74,7 +74,7 @@ aubio_tempo_t * new_aubio_tempo (const char_t * method,
   aubio_tempo_get_last() moves only when a beat is reported.
 
 */
-void aubio_tempo_do (aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo);
+void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo);
 
 /** get the detection function of the last hop
 
@@ -85,7 +85,7 @@ void aubio_tempo_do (aubio_tempo_t *o, const fvec_t * input, fvec_t * tempo);
   the onset detection function for the hop
 
 */
-smpl_t aubio_tempo_get_activation (aubio_tempo_t *o);
+smpl_t aubio_tempo_get_activation(aubio_tempo_t *o);
 
 /** get the downbeat activation of the last hop
 
@@ -96,28 +96,28 @@ smpl_t aubio_tempo_get_activation (aubio_tempo_t *o);
   this hop; 0 with any other method
 
 */
-smpl_t aubio_tempo_get_downbeat_activation (aubio_tempo_t *o);
+smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *o);
 
 /** get the time of the latest beat detected, in samples
 
   \param o tempo detection object as returned by ::new_aubio_tempo
 
 */
-uint_t aubio_tempo_get_last (aubio_tempo_t *o);
+uint_t aubio_tempo_get_last(aubio_tempo_t *o);
 
 /** get the time of the latest beat detected, in seconds
 
   \param o tempo detection object as returned by ::new_aubio_tempo
 
 */
-smpl_t aubio_tempo_get_last_s (aubio_tempo_t *o);
+smpl_t aubio_tempo_get_last_s(aubio_tempo_t *o);
 
 /** get the time of the latest beat detected, in milliseconds
 
   \param o tempo detection object as returned by ::new_aubio_tempo
 
 */
-smpl_t aubio_tempo_get_last_ms (aubio_tempo_t *o);
+smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
 
 /** set tempo detection silence threshold
 
@@ -127,7 +127,7 @@ smpl_t aubio_tempo_get_last_ms (aubio_tempo_t *o);
   \return `0` if successful, non-zero otherwise
 
 */
-uint_t aubio_tempo_set_silence(aubio_tempo_t * o, smpl_t silence);
+uint_t aubio_tempo_set_silence(aubio_tempo_t *o, smpl_t silence);
 
 /** get tempo detection silence threshold
 
@@ -136,7 +136,7 @@ uint_t aubio_tempo_set_silence(aubio_tempo_t * o, smpl_t silence);
   \return current silence threshold
 
 */
-smpl_t aubio_tempo_get_silence(aubio_tempo_t * o);
+smpl_t aubio_tempo_get_silence(aubio_tempo_t *o);
 
 /** set tempo detection peak picking threshold
 
@@ -148,7 +148,7 @@ smpl_t aubio_tempo_get_silence(aubio_tempo_t * o);
   Any finite value is accepted; NaN and infinity are refused.
 
 */
-uint_t aubio_tempo_set_threshold(aubio_tempo_t * o, smpl_t threshold);
+uint_t aubio_tempo_set_threshold(aubio_tempo_t *o, smpl_t threshold);
 
 /** get tempo peak picking threshold
 
@@ -157,7 +157,7 @@ uint_t aubio_tempo_set_threshold(aubio_tempo_t * o, smpl_t threshold);
   \return current tempo detection threshold
 
 */
-smpl_t aubio_tempo_get_threshold(aubio_tempo_t * o);
+smpl_t aubio_tempo_get_threshold(aubio_tempo_t *o);
 
 /** get current beat period in samples
 
@@ -167,7 +167,7 @@ smpl_t aubio_tempo_get_threshold(aubio_tempo_t * o);
   value is found.
 
 */
-smpl_t aubio_tempo_get_period (aubio_tempo_t * bt);
+smpl_t aubio_tempo_get_period(aubio_tempo_t *bt);
 
 /** get current beat period in seconds
 
@@ -177,7 +177,7 @@ smpl_t aubio_tempo_get_period (aubio_tempo_t * bt);
   value is found.
 
 */
-smpl_t aubio_tempo_get_period_s (aubio_tempo_t * bt);
+smpl_t aubio_tempo_get_period_s(aubio_tempo_t *bt);
 
 /** get current tempo
 
@@ -186,7 +186,7 @@ smpl_t aubio_tempo_get_period_s (aubio_tempo_t * bt);
   \return the currently observed tempo, or `0` if no consistent value is found
 
 */
-smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
+smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
 
 /** get the beat phase
 
@@ -216,7 +216,7 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t * o);
   found, or in silence
 
 */
-smpl_t aubio_tempo_get_phase (aubio_tempo_t * o);
+smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
 
 /** get the beat pulse
 
@@ -227,7 +227,7 @@ smpl_t aubio_tempo_get_phase (aubio_tempo_t * o);
   no tempo has been found, or in silence
 
 */
-smpl_t aubio_tempo_get_pulse (aubio_tempo_t * o);
+smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o);
 
 /** set the phase advance, in seconds
 
@@ -255,7 +255,7 @@ smpl_t aubio_tempo_get_pulse (aubio_tempo_t * o);
   \return `0` if successful, non-zero otherwise (out of range)
 
 */
-uint_t aubio_tempo_set_phase_advance_s (aubio_tempo_t * o, smpl_t advance);
+uint_t aubio_tempo_set_phase_advance_s(aubio_tempo_t *o, smpl_t advance);
 
 /** set the phase advance, in milliseconds
 
@@ -265,7 +265,7 @@ uint_t aubio_tempo_set_phase_advance_s (aubio_tempo_t * o, smpl_t advance);
   \return `0` if successful, non-zero otherwise (out of range)
 
 */
-uint_t aubio_tempo_set_phase_advance_ms (aubio_tempo_t * o, smpl_t advance);
+uint_t aubio_tempo_set_phase_advance_ms(aubio_tempo_t *o, smpl_t advance);
 
 /** get the phase advance, in seconds
 
@@ -274,7 +274,7 @@ uint_t aubio_tempo_set_phase_advance_ms (aubio_tempo_t * o, smpl_t advance);
   \return the phase advance, in seconds
 
 */
-smpl_t aubio_tempo_get_phase_advance_s (aubio_tempo_t * o);
+smpl_t aubio_tempo_get_phase_advance_s(aubio_tempo_t *o);
 
 /** get the phase advance, in milliseconds
 
@@ -283,7 +283,7 @@ smpl_t aubio_tempo_get_phase_advance_s (aubio_tempo_t * o);
   \return the phase advance, in milliseconds
 
 */
-smpl_t aubio_tempo_get_phase_advance_ms (aubio_tempo_t * o);
+smpl_t aubio_tempo_get_phase_advance_ms(aubio_tempo_t *o);
 
 /** get where the last beat is in the bar
 
@@ -304,7 +304,7 @@ smpl_t aubio_tempo_get_phase_advance_ms (aubio_tempo_t * o);
   to aubio_tempo_get_bar_length() - 1
 
 */
-uint_t aubio_tempo_get_bar_beat (aubio_tempo_t * o);
+uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o);
 
 /** get the position in the bar, in beats
 
@@ -314,7 +314,7 @@ uint_t aubio_tempo_get_bar_beat (aubio_tempo_t * o);
   aubio_tempo_get_phase(): from 0 at a downbeat to the bar length (excluded)
 
 */
-smpl_t aubio_tempo_get_bar_position (aubio_tempo_t * o);
+smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o);
 
 /** get how sure the bar tracker is of the downbeat
 
@@ -324,7 +324,7 @@ smpl_t aubio_tempo_get_bar_position (aubio_tempo_t * o);
   weight, from 0 (no idea) to 1
 
 */
-smpl_t aubio_tempo_get_bar_confidence (aubio_tempo_t * o);
+smpl_t aubio_tempo_get_bar_confidence(aubio_tempo_t *o);
 
 /** set the number of beats in a bar
 
@@ -335,14 +335,14 @@ smpl_t aubio_tempo_get_bar_confidence (aubio_tempo_t * o);
   \return 0 on success, non-zero if \p beats is out of range
 
 */
-uint_t aubio_tempo_set_bar_length (aubio_tempo_t * o, uint_t beats);
+uint_t aubio_tempo_set_bar_length(aubio_tempo_t *o, uint_t beats);
 
 /** get the number of beats in a bar
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
 */
-uint_t aubio_tempo_get_bar_length (aubio_tempo_t * o);
+uint_t aubio_tempo_get_bar_length(aubio_tempo_t *o);
 
 /** get current tempo confidence
 
@@ -352,7 +352,7 @@ uint_t aubio_tempo_get_bar_length (aubio_tempo_t * o);
   more confidence, `0` if no consistent value is found.
 
 */
-smpl_t aubio_tempo_get_confidence(aubio_tempo_t * o);
+smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
 
 /** set the tempo prior
 
@@ -376,8 +376,7 @@ smpl_t aubio_tempo_get_confidence(aubio_tempo_t * o);
   double speed more often.
 
 */
-uint_t aubio_tempo_set_prior (aubio_tempo_t *o, smpl_t centre_bpm,
-    smpl_t width);
+uint_t aubio_tempo_set_prior(aubio_tempo_t *o, smpl_t centre_bpm, smpl_t width);
 
 /** get the centre of the tempo prior
 
@@ -386,7 +385,7 @@ uint_t aubio_tempo_set_prior (aubio_tempo_t *o, smpl_t centre_bpm,
   \return the tempo the prior peaks at, in bpm, 120 by default
 
 */
-smpl_t aubio_tempo_get_prior (aubio_tempo_t *o);
+smpl_t aubio_tempo_get_prior(aubio_tempo_t *o);
 
 /** get the width of the tempo prior
 
@@ -395,7 +394,7 @@ smpl_t aubio_tempo_get_prior (aubio_tempo_t *o);
   \return the width of the prior, 1 by default
 
 */
-smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
+smpl_t aubio_tempo_get_prior_width(aubio_tempo_t *o);
 
 /** set whether the tempo follows changes fast
 
@@ -432,7 +431,7 @@ smpl_t aubio_tempo_get_prior_width (aubio_tempo_t *o);
   before the first call to aubio_tempo_do()
 
 */
-uint_t aubio_tempo_set_fast_response (aubio_tempo_t *o, uint_t fast);
+uint_t aubio_tempo_set_fast_response(aubio_tempo_t *o, uint_t fast);
 
 /** get whether the tempo follows changes fast
 
@@ -441,7 +440,7 @@ uint_t aubio_tempo_set_fast_response (aubio_tempo_t *o, uint_t fast);
   \return 1 if it does (the default), 0 otherwise
 
 */
-uint_t aubio_tempo_get_fast_response (aubio_tempo_t *o);
+uint_t aubio_tempo_get_fast_response(aubio_tempo_t *o);
 
 /** set number of tatum per beat
 
@@ -474,7 +473,7 @@ smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o);
   \return current delay, in samples
 
  */
-sint_t aubio_tempo_get_delay(aubio_tempo_t * o);
+sint_t aubio_tempo_get_delay(aubio_tempo_t *o);
 
 /** get current delay in seconds
 
@@ -483,7 +482,7 @@ sint_t aubio_tempo_get_delay(aubio_tempo_t * o);
   \return current delay, in seconds
 
  */
-smpl_t aubio_tempo_get_delay_s(aubio_tempo_t * o);
+smpl_t aubio_tempo_get_delay_s(aubio_tempo_t *o);
 
 /** get current delay in ms
 
@@ -492,7 +491,7 @@ smpl_t aubio_tempo_get_delay_s(aubio_tempo_t * o);
   \return current delay, in milliseconds
 
  */
-smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t * o);
+smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t *o);
 
 /** set current delay
 
@@ -507,7 +506,7 @@ smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t * o);
   \return `0` if successful, non-zero otherwise
 
  */
-uint_t aubio_tempo_set_delay(aubio_tempo_t * o, sint_t delay);
+uint_t aubio_tempo_set_delay(aubio_tempo_t *o, sint_t delay);
 
 /** set current delay in seconds
 
@@ -520,7 +519,7 @@ uint_t aubio_tempo_set_delay(aubio_tempo_t * o, sint_t delay);
   samples, does not fit a sint_t.
 
  */
-uint_t aubio_tempo_set_delay_s(aubio_tempo_t * o, smpl_t delay);
+uint_t aubio_tempo_set_delay_s(aubio_tempo_t *o, smpl_t delay);
 
 /** set current delay
 
@@ -533,14 +532,14 @@ uint_t aubio_tempo_set_delay_s(aubio_tempo_t * o, smpl_t delay);
   samples, does not fit a sint_t.
 
  */
-uint_t aubio_tempo_set_delay_ms(aubio_tempo_t * o, smpl_t delay);
+uint_t aubio_tempo_set_delay_ms(aubio_tempo_t *o, smpl_t delay);
 
 /** delete tempo detection object
 
   \param o beat tracking object
 
 */
-void del_aubio_tempo(aubio_tempo_t * o);
+void del_aubio_tempo(aubio_tempo_t *o);
 
 #ifdef __cplusplus
 }

@@ -1,19 +1,17 @@
 #include "aubio.h"
 #include "utils_tests.h"
 
-void assert_fvec_all_almost_equal(fvec_t *vec, smpl_t scalar, double err)
-{
+void assert_fvec_all_almost_equal(fvec_t *vec, smpl_t scalar, double err) {
   uint_t i;
   for (i = 0; i < vec->length; i++) {
-    assert( fabs(vec->data[i] - scalar) < err );
+    assert(fabs(vec->data[i] - scalar) < err);
   }
 }
 
-int main (void)
-{
+int main(void) {
   uint_t length = 10;
 
-  fvec_t * vec = new_fvec(length);
+  fvec_t *vec = new_fvec(length);
 
   fvec_set_all(vec, 2);
   fvec_exp(vec);

@@ -1,0 +1,6 @@
+BasedOnStyle: LLVM
+# The order of some includes matters here.
+SortIncludes: Never
+# Reflowing joins commented-out code and wraps formulas and links in the
+# documentation comments.
+ReflowComments: IndentOnly

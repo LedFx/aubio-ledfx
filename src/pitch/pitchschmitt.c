@@ -23,11 +23,10 @@
 #include "fvec.h"
 #include "pitch/pitchschmitt.h"
 
-smpl_t aubio_schmittS16LE (aubio_pitchschmitt_t * p, uint_t nframes,
-    signed short int *indata);
+smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
+                          signed short int *indata);
 
-struct _aubio_pitchschmitt_t
-{
+struct _aubio_pitchschmitt_t {
   uint_t blockSize;
   uint_t rate;
   signed short int *schmittBuffer;
@@ -35,41 +34,37 @@ struct _aubio_pitchschmitt_t
   signed short int *buf;
 };
 
-aubio_pitchschmitt_t *
-new_aubio_pitchschmitt (uint_t size)
-{
+aubio_pitchschmitt_t *new_aubio_pitchschmitt(uint_t size) {
   aubio_pitchschmitt_t *p;
 
   if (size < 1) {
-    AUBIO_ERR ("pitchschmitt: got buffer_size %d, but can not be < 1\n", size);
+    AUBIO_ERR("pitchschmitt: got buffer_size %d, but can not be < 1\n", size);
     return NULL;
   }
 
-  p = AUBIO_NEW (aubio_pitchschmitt_t);
+  p = AUBIO_NEW(aubio_pitchschmitt_t);
   if (!p) {
     return NULL;
   }
   p->blockSize = size;
-  p->schmittBuffer = AUBIO_ARRAY (signed short int, p->blockSize);
-  p->buf = AUBIO_ARRAY (signed short int, p->blockSize);
+  p->schmittBuffer = AUBIO_ARRAY(signed short int, p->blockSize);
+  p->buf = AUBIO_ARRAY(signed short int, p->blockSize);
   if (!p->schmittBuffer || !p->buf) {
-    del_aubio_pitchschmitt (p);
+    del_aubio_pitchschmitt(p);
     return NULL;
   }
   p->schmittPointer = p->schmittBuffer;
   return p;
 }
 
-void
-aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * input,
-    fvec_t * output)
-{
+void aubio_pitchschmitt_do(aubio_pitchschmitt_t *p, const fvec_t *input,
+                           fvec_t *output) {
   uint_t j, nans = 0;
   /* p->buf holds blockSize samples. Fewer are fine: they are gathered until
    * there is a block of them */
   if (input->length > p->blockSize) {
-    AUBIO_ERR ("pitchschmitt: expected an input of at most %d, got %d\n",
-        p->blockSize, input->length);
+    AUBIO_ERR("pitchschmitt: expected an input of at most %d, got %d\n",
+              p->blockSize, input->length);
     output->data[0] = 0;
     return;
   }
@@ -78,22 +73,22 @@ aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * input,
     smpl_t v = input->data[j] * 32768;
     nans |= v != v;
     /* NaN fails both comparisons, so it is never converted */
-    p->buf[j] = (signed short int)(v > 32767 ? 32767 : (v >= -32768 ? v : -32768));
+    p->buf[j] =
+        (signed short int)(v > 32767 ? 32767 : (v >= -32768 ? v : -32768));
   }
   /* NaN counts as 0. Done apart, as in the loop above it costs a tenth of the
    * whole detection */
   if (nans) {
     for (j = 0; j < input->length; j++) {
-      if (input->data[j] != input->data[j]) p->buf[j] = 0;
+      if (input->data[j] != input->data[j])
+        p->buf[j] = 0;
     }
   }
-  output->data[0] = aubio_schmittS16LE (p, input->length, p->buf);
+  output->data[0] = aubio_schmittS16LE(p, input->length, p->buf);
 }
 
-smpl_t
-aubio_schmittS16LE (aubio_pitchschmitt_t * p, uint_t nframes,
-    signed short int *indata)
-{
+smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
+                          signed short int *indata) {
   uint_t i, j;
   uint_t blockSize = p->blockSize;
   signed short int *schmittBuffer = p->schmittBuffer;
@@ -104,7 +99,7 @@ aubio_schmittS16LE (aubio_pitchschmitt_t * p, uint_t nframes,
 
   for (i = 0; i < nframes; i++) {
     *schmittPointer++ = indata[i];
-    if (schmittPointer - schmittBuffer >= (sint_t) blockSize) {
+    if (schmittPointer - schmittBuffer >= (sint_t)blockSize) {
       sint_t endpoint, startpoint, t1, t2, A1, A2, tc, schmittTriggered;
 
       schmittPointer = schmittBuffer;
@@ -115,12 +110,15 @@ aubio_schmittS16LE (aubio_pitchschmitt_t * p, uint_t nframes,
         if (schmittBuffer[j] < 0 && A2 < -schmittBuffer[j])
           A2 = -schmittBuffer[j];
       }
-      t1 = (sint_t) (A1 * trigfact + 0.5);
-      t2 = -(sint_t) (A2 * trigfact + 0.5);
+      t1 = (sint_t)(A1 * trigfact + 0.5);
+      t2 = -(sint_t)(A2 * trigfact + 0.5);
       startpoint = 0;
-      for (j = 1; j < blockSize && schmittBuffer[j] <= t1; j++);
-      for (     ; j < blockSize - 1 && !(schmittBuffer[j] >= t2 &&
-             schmittBuffer[j + 1] < t2); j++);
+      for (j = 1; j < blockSize && schmittBuffer[j] <= t1; j++)
+        ;
+      for (; j < blockSize - 1 &&
+             !(schmittBuffer[j] >= t2 && schmittBuffer[j + 1] < t2);
+           j++)
+        ;
       startpoint = j;
       schmittTriggered = 0;
       endpoint = startpoint + 1;
@@ -134,7 +132,7 @@ aubio_schmittS16LE (aubio_pitchschmitt_t * p, uint_t nframes,
         }
       }
       if ((endpoint > startpoint) && (tc > 0)) {
-        period = (smpl_t) (endpoint - startpoint) / (smpl_t) tc;
+        period = (smpl_t)(endpoint - startpoint) / (smpl_t)tc;
       }
     }
   }
@@ -144,11 +142,10 @@ aubio_schmittS16LE (aubio_pitchschmitt_t * p, uint_t nframes,
   return period;
 }
 
-void
-del_aubio_pitchschmitt (aubio_pitchschmitt_t * p)
-{
-  if (!p) return;
-  AUBIO_FREE (p->schmittBuffer);
-  AUBIO_FREE (p->buf);
-  AUBIO_FREE (p);
+void del_aubio_pitchschmitt(aubio_pitchschmitt_t *p) {
+  if (!p)
+    return;
+  AUBIO_FREE(p->schmittBuffer);
+  AUBIO_FREE(p->buf);
+  AUBIO_FREE(p);
 }

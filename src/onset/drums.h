@@ -92,8 +92,8 @@ typedef struct _aubio_drums_t aubio_drums_t;
   \return a new object, or NULL if a parameter is not valid
 
 */
-aubio_drums_t *new_aubio_drums (uint_t buf_size, uint_t hop_size,
-    uint_t samplerate);
+aubio_drums_t *new_aubio_drums(uint_t buf_size, uint_t hop_size,
+                               uint_t samplerate);
 
 /** analyse one spectral frame
 
@@ -105,7 +105,7 @@ aubio_drums_t *new_aubio_drums (uint_t buf_size, uint_t hop_size,
   functions, each over its recent mean (about 1 when nothing changes)
 
 */
-void aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out);
+void aubio_drums_do(aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out);
 
 /** scale all three thresholds
 
@@ -117,14 +117,14 @@ void aubio_drums_do (aubio_drums_t *o, const cvec_t *fftgrain, fvec_t *out);
   \return 0 on success, non-zero if \p sensitivity is out of range
 
 */
-uint_t aubio_drums_set_threshold (aubio_drums_t *o, smpl_t sensitivity);
+uint_t aubio_drums_set_threshold(aubio_drums_t *o, smpl_t sensitivity);
 
 /** get the threshold factor
 
   \param o object, as returned by new_aubio_drums()
 
 */
-smpl_t aubio_drums_get_threshold (const aubio_drums_t *o);
+smpl_t aubio_drums_get_threshold(const aubio_drums_t *o);
 
 /** the number of values aubio_drums_do_kick() writes */
 #define AUBIO_DRUMS_KICK_NOUT 8
@@ -174,8 +174,8 @@ smpl_t aubio_drums_get_threshold (const aubio_drums_t *o);
   reached the kick threshold, 0 otherwise
 
 */
-void aubio_drums_do_kick (aubio_drums_t *o, const cvec_t *fftgrain,
-    const fvec_t *input, fvec_t *out);
+void aubio_drums_do_kick(aubio_drums_t *o, const cvec_t *fftgrain,
+                         const fvec_t *input, fvec_t *out);
 
 /** set the kick threshold
 
@@ -187,14 +187,14 @@ void aubio_drums_do_kick (aubio_drums_t *o, const cvec_t *fftgrain,
   \return 0 on success, non-zero if \p threshold is out of range
 
 */
-uint_t aubio_drums_set_kick_threshold (aubio_drums_t *o, smpl_t threshold);
+uint_t aubio_drums_set_kick_threshold(aubio_drums_t *o, smpl_t threshold);
 
 /** get the kick threshold
 
   \param o object, as returned by new_aubio_drums()
 
 */
-smpl_t aubio_drums_get_kick_threshold (const aubio_drums_t *o);
+smpl_t aubio_drums_get_kick_threshold(const aubio_drums_t *o);
 
 /** get the delay of the kick classification
 
@@ -205,7 +205,7 @@ smpl_t aubio_drums_get_kick_threshold (const aubio_drums_t *o);
   seconds
 
 */
-uint_t aubio_drums_get_kick_delay (const aubio_drums_t *o);
+uint_t aubio_drums_get_kick_delay(const aubio_drums_t *o);
 
 /** get the features of the last kick hit classified
 
@@ -220,8 +220,7 @@ uint_t aubio_drums_get_kick_delay (const aubio_drums_t *o);
   the first kick hit was classified
 
 */
-void aubio_drums_get_kick_features (const aubio_drums_t *o,
-    fvec_t *features);
+void aubio_drums_get_kick_features(const aubio_drums_t *o, fvec_t *features);
 
 /** classify a kick hit from its features
 
@@ -237,8 +236,8 @@ void aubio_drums_get_kick_features (const aubio_drums_t *o,
   or 0 if \p features is not valid
 
 */
-smpl_t aubio_drums_kick_probability (const aubio_drums_t *o,
-    const fvec_t *features);
+smpl_t aubio_drums_kick_probability(const aubio_drums_t *o,
+                                    const fvec_t *features);
 
 /** forget the past: the means, the previous frame, the levels and the
   hits waiting to be classified start again
@@ -246,14 +245,14 @@ smpl_t aubio_drums_kick_probability (const aubio_drums_t *o,
   \param o object, as returned by new_aubio_drums()
 
 */
-void aubio_drums_reset (aubio_drums_t *o);
+void aubio_drums_reset(aubio_drums_t *o);
 
 /** delete a drum onset object
 
   \param o object, as returned by new_aubio_drums()
 
 */
-void del_aubio_drums (aubio_drums_t *o);
+void del_aubio_drums(aubio_drums_t *o);
 
 #ifdef __cplusplus
 }

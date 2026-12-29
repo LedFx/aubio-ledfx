@@ -52,8 +52,8 @@ typedef struct _aubio_pitchschmitt_t aubio_pitchschmitt_t;
   \param cands_out pitch period estimates, in samples; 0 if the input is refused
 
 */
-void aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * samples_in,
-    fvec_t * cands_out);
+void aubio_pitchschmitt_do(aubio_pitchschmitt_t *p, const fvec_t *samples_in,
+                           fvec_t *cands_out);
 
 /** creation of the pitch detection object
 
@@ -64,14 +64,14 @@ void aubio_pitchschmitt_do (aubio_pitchschmitt_t * p, const fvec_t * samples_in,
   allocated
 
 */
-aubio_pitchschmitt_t *new_aubio_pitchschmitt (uint_t buf_size);
+aubio_pitchschmitt_t *new_aubio_pitchschmitt(uint_t buf_size);
 
 /** deletion of the pitch detection object
 
   \param p pitch detection object as returned by new_aubio_pitchschmitt
 
 */
-void del_aubio_pitchschmitt (aubio_pitchschmitt_t * p);
+void del_aubio_pitchschmitt(aubio_pitchschmitt_t *p);
 
 #ifdef __cplusplus
 }

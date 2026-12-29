@@ -35,9 +35,9 @@ struct _aubio_parameter_t {
   uint_t steps;
 };
 
-aubio_parameter_t * new_aubio_parameter (smpl_t min_value, smpl_t max_value, uint_t steps )
-{
-  aubio_parameter_t * param = AUBIO_NEW(aubio_parameter_t);
+aubio_parameter_t *new_aubio_parameter(smpl_t min_value, smpl_t max_value,
+                                       uint_t steps) {
+  aubio_parameter_t *param = AUBIO_NEW(aubio_parameter_t);
 
   if (!param) {
     return NULL;
@@ -54,29 +54,30 @@ aubio_parameter_t * new_aubio_parameter (smpl_t min_value, smpl_t max_value, uin
   return param;
 }
 
-uint_t aubio_parameter_set_target_value ( aubio_parameter_t * param, smpl_t value )
-{
+uint_t aubio_parameter_set_target_value(aubio_parameter_t *param,
+                                        smpl_t value) {
   uint_t err = AUBIO_OK;
-  if (value < param->min_value ) {
+  if (value < param->min_value) {
     param->target_value = param->min_value;
     err = AUBIO_FAIL;
-  } else if ( value > param->max_value ) {
+  } else if (value > param->max_value) {
     param->target_value = param->max_value;
     err = AUBIO_FAIL;
   } else {
     param->target_value = value;
   }
-  param->increment = ( param->target_value - param->current_value ) / (smpl_t)param->steps;
+  param->increment =
+      (param->target_value - param->current_value) / (smpl_t)param->steps;
   return err;
 }
 
-uint_t aubio_parameter_set_current_value ( aubio_parameter_t * param, smpl_t value )
-{
+uint_t aubio_parameter_set_current_value(aubio_parameter_t *param,
+                                         smpl_t value) {
   uint_t err = AUBIO_OK;
-  if (value < param->min_value ) {
+  if (value < param->min_value) {
     param->current_value = param->min_value;
     err = AUBIO_FAIL;
-  } else if ( value > param->max_value ) {
+  } else if (value > param->max_value) {
     param->current_value = param->max_value;
     err = AUBIO_FAIL;
   } else {
@@ -87,14 +88,12 @@ uint_t aubio_parameter_set_current_value ( aubio_parameter_t * param, smpl_t val
   return err;
 }
 
-smpl_t aubio_parameter_get_current_value ( const aubio_parameter_t * s )
-{
+smpl_t aubio_parameter_get_current_value(const aubio_parameter_t *s) {
   return s->current_value;
 }
 
-smpl_t aubio_parameter_get_next_value ( aubio_parameter_t * s )
-{
-  if ( ABS(s->current_value - s->target_value) > ABS(s->increment) ) {
+smpl_t aubio_parameter_get_next_value(aubio_parameter_t *s) {
+  if (ABS(s->current_value - s->target_value) > ABS(s->increment)) {
     s->current_value += s->increment;
   } else {
     s->current_value = s->target_value;
@@ -102,44 +101,38 @@ smpl_t aubio_parameter_get_next_value ( aubio_parameter_t * s )
   return s->current_value;
 }
 
-uint_t aubio_parameter_set_steps ( aubio_parameter_t * param, uint_t steps )
-{
+uint_t aubio_parameter_set_steps(aubio_parameter_t *param, uint_t steps) {
   if (steps < AUBIO_PARAM_MIN_STEPS || steps > AUBIO_PARAM_MAX_STEPS) {
     return AUBIO_FAIL;
   }
   param->steps = steps;
-  param->increment = ( param->target_value - param->current_value ) / (smpl_t)param->steps;
+  param->increment =
+      (param->target_value - param->current_value) / (smpl_t)param->steps;
   return AUBIO_OK;
 }
 
-uint_t aubio_parameter_get_steps ( const aubio_parameter_t * param )
-{
+uint_t aubio_parameter_get_steps(const aubio_parameter_t *param) {
   return param->steps;
 }
 
-uint_t aubio_parameter_set_min_value ( aubio_parameter_t * param, smpl_t min_value )
-{
+uint_t aubio_parameter_set_min_value(aubio_parameter_t *param,
+                                     smpl_t min_value) {
   param->min_value = min_value;
   return AUBIO_OK;
 }
 
-smpl_t aubio_parameter_get_min_value ( const aubio_parameter_t * param )
-{
+smpl_t aubio_parameter_get_min_value(const aubio_parameter_t *param) {
   return param->min_value;
 }
 
-uint_t aubio_parameter_set_max_value ( aubio_parameter_t * param, smpl_t max_value )
-{
+uint_t aubio_parameter_set_max_value(aubio_parameter_t *param,
+                                     smpl_t max_value) {
   param->max_value = max_value;
   return AUBIO_OK;
 }
 
-smpl_t aubio_parameter_get_max_value ( const aubio_parameter_t * param )
-{
+smpl_t aubio_parameter_get_max_value(const aubio_parameter_t *param) {
   return param->max_value;
 }
 
-void del_aubio_parameter ( aubio_parameter_t * param )
-{
-  AUBIO_FREE(param);
-}
+void del_aubio_parameter(aubio_parameter_t *param) { AUBIO_FREE(param); }

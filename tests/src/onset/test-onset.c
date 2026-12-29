@@ -15,17 +15,15 @@ int test_after_pop(void);
 int test_after_louder_music(void);
 int test_times_that_do_not_fit(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
-    smpl_t *hops_late);
+                 smpl_t *hops_late);
 
-int main (void)
-{
+int main(void) {
   PRINT_MSG("running the built-in tests\n");
   return test_wrong_params();
 }
 
 // the onset detector over the test signal (test_signal.h)
-int test_on_signal (void)
-{
+int test_on_signal(void) {
   uint_t err = 0;
   uint_t samplerate = TEST_SIGNAL_SAMPLERATE;
   uint_t win_s = 1024; // window size
@@ -33,30 +31,29 @@ int test_on_signal (void)
   uint_t n_frames = 0, read = 0, pos = 0;
 
   // create some vectors
-  fvec_t * in = new_fvec (hop_size); // input audio buffer
-  fvec_t * out = new_fvec (2); // output position
+  fvec_t *in = new_fvec(hop_size); // input audio buffer
+  fvec_t *out = new_fvec(2);       // output position
 
   // create onset object
-  aubio_onset_t * o = new_aubio_onset("default", win_s, hop_size, samplerate);
+  aubio_onset_t *o = new_aubio_onset("default", win_s, hop_size, samplerate);
 
   do {
     // put some fresh data in input vector
     test_signal_do(in, &pos, &read);
     // execute onset
-    aubio_onset_do(o,in,out);
+    aubio_onset_do(o, in, out);
     // do something with the onsets
     if (out->data[0] != 0) {
       PRINT_MSG("onset at %.3fms, %.3fs, frame %d\n",
-          aubio_onset_get_last_ms(o), aubio_onset_get_last_s(o),
-          aubio_onset_get_last(o));
+                aubio_onset_get_last_ms(o), aubio_onset_get_last_s(o),
+                aubio_onset_get_last(o));
     }
     n_frames += read;
-  } while ( read == hop_size );
+  } while (read == hop_size);
 
   PRINT_MSG("read %.2fs, %d frames at %dHz (%d blocks)\n",
-      n_frames * 1. / samplerate,
-      n_frames, samplerate,
-      n_frames / hop_size);
+            n_frames * 1. / samplerate, n_frames, samplerate,
+            n_frames / hop_size);
 
   // clean up memory
   del_aubio_onset(o);
@@ -67,8 +64,7 @@ int test_on_signal (void)
   return err;
 }
 
-int test_wrong_params(void)
-{
+int test_wrong_params(void) {
   uint_t win_size = 1024;
   uint_t hop_size = win_size / 2;
   uint_t samplerate = 44100;
@@ -79,28 +75,34 @@ int test_wrong_params(void)
   EXPECT_LOGGED(if (new_aubio_onset("default", 1, 1, samplerate)) return 1);
 
   // buf_size < hop_size
-  EXPECT_LOGGED(if (new_aubio_onset("default", hop_size, win_size, samplerate)) return 1);
+  EXPECT_LOGGED(
+      if (new_aubio_onset("default", hop_size, win_size, samplerate)) return 1);
 
   // samplerate < 1
   EXPECT_LOGGED(if (new_aubio_onset("default", 1024, 512, 0)) return 1);
 
   // specdesc creation failed
-  EXPECT_LOGGED(if (new_aubio_onset("abcd", win_size, win_size/2, samplerate)) return 1);
+  EXPECT_LOGGED(if (new_aubio_onset("abcd", win_size, win_size / 2,
+                                    samplerate)) return 1);
 
   // no method
-  EXPECT_LOGGED(if (new_aubio_onset(NULL, win_size, win_size/2, samplerate)) return 1);
+  EXPECT_LOGGED(
+      if (new_aubio_onset(NULL, win_size, win_size / 2, samplerate)) return 1);
 
   aubio_onset_t *o;
 
   // pv creation might fail
   EXPECT_LOGGED_UNLESS(o = new_aubio_onset("default", 5, 2, samplerate), o);
-  if (o) del_aubio_onset(o);
+  if (o)
+    del_aubio_onset(o);
 
   o = new_aubio_onset("default", win_size, hop_size, samplerate);
-  EXPECT_LOGGED(if (!aubio_onset_set_default_parameters(o, "wrong_type")) return 1);
+  EXPECT_LOGGED(
+      if (!aubio_onset_set_default_parameters(o, "wrong_type")) return 1);
 
   // no method: refused, and every parameter is kept
-  if (aubio_onset_set_low_latency(o, 1)) return 1;
+  if (aubio_onset_set_low_latency(o, 1))
+    return 1;
   aubio_onset_set_minioi(o, 1234);
   aubio_onset_set_delay(o, 2345);
   aubio_onset_set_silence(o, -33.);
@@ -108,22 +110,36 @@ int test_wrong_params(void)
   aubio_onset_set_compression(o, 3.);
   aubio_onset_set_threshold(o, (smpl_t)0.625);
   EXPECT_LOGGED(if (!aubio_onset_set_default_parameters(o, NULL)) return 1);
-  if (aubio_onset_get_low_latency(o) != 1) return 1;
-  if (aubio_onset_get_minioi(o) != 1234) return 1;
-  if (aubio_onset_get_delay(o) != 2345) return 1;
-  if (aubio_onset_get_silence(o) != -33.) return 1;
-  if (aubio_onset_get_awhitening(o) != 1.) return 1;
-  if (aubio_onset_get_compression(o) != 3.) return 1;
-  if (aubio_onset_get_threshold(o) != (smpl_t)0.625) return 1;
+  if (aubio_onset_get_low_latency(o) != 1)
+    return 1;
+  if (aubio_onset_get_minioi(o) != 1234)
+    return 1;
+  if (aubio_onset_get_delay(o) != 2345)
+    return 1;
+  if (aubio_onset_get_silence(o) != -33.)
+    return 1;
+  if (aubio_onset_get_awhitening(o) != 1.)
+    return 1;
+  if (aubio_onset_get_compression(o) != 3.)
+    return 1;
+  if (aubio_onset_get_threshold(o) != (smpl_t)0.625)
+    return 1;
   del_aubio_onset(o);
 
-  if (test_past_2_32_samples()) return 1;
-  if (test_low_latency()) return 1;
-  if (test_digital_silence()) return 1;
-  if (test_quiet_start()) return 1;
-  if (test_after_pop()) return 1;
-  if (test_after_louder_music()) return 1;
-  if (test_times_that_do_not_fit()) return 1;
+  if (test_past_2_32_samples())
+    return 1;
+  if (test_low_latency())
+    return 1;
+  if (test_digital_silence())
+    return 1;
+  if (test_quiet_start())
+    return 1;
+  if (test_after_pop())
+    return 1;
+  if (test_after_louder_music())
+    return 1;
+  if (test_times_that_do_not_fit())
+    return 1;
 
   return test_on_signal();
 }
@@ -133,20 +149,19 @@ int test_wrong_params(void)
 // none was reported for another 2^32 samples. The count is moved to 1000 hops
 // before the wrap; it must not land on 0 there, where the start-of-file
 // branch would hide the bug, so it is not a multiple of the hop.
-int test_past_2_32_samples(void)
-{
+int test_past_2_32_samples(void) {
   const uint_t win_size = 4096, hop_size = 4000, samplerate = 30000;
-  const uint_t period = 8;      // a click every 8 hops
-  const uint_t span = 1000;     // hops on each side of the wrap
+  const uint_t period = 8;  // a click every 8 hops
+  const uint_t span = 1000; // hops on each side of the wrap
   uint_t i, j, before = 0, after = 0, err = 0;
   uint32_t seed = 1;
   smpl_t last_s;
-  aubio_onset_t *o = new_aubio_onset("energy", win_size, hop_size,
-      samplerate);
+  aubio_onset_t *o = new_aubio_onset("energy", win_size, hop_size, samplerate);
   fvec_t *quiet = new_fvec(hop_size);
   fvec_t *click = new_fvec(hop_size);
   fvec_t *out = new_fvec(1);
-  if (!o || !quiet || !click || !out) return 1;
+  if (!o || !quiet || !click || !out)
+    return 1;
   // quiet noise, so that the frames after a click are not silent
   for (j = 0; j < hop_size; j++) {
     seed = seed * 1664525u + 1013904223u;
@@ -160,12 +175,16 @@ int test_past_2_32_samples(void)
   for (i = 0; i < 2 * span; i++) {
     aubio_onset_do(o, (i % period == 0) ? click : quiet, out);
     if (out->data[0] > 0) {
-      if (i < span) before++; else after++;
+      if (i < span)
+        before++;
+      else
+        after++;
     }
   }
   last_s = aubio_onset_get_last_s(o);
   PRINT_MSG("past 2^32 samples: %d onsets in the %d hops before, %d after, "
-      "last at %.2fs\n", before, span, after, last_s);
+            "last at %.2fs\n",
+            before, span, after, last_s);
   // one click every period hops on each side
   if (before + 2 < span / period || after + 2 < span / period) {
     PRINT_ERR("onsets were lost past 2^32 samples\n");
@@ -185,8 +204,7 @@ int test_past_2_32_samples(void)
 // noise bursts every 16 hops over quiet noise: how many are found, and how
 // many hops after the hop of the burst, on average
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
-    smpl_t *hops_late)
-{
+                 smpl_t *hops_late) {
   const uint_t win_size = 2048, hop_size = 512, samplerate = 44100;
   const uint_t period = 16, n_clicks = 40;
   uint_t i, j, late = 0;
@@ -194,7 +212,8 @@ int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
   aubio_onset_t *o = new_aubio_onset(method, win_size, hop_size, samplerate);
   fvec_t *in = new_fvec(hop_size);
   fvec_t *out = new_fvec(1);
-  if (!o || !in || !out) return 1;
+  if (!o || !in || !out)
+    return 1;
   if (low_latency >= 0 && aubio_onset_set_low_latency(o, (uint_t)low_latency))
     return 1;
   *found = 0;
@@ -216,68 +235,73 @@ int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
   }
   *hops_late = *found ? (smpl_t)late / (smpl_t)*found : 0;
   PRINT_MSG("%s, low latency %d: %d of %d bursts, %.2f hops late\n", method,
-      aubio_onset_get_low_latency(o), *found, n_clicks - 1, *hops_late);
+            aubio_onset_get_low_latency(o), *found, n_clicks - 1, *hops_late);
   del_aubio_onset(o);
   del_fvec(in);
   del_fvec(out);
   return 0;
 }
 
-int test_low_latency(void)
-{
+int test_low_latency(void) {
   uint_t found[3];
   smpl_t late[3];
   aubio_onset_t *o = new_aubio_onset("superflux", 2048, 512, 44100);
-  if (!o) return 1;
+  if (!o)
+    return 1;
   // superflux picks with the low-latency mode by default
-  if (aubio_onset_get_low_latency(o) != 1
-      || fabs(aubio_onset_get_threshold(o) - 0.04) > 1e-6
-      || aubio_onset_get_delay(o) != 2048 / 4) {
+  if (aubio_onset_get_low_latency(o) != 1 ||
+      fabs(aubio_onset_get_threshold(o) - 0.04) > 1e-6 ||
+      aubio_onset_get_delay(o) != 2048 / 4) {
     PRINT_ERR("superflux: unexpected defaults\n");
     return 1;
   }
   // switching sets the threshold and delay of the mode
-  if (aubio_onset_set_low_latency(o, 0)
-      || aubio_onset_get_low_latency(o) != 0
-      || fabs(aubio_onset_get_threshold(o) - 1.) > 1e-6
-      || aubio_onset_get_delay(o) != (uint_t)(4.3 * 512)) {
+  if (aubio_onset_set_low_latency(o, 0) ||
+      aubio_onset_get_low_latency(o) != 0 ||
+      fabs(aubio_onset_get_threshold(o) - 1.) > 1e-6 ||
+      aubio_onset_get_delay(o) != (uint_t)(4.3 * 512)) {
     PRINT_ERR("superflux: unexpected defaults with the default picker\n");
     return 1;
   }
   del_aubio_onset(o);
   // hfc picks with the low-latency mode by default too
   o = new_aubio_onset("hfc", 2048, 512, 44100);
-  if (!o || aubio_onset_get_low_latency(o) != 1
-      || fabs(aubio_onset_get_threshold(o) - 0.1) > 1e-6
-      || aubio_onset_get_delay(o) != 2048 / 4) {
+  if (!o || aubio_onset_get_low_latency(o) != 1 ||
+      fabs(aubio_onset_get_threshold(o) - 0.1) > 1e-6 ||
+      aubio_onset_get_delay(o) != 2048 / 4) {
     PRINT_ERR("hfc: unexpected low-latency defaults\n");
     return 1;
   }
   // set_low_latency(0) goes back to the default picker, and (1) back again
-  if (aubio_onset_set_low_latency(o, 0)
-      || aubio_onset_get_low_latency(o) != 0
-      || fabs(aubio_onset_get_threshold(o) - 0.058) > 1e-6
-      || aubio_onset_get_delay(o) != (uint_t)(4.3 * 512)
-      || aubio_onset_set_low_latency(o, 1)
-      || fabs(aubio_onset_get_threshold(o) - 0.1) > 1e-6
-      || aubio_onset_get_delay(o) != 2048 / 4) {
+  if (aubio_onset_set_low_latency(o, 0) ||
+      aubio_onset_get_low_latency(o) != 0 ||
+      fabs(aubio_onset_get_threshold(o) - 0.058) > 1e-6 ||
+      aubio_onset_get_delay(o) != (uint_t)(4.3 * 512) ||
+      aubio_onset_set_low_latency(o, 1) ||
+      fabs(aubio_onset_get_threshold(o) - 0.1) > 1e-6 ||
+      aubio_onset_get_delay(o) != 2048 / 4) {
     PRINT_ERR("hfc: switching the picker did not set its defaults\n");
     return 1;
   }
   // set_default_parameters goes back to the method's mode
   aubio_onset_set_low_latency(o, 0);
   aubio_onset_set_default_parameters(o, "hfc");
-  if (aubio_onset_get_low_latency(o) != 1) return 1;
+  if (aubio_onset_get_low_latency(o) != 1)
+    return 1;
   del_aubio_onset(o);
-  if (test_low_latency_defaults()) return 1;
+  if (test_low_latency_defaults())
+    return 1;
 
   // the low-latency mode reports each burst on its own hop, the default
   // picker three hops later
-  if (count_clicks("hfc", 0, &found[0], &late[0])) return 1;
-  if (count_clicks("hfc", -1, &found[1], &late[1])) return 1;
-  if (count_clicks("superflux", -1, &found[2], &late[2])) return 1;
-  if (found[0] != 39 || found[1] != 39 || found[2] != 39
-      || late[1] + 2 > late[0] || late[2] + 2 > late[0]) {
+  if (count_clicks("hfc", 0, &found[0], &late[0]))
+    return 1;
+  if (count_clicks("hfc", -1, &found[1], &late[1]))
+    return 1;
+  if (count_clicks("superflux", -1, &found[2], &late[2]))
+    return 1;
+  if (found[0] != 39 || found[1] != 39 || found[2] != 39 ||
+      late[1] + 2 > late[0] || late[2] + 2 > late[0]) {
     PRINT_ERR("the low-latency mode missed bursts or was not earlier\n");
     return 1;
   }
@@ -286,42 +310,59 @@ int test_low_latency(void)
 
 // The picker each method starts with, and the low-latency threshold of the
 // window nearest to the one asked for
-int test_low_latency_defaults(void)
-{
-  const struct { const char_t *method; uint_t low_latency; } modes[] = {
-    { "default", 1 }, { "hfc", 1 }, { "complex", 1 }, { "complexdomain", 1 },
-    { "phase", 1 }, { "specdiff", 1 }, { "kl", 1 }, { "mkl", 1 },
-    { "specflux", 1 }, { "superflux", 1 },
-    { "energy", 0 }, { "wphase", 0 }, { "old_default", 0 },
+int test_low_latency_defaults(void) {
+  const struct {
+    const char_t *method;
+    uint_t low_latency;
+  } modes[] = {
+      {"default", 1},     {"hfc", 1},
+      {"complex", 1},     {"complexdomain", 1},
+      {"phase", 1},       {"specdiff", 1},
+      {"kl", 1},          {"mkl", 1},
+      {"specflux", 1},    {"superflux", 1},
+      {"energy", 0},      {"wphase", 0},
+      {"old_default", 0},
   };
-  const struct { const char_t *method; uint_t win; double threshold; } thr[] = {
-    { "hfc", 1024, 0.15 }, { "hfc", 2048, 0.1 }, { "hfc", 4096, 0.12 },
-    // windows outside the table use the nearest one
-    { "hfc", 256, 0.15 }, { "hfc", 512, 0.15 }, { "hfc", 8192, 0.12 },
-    { "default", 1024, 0.15 }, { "specflux", 1024, 0.3 },
-    { "complex", 4096, 0.05 }, { "mkl", 4096, 0.04 },
-    { "superflux", 2048, 0.04 }, { "superflux", 4096, 0.2 },
-    // with set_low_latency(1)
-    { "energy", 1024, 0.6 }, { "wphase", 2048, 0.6 },
+  const struct {
+    const char_t *method;
+    uint_t win;
+    double threshold;
+  } thr[] = {
+      {"hfc", 1024, 0.15},
+      {"hfc", 2048, 0.1},
+      {"hfc", 4096, 0.12},
+      // windows outside the table use the nearest one
+      {"hfc", 256, 0.15},
+      {"hfc", 512, 0.15},
+      {"hfc", 8192, 0.12},
+      {"default", 1024, 0.15},
+      {"specflux", 1024, 0.3},
+      {"complex", 4096, 0.05},
+      {"mkl", 4096, 0.04},
+      {"superflux", 2048, 0.04},
+      {"superflux", 4096, 0.2},
+      // with set_low_latency(1)
+      {"energy", 1024, 0.6},
+      {"wphase", 2048, 0.6},
   };
   uint_t i;
   for (i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
     aubio_onset_t *o = new_aubio_onset(modes[i].method, 1024, 256, 44100);
     if (!o || aubio_onset_get_low_latency(o) != modes[i].low_latency) {
       PRINT_ERR("%s: expected low latency %d by default\n", modes[i].method,
-          modes[i].low_latency);
+                modes[i].low_latency);
       return 1;
     }
     del_aubio_onset(o);
   }
   for (i = 0; i < sizeof(thr) / sizeof(thr[0]); i++) {
     aubio_onset_t *o = new_aubio_onset(thr[i].method, thr[i].win, 256, 44100);
-    if (!o || aubio_onset_set_low_latency(o, 1)
-        || fabs(aubio_onset_get_threshold(o) - thr[i].threshold) > 1e-6
-        || aubio_onset_get_delay(o) != thr[i].win / 4) {
-      PRINT_ERR("%s at %d: expected threshold %.2f, got %f\n",
-          thr[i].method, thr[i].win, thr[i].threshold,
-          o ? aubio_onset_get_threshold(o) : 0.);
+    if (!o || aubio_onset_set_low_latency(o, 1) ||
+        fabs(aubio_onset_get_threshold(o) - thr[i].threshold) > 1e-6 ||
+        aubio_onset_get_delay(o) != thr[i].win / 4) {
+      PRINT_ERR("%s at %d: expected threshold %.2f, got %f\n", thr[i].method,
+                thr[i].win, thr[i].threshold,
+                o ? aubio_onset_get_threshold(o) : 0.);
       return 1;
     }
     del_aubio_onset(o);
@@ -334,8 +375,7 @@ int test_low_latency_defaults(void)
 // which is silent here: hfc found 0 of 64 clicks (#120). With quiet noise
 // instead of zeros, so that no hop is silent, it found all of them. An onset
 // in a silence longer than the window is still dropped.
-int test_digital_silence(void)
-{
+int test_digital_silence(void) {
   const uint_t win_size = 4096, hop_size = 500, samplerate = 30000;
   const uint_t n_clicks = 64, click_len = 450;
   const smpl_t period = 60. / 128. * samplerate;
@@ -344,23 +384,26 @@ int test_digital_silence(void)
   fvec_t *signal, *in = new_fvec(hop_size), *out = new_fvec(1);
   n_hops = (uint_t)((n_clicks * period + samplerate) / hop_size);
   signal = new_fvec(n_hops * hop_size);
-  if (!signal || !in || !out) return 1;
+  if (!signal || !in || !out)
+    return 1;
   for (k = 0; k < n_clicks; k++) {
     uint_t start = (uint_t)floor(samplerate + k * period + .5);
     starts[k] = start;
     for (j = 0; j < click_len; j++) {
       smpl_t t = (smpl_t)j / samplerate;
-      signal->data[start + j] = (smpl_t)(.7 * sin(2. * M_PI * 1000. * t)
-          * exp(-t / .01));
+      signal->data[start + j] =
+          (smpl_t)(.7 * sin(2. * M_PI * 1000. * t) * exp(-t / .01));
     }
   }
   for (low_latency = 0; low_latency < 2; low_latency++) {
     aubio_onset_t *o = new_aubio_onset("hfc", win_size, hop_size, samplerate);
-    uint_t hit[64] = { 0 };
-    if (!o || aubio_onset_set_low_latency(o, low_latency)) return 1;
+    uint_t hit[64] = {0};
+    if (!o || aubio_onset_set_low_latency(o, low_latency))
+      return 1;
     found = 0;
     for (i = 0; i < n_hops; i++) {
-      for (j = 0; j < hop_size; j++) in->data[j] = signal->data[i * hop_size + j];
+      for (j = 0; j < hop_size; j++)
+        in->data[j] = signal->data[i * hop_size + j];
       aubio_onset_do(o, in, out);
       if (out->data[0] > 0) {
         smpl_t last = (smpl_t)aubio_onset_get_last(o);
@@ -373,12 +416,14 @@ int test_digital_silence(void)
       }
     }
     PRINT_MSG("hfc, low latency %d, clicks over digital silence: %d of %d\n",
-        low_latency, found, n_clicks);
-    if (found != n_clicks) err = 1;
+              low_latency, found, n_clicks);
+    if (found != n_clicks)
+      err = 1;
     // a peak in a silence longer than the window is dropped: after this
     // long silence, noise far below the threshold gives no onset
     fvec_zeros(in);
-    for (i = 0; i < 2 * win_size / hop_size; i++) aubio_onset_do(o, in, out);
+    for (i = 0; i < 2 * win_size / hop_size; i++)
+      aubio_onset_do(o, in, out);
     for (i = 0; i < 40; i++) {
       for (j = 0; j < hop_size; j++) {
         in->data[j] = (i % 8 == 0 && j < 50) ? (smpl_t)1e-5 : 0.;
@@ -400,30 +445,34 @@ int test_digital_silence(void)
 // Noise below the silence threshold from the start: the window fills with
 // it, and the descriptor rises to a peak a few hops in. The silent hops
 // before the start count as silent, so that peak is dropped.
-int test_quiet_start(void)
-{
+int test_quiet_start(void) {
   const uint_t win_size = 4096, hop_size = 500, samplerate = 30000;
-  const char_t *methods[] = { "hfc", "energy", "specflux", "complex" };
+  const char_t *methods[] = {"hfc", "energy", "specflux", "complex"};
   uint_t i, j, m, err = 0;
   uint32_t seed = 1;
   fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
-  if (!in || !out) return 1;
+  if (!in || !out)
+    return 1;
   for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
-    aubio_onset_t *o = new_aubio_onset(methods[m], win_size, hop_size,
-        samplerate);
+    aubio_onset_t *o =
+        new_aubio_onset(methods[m], win_size, hop_size, samplerate);
     uint_t found = 0;
-    if (!o) return 1;
+    if (!o)
+      return 1;
     for (i = 0; i < 40; i++) {
       for (j = 0; j < hop_size; j++) {
         seed = seed * 1664525u + 1013904223u;
         // about -80 dB, after 3 hops of zeros
-        in->data[j] = i < 3 ? 0. : (smpl_t)(3.5e-4 * ((seed >> 8) / 16777216. - .5));
+        in->data[j] =
+            i < 3 ? 0. : (smpl_t)(3.5e-4 * ((seed >> 8) / 16777216. - .5));
       }
       aubio_onset_do(o, in, out);
-      if (out->data[0] > 0) found++;
+      if (out->data[0] > 0)
+        found++;
     }
     PRINT_MSG("%s, quiet noise from the start: %d onsets\n", methods[m], found);
-    if (found) err = 1;
+    if (found)
+      err = 1;
     del_aubio_onset(o);
   }
   del_fvec(in);
@@ -435,42 +484,50 @@ int test_quiet_start(void)
 // after it are found again within a second. The running maximum the
 // low-latency picker measures them against used to stay at the pop, and hid
 // 6 of the first 17 (hfc) to all of them (kl, specdiff).
-int test_after_pop(void)
-{
+int test_after_pop(void) {
   const uint_t win_size = 1024, hop_size = 500, samplerate = 30000;
   const uint_t period = 24, n_bursts = 40, pop = 20 * 24 + 9;
   // the last one also gets a block that the phase vocoder reads as silence,
   // 0.4 s before the pop: its huge level must not pass for loud music
-  const char_t *methods[] = { "default", "hfc", "complex", "specdiff", "kl",
-    "mkl", "specflux", "hfc" };
+  const char_t *methods[] = {"default", "hfc", "complex",  "specdiff",
+                             "kl",      "mkl", "specflux", "hfc"};
   uint_t i, j, m, err = 0;
   fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
-  if (!in || !out) return 1;
+  if (!in || !out)
+    return 1;
   for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
-    aubio_onset_t *o = new_aubio_onset(methods[m], win_size, hop_size,
-        samplerate);
+    aubio_onset_t *o =
+        new_aubio_onset(methods[m], win_size, hop_size, samplerate);
     uint_t seed = 1, before = 0, after = 0, extra = 0;
-    if (!o) return 1;
+    if (!o)
+      return 1;
     for (i = 0; i < period * n_bursts; i++) {
       // bursts of 40 ms that decay, over a floor 50 dB below them
       double t = (double)((i % period) * hop_size) / samplerate;
       for (j = 0; j < hop_size; j++) {
         double g = 1e-4 + .03 * exp(-(t + (double)j / samplerate) / .01);
-        if (i == pop) g = .3;
+        if (i == pop)
+          g = .3;
         in->data[j] = (smpl_t)(g * utils_lcg_noise(&seed));
       }
       if (i == pop - 24 && m == sizeof(methods) / sizeof(methods[0]) - 1)
         in->data[0] = (smpl_t)1e11;
       aubio_onset_do(o, in, out);
-      if (out->data[0] == 0 || i < period) continue;
+      if (out->data[0] == 0 || i < period)
+        continue;
       if (i % period > 1) {
-        if (i > pop + 3) extra++;
-      } else if (i < pop) before++;
-      else if (i > pop + samplerate / hop_size) after++;
+        if (i > pop + 3)
+          extra++;
+      } else if (i < pop)
+        before++;
+      else if (i > pop + samplerate / hop_size)
+        after++;
     }
     PRINT_MSG("%s: %d of 20 bursts before a pop, %d of 17 from 1 s after it, "
-        "%d other onsets\n", methods[m], before, after, extra);
-    if (before < 19 || after < 16 || extra > 1) err = 1;
+              "%d other onsets\n",
+              methods[m], before, after, extra);
+    if (before < 19 || after < 16 || extra > 1)
+      err = 1;
     del_aubio_onset(o);
   }
   del_fvec(in);
@@ -482,49 +539,57 @@ int test_after_pop(void)
 // they are found again from 1.1 s later on, at any rate. The running maximum
 // stayed at the louder ones, and hid them for up to 16 s (LedFx/LedFx#3402).
 // With silent, only the noise floor goes on, which must not be reported.
-int test_after_louder_music(void)
-{
-  const char_t *methods[] = { "default", "hfc" };
-  const struct { uint_t samplerate, hop_size, win_size; } rates[] = {
-    { 30000, 500, 1024 }, { 30000, 250, 1024 }, { 30000, 1000, 1024 },
-    { 44100, 735, 1024 }, { 48000, 800, 1024 }, { 44100, 512, 2048 } };
-  const double drops[] = { 20., 30., 40. }, period = .25, drop_at = 6.;
+int test_after_louder_music(void) {
+  const char_t *methods[] = {"default", "hfc"};
+  const struct {
+    uint_t samplerate, hop_size, win_size;
+  } rates[] = {{30000, 500, 1024}, {30000, 250, 1024}, {30000, 1000, 1024},
+               {44100, 735, 1024}, {48000, 800, 1024}, {44100, 512, 2048}};
+  const double drops[] = {20., 30., 40.}, period = .25, drop_at = 6.;
   uint_t r, m, d, i, j, silent, err = 0;
   for (r = 0; r < sizeof(rates) / sizeof(rates[0]); r++) {
     const uint_t samplerate = rates[r].samplerate, hop_size = rates[r].hop_size;
     fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
-    if (!in || !out) return 1;
+    if (!in || !out)
+      return 1;
     for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++)
-    for (d = 0; d < sizeof(drops) / sizeof(drops[0]); d++)
-    for (silent = 0; silent < 2; silent++) {
-      aubio_onset_t *o = new_aubio_onset(methods[m], rates[r].win_size,
-          hop_size, samplerate);
-      uint_t seed = 1, found = 0, last = 0;
-      if (!o) return 1;
-      for (i = 0; i < 12 * samplerate / hop_size; i++) {
-        double end = (double)((i + 1) * hop_size) / samplerate;
-        uint_t burst;
-        for (j = 0; j < hop_size; j++) {
-          double t = (double)(i * hop_size + j) / samplerate;
-          double g = .5 * exp(-fmod(t, period) / .01);
-          if (t >= drop_at) g *= silent ? 0. : pow(10., -drops[d] / 20.);
-          g += silent ? pow(10., -(drops[d] + 20.) / 20.) : 1e-5;
-          in->data[j] = (smpl_t)(g * utils_lcg_noise(&seed));
+      for (d = 0; d < sizeof(drops) / sizeof(drops[0]); d++)
+        for (silent = 0; silent < 2; silent++) {
+          aubio_onset_t *o = new_aubio_onset(methods[m], rates[r].win_size,
+                                             hop_size, samplerate);
+          uint_t seed = 1, found = 0, last = 0;
+          if (!o)
+            return 1;
+          for (i = 0; i < 12 * samplerate / hop_size; i++) {
+            double end = (double)((i + 1) * hop_size) / samplerate;
+            uint_t burst;
+            for (j = 0; j < hop_size; j++) {
+              double t = (double)(i * hop_size + j) / samplerate;
+              double g = .5 * exp(-fmod(t, period) / .01);
+              if (t >= drop_at)
+                g *= silent ? 0. : pow(10., -drops[d] / 20.);
+              g += silent ? pow(10., -(drops[d] + 20.) / 20.) : 1e-5;
+              in->data[j] = (smpl_t)(g * utils_lcg_noise(&seed));
+            }
+            aubio_onset_do(o, in, out);
+            if (out->data[0] == 0 || end < drop_at + 1.1)
+              continue;
+            burst = (uint_t)(end / period);
+            if (silent || burst != last)
+              found++;
+            last = burst;
+          }
+          if (found != (silent ? 0 : 19)) {
+            PRINT_ERR(
+                "%s, %d Hz, hop %d: %d onsets from 1.1 s after %s of %.0f dB, "
+                "expected %d\n",
+                methods[m], samplerate, hop_size, found,
+                silent ? "music, in noise" : "a drop", drops[d],
+                silent ? 0 : 19);
+            err = 1;
+          }
+          del_aubio_onset(o);
         }
-        aubio_onset_do(o, in, out);
-        if (out->data[0] == 0 || end < drop_at + 1.1) continue;
-        burst = (uint_t)(end / period);
-        if (silent || burst != last) found++;
-        last = burst;
-      }
-      if (found != (silent ? 0 : 19)) {
-        PRINT_ERR("%s, %d Hz, hop %d: %d onsets from 1.1 s after %s of %.0f dB, "
-            "expected %d\n", methods[m], samplerate, hop_size, found,
-            silent ? "music, in noise" : "a drop", drops[d], silent ? 0 : 19);
-        err = 1;
-      }
-      del_aubio_onset(o);
-    }
     del_fvec(in);
     del_fvec(out);
   }
@@ -533,34 +598,38 @@ int test_after_louder_music(void)
 
 // Times that do not fit a uint_t in samples are refused, and the value in
 // place is kept. They used to be converted anyway.
-int test_times_that_do_not_fit(void)
-{
+int test_times_that_do_not_fit(void) {
   // a power of two, so that 131072 s are exactly 2^32 samples
   const uint_t samplerate = 32768;
-  const smpl_t bad[] = { (smpl_t)131072., (smpl_t)1e30, (smpl_t)INFINITY,
-    (smpl_t)NAN };
+  const smpl_t bad[] = {(smpl_t)131072., (smpl_t)1e30, (smpl_t)INFINITY,
+                        (smpl_t)NAN};
   // the largest float below 131072
   const smpl_t fits = (smpl_t)131071.9921875;
   aubio_onset_t *o = new_aubio_onset("default", 1024, 512, samplerate);
   uint_t i, ret = 0, err = 0;
-  if (!o) return 1;
-  if (aubio_onset_set_minioi_s(o, fits) || aubio_onset_set_delay_s(o, fits)
-      || aubio_onset_get_minioi(o) != 4294967040u
-      || aubio_onset_get_delay(o) != 4294967040u) {
+  if (!o)
+    return 1;
+  if (aubio_onset_set_minioi_s(o, fits) || aubio_onset_set_delay_s(o, fits) ||
+      aubio_onset_get_minioi(o) != 4294967040u ||
+      aubio_onset_get_delay(o) != 4294967040u) {
     PRINT_ERR("the longest time that fits was not taken\n");
     err = 1;
   }
   for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
     EXPECT_LOGGED(ret = aubio_onset_set_minioi_s(o, bad[i]));
-    if (ret == 0) err = 1;
+    if (ret == 0)
+      err = 1;
     EXPECT_LOGGED(ret = aubio_onset_set_minioi_ms(o, bad[i] * 1000));
-    if (ret == 0) err = 1;
+    if (ret == 0)
+      err = 1;
     EXPECT_LOGGED(ret = aubio_onset_set_delay_s(o, bad[i]));
-    if (ret == 0) err = 1;
+    if (ret == 0)
+      err = 1;
     EXPECT_LOGGED(ret = aubio_onset_set_delay_ms(o, bad[i] * 1000));
-    if (ret == 0) err = 1;
-    if (aubio_onset_get_minioi(o) != 4294967040u
-        || aubio_onset_get_delay(o) != 4294967040u) {
+    if (ret == 0)
+      err = 1;
+    if (aubio_onset_get_minioi(o) != 4294967040u ||
+        aubio_onset_get_delay(o) != 4294967040u) {
       PRINT_ERR("%g s changed the value\n", (double)bad[i]);
       err = 1;
     }

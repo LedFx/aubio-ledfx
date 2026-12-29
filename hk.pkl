@@ -5,13 +5,23 @@ amends "hk:/git/github.com/LedFx/.github@837e0ca47825300cbad8c1bf6a15e634fa450e3
 exclude = List("python/tests/sounds/**", "tests/sounds/**", "src/spectral/pffft/**")
 
 // ruff looks only for real errors here (pyproject.toml): the inherited upstream
-// code isn't restyled.
+// Python code isn't restyled. The C code is (the clang-format step).
 skip_steps = List("ruff-format")
+
+// The clang-format that the repository's uv.lock names.
+local clang_format = List("uv", "run", "--frozen", "--only-group", "dev", "clang-format")
 
 steps {
   ["newlines"] {
     // pyrefly writes its baseline without a final newline.
     exclude = List("pyrefly_errors.json")
+  }
+  // The C style (.clang-format). .clang-format-ignore names the third-party and
+  // generated files.
+  ["clang-format"] {
+    glob = List("src/**/*.[ch]", "python/ext/**/*.[ch]", "tests/**/*.[ch]")
+    check = new Command { argv = clang_format + List("--dry-run", "--Werror", "{{files}}") }
+    fix = new Command { argv = clang_format + List("-i", "{{files}}") }
   }
   // Types, as LedFx checks them: pyrefly strict ([tool.pyrefly] in
   // pyproject.toml) over the package and its stubs (read from the source tree:

@@ -1,3 +1,5 @@
+import re
+
 aubiodefvalue = {
     # we have some clean up to do
     'buf_size': 'Py_default_vector_length',
@@ -223,7 +225,9 @@ class MappedObject(object):
         self.del_proto = prototypes['del'][0]
         self.do_proto = prototypes['do'][0]
         self.input_params = get_params_types_names(self.new_proto)
-        self.input_params_list = "; ".join(get_input_params(self.new_proto))
+        # a pointer member reads the same however the header spaces its "*"
+        self.input_params_list = "; ".join(
+            re.sub(r' *\* *', ' *  ', p) for p in get_input_params(self.new_proto))
         self.outputs = get_params_types_names(self.do_proto)[2:]
         self.do_inputs = [get_params_types_names(self.do_proto)[1]]
         self.do_outputs = get_params_types_names(self.do_proto)[2:]

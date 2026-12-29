@@ -24,24 +24,21 @@
 /** array of pointers to logging functions, one per level */
 static aubio_log_function_t aubio_log_function[AUBIO_LOG_LAST_LEVEL];
 /** array of pointers to closure passed to logging functions, one per level */
-static void* aubio_log_user_data[AUBIO_LOG_LAST_LEVEL];
+static void *aubio_log_user_data[AUBIO_LOG_LAST_LEVEL];
 
 /** private function used by default by logging functions */
-void
-aubio_default_log(sint_t level, const char_t *message, void * data UNUSED)
-{
+void aubio_default_log(sint_t level, const char_t *message, void *data UNUSED) {
   FILE *out;
   out = stdout;
-  if (level == AUBIO_LOG_ERR || level == AUBIO_LOG_DBG || level == AUBIO_LOG_WRN) {
+  if (level == AUBIO_LOG_ERR || level == AUBIO_LOG_DBG ||
+      level == AUBIO_LOG_WRN) {
     out = stderr;
   }
   fprintf(out, "%s", message);
-  //fflush(out);
+  // fflush(out);
 }
 
-uint_t
-aubio_log(sint_t level, const char_t *fmt, ...)
-{
+uint_t aubio_log(sint_t level, const char_t *fmt, ...) {
   aubio_log_function_t fun = NULL;
   /* one buffer per call, not one shared static buffer: two threads logging
      at once, or a log function that logs again, would overwrite the message
@@ -64,18 +61,16 @@ aubio_log(sint_t level, const char_t *fmt, ...)
   return AUBIO_FAIL;
 }
 
-void
-aubio_log_reset(void)
-{
+void aubio_log_reset(void) {
   uint_t i = 0;
   for (i = 0; i < AUBIO_LOG_LAST_LEVEL; i++) {
     aubio_log_set_level_function(i, aubio_default_log, NULL);
   }
 }
 
-aubio_log_function_t
-aubio_log_set_level_function(sint_t level, aubio_log_function_t fun, void * data)
-{
+aubio_log_function_t aubio_log_set_level_function(sint_t level,
+                                                  aubio_log_function_t fun,
+                                                  void *data) {
   aubio_log_function_t old = NULL;
   if ((level >= 0) && (level < AUBIO_LOG_LAST_LEVEL)) {
     old = aubio_log_function[level];
@@ -85,8 +80,7 @@ aubio_log_set_level_function(sint_t level, aubio_log_function_t fun, void * data
   return old;
 }
 
-void
-aubio_log_set_function(aubio_log_function_t fun, void * data) {
+void aubio_log_set_function(aubio_log_function_t fun, void *data) {
   uint_t i = 0;
   for (i = 0; i < AUBIO_LOG_LAST_LEVEL; i++) {
     aubio_log_set_level_function(i, fun, data);

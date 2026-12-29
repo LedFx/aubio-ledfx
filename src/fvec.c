@@ -21,8 +21,8 @@
 #include "aubio_priv.h"
 #include "fvec.h"
 
-fvec_t * new_fvec(uint_t length) {
-  fvec_t * s;
+fvec_t *new_fvec(uint_t length) {
+  fvec_t *s;
   if ((sint_t)length <= 0) {
     return NULL;
   }
@@ -40,7 +40,8 @@ fvec_t * new_fvec(uint_t length) {
 }
 
 void del_fvec(fvec_t *s) {
-  if (!s) return;
+  if (!s)
+    return;
   AUBIO_FREE(s->data);
   AUBIO_FREE(s);
 }
@@ -57,7 +58,7 @@ smpl_t fvec_get_sample(const fvec_t *s, uint_t position) {
   return s->data[position];
 }
 
-smpl_t * fvec_get_data(const fvec_t *s) {
+smpl_t *fvec_get_data(const fvec_t *s) {
   AUBIO_ASSERT_NOT_NULL(s);
   return s->data;
 }
@@ -67,13 +68,13 @@ smpl_t * fvec_get_data(const fvec_t *s) {
 void fvec_print(const fvec_t *s) {
   uint_t j;
   AUBIO_ASSERT_NOT_NULL(s);
-  for (j=0; j< s->length; j++) {
+  for (j = 0; j < s->length; j++) {
     AUBIO_MSG(AUBIO_SMPL_FMT " ", s->data[j]);
   }
   AUBIO_MSG("\n");
 }
 
-void fvec_set_all (fvec_t *s, smpl_t val) {
+void fvec_set_all(fvec_t *s, smpl_t val) {
   AUBIO_ASSERT_NOT_NULL(s);
 #if defined(HAVE_INTEL_IPP)
   aubio_ippsSet(val, s->data, (int)s->length);
@@ -83,8 +84,7 @@ void fvec_set_all (fvec_t *s, smpl_t val) {
   aubio_catlas_set(s->length, val, s->data, 1);
 #else
   uint_t j;
-  for ( j = 0; j< s->length; j++ )
-  {
+  for (j = 0; j < s->length; j++) {
     s->data[j] = val;
   }
 #endif
@@ -103,15 +103,13 @@ void fvec_zeros(fvec_t *s) {
 #endif
 }
 
-void fvec_ones(fvec_t *s) {
-  fvec_set_all (s, 1.);
-}
+void fvec_ones(fvec_t *s) { fvec_set_all(s, 1.); }
 
 void fvec_rev(fvec_t *s) {
   uint_t j;
   AUBIO_ASSERT_NOT_NULL(s);
-  for (j=0; j< s->length/2; j++) {
-    ELEM_SWAP(s->data[j], s->data[s->length-1-j]);
+  for (j = 0; j < s->length / 2; j++) {
+    ELEM_SWAP(s->data[j], s->data[s->length - 1 - j]);
   }
 }
 
@@ -123,7 +121,7 @@ void fvec_weight(fvec_t *s, const fvec_t *weight) {
 #if defined(HAVE_INTEL_IPP)
   aubio_ippsMul(s->data, weight->data, s->data, (int)length);
 #elif defined(HAVE_ACCELERATE)
-  aubio_vDSP_vmul( s->data, 1, weight->data, 1, s->data, 1, length );
+  aubio_vDSP_vmul(s->data, 1, weight->data, 1, s->data, 1, length);
 #else
   uint_t j;
   for (j = 0; j < length; j++) {
@@ -154,8 +152,8 @@ void fvec_copy(const fvec_t *s, fvec_t *t) {
   AUBIO_ASSERT_NOT_NULL(s);
   AUBIO_ASSERT_NOT_NULL(t);
   if (s->length != t->length) {
-    AUBIO_ERR("trying to copy %d elements to %d elements \n",
-        s->length, t->length);
+    AUBIO_ERR("trying to copy %d elements to %d elements \n", s->length,
+              t->length);
     return;
   }
 #if defined(HAVE_INTEL_IPP)

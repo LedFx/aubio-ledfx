@@ -31,36 +31,38 @@
 #include "onset/onset.h"
 #include "onset/onset_priv.h"
 
-void aubio_onset_default_parameters (aubio_onset_t *o, const char_t * method);
+void aubio_onset_default_parameters(aubio_onset_t *o, const char_t *method);
 
 /** structure to store object state */
 struct _aubio_onset_t {
-  aubio_pvoc_t * pv;            /**< phase vocoder */
-  aubio_specdesc_t * od;        /**< spectral descriptor */
-  aubio_peakpicker_t * pp;      /**< peak picker */
-  cvec_t * fftgrain;            /**< phase vocoder output */
-  fvec_t * desc;                /**< spectral description */
-  smpl_t silence;               /**< silence threhsold */
-  uint_t minioi;                /**< minimum inter onset interval */
-  uint_t delay;                 /**< constant delay, in samples, removed from detected onset times */
-  uint_t samplerate;            /**< sampling rate of the input signal */
-  uint_t hop_size;              /**< number of samples between two runs */
-  uint_t buf_size;              /**< window size of the phase vocoder */
+  aubio_pvoc_t *pv;       /**< phase vocoder */
+  aubio_specdesc_t *od;   /**< spectral descriptor */
+  aubio_peakpicker_t *pp; /**< peak picker */
+  cvec_t *fftgrain;       /**< phase vocoder output */
+  fvec_t *desc;           /**< spectral description */
+  smpl_t silence;         /**< silence threhsold */
+  uint_t minioi;          /**< minimum inter onset interval */
+  /** constant delay, in samples, removed from detected onset times */
+  uint_t delay;
+  uint_t samplerate; /**< sampling rate of the input signal */
+  uint_t hop_size;   /**< number of samples between two runs */
+  uint_t buf_size;   /**< window size of the phase vocoder */
 
   /* 64 bit: a 32-bit count wraps after 2^32 samples (39.8 hours at
    * 30000 Hz), and every onset after that looked like a double of the last
    * one until the count caught up again */
-  uint64_t total_frames;        /**< total number of samples processed since the beginning */
-  uint64_t last_onset;          /**< last detected onset location, in samples */
+  /** total number of samples processed since the beginning */
+  uint64_t total_frames;
+  uint64_t last_onset; /**< last detected onset location, in samples */
 
   uint_t apply_compression;
   smpl_t lambda_compression;
-  uint_t apply_awhitening;      /**< apply adaptive spectral whitening */
+  uint_t apply_awhitening; /**< apply adaptive spectral whitening */
   aubio_spectral_whitening_t *spectral_whitening;
-  uint_t reads_phase;           /**< the descriptor reads fftgrain->phas */
-  uint_t low_latency;           /**< peak picker in low-latency mode */
-  uint_t silent_hops;           /**< hops in a row below the silence threshold */
-  char_t method[32];            /**< onset method, for the defaults */
+  uint_t reads_phase; /**< the descriptor reads fftgrain->phas */
+  uint_t low_latency; /**< peak picker in low-latency mode */
+  uint_t silent_hops; /**< hops in a row below the silence threshold */
+  char_t method[32];  /**< onset method, for the defaults */
 };
 
 /* In low-latency mode, the peak-picking threshold is a fraction of the
@@ -74,8 +76,8 @@ struct _aubio_onset_t {
  * to 0.3 on 12 synthetic files at window 4096, checked on MDB Drums. */
 #define AUBIO_ONSET_LOW_LATENCY_WINDOWS 3
 static const uint_t
-aubio_onset_low_latency_windows[AUBIO_ONSET_LOW_LATENCY_WINDOWS] = {
-  1024, 2048, 4096 };
+    aubio_onset_low_latency_windows[AUBIO_ONSET_LOW_LATENCY_WINDOWS] = {
+        1024, 2048, 4096};
 
 typedef struct {
   const char_t *method;
@@ -90,6 +92,7 @@ typedef struct {
  * Drums full mixes; 1.0 is second on both windows */
 #define AUBIO_ONSET_SUPERFLUX_THRESHOLD 1.0
 
+/* clang-format off */
 static const aubio_onset_low_latency_threshold_t
 aubio_onset_low_latency_thresholds[] = {
   /* window:            1024  2048  4096 */
@@ -105,15 +108,15 @@ aubio_onset_low_latency_thresholds[] = {
   { "specflux",      { 0.30, 0.20, 0.15 } },
   { "superflux",     { 0.04, 0.04, 0.20 } },
 };
+/* clang-format on */
 
 /* the row of the window nearest to buf_size, in octaves */
-static uint_t aubio_onset_low_latency_window_index (uint_t buf_size)
-{
+static uint_t aubio_onset_low_latency_window_index(uint_t buf_size) {
   uint_t k, best = 0;
   double best_d = HUGE_VAL;
   for (k = 0; k < AUBIO_ONSET_LOW_LATENCY_WINDOWS; k++) {
-    double d = fabs (log ((double)buf_size
-          / (double)aubio_onset_low_latency_windows[k]));
+    double d = fabs(
+        log((double)buf_size / (double)aubio_onset_low_latency_windows[k]));
     if (d < best_d) {
       best_d = d;
       best = k;
@@ -122,24 +125,24 @@ static uint_t aubio_onset_low_latency_window_index (uint_t buf_size)
   return best;
 }
 
-static void aubio_onset_set_default_picker_parameters (aubio_onset_t * o);
+static void aubio_onset_set_default_picker_parameters(aubio_onset_t *o);
 
 /* threshold and delay of the low-latency picker for the method */
-static void aubio_onset_set_low_latency_picker_parameters (aubio_onset_t *o)
-{
+static void aubio_onset_set_low_latency_picker_parameters(aubio_onset_t *o) {
   const aubio_onset_low_latency_threshold_t *t =
-    &aubio_onset_low_latency_thresholds[0];
+      &aubio_onset_low_latency_thresholds[0];
   uint_t i;
-  for (i = 0; i < sizeof (aubio_onset_low_latency_thresholds)
-      / sizeof (aubio_onset_low_latency_thresholds[0]); i++) {
-    if (strcmp (o->method, aubio_onset_low_latency_thresholds[i].method)
-        == 0) {
+  for (i = 0; i < sizeof(aubio_onset_low_latency_thresholds) /
+                      sizeof(aubio_onset_low_latency_thresholds[0]);
+       i++) {
+    if (strcmp(o->method, aubio_onset_low_latency_thresholds[i].method) == 0) {
       t = &aubio_onset_low_latency_thresholds[i];
     }
   }
-  aubio_onset_set_threshold (o, (smpl_t)t->threshold[
-      aubio_onset_low_latency_window_index (o->buf_size)]);
-  aubio_onset_set_delay (o, AUBIO_ONSET_LOW_LATENCY_DELAY (o));
+  aubio_onset_set_threshold(
+      o,
+      (smpl_t)t->threshold[aubio_onset_low_latency_window_index(o->buf_size)]);
+  aubio_onset_set_delay(o, AUBIO_ONSET_LOW_LATENCY_DELAY(o));
 }
 
 /* The silence gate. The peak picker confirms a peak some hops after the
@@ -152,32 +155,32 @@ static void aubio_onset_set_low_latency_picker_parameters (aubio_onset_t *o)
  * sample the detection saw, from the start of the window of the peak to the
  * end of this hop, was silent, as the silence gate of aubio_tempo_t
  * counts its silent hops. */
-static uint_t aubio_onset_peak_is_silent (const aubio_onset_t *o)
-{
+static uint_t aubio_onset_peak_is_silent(const aubio_onset_t *o) {
   uint64_t lag = o->low_latency ? 0 : 2;
-  return (uint64_t)o->silent_hops * o->hop_size
-    >= (uint64_t)o->buf_size + lag * o->hop_size;
+  return (uint64_t)o->silent_hops * o->hop_size >=
+         (uint64_t)o->buf_size + lag * o->hop_size;
 }
 
 /* execute onset detection function on iput buffer */
-void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
-{
+void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   smpl_t isonset = 0;
-  smpl_t level = aubio_level_lin (input);
+  smpl_t level = aubio_level_lin(input);
   /* as aubio_silence_detection, which would measure the level again */
-  uint_t silent = 10 * LOG10 (level) < o->silence;
+  uint_t silent = 10 * LOG10(level) < o->silence;
   if (silent) {
-    if (o->silent_hops < UINT_MAX) o->silent_hops++;
+    if (o->silent_hops < UINT_MAX)
+      o->silent_hops++;
   } else {
     o->silent_hops = 0;
   }
   if (o->reads_phase) {
-    aubio_pvoc_do (o->pv, input, o->fftgrain);
+    aubio_pvoc_do(o->pv, input, o->fftgrain);
   } else {
-    aubio_pvoc_do_norm (o->pv, input, o->fftgrain);
+    aubio_pvoc_do_norm(o->pv, input, o->fftgrain);
   }
   /* a block the phase vocoder read as silence has no level */
-  if (!aubio_pvoc_input_was_valid (o->pv)) level = 0.;
+  if (!aubio_pvoc_input_was_valid(o->pv))
+    level = 0.;
   /*
   if (apply_filtering) {
   }
@@ -188,29 +191,29 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
   if (o->apply_compression) {
     cvec_logmag(o->fftgrain, o->lambda_compression);
   }
-  aubio_specdesc_do (o->od, o->fftgrain, o->desc);
+  aubio_specdesc_do(o->od, o->fftgrain, o->desc);
   aubio_peakpicker_do_level(o->pp, o->desc, level, onset);
   isonset = onset->data[0];
   if (isonset > 0.) {
-    if (aubio_onset_peak_is_silent (o)) {
-      //AUBIO_DBG ("silent onset, not marking as onset\n");
-      isonset  = 0;
+    if (aubio_onset_peak_is_silent(o)) {
+      // AUBIO_DBG ("silent onset, not marking as onset\n");
+      isonset = 0;
     } else {
       // we have an onset
-      uint64_t new_onset = o->total_frames
-        + (uint64_t)ROUND(isonset * (smpl_t)o->hop_size);
+      uint64_t new_onset =
+          o->total_frames + (uint64_t)ROUND(isonset * (smpl_t)o->hop_size);
       // check if last onset time was more than minioi ago
       if (o->last_onset + o->minioi < new_onset) {
         // start of file: make sure (new_onset - delay) >= 0
         if (o->last_onset > 0 && o->delay > new_onset) {
           isonset = 0;
         } else {
-          //AUBIO_DBG ("accepted detection, marking as onset\n");
+          // AUBIO_DBG ("accepted detection, marking as onset\n");
           o->last_onset = MAX(o->delay, new_onset);
         }
       } else {
-        //AUBIO_DBG ("doubled onset, not marking as onset\n");
-        isonset  = 0;
+        // AUBIO_DBG ("doubled onset, not marking as onset\n");
+        isonset = 0;
       }
     }
   } else {
@@ -231,46 +234,38 @@ void aubio_onset_do (aubio_onset_t *o, const fvec_t * input, fvec_t * onset)
   return;
 }
 
-uint_t aubio_onset_get_last (const aubio_onset_t *o)
-{
+uint_t aubio_onset_get_last(const aubio_onset_t *o) {
   /* modulo 2^32, as the return type is 32 bit */
   return (uint_t)(o->last_onset - o->delay);
 }
 
-smpl_t aubio_onset_get_last_s (const aubio_onset_t *o)
-{
+smpl_t aubio_onset_get_last_s(const aubio_onset_t *o) {
   /* before the first onset, keep the value aubio_onset_get_last gives */
   if (o->last_onset < o->delay) {
-    return (smpl_t)aubio_onset_get_last (o) / (smpl_t)o->samplerate;
+    return (smpl_t)aubio_onset_get_last(o) / (smpl_t)o->samplerate;
   }
   /* from the 64-bit count, so it stays right past 2^32 samples */
-  return (smpl_t)((double)(o->last_onset - o->delay)
-      / (double)o->samplerate);
+  return (smpl_t)((double)(o->last_onset - o->delay) / (double)o->samplerate);
 }
 
-void aubio_onset_skip (aubio_onset_t *o, uint64_t samples)
-{
+void aubio_onset_skip(aubio_onset_t *o, uint64_t samples) {
   o->total_frames += samples;
 }
 
-smpl_t aubio_onset_get_last_ms (const aubio_onset_t *o)
-{
-  return aubio_onset_get_last_s (o) * 1000;
+smpl_t aubio_onset_get_last_ms(const aubio_onset_t *o) {
+  return aubio_onset_get_last_s(o) * 1000;
 }
 
-uint_t aubio_onset_set_awhitening (aubio_onset_t *o, uint_t enable)
-{
+uint_t aubio_onset_set_awhitening(aubio_onset_t *o, uint_t enable) {
   o->apply_awhitening = enable == 1 ? 1 : 0;
   return AUBIO_OK;
 }
 
-smpl_t aubio_onset_get_awhitening (aubio_onset_t *o)
-{
+smpl_t aubio_onset_get_awhitening(aubio_onset_t *o) {
   return (smpl_t)o->apply_awhitening;
 }
 
-uint_t aubio_onset_set_compression (aubio_onset_t *o, smpl_t lambda)
-{
+uint_t aubio_onset_set_compression(aubio_onset_t *o, smpl_t lambda) {
   if (lambda < 0.) {
     return AUBIO_FAIL;
   }
@@ -279,12 +274,11 @@ uint_t aubio_onset_set_compression (aubio_onset_t *o, smpl_t lambda)
   return AUBIO_OK;
 }
 
-smpl_t aubio_onset_get_compression (aubio_onset_t *o)
-{
+smpl_t aubio_onset_get_compression(aubio_onset_t *o) {
   return o->apply_compression ? o->lambda_compression : 0;
 }
 
-uint_t aubio_onset_set_silence(aubio_onset_t * o, smpl_t silence) {
+uint_t aubio_onset_set_silence(aubio_onset_t *o, smpl_t silence) {
   if (!isfinite(silence)) {
     AUBIO_ERR("onset: silence threshold should be finite, got %f\n", silence);
     return AUBIO_FAIL;
@@ -293,34 +287,30 @@ uint_t aubio_onset_set_silence(aubio_onset_t * o, smpl_t silence) {
   return AUBIO_OK;
 }
 
-smpl_t aubio_onset_get_silence(const aubio_onset_t * o) {
-  return o->silence;
-}
+smpl_t aubio_onset_get_silence(const aubio_onset_t *o) { return o->silence; }
 
-uint_t aubio_onset_set_threshold(aubio_onset_t * o, smpl_t threshold) {
+uint_t aubio_onset_set_threshold(aubio_onset_t *o, smpl_t threshold) {
   if (!isfinite(threshold)) {
     AUBIO_ERR("onset: peak-picking threshold should be finite, got %f\n",
-        threshold);
+              threshold);
     return AUBIO_FAIL;
   }
   aubio_peakpicker_set_threshold(o->pp, threshold);
   return AUBIO_OK;
 }
 
-smpl_t aubio_onset_get_threshold(const aubio_onset_t * o) {
+smpl_t aubio_onset_get_threshold(const aubio_onset_t *o) {
   return aubio_peakpicker_get_threshold(o->pp);
 }
 
-uint_t aubio_onset_set_minioi(aubio_onset_t * o, uint_t minioi) {
+uint_t aubio_onset_set_minioi(aubio_onset_t *o, uint_t minioi) {
   o->minioi = minioi;
   return AUBIO_OK;
 }
 
-uint_t aubio_onset_get_minioi(const aubio_onset_t * o) {
-  return o->minioi;
-}
+uint_t aubio_onset_get_minioi(const aubio_onset_t *o) { return o->minioi; }
 
-uint_t aubio_onset_set_minioi_s(aubio_onset_t * o, smpl_t minioi) {
+uint_t aubio_onset_set_minioi_s(aubio_onset_t *o, smpl_t minioi) {
   /* a negative or non-finite value has no uint_t conversion */
   if (!isfinite(minioi) || minioi < 0) {
     AUBIO_ERR("onset: minioi should be a positive time, got %f\n", minioi);
@@ -333,31 +323,29 @@ uint_t aubio_onset_set_minioi_s(aubio_onset_t * o, smpl_t minioi) {
     AUBIO_ERR("onset: minioi should fit in samples, got %f\n", minioi);
     return AUBIO_FAIL;
   }
-  return aubio_onset_set_minioi (o, (uint_t)samples);
+  return aubio_onset_set_minioi(o, (uint_t)samples);
 }
 
-smpl_t aubio_onset_get_minioi_s(const aubio_onset_t * o) {
-  return (smpl_t)aubio_onset_get_minioi (o) / (smpl_t)o->samplerate;
+smpl_t aubio_onset_get_minioi_s(const aubio_onset_t *o) {
+  return (smpl_t)aubio_onset_get_minioi(o) / (smpl_t)o->samplerate;
 }
 
-uint_t aubio_onset_set_minioi_ms(aubio_onset_t * o, smpl_t minioi) {
-  return aubio_onset_set_minioi_s (o, minioi / 1000);
+uint_t aubio_onset_set_minioi_ms(aubio_onset_t *o, smpl_t minioi) {
+  return aubio_onset_set_minioi_s(o, minioi / 1000);
 }
 
-smpl_t aubio_onset_get_minioi_ms(const aubio_onset_t * o) {
-  return aubio_onset_get_minioi_s (o) * 1000;
+smpl_t aubio_onset_get_minioi_ms(const aubio_onset_t *o) {
+  return aubio_onset_get_minioi_s(o) * 1000;
 }
 
-uint_t aubio_onset_set_delay(aubio_onset_t * o, uint_t delay) {
+uint_t aubio_onset_set_delay(aubio_onset_t *o, uint_t delay) {
   o->delay = delay;
   return AUBIO_OK;
 }
 
-uint_t aubio_onset_get_delay(const aubio_onset_t * o) {
-  return o->delay;
-}
+uint_t aubio_onset_get_delay(const aubio_onset_t *o) { return o->delay; }
 
-uint_t aubio_onset_set_delay_s(aubio_onset_t * o, smpl_t delay) {
+uint_t aubio_onset_set_delay_s(aubio_onset_t *o, smpl_t delay) {
   /* a negative or non-finite value has no uint_t conversion */
   if (!isfinite(delay) || delay < 0) {
     AUBIO_ERR("onset: delay should be a positive time, got %f\n", delay);
@@ -368,42 +356,45 @@ uint_t aubio_onset_set_delay_s(aubio_onset_t * o, smpl_t delay) {
     AUBIO_ERR("onset: delay should fit in samples, got %f\n", delay);
     return AUBIO_FAIL;
   }
-  return aubio_onset_set_delay (o, (uint_t)samples);
+  return aubio_onset_set_delay(o, (uint_t)samples);
 }
 
-smpl_t aubio_onset_get_delay_s(const aubio_onset_t * o) {
-  return (smpl_t)aubio_onset_get_delay (o) / (smpl_t)o->samplerate;
+smpl_t aubio_onset_get_delay_s(const aubio_onset_t *o) {
+  return (smpl_t)aubio_onset_get_delay(o) / (smpl_t)o->samplerate;
 }
 
-uint_t aubio_onset_set_delay_ms(aubio_onset_t * o, smpl_t delay) {
-  return aubio_onset_set_delay_s (o, delay / 1000);
+uint_t aubio_onset_set_delay_ms(aubio_onset_t *o, smpl_t delay) {
+  return aubio_onset_set_delay_s(o, delay / 1000);
 }
 
-smpl_t aubio_onset_get_delay_ms(const aubio_onset_t * o) {
-  return aubio_onset_get_delay_s (o) * 1000;
+smpl_t aubio_onset_get_delay_ms(const aubio_onset_t *o) {
+  return aubio_onset_get_delay_s(o) * 1000;
 }
 
-uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
+uint_t aubio_onset_set_low_latency(aubio_onset_t *o, uint_t enable) {
   /* librosa.onset.onset_detect's windows: the peak must top the frames of
    * the last 30 ms, and the mean is taken over the last 100 ms */
   double frames_per_s = (double)o->samplerate / (double)o->hop_size;
-  uint_t pre_max = (uint_t)floor (0.03 * frames_per_s + .5);
-  uint_t pre_avg = (uint_t)floor (0.1 * frames_per_s + .5);
+  uint_t pre_max = (uint_t)floor(0.03 * frames_per_s + .5);
+  uint_t pre_avg = (uint_t)floor(0.1 * frames_per_s + .5);
   /* the running maximum halves in 5 s */
-  smpl_t decay = (smpl_t)pow (0.5, 1. / (5. * frames_per_s));
+  smpl_t decay = (smpl_t)pow(0.5, 1. / (5. * frames_per_s));
   uint_t hold = 0, settle = 0, gap = 0, forget = 0;
-  if (pre_max < 1) pre_max = 1;
-  if (pre_avg < pre_max) pre_avg = pre_max;
+  if (pre_max < 1)
+    pre_max = 1;
+  if (pre_avg < pre_max)
+    pre_avg = pre_max;
   enable = enable ? 1 : 0;
-  if (enable && strcmp (o->method, "superflux") != 0) {
+  if (enable && strcmp(o->method, "superflux") != 0) {
     /* a lone spike is forgotten after half a second. superflux is left as
      * it is: in dB, a pop raises it less, and forgetting added 0.9 false
      * reports a minute to music without pops, and 13 % more right after a
      * jump from quiet to loud. */
     settle = o->buf_size / o->hop_size + 1;
-    hold = (uint_t)floor (0.5 * frames_per_s + .5);
-    gap = (uint_t)floor (0.2 * frames_per_s + .5);
-    if (hold < settle + 2) hold = settle + 2;
+    hold = (uint_t)floor(0.5 * frames_per_s + .5);
+    gap = (uint_t)floor(0.2 * frames_per_s + .5);
+    if (hold < settle + 2)
+      hold = settle + 2;
     /* hfc forgets louder music after a second: 0.7 s adds 1.1 false reports a
      * minute on strummed guitar, and with 1.5 s 31 % of the onsets are found
      * 1 to 2 s after a drop, not 55 %. After a song that ends in noise, the
@@ -411,52 +402,50 @@ uint_t aubio_onset_set_low_latency (aubio_onset_t * o, uint_t enable) {
      * reports none of it, but the others do: in brown noise complex went from
      * 12 to 66 reports a minute, mkl from 17 to 92 and specflux from 8 to 36,
      * and phase, specdiff and kl fired in white and pink noise too. */
-    if (strcmp (o->method, "hfc") == 0 || strcmp (o->method, "default") == 0) {
-      forget = (uint_t)floor (frames_per_s + .5);
-      if (forget < settle + 2) forget = settle + 2;
+    if (strcmp(o->method, "hfc") == 0 || strcmp(o->method, "default") == 0) {
+      forget = (uint_t)floor(frames_per_s + .5);
+      if (forget < settle + 2)
+        forget = settle + 2;
     }
   }
   /* the recovery first: if either fails, the picker keeps its mode */
-  if (aubio_peakpicker_set_spike_recovery (o->pp, hold, settle, gap,
-        forget)
-      || aubio_peakpicker_set_low_latency (o->pp, enable, pre_max, pre_avg,
-        decay)) {
+  if (aubio_peakpicker_set_spike_recovery(o->pp, hold, settle, gap, forget) ||
+      aubio_peakpicker_set_low_latency(o->pp, enable, pre_max, pre_avg,
+                                       decay)) {
     return AUBIO_FAIL;
   }
   if (enable != o->low_latency) {
     o->low_latency = enable;
     if (enable) {
-      aubio_onset_set_low_latency_picker_parameters (o);
+      aubio_onset_set_low_latency_picker_parameters(o);
     } else {
-      aubio_onset_set_default_picker_parameters (o);
+      aubio_onset_set_default_picker_parameters(o);
     }
   }
   return AUBIO_OK;
 }
 
-uint_t aubio_onset_get_low_latency (const aubio_onset_t * o) {
+uint_t aubio_onset_get_low_latency(const aubio_onset_t *o) {
   return o->low_latency;
 }
 
-smpl_t aubio_onset_get_descriptor(const aubio_onset_t * o) {
+smpl_t aubio_onset_get_descriptor(const aubio_onset_t *o) {
   return o->desc->data[0];
 }
 
-smpl_t aubio_onset_get_thresholded_descriptor(const aubio_onset_t * o) {
-  fvec_t * thresholded = aubio_peakpicker_get_thresholded_input(o->pp);
+smpl_t aubio_onset_get_thresholded_descriptor(const aubio_onset_t *o) {
+  fvec_t *thresholded = aubio_peakpicker_get_thresholded_input(o->pp);
   return thresholded->data[0];
 }
 
 /* Allocate memory for an onset detection */
-aubio_onset_t * new_aubio_onset (const char_t * onset_mode,
-    uint_t buf_size, uint_t hop_size, uint_t samplerate)
-{
-  aubio_onset_t * o = AUBIO_NEW(aubio_onset_t);
+aubio_onset_t *new_aubio_onset(const char_t *onset_mode, uint_t buf_size,
+                               uint_t hop_size, uint_t samplerate) {
+  aubio_onset_t *o = AUBIO_NEW(aubio_onset_t);
 
   if (!o) {
     return NULL;
   }
-
 
   /* check parameters are valid */
   if (onset_mode == NULL) {
@@ -469,7 +458,8 @@ aubio_onset_t * new_aubio_onset (const char_t * onset_mode,
     AUBIO_ERR("onset: got buffer_size %d, but can not be < 2\n", buf_size);
     goto beach;
   } else if (buf_size < hop_size) {
-    AUBIO_ERR("onset: hop size (%d) is larger than win size (%d)\n", hop_size, buf_size);
+    AUBIO_ERR("onset: hop size (%d) is larger than win size (%d)\n", hop_size,
+              buf_size);
     goto beach;
   } else if ((sint_t)samplerate < 1) {
     AUBIO_ERR("onset: samplerate (%d) can not be < 1\n", samplerate);
@@ -481,27 +471,28 @@ aubio_onset_t * new_aubio_onset (const char_t * onset_mode,
   o->hop_size = hop_size;
   o->buf_size = buf_size;
   o->low_latency = 0;
-  strncpy (o->method, onset_mode, sizeof (o->method) - 1);
-  o->method[sizeof (o->method) - 1] = '\0';
+  strncpy(o->method, onset_mode, sizeof(o->method) - 1);
+  o->method[sizeof(o->method) - 1] = '\0';
 
   /* allocate memory */
   o->pv = new_aubio_pvoc(buf_size, o->hop_size);
   o->pp = new_aubio_peakpicker();
-  o->od = new_aubio_specdesc(onset_mode,buf_size);
+  o->od = new_aubio_specdesc(onset_mode, buf_size);
   o->fftgrain = new_cvec(buf_size);
   o->desc = new_fvec(1);
-  o->spectral_whitening = new_aubio_spectral_whitening(buf_size, hop_size, samplerate);
+  o->spectral_whitening =
+      new_aubio_spectral_whitening(buf_size, hop_size, samplerate);
 
-  if (!o->pv || !o->pp || !o->od || !o->fftgrain
-      || !o->desc || !o->spectral_whitening)
+  if (!o->pv || !o->pp || !o->od || !o->fftgrain || !o->desc ||
+      !o->spectral_whitening)
     goto beach;
 
   o->reads_phase = aubio_specdesc_reads_phase(o->od);
-  if (aubio_specdesc_set_samplerate (o->od, samplerate))
+  if (aubio_specdesc_set_samplerate(o->od, samplerate))
     goto beach;
 
   /* initialize internal variables */
-  if (aubio_onset_set_default_parameters (o, onset_mode))
+  if (aubio_onset_set_default_parameters(o, onset_mode))
     goto beach;
 
   aubio_onset_reset(o);
@@ -512,7 +503,7 @@ beach:
   return NULL;
 }
 
-void aubio_onset_reset (aubio_onset_t *o) {
+void aubio_onset_reset(aubio_onset_t *o) {
   o->last_onset = 0;
   o->total_frames = 0;
   /* the window starts full of zeros: count the input before the start as
@@ -522,30 +513,29 @@ void aubio_onset_reset (aubio_onset_t *o) {
 }
 
 /* threshold and delay of the default picker for the method */
-static void aubio_onset_set_default_picker_parameters (aubio_onset_t * o)
-{
+static void aubio_onset_set_default_picker_parameters(aubio_onset_t *o) {
   const char_t *m = o->method;
   double threshold = 0.3, delay = 4.3;
-  if (strcmp (m, "hfc") == 0 || strcmp (m, "default") == 0) {
+  if (strcmp(m, "hfc") == 0 || strcmp(m, "default") == 0) {
     threshold = 0.058;
-  } else if (strcmp (m, "complexdomain") == 0 || strcmp (m, "complex") == 0) {
+  } else if (strcmp(m, "complexdomain") == 0 || strcmp(m, "complex") == 0) {
     threshold = 0.15;
     delay = 4.6;
-  } else if (strcmp (m, "mkl") == 0) {
+  } else if (strcmp(m, "mkl") == 0) {
     threshold = 0.05;
-  } else if (strcmp (m, "kl") == 0) {
+  } else if (strcmp(m, "kl") == 0) {
     threshold = 0.35;
-  } else if (strcmp (m, "specflux") == 0) {
+  } else if (strcmp(m, "specflux") == 0) {
     threshold = 0.18;
-  } else if (strcmp (m, "superflux") == 0) {
+  } else if (strcmp(m, "superflux") == 0) {
     threshold = AUBIO_ONSET_SUPERFLUX_THRESHOLD;
   }
-  aubio_onset_set_threshold (o, (smpl_t)threshold);
-  aubio_onset_set_delay (o, (uint_t)(delay * o->hop_size));
+  aubio_onset_set_threshold(o, (smpl_t)threshold);
+  aubio_onset_set_delay(o, (uint_t)(delay * o->hop_size));
 }
 
-uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * onset_mode)
-{
+uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
+                                          const char_t *onset_mode) {
   uint_t ret = AUBIO_OK;
   /* the low-latency picker by default: with it, hfc at LedFx's settings
    * (window 1024, hop 500, 30000 Hz) went from F 0.28 to 0.68 within 50 ms
@@ -558,68 +548,70 @@ uint_t aubio_onset_set_default_parameters (aubio_onset_t * o, const char_t * ons
     return AUBIO_FAIL;
   }
   /* set some default parameter */
-  aubio_onset_set_minioi_ms (o, 50.);
-  aubio_onset_set_silence (o, -70.);
+  aubio_onset_set_minioi_ms(o, 50.);
+  aubio_onset_set_silence(o, -70.);
   // disable spectral whitening
-  aubio_onset_set_awhitening (o, 0);
+  aubio_onset_set_awhitening(o, 0);
   // disable logarithmic magnitude
-  aubio_onset_set_compression (o, 0.);
+  aubio_onset_set_compression(o, 0.);
 
   /* method specific optimisations */
-  if (strcmp (onset_mode, "energy") == 0) {
+  if (strcmp(onset_mode, "energy") == 0) {
     low_latency = 0;
-  } else if (strcmp (onset_mode, "hfc") == 0 || strcmp (onset_mode, "default") == 0) {
-    aubio_onset_set_compression (o, 1.);
-  } else if (strcmp (onset_mode, "complexdomain") == 0
-             || strcmp (onset_mode, "complex") == 0) {
+  } else if (strcmp(onset_mode, "hfc") == 0 ||
+             strcmp(onset_mode, "default") == 0) {
+    aubio_onset_set_compression(o, 1.);
+  } else if (strcmp(onset_mode, "complexdomain") == 0 ||
+             strcmp(onset_mode, "complex") == 0) {
     aubio_onset_set_awhitening(o, 1);
-    aubio_onset_set_compression (o, 1.);
-  } else if (strcmp (onset_mode, "phase") == 0) {
+    aubio_onset_set_compression(o, 1.);
+  } else if (strcmp(onset_mode, "phase") == 0) {
     o->apply_compression = 0;
-    aubio_onset_set_awhitening (o, 0);
-  } else if (strcmp (onset_mode, "wphase") == 0) {
+    aubio_onset_set_awhitening(o, 0);
+  } else if (strcmp(onset_mode, "wphase") == 0) {
     // use defaults for now
     low_latency = 0;
-  } else if (strcmp (onset_mode, "mkl") == 0) {
+  } else if (strcmp(onset_mode, "mkl") == 0) {
     aubio_onset_set_awhitening(o, 1);
-    aubio_onset_set_compression (o, (smpl_t)0.02);
-  } else if (strcmp (onset_mode, "kl") == 0) {
+    aubio_onset_set_compression(o, (smpl_t)0.02);
+  } else if (strcmp(onset_mode, "kl") == 0) {
     aubio_onset_set_awhitening(o, 1);
-    aubio_onset_set_compression (o, (smpl_t)0.02);
-  } else if (strcmp (onset_mode, "specflux") == 0) {
+    aubio_onset_set_compression(o, (smpl_t)0.02);
+  } else if (strcmp(onset_mode, "specflux") == 0) {
     aubio_onset_set_awhitening(o, 1);
     aubio_spectral_whitening_set_relax_time(o->spectral_whitening, 100);
     aubio_spectral_whitening_set_floor(o->spectral_whitening, 1.);
-    aubio_onset_set_compression (o, 10.);
-  } else if (strcmp (onset_mode, "specdiff") == 0) {
-  } else if (strcmp (onset_mode, "superflux") == 0) {
+    aubio_onset_set_compression(o, 10.);
+  } else if (strcmp(onset_mode, "specdiff") == 0) {
+  } else if (strcmp(onset_mode, "superflux") == 0) {
     /* mel bands in dB: no whitening or compression */
-  } else if (strcmp (onset_mode, "old_default") == 0) {
+  } else if (strcmp(onset_mode, "old_default") == 0) {
     // used to reproduce results obtained with the previous version
-    aubio_onset_set_minioi_ms (o, 20.);
-    aubio_onset_set_compression (o, 0.);
+    aubio_onset_set_minioi_ms(o, 20.);
+    aubio_onset_set_compression(o, 0.);
     low_latency = 0;
   } else {
     low_latency = 0;
     AUBIO_WRN("onset: unknown spectral descriptor type %s, "
-               "using default parameters.\n", onset_mode);
+              "using default parameters.\n",
+              onset_mode);
     ret = AUBIO_FAIL;
   }
-  strncpy (o->method, onset_mode, sizeof (o->method) - 1);
-  o->method[sizeof (o->method) - 1] = '\0';
+  strncpy(o->method, onset_mode, sizeof(o->method) - 1);
+  o->method[sizeof(o->method) - 1] = '\0';
   /* the picker's mode, threshold and delay */
   o->low_latency = 0;
-  aubio_peakpicker_set_low_latency (o->pp, 0, 0, 0, 0.);
-  aubio_onset_set_default_picker_parameters (o);
-  if (low_latency && aubio_onset_set_low_latency (o, 1)) {
+  aubio_peakpicker_set_low_latency(o->pp, 0, 0, 0, 0.);
+  aubio_onset_set_default_picker_parameters(o);
+  if (low_latency && aubio_onset_set_low_latency(o, 1)) {
     ret = AUBIO_FAIL;
   }
   return ret;
 }
 
-void del_aubio_onset (aubio_onset_t *o)
-{
-  if (!o) return;
+void del_aubio_onset(aubio_onset_t *o) {
+  if (!o)
+    return;
   if (o->spectral_whitening)
     del_aubio_spectral_whitening(o->spectral_whitening);
   if (o->od)

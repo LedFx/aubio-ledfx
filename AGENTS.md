@@ -26,7 +26,7 @@ This file adds what is easy to get wrong.
 
 ```sh
 mise run setup    # builds the Python module
-mise run check    # lint and types
+mise run check    # lint, C style and types
 mise run test     # Python tests, then the C tests
 ```
 
@@ -54,6 +54,7 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
 
 ## The C library
 
+- C is in the LLVM style (`.clang-format`): `mise run fix` formats it.
 - An object has `new_aubio_X()`, `del_aubio_X()` and `aubio_X_do()`. The `_do`
   functions run in real time: they must not allocate, block or do I/O.
 - Use `smpl_t`, not `float` or `double`: `-Ddouble=true` changes its size, and CI
@@ -83,4 +84,5 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
   run `tools/pyrefly_check.py` with `--update-baseline` to get past the check.
   When you mend an old one, the check also fails, until you run
   `uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --prune-baseline`.
-- Most of the code comes from upstream and keeps its style. Don't reformat it.
+- Most of the Python code comes from upstream and keeps its style. Don't
+  reformat it.

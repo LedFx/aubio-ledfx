@@ -53,8 +53,8 @@ typedef struct _aubio_beattracking_t aubio_beattracking_t;
   \param samplerate samplerate of the input signal
 
 */
-aubio_beattracking_t * new_aubio_beattracking(uint_t winlen, uint_t hop_size,
-    uint_t samplerate);
+aubio_beattracking_t *new_aubio_beattracking(uint_t winlen, uint_t hop_size,
+                                             uint_t samplerate);
 
 /** track the beat
 
@@ -65,8 +65,8 @@ aubio_beattracking_t * new_aubio_beattracking(uint_t winlen, uint_t hop_size,
   \param out stored detected beat locations
 
 */
-void aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframes,
-    fvec_t * out);
+void aubio_beattracking_do(aubio_beattracking_t *bt, const fvec_t *dfframes,
+                           fvec_t *out);
 
 /** get current beat period in samples
 
@@ -76,7 +76,7 @@ void aubio_beattracking_do (aubio_beattracking_t * bt, const fvec_t * dfframes,
   value is found.
 
 */
-smpl_t aubio_beattracking_get_period (const aubio_beattracking_t * bt);
+smpl_t aubio_beattracking_get_period(const aubio_beattracking_t *bt);
 
 /** get current beat period in seconds
 
@@ -86,7 +86,7 @@ smpl_t aubio_beattracking_get_period (const aubio_beattracking_t * bt);
   value is found.
 
 */
-smpl_t aubio_beattracking_get_period_s (const aubio_beattracking_t * bt);
+smpl_t aubio_beattracking_get_period_s(const aubio_beattracking_t *bt);
 
 /** get current tempo in bpm
 
@@ -96,7 +96,7 @@ smpl_t aubio_beattracking_get_period_s (const aubio_beattracking_t * bt);
   consistent value is found.
 
 */
-smpl_t aubio_beattracking_get_bpm(const aubio_beattracking_t * bt);
+smpl_t aubio_beattracking_get_bpm(const aubio_beattracking_t *bt);
 
 /** get current tempo confidence
 
@@ -106,7 +106,7 @@ smpl_t aubio_beattracking_get_bpm(const aubio_beattracking_t * bt);
   consistent value is found.
 
 */
-smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t * bt);
+smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t *bt);
 
 /** set the tempo prior
 
@@ -129,8 +129,8 @@ smpl_t aubio_beattracking_get_confidence(const aubio_beattracking_t * bt);
   period at the next step.
 
 */
-uint_t aubio_beattracking_set_prior (aubio_beattracking_t * bt,
-    smpl_t centre_bpm, smpl_t width);
+uint_t aubio_beattracking_set_prior(aubio_beattracking_t *bt, smpl_t centre_bpm,
+                                    smpl_t width);
 
 /** get the centre of the tempo prior
 
@@ -139,7 +139,7 @@ uint_t aubio_beattracking_set_prior (aubio_beattracking_t * bt,
   \return the tempo the prior peaks at, in bpm, 120 by default
 
 */
-smpl_t aubio_beattracking_get_prior (const aubio_beattracking_t * bt);
+smpl_t aubio_beattracking_get_prior(const aubio_beattracking_t *bt);
 
 /** get the width of the tempo prior
 
@@ -148,7 +148,7 @@ smpl_t aubio_beattracking_get_prior (const aubio_beattracking_t * bt);
   \return the width of the prior, 1 by default
 
 */
-smpl_t aubio_beattracking_get_prior_width (const aubio_beattracking_t * bt);
+smpl_t aubio_beattracking_get_prior_width(const aubio_beattracking_t *bt);
 
 /** set whether the tracker responds fast to tempo changes
 
@@ -168,8 +168,8 @@ smpl_t aubio_beattracking_get_prior_width (const aubio_beattracking_t * bt);
   \return `0` if successful, non-zero otherwise
 
 */
-uint_t aubio_beattracking_set_fast_response (aubio_beattracking_t * bt,
-    uint_t fast);
+uint_t aubio_beattracking_set_fast_response(aubio_beattracking_t *bt,
+                                            uint_t fast);
 
 /** get whether the tracker responds fast to tempo changes
 
@@ -178,14 +178,14 @@ uint_t aubio_beattracking_set_fast_response (aubio_beattracking_t * bt,
   \return 1 if it does, 0 otherwise (the default)
 
 */
-uint_t aubio_beattracking_get_fast_response (const aubio_beattracking_t * bt);
+uint_t aubio_beattracking_get_fast_response(const aubio_beattracking_t *bt);
 
 /** delete beat tracking object
 
   \param p beat tracking object
 
 */
-void del_aubio_beattracking(aubio_beattracking_t * p);
+void del_aubio_beattracking(aubio_beattracking_t *p);
 
 #ifdef __cplusplus
 }
