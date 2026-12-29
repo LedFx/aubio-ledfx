@@ -77,6 +77,8 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
   hand, add it to `default_skip_objects` in `python/lib/gen_external.py` instead.
 - A new or changed function also needs its type in
   `python/lib/aubio/_aubio.pyi`. CI compares the stubs with the built module.
+  Then update `python/tests/snapshot.json`, as
+  [CONTRIBUTING.md](CONTRIBUTING.md#tests-that-go-with-a-change) says.
 - The free-threaded wheels run without the GIL, so different objects compute at
   the same time. Don't add global state that can change. What users are promised
   is under [Threads](doc/python.rst).

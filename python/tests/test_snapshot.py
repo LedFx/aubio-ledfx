@@ -1,0 +1,592 @@
+"""The Python module keeps its names, its default values, and what it refuses
+and accepts.
+
+snapshot.json holds them, as this writes them from the installed aubio:
+
+    python python/tests/test_snapshot.py --update
+
+The calls in it are made by loops over the type stub (_aubio.pyi): every
+argument of every constructor, method and function gets values that don't fit.
+It has to be right on every platform, for every Python and numpy and in double
+precision, so it leaves out what differs there: the texts that Python and numpy
+write, digits past the sixth, sizes that only some FFTs take, and the value of
+__version__. float_type and "{float_type}" stand for each other.
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+import functools
+import json
+import math
+import pickle
+import re
+import sys
+import warnings
+import weakref
+from collections import Counter
+from collections.abc import Iterator
+from pathlib import Path
+from typing import NamedTuple, TypeAlias, TypedDict
+
+import numpy as np
+import pytest
+
+import aubio
+from aubio import _aubio
+
+SNAPSHOT = Path(__file__).with_name("snapshot.json")
+
+# Calls that give something else than snapshot.json says: what now, and why.
+# --update keeps what the file says about them, so that it goes on telling what
+# changed.
+CHANGED: dict[str, tuple[str, str]] = {}
+
+Value: TypeAlias = float | bool | str | None
+
+
+class ClassSnapshot(TypedDict):
+    attributes: dict[str, Value]
+    constants: dict[str, Value]
+    methods: dict[str, Value]
+    other_methods: list[str]
+
+
+class Snapshot(TypedDict):
+    functions: list[str]
+    ufuncs: list[str]
+    others: list[str]
+    classes: dict[str, ClassSnapshot]
+    undocumented: dict[str, list[str]]
+    # what happens, and in which calls
+    calls: dict[str, list[str]]
+
+
+# ------------------------------------------------------------- what aubio has
+
+PUBLIC = {name: x for name, x in vars(_aubio).items() if not name.startswith("_")}
+CLASSES = {name: x for name, x in sorted(PUBLIC.items()) if isinstance(x, type)}
+UFUNCS = sorted(name for name, x in PUBLIC.items() if isinstance(x, np.ufunc))
+FUNCTIONS = sorted(
+    name
+    for name, x in PUBLIC.items()
+    if callable(x) and name not in CLASSES and name not in UFUNCS
+)
+
+
+def members(name: str) -> dict[str, object]:
+    found = vars(CLASSES[name]).items()
+    return {member: x for member, x in sorted(found) if not member.startswith("_")}
+
+
+def constants(name: str) -> dict[str, Value]:
+    return {member: x for member, x in members(name).items() if isinstance(x, int)}
+
+
+def methods(name: str) -> list[str]:
+    return [member for member, x in members(name).items() if callable(x)]
+
+
+def attributes(name: str) -> list[str]:
+    known = {*constants(name), *methods(name)}
+    return [member for member in members(name) if member not in known]
+
+
+class Parameter(NamedTuple):
+    name: str
+    kind: str
+
+
+def signature(function: ast.FunctionDef) -> list[Parameter]:
+    every = [*function.args.posonlyargs, *function.args.args]
+    return [
+        Parameter(a.arg, ast.unparse(a.annotation))
+        for a in every
+        if a.annotation is not None  # self and cls have none
+    ]
+
+
+@functools.cache
+def signatures() -> dict[str, list[Parameter]]:
+    """Of "onset" (the constructor), "onset()" (a call), "onset().get_last" and
+    "window", as the stub beside the module gives them."""
+    stub = Path(aubio.__file__).with_name("_aubio.pyi").read_text(encoding="utf-8")
+    found: dict[str, list[Parameter]] = {}
+    for node in ast.parse(stub).body:
+        if isinstance(node, ast.FunctionDef):
+            found[node.name] = signature(node)
+        elif isinstance(node, ast.ClassDef):
+            for method in node.body:
+                # the attributes are properties in the stub
+                if not isinstance(method, ast.FunctionDef) or method.decorator_list:
+                    continue
+                form = {
+                    "__init__": node.name,
+                    "__new__": node.name,
+                    "__call__": f"{node.name}()",
+                }.get(method.name, f"{node.name}().{method.name}")
+                found[form] = signature(method)
+    return found
+
+
+# ------------------------------------------------------------------ the calls
+
+FLOAT = aubio.float_type
+
+
+def zeros(shape: int | tuple[int, ...], dtype: str = FLOAT) -> np.ndarray:
+    return np.zeros(shape, dtype)
+
+
+def ramp(length: int) -> np.ndarray:
+    return np.arange(length, dtype=FLOAT)
+
+
+def readonly(array: np.ndarray) -> np.ndarray:
+    array.flags.writeable = False
+    return array
+
+
+NAMES: dict[str, object] = {
+    **PUBLIC,
+    "float32": np.float32,
+    "inf": math.inf,
+    "int64": np.int64,
+    "nan": math.nan,
+    "other_float": "float32" if FLOAT == "float64" else "float64",
+    "ramp": ramp,
+    "readonly": readonly,
+    "zeros": zeros,
+}
+
+# arguments that fit: by the call and the argument, by the argument, by the type
+FITTING = {
+    "dct() input": "zeros(1024)",
+    "dct().rdo input": "zeros(1024)",
+    "drums().kick_probability features": "zeros(183)",
+    "fft() input": "zeros(1024)",
+    "pvoc().set_window window_type": "'hanning'",
+    "sections().do_features features": "zeros(144)",
+    "window window_type": "'hanning'",
+    "activations": "zeros(12)",
+    "energies": "zeros(40)",
+    "fftsize": "1024.0",
+    "fmax": "1000.0",
+    "fmin": "100.0",
+    "freqs": "ramp(42)",
+    "samplerate": "44100",
+    "_FMat": "zeros((40, 513))",
+    "_FVec": "zeros(512)",
+    "bool": "True",
+    "cvec": "cvec()",
+    "float": "0.5",
+    "int": "2",
+    "str": "'default'",
+    "tempo": "tempo()",
+}
+
+# arguments that don't, by the type
+ODD = {
+    "_FMat": [
+        "[1.0]",
+        "None",
+        "zeros((40, 513), other_float)",
+        "zeros((40, 513), 'int32')",
+        "zeros(())",
+        "zeros(513)",
+        "zeros((0, 513))",
+        "zeros((40, 0))",
+        "zeros((3, 3))",
+    ],
+    "bool": ["None", "2"],
+    "cvec": ["[1.0]", "None", "zeros(513)", "cvec(8)"],
+    "float": ["'x'", "None", "nan", "inf", "-1"],
+    "int": ["'x'", "None", "1.5", "2**31", "-1"],
+    "str": ["1", "None", "b'default'", "'a\\0b'", "'nope'"],
+    "tempo": ["None", "onset()"],
+}
+
+# methods that a default object refuses whatever the argument
+OBJECTS = {
+    "digital_filter().set_biquad": "digital_filter(3).set_biquad",
+    "digital_filter().set_c_weighting": "digital_filter(5).set_c_weighting",
+}
+
+
+def fitting(called: str, parameter: Parameter) -> str:
+    keys = (f"{called} {parameter.name}", parameter.name, parameter.kind)
+    return next(FITTING[key] for key in keys if key in FITTING)
+
+
+def odd_vectors(length: int) -> list[str]:
+    return [
+        "[1.0]",
+        "None",
+        f"zeros({length}, other_float)",
+        f"zeros({length}, 'int32')",
+        "zeros(())",
+        f"zeros((1, {length}))",
+        "zeros(0)",
+        "zeros(3)",
+        f"readonly(zeros({length}))",
+        f"zeros({2 * length})[::2]",
+    ]
+
+
+def odd(fits: str, parameter: Parameter) -> list[str]:
+    if parameter.kind == "_FVec":
+        return odd_vectors(int(fits.partition("(")[2].rstrip(")")))
+    return ODD[parameter.kind]
+
+
+def twice_wrong(fits: list[str], parameters: list[Parameter]) -> list[str]:
+    """The last argument has a wrong type, which is noticed before the wrong
+    value of the first one is."""
+    first, last = parameters[0], parameters[-1]
+    value = "[1.0]" if first.kind in ("_FVec", "cvec") else ODD[first.kind][-1]
+    wrong_type = "'x'" if last.kind in ("float", "int") else "None"
+    return [value, *fits[1:-1], wrong_type]
+
+
+def constructor_cases(name: str, parameters: list[Parameter]) -> Iterator[str]:
+    for parameter in parameters:
+        for value in odd("", parameter):
+            yield f"{name}({parameter.name}={value})"
+        if parameter.kind == "int":
+            yield f"{name}({parameter.name}=1)"
+    if len(parameters) > 1:
+        fits = [fitting(name, parameter) for parameter in parameters]
+        yield f"{name}({', '.join(twice_wrong(fits, parameters))})"
+        negative = [p.name for p in parameters if p.kind == "int"]
+        yield f"{name}({', '.join(f'{name}=-1' for name in negative)})"
+    yield f"{name}(nope=1)"
+
+
+def call_cases(name: str, parameters: list[Parameter]) -> Iterator[str]:
+    called = OBJECTS.get(name, name)
+    fits = [fitting(name, parameter) for parameter in parameters]
+    if not fits:
+        return
+    yield f"{called}()"
+    for i, parameter in enumerate(parameters):
+        for value in odd(fits[i], parameter):
+            yield f"{called}({', '.join([*fits[:i], value, *fits[i + 1 :]])})"
+    if len(parameters) > 1:
+        yield f"{called}({', '.join(twice_wrong(fits, parameters))})"
+    if name.endswith("()"):
+        yield f"{called}({', '.join([*fits, 'nope=1'])})"
+    else:
+        pairs = zip(parameters, fits, strict=True)
+        yield f"{called}({', '.join(f'{p.name}={value}' for p, value in pairs)})"
+
+
+def attribute_cases(name: str) -> Iterator[str]:
+    for attribute in attributes(name):
+        values = ["1"]
+        if attribute in ("norm", "phas"):
+            values = odd_vectors(513)
+        for value in values:
+            yield f"setattr({name}(), '{attribute}', {value})"
+        yield f"delattr({name}(), '{attribute}')"
+    yield f"setattr({name}(), 'nope', 1)"
+    yield f"setattr({name}, '_nope', 1)"
+    yield f"{name}().__init__(1, nope=2)"
+
+
+@functools.cache
+def cases() -> list[str]:
+    found = [
+        "fft(win_s=True)",
+        "fft(win_s=int64(2048))",
+        "fft(1024, 1024)",
+        "fft(1024, win_s=1024)",
+        "onset().set_threshold(1)",
+        "onset().set_threshold(float32(0.5))",
+        "window('hanning')",
+    ]
+    for name, parameters in signatures().items():
+        if name in CLASSES:
+            found += constructor_cases(name, parameters)
+            found += attribute_cases(name)
+        else:
+            found += call_cases(name, parameters)
+    return found
+
+
+# These types of error are Python's, and so are their texts, but for this one.
+PYTHONS = (AttributeError, OverflowError, TypeError)
+OUR_TYPE_ERROR = "sections: the second argument must be an aubio.tempo"
+# and this text is Python's, although the type is one that aubio uses
+PYTHONS_VALUE_ERROR = "embedded null character"
+
+
+def text(message: object) -> str:
+    # Windows writes "-nan(ind)" and Linux "-nan" for some
+    plain = re.sub(r"-?nan(\(\w+\))?", "nan", str(message))
+    return plain.replace(FLOAT, "{float_type}")
+
+
+def outcome(case: str) -> str:
+    """What a call gives: the type of its result, or an error, with its text if
+    aubio wrote it. Then the warnings on the way."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            result = eval(case, dict(NAMES))
+            end = f"returns {'None' if result is None else type(result).__name__}"
+        except Exception as error:
+            end, message = type(error).__name__, str(error)
+            if message == OUR_TYPE_ERROR or not (
+                isinstance(error, PYTHONS) or message == PYTHONS_VALUE_ERROR
+            ):
+                end += f": {text(message)}"
+    told = Counter(f"{w.category.__name__}: {text(w.message)}" for w in caught)
+    return "; ".join([end, *(f"{count} x {what}" for what, count in told.items())])
+
+
+# --------------------------------------------------------------- the snapshot
+
+
+def described(value: object) -> Value:
+    if isinstance(value, np.ndarray):
+        assert (value == value.flat[0]).all()
+        return f"{value.shape} of {value.flat[0]}, {text(value.dtype)}"
+    if isinstance(value, float):
+        return float(f"{value:.6g}")
+    assert value is None or isinstance(value, int | str)
+    return value
+
+
+def takes_nothing(name: str, method: str) -> bool:
+    return not signatures()[f"{name}().{method}"]
+
+
+def class_snapshot(name: str) -> ClassSnapshot:
+    return {
+        "attributes": {
+            attribute: described(getattr(CLASSES[name](), attribute))
+            for attribute in attributes(name)
+        },
+        "constants": constants(name),
+        # of those without arguments, with what a new object returns
+        "methods": {
+            method: described(getattr(CLASSES[name](), method)())
+            for method in methods(name)
+            if takes_nothing(name, method)
+        },
+        "other_methods": [m for m in methods(name) if not takes_nothing(name, m)],
+    }
+
+
+def undocumented(name: str) -> list[str]:
+    nothing = (None, "", "TODO documentation")
+    return [
+        member
+        for member in [*methods(name), *attributes(name)]
+        if getattr(CLASSES[name], member).__doc__ in nothing
+    ]
+
+
+def dumped(value: object, before: int = 0, indent: str = "") -> str:
+    """JSON that people can read, with as much in each line as fits after the
+    text before it."""
+    if isinstance(value, dict):
+        items = [f"{dumped(key)}: " for key in value]
+        deeper = len(indent) + 2
+        items = [
+            key + dumped(entry, deeper + len(key), indent + "  ")
+            for key, entry in zip(items, value.values(), strict=True)
+        ]
+        opening, closing = "{", "}"
+    elif isinstance(value, list):
+        items = [dumped(item) for item in value]
+        opening, closing = "[", "]"
+    else:
+        return json.dumps(value, ensure_ascii=False)
+    short = opening + ", ".join(items) + closing
+    if len(items) < 2 or "\n" not in short and before + len(short) <= 88:
+        return short
+    lines = [items[0]]
+    for item in items[1:]:
+        fits = len(f"{indent}  {lines[-1]}, {item},") <= 88
+        if isinstance(value, list) and fits:
+            lines[-1] += f", {item}"
+        else:
+            lines.append(item)
+    body = f",\n{indent}  ".join(lines)
+    return f"{opening}\n{indent}  {body}\n{indent}{closing}"
+
+
+def update() -> None:
+    if SNAPSHOT.exists():
+        known = snapshot()["undocumented"]
+        for name in CLASSES:
+            if new := set(undocumented(name)) - set(known.get(name, [])):
+                raise SystemExit(f"aubio.{name}: write docstrings for {sorted(new)}")
+    before = outcomes() if CHANGED else {}
+    calls: dict[str, list[str]] = {}
+    for case in cases():
+        told = before[case] if case in CHANGED else outcome(case)
+        calls.setdefault(told, []).append(case)
+    found: Snapshot = {
+        "functions": FUNCTIONS,
+        "ufuncs": UFUNCS,
+        "others": sorted(set(PUBLIC) - {*CLASSES, *FUNCTIONS, *UFUNCS}),
+        "classes": {name: class_snapshot(name) for name in CLASSES},
+        "undocumented": {
+            name: undocumented(name) for name in CLASSES if undocumented(name)
+        },
+        "calls": dict(sorted(calls.items())),
+    }
+    SNAPSHOT.write_text(dumped(found) + "\n", encoding="utf-8", newline="\n")
+
+
+@functools.cache
+def snapshot() -> Snapshot:
+    if not SNAPSHOT.exists():
+        pytest.fail("snapshot.json is missing: run --update")
+    found: Snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    return found
+
+
+@functools.cache
+def outcomes() -> dict[str, str]:
+    """What happens in each call, as snapshot.json says."""
+    calls = snapshot()["calls"].items()
+    return {case: told for told, every in calls for case in every}
+
+
+# ------------------------------------------------------------------ the tests
+
+each_class = pytest.mark.parametrize("name", CLASSES)
+
+
+def alike(now: Value, recorded: Value) -> bool:
+    if isinstance(now, float) and isinstance(recorded, float):
+        return math.isclose(now, recorded, rel_tol=1e-5)
+    return type(now) is type(recorded) and now == recorded
+
+
+def assert_alike(now: dict[str, Value], recorded: dict[str, Value]) -> None:
+    assert list(now) == list(recorded)
+    different = {
+        name: (value, recorded[name])
+        for name, value in now.items()
+        if not alike(value, recorded[name])
+    }
+    assert not different, "now, and in snapshot.json"
+
+
+def test_public_names() -> None:
+    recorded = snapshot()
+    assert list(CLASSES) == list(recorded["classes"])
+    assert FUNCTIONS == recorded["functions"]
+    assert UFUNCS == recorded["ufuncs"]
+    others = set(PUBLIC) - {*CLASSES, *FUNCTIONS, *UFUNCS}
+    assert sorted(others) == recorded["others"]
+    # what the texts and values are compared by, so not among them
+    assert aubio.float_type in ("float32", "float64")
+
+
+@each_class
+def test_methods(name: str) -> None:
+    assert repr(CLASSES[name]) == f"<class 'aubio.{name}'>"
+    now, recorded = class_snapshot(name), snapshot()["classes"][name]
+    assert_alike(now["methods"], recorded["methods"])
+    assert now["other_methods"] == recorded["other_methods"]
+
+
+@each_class
+def test_default_attributes(name: str) -> None:
+    now, recorded = class_snapshot(name), snapshot()["classes"][name]
+    assert_alike(now["attributes"], recorded["attributes"])
+
+
+@each_class
+def test_constants(name: str) -> None:
+    assert_alike(constants(name), snapshot()["classes"][name]["constants"])
+
+
+def test_every_call_is_recorded() -> None:
+    """A new argument or method needs an --update, and a removed one too."""
+    recorded = sorted(case for every in snapshot()["calls"].values() for case in every)
+    assert recorded == sorted(cases())
+    assert set(CHANGED) <= set(recorded)
+
+
+@pytest.mark.parametrize("case", cases())
+def test_refusals(case: str) -> None:
+    if case in CHANGED:
+        now, _ = CHANGED[case]
+        assert outcome(case) == now != outcomes()[case]
+    else:
+        assert outcome(case) == outcomes()[case]
+
+
+def test_classes_and_functions_have_docstrings() -> None:
+    names = [*CLASSES, *FUNCTIONS, *UFUNCS]
+    assert [name for name in names if not getattr(_aubio, name).__doc__] == []
+
+
+@each_class
+def test_undocumented_only_shrinks(name: str) -> None:
+    """Whoever writes a missing docstring takes its name out of snapshot.json."""
+    assert undocumented(name) == snapshot()["undocumented"].get(name, [])
+
+
+@each_class
+def test_size_of_zero_means_the_default(name: str) -> None:
+    default = CLASSES[name]()
+    for parameter in signatures()[name]:
+        if parameter.kind == "int":
+            made = CLASSES[name](**{parameter.name: 0})
+            for attribute in set(attributes(name)) - {"norm", "phas"}:
+                assert getattr(made, attribute) == getattr(default, attribute)
+
+
+# not cvec, whose length is that of its arrays
+@pytest.mark.parametrize("name", sorted(set(CLASSES) - {"cvec"}))
+def test_constructor_takes_its_arguments_in_order(name: str) -> None:
+    default = CLASSES[name]()
+    names = [parameter.name for parameter in signatures()[name]]
+    method = "yin" if name == "pitch" else "energy"
+    values = [method if n == "method" else 2 * getattr(default, n) for n in names]
+    made = CLASSES[name](*values)
+    assert [getattr(made, n) for n in names] == values
+
+
+@pytest.mark.parametrize("name", sorted(set(CLASSES) - {"cvec"}))
+def test_object_without_init_is_refused(name: str) -> None:
+    forms = [form for form in signatures() if form.startswith(f"{name}()")]
+    assert forms
+    for form in forms:
+        fits = [fitting(form, p) for p in signatures()[form]]
+        method = form.replace(f"{name}()", f"{name}.__new__({name})", 1)
+        refusal = f"RuntimeError: aubio.{name} object is not initialised"
+        assert outcome(f"{method}({', '.join(fits)})") == refusal
+
+
+@each_class
+def test_no_pickle_copy_subclass_weakref(name: str) -> None:
+    cls = CLASSES[name]
+    assert pickle.loads(pickle.dumps(cls)) is cls
+    for refused in (pickle.dumps, copy.copy, copy.deepcopy, weakref.ref):
+        with pytest.raises(TypeError):
+            refused(cls())
+    with pytest.raises(TypeError):
+        type("Subclass", (cls,), {})
+
+
+def test_filter_makes_a_new_output_for_a_new_length() -> None:
+    digital_filter = aubio.digital_filter()
+    first = digital_filter(zeros(8))
+    assert digital_filter(zeros(8)) is first
+    assert digital_filter(zeros(9)) is not first
+    assert first.shape == (8,)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["--update"]:
+        raise SystemExit("usage: python python/tests/test_snapshot.py --update")
+    update()

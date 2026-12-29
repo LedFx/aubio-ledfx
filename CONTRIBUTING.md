@@ -201,6 +201,24 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
   are in `python/tests`.
 - Add a new constructor, or a setter that allocates, to
   `tests/src/test-alloc-failures.c`.
+- `python/tests/snapshot.json` holds the Python module's names and default values,
+  what it answers to odd arguments (an error, or a result), and what still has no
+  docstring. When a change means to alter one of these, write the file again from
+  the module you built, and check what became different:
+
+  ```sh
+  uv run --locked --no-editable --group typing python python/tests/test_snapshot.py --update
+  git diff python/tests/snapshot.json
+  ```
+
+- A change to the Python bindings that means to keep every result: compare two
+  builds, each in an environment of its own as for [Speed](#speed). If a value
+  differs by even a bit, this prints the first one and exits with 1:
+
+  ```sh
+  python tools/compare_bindings.py /path/to/base/bin/python /path/to/head/bin/python
+  ```
+
 - A change of behavior, options or setup updates its documents in the same pull
   request.
 
