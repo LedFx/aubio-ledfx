@@ -1263,7 +1263,9 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o) {
 }
 
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o) {
-  return (smpl_t)((double)o->last_tatum - (double)o->delay);
+  /* last_tatum is counted as last_out: see aubio_tempo_get_last */
+  return (smpl_t)((double)o->last_tatum + (double)o->delay +
+                  (double)aubio_tempo_advance_samples(o));
 }
 
 uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature) {

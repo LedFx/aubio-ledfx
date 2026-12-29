@@ -463,6 +463,10 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o);
 
    \param o beat tracking object
 
+   \return the time of the last beat, or of a tatum that
+   aubio_tempo_was_tatum() reported since, with the delay and the phase advance
+   added, as in aubio_tempo_get_last()
+
 */
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o);
 
@@ -498,7 +502,8 @@ smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t *o);
   The latency of the analysis itself, about a quarter of `buf_size` (at most
   6 hops) plus most of a hop for the default method, is already taken back
   from the beats: use the delay for any other latency, such as that of the
-  audio input. It is added to the time returned by aubio_tempo_get_last().
+  audio input. It is added to the times returned by aubio_tempo_get_last() and
+  aubio_tempo_get_last_tatum().
 
   \param o beat tracking object
   \param delay delay to set tempo to, in samples
