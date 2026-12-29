@@ -149,6 +149,7 @@ static const aubio_tempo_latency_t aubio_tempo_latencies[] = {
   { "energy",   2.02, 0.60 },
   { "hfc",      1.37, 0.94 },
   { "complex",  0.68, 1.55 },
+  { "complexdomain", 0.68, 1.55 }, /* another name of "complex" */
   { "phase",    0.29, 1.37 },
   { "wphase",   0.42, 1.45 },
   { "specdiff", 1.14, 1.32 },
