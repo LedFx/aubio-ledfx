@@ -161,6 +161,16 @@ class aubio_notes_params(TestCase):
         with self.assertRaises(ValueError):
             self.o.set_release_drop(val)
 
+    def test_set_release_drop_nan(self):
+        with self.assertRaises(ValueError):
+            self.o.set_release_drop(float('nan'))
+        assert_equal (self.o.get_release_drop(), AUBIO_DEFAULT_NOTES_RELEASE_DROP)
+
+    def test_set_silence_wrong(self):
+        with self.assertRaises(ValueError):
+            self.o.set_silence(70)
+        assert_equal (self.o.get_silence(), AUBIO_DEFAULT_NOTES_SILENCE)
+
 class aubio_notes_sinewave(TestCase):
 
     def analyze_file(self, filepath):
