@@ -190,7 +190,7 @@ void aubio_specdesc_rolloff(aubio_specdesc_t *o UNUSED, const cvec_t *spec,
 }
 
 /* Spectral flatness (Wiener entropy): the geometric mean of the power
-   spectrum over its arithmetic mean, from 0 (one tone) to 1 (white noise).
+   spectrum over its arithmetic mean, from 0 (one tone) to 1 (a flat spectrum).
    As librosa.feature.spectral_flatness: every bin, the power floored at
    1e-10. */
 void aubio_specdesc_flatness(aubio_specdesc_t *o UNUSED, const cvec_t *spec,

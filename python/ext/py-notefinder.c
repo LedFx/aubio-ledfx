@@ -411,8 +411,8 @@ static PyMethodDef Py_notefinder_methods[] = {
         "the largest."),
     PY_NF_M(get_level, METH_NOARGS,
             "get_level()\n\n"
-            "The last call's loudest band, in dB (about 0 or less for a full\n"
-            "scale sine)."),
+            "The last call's loudest band, in dB: about 0 or less for a full\n"
+            "scale sine, with a window of 23 ms or longer."),
     PY_NF_M(set_frontend, METH_VARARGS,
             "set_frontend(frontend)\n\n\"nn\" (default) or \"dsp\"."),
     PY_NF_M(get_frontend, METH_NOARGS, "get_frontend()\n\nThe front end."),
@@ -465,8 +465,8 @@ static PyMethodDef Py_notefinder_methods[] = {
     PY_NF_M(get_jump, METH_NOARGS, "get_jump()\n\nThe jump, in semitones."),
     PY_NF_M(set_silence, METH_VARARGS,
             "set_silence(db)\n\n"
-            "The level under which a spectrum finds nothing, dB below a full\n"
-            "scale sine, -150 to 0."),
+            "The level, as get_level() gives it, under which a spectrum finds\n"
+            "nothing: -150 to 0 dB."),
     PY_NF_M(get_silence, METH_NOARGS, "get_silence()\n\nThe silence level."),
     PY_NF_M(reset, METH_NOARGS,
             "reset()\n\nForget all notes, to start on a new song."),
