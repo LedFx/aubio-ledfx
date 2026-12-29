@@ -34,13 +34,17 @@ static fvec_t *signal_vec(uint_t length, uint_t n) {
 
 static fvec_t *marked_vec(uint_t length) { return signal_vec(length, 0); }
 
+static void mark(cvec_t *c) {
+  cvec_norm_set_all(c, MARK);
+  cvec_phas_set_all(c, MARK);
+}
+
 /* the spectrum of a window of win samples, filled with marks */
 static cvec_t *marked_grain(uint_t win) {
   cvec_t *c = new_cvec(win);
   if (!c)
     exit(1);
-  cvec_norm_set_all(c, MARK);
-  cvec_phas_set_all(c, MARK);
+  mark(c);
   return c;
 }
 
@@ -58,6 +62,15 @@ static int differs(const fvec_t *exact, const fvec_t *other) {
 static int grain_differs(const cvec_t *a, const cvec_t *b) {
   return memcmp(a->norm, b->norm, a->length * sizeof(smpl_t)) ||
          memcmp(a->phas, b->phas, a->length * sizeof(smpl_t));
+}
+
+/* the same norms, and phases that were left alone */
+static int norm_differs(const cvec_t *exact, const cvec_t *other) {
+  uint_t i;
+  for (i = 0; i < other->length; i++)
+    if (other->phas[i] != MARK)
+      return 1;
+  return memcmp(exact->norm, other->norm, exact->length * sizeof(smpl_t));
 }
 
 static int fvec_written(const fvec_t *v) {
@@ -166,11 +179,13 @@ static int check_longer(uint_t n) {
 
   SAME(aubio_fft_do(fft, in, grain), 0);
   SAME(aubio_fft_do(fft, longin, other), grain_differs(grain, other));
+  mark(other);
   SAME(aubio_fft_get_spectrum(comp, other), grain_differs(grain, other));
-  SAME(aubio_fft_get_phas(comp, other), grain_differs(grain, other));
+  mark(other);
+  SAME(aubio_fft_get_phas(comp, other), 0);
   SAME(aubio_fft_get_norm(comp, other), grain_differs(grain, other));
-  /* the phases stay as they were */
-  SAME(aubio_fft_do_norm(fft, longin, other), grain_differs(grain, other));
+  mark(other);
+  SAME(aubio_fft_do_norm(fft, longin, other), norm_differs(grain, other));
 
   /* a spectrum with more bins than the vector takes */
   memcpy(longgrain->norm, grain->norm, grain->length * sizeof(smpl_t));
@@ -198,6 +213,20 @@ static int check_longer(uint_t n) {
   return failed;
 }
 
+/* one value has one bin, which is real */
+static int check_one_value(void) {
+  const uint_t n = 1;
+  int failed = 0;
+  fvec_t *comp = marked_vec(1);
+  cvec_t *grain = marked_grain(1);
+  comp->data[0] = -2;
+  SAME(aubio_fft_get_spectrum(comp, grain),
+       grain->norm[0] != 2 || grain->phas[0] != (smpl_t)M_PI);
+  del_fvec(comp);
+  del_cvec(grain);
+  return failed;
+}
+
 int main(void) {
   /* ooura and pffft take powers of two, Accelerate 16 and up; FFTW takes odd
      sizes too */
@@ -209,6 +238,7 @@ int main(void) {
   uint_t i;
   int failed = 0;
   aubio_log_set_function(count_log, NULL);
+  failed |= check_one_value();
   for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
     failed |= check_refused(sizes[i]);
     failed |= check_longer(sizes[i]);

@@ -74,8 +74,8 @@ void del_aubio_fft(aubio_fft_t *s);
   \param spectrum output spectrum
 
   \p input needs at least the size given to new_aubio_fft, and \p spectrum
-  exactly size / 2 + 1 bins. Values of \p input after the size are not used.
-  Otherwise an error is logged and \p spectrum is left as it was.
+  exactly size / 2 + 1 bins. Otherwise an error is logged and \p spectrum is
+  left as it was. Values of \p input after the size are not used.
 
 */
 void aubio_fft_do(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);
@@ -86,8 +86,8 @@ void aubio_fft_do(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);
   \param output output signal
 
   \p spectrum needs at least size / 2 + 1 bins, and \p output at least size
-  values, size being the one given to new_aubio_fft. What lies after these is
-  not used. Otherwise an error is logged and \p output is left as it was.
+  values, size being the one given to new_aubio_fft. Otherwise an error is
+  logged and \p output is left as it was. What lies after these is not used.
 
 */
 void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output);
@@ -99,8 +99,8 @@ void aubio_fft_rdo(aubio_fft_t *s, const cvec_t *spectrum, fvec_t *output);
   \param compspec complex output fft real/imag
 
   \p input and \p compspec need at least the size given to new_aubio_fft.
-  Values after the size are not used. Otherwise an error is logged and
-  \p compspec is left as it was.
+  Otherwise an error is logged and \p compspec is left as it was. Values after
+  the size are not used.
 
 */
 void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
@@ -112,8 +112,8 @@ void aubio_fft_do_complex(aubio_fft_t *s, const fvec_t *input,
   \param output real output array
 
   \p compspec and \p output need at least the size given to new_aubio_fft.
-  Values after the size are not used. Otherwise an error is logged and
-  \p output is left as it was.
+  Otherwise an error is logged and \p output is left as it was. Values after
+  the size are not used.
 
 */
 void aubio_fft_rdo_complex(aubio_fft_t *s, const fvec_t *compspec,
