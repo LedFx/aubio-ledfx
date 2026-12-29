@@ -6,9 +6,9 @@ aubio re-exports everything here (``from ._aubio import *``): import it as
 Vectors are numpy arrays of ``float_type``, float32 in the published wheels
 (a build with ``-Ddouble=true`` uses float64: these stubs describe the
 wheels). Inputs must be 1-D arrays of that type (2-D for filterbank
-coefficients); a call raises ValueError for anything else. A size or rate
-outside a signed 32-bit integer raises OverflowError, any other negative one
-ValueError.
+coefficients); a call raises ValueError for anything else. An integer size or
+rate that doesn't fit in 32 bits, signed, raises OverflowError, any other
+negative one ValueError.
 
 Objects that analyze audio return the same output array on every call and
 overwrite it on the next one. Copy it to keep it, and do not resize it: a call

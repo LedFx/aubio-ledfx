@@ -175,6 +175,11 @@ def note2freq(note):
     freq : float [0, 23000[
         frequency, in Hz
 
+    Raises
+    ------
+    TypeError, ValueError
+        As `note2midi`.
+
     Example
     -------
     >>> float(aubio.note2freq('A4'))

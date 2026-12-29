@@ -86,7 +86,9 @@ def test_second_init_of_mfcc_failing_keeps_the_object() -> None:
     spectrum = aubio.cvec(1024)
     spectrum.norm[:] = np.linspace(0, 1, len(spectrum.norm))
     before = mfcc(spectrum).tobytes()
-    raises_when_strict(mfcc.__init__, UserWarning, "samplerate / 2")
+    raises_when_strict(
+        lambda: mfcc.__init__(1024, 40, 13, 8000), UserWarning, "samplerate / 2"
+    )
     assert mfcc.get_scale() == 3.0
     assert mfcc(spectrum).tobytes() == before
 
@@ -96,7 +98,11 @@ def test_second_init_of_sections_failing_keeps_the_object() -> None:
     with pytest.warns(UserWarning):
         sections = aubio.sections(4096, 512, 44100)
     sections.set_silence(-50.0)
-    raises_when_strict(sections.__init__, UserWarning, "classifier was trained")
+    raises_when_strict(
+        lambda: sections.__init__(4096, 512, 44100),
+        UserWarning,
+        "classifier was trained",
+    )
     assert sections.get_silence() == -50.0
     features = aubio.fvec(aubio.sections.NFEAT)
     assert len(sections.do_features(features)) == aubio.sections.NOUT
