@@ -411,7 +411,8 @@ static PyMethodDef Py_notefinder_methods[] = {
         "the largest."),
     PY_NF_M(get_level, METH_NOARGS,
             "get_level()\n\n"
-            "The last call's loudest band, in dB (0 for a full scale sine)."),
+            "The last call's loudest band, in dB (about 0 or less for a full\n"
+            "scale sine)."),
     PY_NF_M(set_frontend, METH_VARARGS,
             "set_frontend(frontend)\n\n\"nn\" (default) or \"dsp\"."),
     PY_NF_M(get_frontend, METH_NOARGS, "get_frontend()\n\nThe front end."),
