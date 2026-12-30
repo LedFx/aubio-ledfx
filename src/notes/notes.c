@@ -138,12 +138,10 @@ fail:
 
 uint_t aubio_notes_set_silence(aubio_notes_t *o, smpl_t silence) {
   smpl_t previous = aubio_pitch_get_silence(o->pitch);
-  // the pitch object first: its range is narrower than the onset's
-  if (aubio_pitch_set_silence(o->pitch, silence) != AUBIO_OK) {
-    AUBIO_ERR("notes: silence threshold should be from -200 to 0, got %f\n",
-              (double)silence);
+  // the pitch object first: its range is narrower than the onset's, and it
+  // says which it is
+  if (aubio_pitch_set_silence(o->pitch, silence) != AUBIO_OK)
     return AUBIO_FAIL;
-  }
   if (aubio_onset_set_silence(o->onset, silence) != AUBIO_OK) {
     aubio_pitch_set_silence(o->pitch, previous);
     return AUBIO_FAIL;

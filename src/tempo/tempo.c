@@ -1096,8 +1096,8 @@ uint_t aubio_tempo_set_fast_response(aubio_tempo_t *o, uint_t fast) {
     return AUBIO_OK;
   /* the buffers depend on the step: only before the first hop */
   if (o->total_frames != 0) {
-    AUBIO_ERR("tempo: fast response can only be changed before the first call"
-              " to aubio_tempo_do\n");
+    AUBIO_ERR("tempo: fast response can only be changed before the first block"
+              " of input\n");
     return AUBIO_FAIL;
   }
   return aubio_tempo_new_tracker(o, fast);

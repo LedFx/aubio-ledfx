@@ -168,7 +168,10 @@ aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
   else if (strcmp(pitch_mode, "default") == 0)
     pitch_type = aubio_pitcht_default;
   else {
-    AUBIO_ERR("pitch: unknown pitch detection method ‘%s’\n", pitch_mode);
+    AUBIO_ERR("pitch: unknown pitch detection method '%s', should be default,"
+              " yinfft, yin, yinfast, pyinfft, mcomb, fcomb, schmitt or"
+              " specacf\n",
+              pitch_mode);
     goto beach;
   }
 
@@ -430,7 +433,8 @@ uint_t aubio_pitch_set_silence(aubio_pitch_t *p, smpl_t silence) {
     p->silence = silence;
     return AUBIO_OK;
   } else {
-    AUBIO_WRN("pitch: could not set silence to %.2f\n", (double)silence);
+    AUBIO_ERR("pitch: silence should be from -200 to 0 dB, got %g\n",
+              (double)silence);
     return AUBIO_FAIL;
   }
 }

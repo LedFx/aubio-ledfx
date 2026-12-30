@@ -28,7 +28,6 @@
   },
   "src/notes/notefinder.c": {
     "bugprone-integer-division": 2,
-    "bugprone-macro-parentheses": 1,
     "bugprone-narrowing-conversions": 32
   },
   "src/notes/notes.c": {

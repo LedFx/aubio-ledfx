@@ -194,6 +194,80 @@ BETTER_TEXTS |= {
     for unit in units
     for time in TIMES
 }
+# and which values it takes
+WINDOWS = (
+    "AUBIO ERROR: window: unknown window type 'nope', should be default, ones,"
+    " rectangle, hamming, hanning, hanningz, blackman, blackman_harris, gaussian,"
+    " welch or parzen"
+)
+PRIOR = "AUBIO ERROR: tempo: the prior"
+PRIORS = f"{PRIOR} should be from 41.1 to 2583.9 bpm with this hop size and samplerate"
+BETTER_TEXTS |= {
+    "window()": "AUBIO ERROR: window: size should be at least 1, got 0",
+    "window('hanning')": "AUBIO ERROR: window: size should be at least 1, got 0",
+    "window('nope', 2)": WINDOWS,
+    "pvoc().set_window('nope')": WINDOWS,
+    "notefinder().set_frontend('nope')": (
+        "AUBIO ERROR: notefinder: unknown front end 'nope', should be dsp or nn"
+    ),
+    "tempo().set_prior(inf, 0.5)": f"{PRIORS}, got inf",
+    "tempo().set_prior(0.5, inf)": f"{PRIORS}, got 0.5",
+}
+BETTER_TEXTS |= {
+    f"tempo().set_prior({bpm}, {width})": (
+        f"{PRIOR}'s tempo and width should be > 0, got {bpm} bpm and {width}"
+    )
+    for bpm, width in (("-1", 0.5), ("nan", 0.5), (0.5, "-1"), (0.5, "nan"))
+}
+BETTER_TEXTS |= {
+    f"{name}().set_silence({value})": (
+        f"AUBIO ERROR: pitch: silence should be from -200 to 0 dB, got {value}"
+    )
+    for name in ("pitch", "notes")
+    for value in ("inf", "nan")
+}
+for value in TIMES:
+    BETTER_TEXTS |= {
+        f"notefinder().set_{name}({value})": (
+            f"AUBIO ERROR: notefinder: {name} should be {allowed}, got {value}"
+        )
+        for name, allowed in {
+            "threshold": ">= 0 and <= 1",
+            "release": ">= 0 and <= 1",
+            "attack": "> 0 and <= 1",
+            "smoothing": ">= 0 and <= 0.99",
+            "blur": ">= 0 and <= 1",
+            "contrast": "> 1 and <= 100",
+            "exponent": ">= 0.25 and <= 2",
+            "jump": ">= 0.1 and <= 3",
+            "silence": ">= -150 and <= 0",
+            "tuning": "from 400 to 480 Hz",
+        }.items()
+        if (name, value) != ("silence", "-1")
+    }
+    BETTER_TEXTS |= {
+        f"notefinder().set_range({given})": (
+            "AUBIO ERROR: notefinder: range should be 30 <= fmin < fmax <= 4200 Hz,"
+            f" got {got}"
+        )
+        for given, got in (
+            (f"{value}, 1000.0", f"{value} and 1000"),
+            (f"100.0, {value}", f"100 and {value}"),
+        )
+    }
+CHANGED["pitch(method='nope')"] = (
+    "RuntimeError: AUBIO ERROR: pitch: unknown pitch detection method 'nope', should be"
+    " default, yinfft, yin, yinfast, pyinfft, mcomb, fcomb, schmitt or specacf",
+    "says which there are",
+)
+CHANGED |= {
+    call: (
+        "returns float; 1 x UserWarning: AUBIO WARNING: meltohz_htk: input mel should be"
+        " >= 0",
+        "it is no frequency",
+    )
+    for call in ("meltohz(-1, True)", "meltohz_htk(-1)")
+}
 BETTER_TEXTS |= {
     f"tempo().set_delay_{unit}({time})": (
         "AUBIO ERROR: tempo: delay should be finite and fit in 32 bits as samples,"

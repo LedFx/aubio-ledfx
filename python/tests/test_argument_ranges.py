@@ -1,5 +1,6 @@
 """Integer arguments: sizes out of range are refused, large results stay positive."""
 
+import re
 from collections.abc import Callable
 from typing import NamedTuple
 
@@ -166,6 +167,29 @@ def test_a_time_before_the_start_is_0(name: str) -> None:
     if name == "tempo":
         obj.set_delay(-100)
     assert (obj.get_last(), obj.get_last_s(), obj.get_last_ms()) == (0, 0.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("hop_size", "samplerate"),
+    # a limit at 11025 and at 8000 Hz is a number that rounds to outside of it
+    [(500, 30000), (512, 44100), (64, 8000), (7, 192000), (1000, 11025), (3125, 8000)],
+)
+def test_tempo_takes_the_priors_that_its_error_names(
+    hop_size: int, samplerate: int
+) -> None:
+    tempo = aubio.tempo("default", 4096, hop_size, samplerate)
+    with pytest.raises(ValueError, match="bpm") as refused:
+        tempo.set_prior(1e6, 1)
+    limits = re.findall(r"from (\S+) to (\S+) bpm", str(refused.value))[0]
+    for bpm in map(float, limits):
+        tempo.set_prior(bpm, 1)
+        assert tempo.get_prior() == pytest.approx(bpm)
+
+
+def test_tempo_with_a_long_hop_says_why_the_prior_stays() -> None:
+    tempo = aubio.tempo("default", 16384, 16384, 30000)
+    with pytest.raises(ValueError, match="a hop of 16384 samples is too long"):
+        tempo.set_prior(100, 1)
 
 
 def test_tempo_delay_stays_signed() -> None:

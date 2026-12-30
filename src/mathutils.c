@@ -41,8 +41,13 @@ typedef enum {
 } aubio_window_type;
 
 fvec_t *new_aubio_window(const char_t *window_type, uint_t length) {
-  fvec_t *win = new_fvec(length);
+  fvec_t *win;
   uint_t err;
+  if ((sint_t)length < 1) {
+    AUBIO_ERR("window: size should be at least 1, got %d\n", length);
+    return NULL;
+  }
+  win = new_fvec(length);
   if (win == NULL) {
     return NULL;
   }
@@ -84,7 +89,10 @@ uint_t fvec_set_window(fvec_t *win, const char_t *window_type) {
   else if (strcmp(window_type, "default") == 0)
     wintype = aubio_win_default;
   else {
-    AUBIO_ERR("unknown window type `%s`.\n", window_type);
+    AUBIO_ERR("window: unknown window type '%s', should be default, ones,"
+              " rectangle, hamming, hanning, hanningz, blackman,"
+              " blackman_harris, gaussian, welch or parzen\n",
+              window_type);
     return 1;
   }
   // one element is the middle of these symmetric windows, where they are 1; the
