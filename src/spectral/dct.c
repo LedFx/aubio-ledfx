@@ -72,6 +72,7 @@ struct _aubio_dct_t {
   aubio_dct_do_t dct_do;
   aubio_dct_rdo_t dct_rdo;
   del_aubio_dct_t del_dct;
+  fvec_t *copy; // of an input that is also the output
 };
 
 aubio_dct_t *new_aubio_dct(uint_t size) {
@@ -88,7 +89,7 @@ aubio_dct_t *new_aubio_dct(uint_t size) {
     s->dct_do = fftw_do;
     s->dct_rdo = fftw_rdo;
     s->del_dct = fftw_del;
-    return s;
+    goto created;
   } else {
     AUBIO_WRN("dct: unexpected error while creating dct_fftw with size %d\n",
               size);
@@ -104,7 +105,7 @@ aubio_dct_t *new_aubio_dct(uint_t size) {
     s->dct_do = accelerate_do;
     s->dct_rdo = accelerate_rdo;
     s->del_dct = accelerate_del;
-    return s;
+    goto created;
   }
 #elif defined(AUBIO_DCT_IPP)
   // unclear from the docs, but intel ipp seems to support any size
@@ -113,7 +114,7 @@ aubio_dct_t *new_aubio_dct(uint_t size) {
     s->dct_do = ipp_do;
     s->dct_rdo = ipp_rdo;
     s->del_dct = ipp_del;
-    return s;
+    goto created;
   } else {
     AUBIO_WRN("dct: unexpected error while creating dct_ipp with size %d\n",
               size);
@@ -129,7 +130,7 @@ aubio_dct_t *new_aubio_dct(uint_t size) {
     s->dct_do = ooura_do;
     s->dct_rdo = ooura_rdo;
     s->del_dct = ooura_del;
-    return s;
+    goto created;
   }
   // too large, or out of memory: plain would take far more
   goto beach;
@@ -143,9 +144,13 @@ plain:
     s->dct_do = plain_do;
     s->dct_rdo = plain_rdo;
     s->del_dct = plain_del;
-    return s;
   } else {
     goto beach;
+  }
+created:
+  s->copy = new_fvec(size);
+  if (s->copy) {
+    return s;
   }
 beach:
   AUBIO_ERROR("dct: failed creating with size %d, should be > 0\n", size);
@@ -158,6 +163,7 @@ void del_aubio_dct(aubio_dct_t *s) {
     return;
   if (s->dct && s->del_dct)
     s->del_dct(s->dct);
+  del_fvec(s->copy);
   AUBIO_FREE(s);
 }
 
@@ -172,14 +178,24 @@ static uint_t aubio_dct_check_lengths(const aubio_dct_t *s, const fvec_t *input,
   return AUBIO_OK;
 }
 
+// the input, or a copy of it if the output goes to the same place: not every
+// implementation reads all of its input before it writes
+static const fvec_t *aubio_dct_input(aubio_dct_t *s, const fvec_t *input,
+                                     const fvec_t *output) {
+  if (input->data != output->data)
+    return input;
+  fvec_copy(input, s->copy);
+  return s->copy;
+}
+
 void aubio_dct_do(aubio_dct_t *s, const fvec_t *input, fvec_t *output) {
   if (aubio_dct_check_lengths(s, input, output))
     return;
-  s->dct_do(s->dct, input, output);
+  s->dct_do(s->dct, aubio_dct_input(s, input, output), output);
 }
 
 void aubio_dct_rdo(aubio_dct_t *s, const fvec_t *input, fvec_t *output) {
   if (aubio_dct_check_lengths(s, input, output))
     return;
-  s->dct_rdo(s->dct, input, output);
+  s->dct_rdo(s->dct, aubio_dct_input(s, input, output), output);
 }
