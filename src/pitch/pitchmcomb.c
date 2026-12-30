@@ -302,6 +302,12 @@ beach:
   return NULL;
 }
 
+void aubio_pitchmcomb_reset(aubio_pitchmcomb_t *p) {
+  /* a spectrum without a peak reads the first one of the last spectrum */
+  p->peaks[0].ebin = 0;
+  fvec_zeros(p->theta);
+}
+
 void del_aubio_pitchmcomb(aubio_pitchmcomb_t *p) {
   uint_t i;
   if (!p)

@@ -82,7 +82,7 @@ aubio_spectral_whitening_t *new_aubio_spectral_whitening(uint_t buf_size,
   o->floor = aubio_spectral_whitening_default_floor;
   aubio_spectral_whitening_set_relax_time(
       o, aubio_spectral_whitening_default_relax_time);
-  aubio_spectral_whitening_reset(o);
+  fvec_set_all(o->peak_values, o->floor);
   return o;
 
 beach:
@@ -128,8 +128,9 @@ smpl_t aubio_spectral_whitening_get_floor(aubio_spectral_whitening_t *o) {
 }
 
 void aubio_spectral_whitening_reset(aubio_spectral_whitening_t *o) {
-  /* cover the case n == 0. */
-  fvec_set_all(o->peak_values, o->floor);
+  /* the next frame raises them to the floor, also to one that is set after
+   * this */
+  fvec_zeros(o->peak_values);
 }
 
 void del_aubio_spectral_whitening(aubio_spectral_whitening_t *o) {

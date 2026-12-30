@@ -89,6 +89,16 @@ void aubio_pitchpyinfft_do(aubio_pitchpyinfft_t *o, const fvec_t *samples_in,
 aubio_pitchpyinfft_t *new_aubio_pitchpyinfft(uint_t samplerate, uint_t buf_size,
                                              uint_t hop_size);
 
+/** forget the input so far
+
+  \param o pitch detection object as returned by new_aubio_pitchpyinfft()
+
+  Then the object gives what a new one with the same settings gives. The
+  settings stay, and no memory is allocated.
+
+*/
+void aubio_pitchpyinfft_reset(aubio_pitchpyinfft_t *o);
+
 /** deletion of the pYIN pitch detection object
 
   \param o pitch detection object as returned by new_aubio_pitchpyinfft()

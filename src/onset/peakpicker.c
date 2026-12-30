@@ -395,6 +395,27 @@ uint_t aubio_peakpicker_get_low_latency(const aubio_peakpicker_t *p) {
   return p->low_latency;
 }
 
+void aubio_peakpicker_reset(aubio_peakpicker_t *p) {
+  /* the default picker. onset_proc and scratch are written anew at each frame,
+   * and the filter runs from zeros each time */
+  fvec_zeros(p->onset_keep);
+  fvec_zeros(p->onset_peek);
+  fvec_zeros(p->thresholded);
+  /* the low-latency one, whose vectors are only made when it is switched on */
+  if (p->history)
+    fvec_zeros(p->history);
+  p->running_max = 0;
+  if (p->recent)
+    fvec_zeros(p->recent);
+  if (p->levels)
+    fvec_zeros(p->levels);
+  p->unmatched = 0;
+  p->peak_level = 0;
+  p->before_level = 0;
+  p->loudest = 0;
+  p->quiet = 0;
+}
+
 aubio_peakpicker_t *new_aubio_peakpicker(void) {
   aubio_peakpicker_t *t = AUBIO_NEW(aubio_peakpicker_t);
 

@@ -48,6 +48,17 @@ typedef struct _aubio_notes_t aubio_notes_t;
 aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
                                uint_t hop_size, uint_t samplerate);
 
+/** forget the input so far, to start on another sound
+
+  \param o notes detection object
+
+  Then the object gives what a new one with the same settings gives. All
+  settings stay. No memory is allocated. A note that is on isn't ended: turn it
+  off before.
+
+*/
+void aubio_notes_reset(aubio_notes_t *o);
+
 /** delete notes detection object
 
   \param o notes detection object to delete

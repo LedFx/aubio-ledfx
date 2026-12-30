@@ -141,6 +141,11 @@ static smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
   return period;
 }
 
+void aubio_pitchschmitt_reset(aubio_pitchschmitt_t *p) {
+  /* it is read only once it has been filled */
+  p->schmittPointer = p->schmittBuffer;
+}
+
 void del_aubio_pitchschmitt(aubio_pitchschmitt_t *p) {
   if (!p)
     return;

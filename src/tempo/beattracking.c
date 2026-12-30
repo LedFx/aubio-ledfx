@@ -119,12 +119,7 @@ aubio_beattracking_t *new_aubio_beattracking(uint_t winlen, uint_t hop_size,
 
   p->hop_size = hop_size;
   p->samplerate = samplerate;
-  p->lastbeat = 0;
-  p->counter = 0;
-  p->flagstep = 0;
   p->g_var = (smpl_t)3.901; // constthresh empirically derived!
-  p->rp = 1;
-  p->gp = 0;
 
   p->rayparam = (smpl_t)rayparam;
   p->step = step;
@@ -144,8 +139,7 @@ aubio_beattracking_t *new_aubio_beattracking(uint_t winlen, uint_t hop_size,
     return NULL;
   }
   p->fast_response = 0;
-
-  p->timesig = 0;
+  aubio_beattracking_reset(p);
 
   /* half-Hann recency weighting, from 0 for the oldest frame to 1 for the
    * newest, applied before the autocorrelation: the period then follows a
@@ -170,6 +164,20 @@ aubio_beattracking_t *new_aubio_beattracking(uint_t winlen, uint_t hop_size,
   aubio_beattracking_set_rwv(p);
 
   return p;
+}
+
+void aubio_beattracking_reset(aubio_beattracking_t *p) {
+  /* the vectors that aren't settings are written before they are read: gwv
+   * when the context model starts, the others at each step */
+  p->timesig = 0;
+  p->lastbeat = 0;
+  p->counter = 0;
+  p->flagstep = 0;
+  p->gp = 0;
+  p->bp = 0;
+  p->rp = 1;
+  p->rp1 = 0;
+  p->rp2 = 0;
 }
 
 void del_aubio_beattracking(aubio_beattracking_t *p) {

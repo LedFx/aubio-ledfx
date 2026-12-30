@@ -133,6 +133,11 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
     output->data[0] = 0.;
 }
 
+void aubio_pitchfcomb_reset(aubio_pitchfcomb_t *p) {
+  fvec_zeros(p->winput);
+  fvec_zeros(p->fftLastPhase);
+}
+
 void del_aubio_pitchfcomb(aubio_pitchfcomb_t *p) {
   if (!p)
     return;

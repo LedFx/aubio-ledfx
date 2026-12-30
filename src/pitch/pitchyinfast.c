@@ -184,6 +184,11 @@ void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
   out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
 }
 
+void aubio_pitchyinfast_reset(aubio_pitchyinfast_t *o) {
+  /* only for the confidence, 1 before the first sound */
+  fvec_zeros(o->yin);
+}
+
 smpl_t aubio_pitchyinfast_get_confidence(aubio_pitchyinfast_t *o) {
   return 1 - o->yin->data[o->peak_pos];
 }

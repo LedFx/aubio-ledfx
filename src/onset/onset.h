@@ -416,13 +416,15 @@ uint_t aubio_onset_get_low_latency(const aubio_onset_t *o);
 uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
                                           const char_t *onset_mode);
 
-/** reset onset detection
+/** forget the input so far, to start on another sound
 
   \param o onset detection object as returned by new_aubio_onset()
 
-  Reset current time and last onset to 0.
+  Then the object gives what a new one with the same settings gives, and counts
+  the time from 0 again. All settings stay. No memory is allocated.
 
-  This function is called at the end of new_aubio_onset().
+  Before version 1.2 this set only the time and the last onset to 0: the
+  spectrum and the peak picker went on from the sound before.
 
  */
 void aubio_onset_reset(aubio_onset_t *o);

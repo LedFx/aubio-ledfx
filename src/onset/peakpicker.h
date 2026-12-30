@@ -40,6 +40,9 @@ typedef struct _aubio_peakpicker_t aubio_peakpicker_t;
 aubio_peakpicker_t *new_aubio_peakpicker(void);
 /** real time peak picking function */
 void aubio_peakpicker_do(aubio_peakpicker_t *p, fvec_t *in, fvec_t *out);
+/** forget the input so far: then the picker gives what a new one with the same
+ * settings gives. No memory is allocated */
+void aubio_peakpicker_reset(aubio_peakpicker_t *p);
 /** destroy peak picker structure */
 void del_aubio_peakpicker(aubio_peakpicker_t *p);
 

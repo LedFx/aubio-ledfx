@@ -185,6 +185,16 @@ uint_t aubio_beattracking_set_fast_response(aubio_beattracking_t *bt,
 */
 uint_t aubio_beattracking_get_fast_response(const aubio_beattracking_t *bt);
 
+/** forget the input so far
+
+  \param p beat tracking object
+
+  Then the object gives what a new one with the same settings gives. The
+  settings stay, and no memory is allocated.
+
+*/
+void aubio_beattracking_reset(aubio_beattracking_t *p);
+
 /** delete beat tracking object
 
   \param p beat tracking object

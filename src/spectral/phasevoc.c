@@ -242,6 +242,13 @@ static uint_t aubio_pvoc_is_valid(const smpl_t *x, uint_t length) {
 
 uint_t aubio_pvoc_input_was_valid(const aubio_pvoc_t *pv) { return pv->valid; }
 
+void aubio_pvoc_reset(aubio_pvoc_t *pv) {
+  /* data and synth are written anew at each frame */
+  fvec_zeros(pv->dataold);
+  fvec_zeros(pv->synthold);
+  pv->valid = 0;
+}
+
 static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new) {
   /* some convenience pointers */
   smpl_t *data = pv->data->data;

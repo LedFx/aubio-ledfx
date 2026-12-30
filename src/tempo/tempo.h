@@ -588,6 +588,18 @@ uint_t aubio_tempo_set_delay_s(aubio_tempo_t *o, smpl_t delay);
  */
 uint_t aubio_tempo_set_delay_ms(aubio_tempo_t *o, smpl_t delay);
 
+/** forget the input so far, to start on another song
+
+  \param o beat tracking object
+
+  Then the object gives what a new one with the same settings gives: it has no
+  tempo, no phase and no bar, and counts the time from 0 again. All settings
+  stay, and aubio_tempo_set_fast_response() can change its one again. No memory
+  is allocated.
+
+*/
+void aubio_tempo_reset(aubio_tempo_t *o);
+
 /** delete tempo detection object
 
   \param o beat tracking object

@@ -238,6 +238,16 @@ void aubio_specdesc_do(aubio_specdesc_t *o, const cvec_t *fftgrain,
 */
 aubio_specdesc_t *new_aubio_specdesc(const char_t *method, uint_t buf_size);
 
+/** forget the input so far
+
+  \param o spectral descriptor object as returned by new_aubio_specdesc()
+
+  Then the object gives what a new one with the same settings gives. The
+  settings stay, and no memory is allocated.
+
+*/
+void aubio_specdesc_reset(aubio_specdesc_t *o);
+
 /** deletion of a spectral descriptor
 
   \param o spectral descriptor object as returned by new_aubio_specdesc()

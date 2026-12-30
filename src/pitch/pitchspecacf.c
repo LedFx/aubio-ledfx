@@ -191,6 +191,8 @@ smpl_t aubio_pitchspecacf_get_confidence(const aubio_pitchspecacf_t *o) {
   return o->confidence;
 }
 
+void aubio_pitchspecacf_reset(aubio_pitchspecacf_t *p) { p->confidence = 0; }
+
 uint_t aubio_pitchspecacf_set_tolerance(aubio_pitchspecacf_t *p, smpl_t tol) {
   if (!isfinite(tol)) {
     AUBIO_ERR("pitchspecacf: tolerance must be a finite number\n");
