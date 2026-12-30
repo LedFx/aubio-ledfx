@@ -250,7 +250,8 @@ static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new) {
   smpl_t *data = pv->data->data;
   smpl_t *dataold = pv->dataold->data;
   smpl_t *datanew = new->data;
-  uint_t i, valid = aubio_pvoc_is_valid(datanew, pv->hop_s);
+  /* of the whole block, as its level is measured with all of it */
+  uint_t i, valid = aubio_pvoc_is_valid(datanew, new->length);
 #ifndef HAVE_MEMCPY_HACKS
   for (i = 0; i < pv->end; i++)
     data[i] = dataold[i];

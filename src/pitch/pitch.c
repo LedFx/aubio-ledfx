@@ -495,10 +495,8 @@ void aubio_pitch_do(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
     return;
   }
   /* a broken value spoils the methods' sums and spectra for as long as it is in
-   * their window. mcomb's phase vocoder makes the same check, of the hop it
-   * reads */
-  p->valid = aubio_pvoc_is_valid(ibuf->data, p->pv ? aubio_pvoc_get_hop(p->pv)
-                                                   : ibuf->length);
+   * their window. mcomb's phase vocoder makes the same check */
+  p->valid = aubio_pvoc_is_valid(ibuf->data, ibuf->length);
   p->detect_cb(p, ibuf, obuf);
   if (!p->valid || aubio_silence_detection(ibuf, p->silence) == 1) {
     obuf->data[0] = 0.;

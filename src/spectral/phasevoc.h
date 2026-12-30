@@ -84,7 +84,7 @@ void del_aubio_pvoc(aubio_pvoc_t *pv);
   this signal window, the Fourier transform is computed and returned in
   fftgrain as two vectors, magnitude and phase.
 
-  If any new sample is NaN, infinite or beyond 1e10 in magnitude, all hop_s
+  If any sample of \p in is NaN, infinite or beyond 1e10 in magnitude, all hop_s
   new samples are read as 0.
 
   \param pv phase vocoder object as returned by new_aubio_pvoc
@@ -92,7 +92,7 @@ void del_aubio_pvoc(aubio_pvoc_t *pv);
   \param fftgrain output spectral frame
 
   \p fftgrain needs exactly win_s / 2 + 1 bins and \p in at least hop_s values
-  (the values after hop_s are not used). Otherwise an error is logged, and
+  (those after hop_s are only checked for a broken one, as above). Otherwise an error is logged, and
   \p pv and \p fftgrain are left as they were.
 
 */

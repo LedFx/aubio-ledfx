@@ -74,13 +74,15 @@ static int test_low_notes(void) {
 // the pitch: the notes are those of the same tune with zeros in its place. After
 // a NaN at the start of a note, no drop of the level ended that note any more,
 // and an infinity gave a velocity of 127
-static int test_broken_block(void) {
+static int test_broken_block(uint_t in_hops) {
   const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -(smpl_t)INFINITY,
                         (smpl_t)1e30};
   const uint_t hop_size = 512, samplerate = 44100, drop = 50, hops = 64;
   uint_t b, at, n, i, dropped = 0;
   int err = 0;
-  fvec_t *in = new_fvec(hop_size), *out = new_fvec(3), *expected = new_fvec(3);
+  // a longer block is taken as well: then only its end is broken
+  fvec_t *in = new_fvec(in_hops * hop_size);
+  fvec_t *out = new_fvec(3), *expected = new_fvec(3);
   aubio_notes_t *o = new_aubio_notes("default", 1024, hop_size, samplerate);
   aubio_notes_t *ref = new_aubio_notes("default", 1024, hop_size, samplerate);
   if (!in || !out || !expected || !o || !ref)
@@ -92,11 +94,11 @@ static int test_broken_block(void) {
       aubio_notes_reset(ref);
       for (n = 0; n < hops; n++) {
         const double level = n < 5 ? 0 : n < drop ? .3 : .03;
-        for (i = 0; i < hop_size; i++)
+        for (i = 0; i < in->length; i++)
           in->data[i] = (smpl_t)(level * sin(2. * M_PI * 440. *
                                              (n * hop_size + i) / samplerate));
         if (n == at)
-          in->data[7 * at] = bad[b];
+          in->data[(in_hops - 1) * hop_size + 7 * at] = bad[b];
         aubio_notes_do(o, in, out);
         if (n == at)
           fvec_zeros(in);
@@ -421,8 +423,9 @@ int main(void) {
   if (test_low_notes())
     return 1;
   // run them all, so that each one reports
-  if (test_stops() + test_start_cut() + test_broken_block() +
-      test_refused_silence() + test_release_drop() + test_creation_message())
+  if (test_stops() + test_start_cut() + test_broken_block(1) +
+      test_broken_block(2) + test_refused_silence() + test_release_drop() +
+      test_creation_message())
     return 1;
   aubio_cleanup();
   return 0;
