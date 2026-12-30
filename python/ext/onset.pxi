@@ -29,10 +29,7 @@ cdef class onset:
 
     def __cinit__(self, *args, **kwargs):
         self._method, self._buf_size, self._hop_size, self._samplerate = (
-            constructor_arguments(
-                args, kwargs, "onset()",
-                ("method", "buf_size", "hop_size", "samplerate"),
-                ("default", 1024, 512, 44100)))
+            method_and_sizes(args, kwargs, "onset()"))
         cdef const char *method = self._method
         begin()
         self.o = new_aubio_onset(
@@ -243,11 +240,6 @@ cdef class onset:
         """Set all settings to the defaults of this onset novelty function. The one
         that the object computes stays the same. For an unknown name, ValueError
         is raised, and no setting changes."""
-        cdef uint_t err
-        cdef bytes mode = as_text(
-            onset_mode, "onset.set_default_parameters()", "onset_mode")
-        cdef const char *text = mode
-        with cython.critical_section(self):
-            begin()
-            err = aubio_onset_set_default_parameters(self.o, text)
-        refused(err, "onset.set_default_parameters()")
+        set_text(
+            self, self.o, aubio_onset_set_default_parameters, onset_mode,
+            "onset.set_default_parameters()", "onset_mode")

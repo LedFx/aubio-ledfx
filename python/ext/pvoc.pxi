@@ -150,10 +150,6 @@ cdef class pvoc:
         --------
         window : create a window.
         """
-        cdef uint_t err
-        cdef bytes window = as_text(window_type, "pvoc.set_window()", "window_type")
-        cdef const char *text = window
-        with cython.critical_section(self):
-            begin()
-            err = aubio_pvoc_set_window(self.o, text)
-        refused(err, "pvoc.set_window()")
+        set_text(
+            self, self.o, aubio_pvoc_set_window, window_type, "pvoc.set_window()",
+            "window_type")

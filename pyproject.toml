@@ -125,7 +125,6 @@ cache-keys = [
     { file = "src/**/*" },
     { file = "python/meson.build" },
     { file = "python/ext/*" },
-    { file = "python/lib/*.py" },
     { file = "python/lib/aubio/*" },
 ]
 

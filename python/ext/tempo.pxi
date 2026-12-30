@@ -1,0 +1,333 @@
+@cython.final
+@cython.no_gc
+cdef class tempo:
+    """tempo(method='default', buf_size=1024, hop_size=512, samplerate=44100)\n--\n
+    Tempo detection and beat tracking.
+
+    `method` is the onset detection function the beats are tracked on:
+    `default` (spectral flux), any method of :class:`specdesc`, or
+    `beatnn`, a small causal network that outputs the probability of a
+    beat at every hop (:meth:`get_activation`), mixed with the spectral
+    flux. `beatnn` was trained at 30000 Hz with a hop of 500.
+
+    A call takes the next `hop_size` samples and returns an array of one value: 0 if
+    no beat falls in them, which :meth:`is_beat` tells too, or else where the beat
+    falls, from 0 for the start of the hop to 1 for its end. A beat on the first sample
+    gives 1e-6. The next call writes into the same array. If a sample is NaN, infinite or
+    beyond 1e10, the whole hop is read as silence.
+
+    :meth:`get_bpm` gives the tempo, :meth:`get_phase` the place between two beats on
+    every hop, and :meth:`get_bar_position` the place in the bar.
+    """
+    cdef aubio_tempo_t *o  # the same from __cinit__ to __dealloc__
+    cdef bint _init_ran
+    cdef cnp.ndarray out
+    cdef bytes _method
+    cdef uint_t _buf_size, _hop_size, _samplerate
+
+    def __cinit__(self, *args, **kwargs):
+        self._method, self._buf_size, self._hop_size, self._samplerate = (
+            method_and_sizes(args, kwargs, "tempo()"))
+        cdef const char *method = self._method
+        begin()
+        self.o = new_aubio_tempo(
+            method, self._buf_size, self._hop_size, self._samplerate)
+        made(self.o is not NULL, "tempo")
+        self.out = new_vector(1)
+
+    def __init__(self, *args, **kwargs):
+        only_init(&self._init_ran, "tempo")
+
+    def __dealloc__(self):
+        del_aubio_tempo(self.o)
+
+    @property
+    def method(self):
+        """str: The onset detection function that the beats are tracked on, as given."""
+        return self._method.decode()
+
+    @property
+    def buf_size(self):
+        """int: Length of the analysis window, in samples."""
+        return self._buf_size
+
+    @property
+    def hop_size(self):
+        """int: Number of samples that each call takes."""
+        return self._hop_size
+
+    @property
+    def samplerate(self):
+        """int: Sampling rate of the signal, in Hz."""
+        return self._samplerate
+
+    def __call__(self, *args, **kwargs):
+        return from_samples(
+            self, self.o, aubio_tempo_do, only_argument(args, kwargs, "tempo", "input"),
+            "input of tempo", self._hop_size, self.out, 1)
+
+    def is_beat(self):
+        """Whether the last call found a beat in its hop: its output[0] is not 0.
+        get_last() gives the beat's time."""
+        with cython.critical_section(self):
+            return output_value(self.out, 0) != 0
+
+    def get_activation(self):
+        """With the method `beatnn`, the probability from 0 to 1 that a beat fell 2 hops
+        before the end of the last hop. With any other, the value of the onset detection
+        function for the last hop."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_activation(self.o)
+
+    def get_downbeat_activation(self):
+        """With the method `beatnn`, the probability from 0 to 1 that a downbeat, the
+        first beat of a bar, fell 2 hops before the end of the last hop. 0 with any
+        other."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_downbeat_activation(self.o)
+
+    def get_last(self):
+        """Time of the last beat, in samples since the first call, with the delay of
+        set_delay() and the phase advance of set_phase_advance_s() added. Before the
+        first beat it is these two alone, and never below 0.
+
+        It starts from 0 again after 2^32 samples (27 hours at 44100 Hz);
+        get_last_s() and get_last_ms() don't."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_last(self.o)
+
+    def get_last_s(self):
+        """Time of the last beat, in seconds, see get_last()."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_last_s(self.o)
+
+    def get_last_ms(self):
+        """Time of the last beat, in milliseconds, see get_last()."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_last_ms(self.o)
+
+    def set_silence(self, silence, /):
+        """Report no beats once the sound has stayed below this level, in dB, for longer
+        than a beat: -90 by default. Raises ValueError if it is not finite."""
+        set_float(
+            self, self.o, aubio_tempo_set_silence, silence, "tempo.set_silence()",
+            "silence")
+
+    def get_silence(self):
+        """The silence threshold, in dB."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_silence(self.o)
+
+    def set_threshold(self, threshold, /):
+        """Set the peak picker's threshold: 0.3 by default. Raises ValueError if it is
+        not finite."""
+        set_float(
+            self, self.o, aubio_tempo_set_threshold, threshold, "tempo.set_threshold()",
+            "threshold")
+
+    def get_threshold(self):
+        """The peak picker's threshold."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_threshold(self.o)
+
+    def get_period(self):
+        """Time from one beat to the next, in samples. 0 before the first estimate."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_period(self.o)
+
+    def get_period_s(self):
+        """Time from one beat to the next, in seconds. 0 before the first estimate."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_period_s(self.o)
+
+    def get_bpm(self):
+        """The tempo, in beats per minute. 0 before the first estimate."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_bpm(self.o)
+
+    def get_confidence(self):
+        """How sure the tempo is, from 0 to 1. It stays 0 until the tracker has locked on
+        a steady period, also while get_bpm() gives a tempo already."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_confidence(self.o)
+
+    def get_phase(self):
+        """Where the beat is at the end of the last hop, in beats: 0 on the beat, 0.5
+        half way to the next one, always below 1.
+
+        It changes on every hop and corrects itself when the music drifts, so it can
+        drive an animation. A beat is reported where it goes from 1 to 0. While there is
+        no tempo it is 0, and also after about 6 s of digital silence (with `beatnn` and
+        some other methods it can go on). set_phase_advance_s() moves it earlier."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_phase(self.o)
+
+    def get_pulse(self):
+        """1 on the beat, falling to 0 a quarter of a beat before and after it:
+        max(cos(2 * pi * phase), 0) of get_phase(). 0 while there is no tempo."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_pulse(self.o)
+
+    def set_phase_advance_s(self, advance, /):
+        """Report the beats, the phase and the place in the bar earlier by this time, in
+        seconds, from 0 to 0.2: 0 by default. So what is drawn or sent from them arrives
+        on the beat, after an output that takes that long. Raises ValueError if it is out
+        of this range.
+
+        The time of get_last() stays that of the beat itself."""
+        set_float(
+            self, self.o, aubio_tempo_set_phase_advance_s, advance,
+            "tempo.set_phase_advance_s()", "advance")
+
+    def set_phase_advance_ms(self, advance, /):
+        """Set the phase advance in milliseconds, from 0 to 200, see
+        set_phase_advance_s()."""
+        set_float(
+            self, self.o, aubio_tempo_set_phase_advance_ms, advance,
+            "tempo.set_phase_advance_ms()", "advance")
+
+    def get_phase_advance_s(self):
+        """The phase advance, in seconds."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_phase_advance_s(self.o)
+
+    def get_phase_advance_ms(self):
+        """The phase advance, in milliseconds."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_phase_advance_ms(self.o)
+
+    def get_bar_beat(self):
+        """Place in the bar of the beat that get_phase() is in, from 0 for the downbeat
+        to get_bar_length() - 1. This is the last beat, or the one before it while the
+        phase has stepped back over a beat that has just come.
+
+        The downbeat is the beat on which the sound changes most, over the last minute or
+        so: get_bar_confidence() tells how clear that is."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_bar_beat(self.o)
+
+    def get_bar_position(self):
+        """Place in the bar, in beats: get_bar_beat() plus get_phase(), from 0 on a
+        downbeat, always below get_bar_length()."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_bar_position(self.o)
+
+    def get_bar_confidence(self):
+        """How sure the place of the downbeat is, from 0 (no idea) to 1."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_bar_confidence(self.o)
+
+    def set_bar_length(self, beats, /):
+        """Set the number of beats in a bar, from 2 to 16: 4 by default. The search for
+        the downbeat starts again. Raises ValueError if it is out of this range."""
+        set_count(
+            self, self.o, aubio_tempo_set_bar_length, beats, "tempo.set_bar_length()",
+            "beats")
+
+    def get_bar_length(self):
+        """The number of beats in a bar."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_bar_length(self.o)
+
+    def set_prior(self, centre_bpm, width, /):
+        """Prefer tempos near `centre_bpm`: near 120 by default. Music far from it is
+        read at double or half its tempo some of the time, so give the middle of what you
+        expect: 90 for hip-hop, 128 for house, 170 for drum and bass.
+
+        `width` is 1 by default, less for a stronger preference and more for a weaker
+        one. The prior applies from the next estimate, about a second later. Raises
+        ValueError if one of them isn't above 0, or if the tracker can't find that tempo:
+        at 30000 Hz with a hop of 500 it finds about 41 to 1800 bpm."""
+        set_floats(
+            self, self.o, aubio_tempo_set_prior, centre_bpm, width, "tempo.set_prior()",
+            "centre_bpm", "width")
+
+    def get_prior(self):
+        """The tempo that is preferred, in bpm, see set_prior()."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_prior(self.o)
+
+    def get_prior_width(self):
+        """The width of the preference, see set_prior()."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_prior_width(self.o)
+
+    def set_fast_response(self, fast, /):
+        """Follow changes of the tempo fast (1, the default) or more slowly (0).
+
+        1 estimates the tempo every second from the last 6 seconds, of which the newest
+        count most, 0 every 1.5 s from all of them alike. A change is followed about 2 s
+        sooner with 1, but music of 80 to 100 bpm is read at double its tempo more often:
+        set_prior() helps. Once the object has been called this can't be changed any
+        more: ValueError is raised, as it is if the tempo of set_prior() would then be
+        out of range."""
+        set_count(
+            self, self.o, aubio_tempo_set_fast_response, fast,
+            "tempo.set_fast_response()", "fast")
+
+    def get_fast_response(self):
+        """1 if changes of the tempo are followed fast, 0 if not."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_fast_response(self.o)
+
+    def set_tatum_signature(self, signature, /):
+        """Set the number of tatums in a beat, from 1 to 64: 4 by default. No other
+        method tells the tatums between two beats yet. Raises ValueError if it is out of
+        this range."""
+        set_count(
+            self, self.o, aubio_tempo_set_tatum_signature, signature,
+            "tempo.set_tatum_signature()", "signature")
+
+    def get_tatum_signature(self):
+        """The number of tatums in a beat."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_tatum_signature(self.o)
+
+    def get_last_tatum(self):
+        """Time of the last beat, in samples, with the delay and the phase advance added
+        as in get_last(), but below 0 if it is before the start."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_last_tatum(self.o)
+
+    def set_delay(self, delay, /):
+        """Set how much is added to the time of each beat, in samples: 0 by default. It
+        can be negative.
+
+        It is for a latency before aubio, such as that of the audio input. The latency
+        of the analysis is taken off already."""
+        cdef uint_t err
+        cdef int samples = as_int(delay, "tempo.set_delay()", "delay")
+        with cython.critical_section(self):
+            begin()
+            err = aubio_tempo_set_delay(self.o, samples)
+        refused(err, "tempo.set_delay()")
+
+    def set_delay_s(self, delay, /):
+        """Set how much is added to the time of each beat, in seconds, see set_delay().
+        Raises ValueError if it is not finite or, in samples, over 32 bits."""
+        set_float(
+            self, self.o, aubio_tempo_set_delay_s, delay, "tempo.set_delay_s()",
+            "delay")
+
+    def set_delay_ms(self, delay, /):
+        """Set how much is added to the time of each beat, in milliseconds, see
+        set_delay(). Raises ValueError if it is not finite or, in samples, over 32
+        bits."""
+        set_float(
+            self, self.o, aubio_tempo_set_delay_ms, delay, "tempo.set_delay_ms()",
+            "delay")
+
+    def get_delay(self):
+        """What is added to the time of each beat, in samples."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_delay(self.o)
+
+    def get_delay_s(self):
+        """What is added to the time of each beat, in seconds."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_delay_s(self.o)
+
+    def get_delay_ms(self):
+        """What is added to the time of each beat, in milliseconds."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_delay_ms(self.o)

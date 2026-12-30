@@ -503,7 +503,6 @@ int PyAubio_AddLegacy(PyObject *module) {
       {"filterbank", &Py_filterbankType, NULL},
       {"drums", &Py_drumsType, Py_drums_constants},
       {"notefinder", &Py_notefinderType, Py_notefinder_constants},
-      {"sections", &Py_sectionsType, Py_sections_constants},
   };
   size_t i;
 
@@ -523,12 +522,6 @@ int PyAubio_AddLegacy(PyObject *module) {
       return -1;
     }
   }
-
-  // generated objects
-  if (generated_types_ready() < 0) {
-    return -1;
-  }
-  add_generated_objects(module);
 
   if (PyModule_AddFunctions(module, aubio_methods) < 0 ||
       PyModule_AddStringConstant(module, "float_type", AUBIO_NPY_SMPL_STR) <

@@ -5,6 +5,7 @@ cdef extern from "aubio.h" nogil:
     # would round what it converts to a float.
     ctypedef double smpl_t
     ctypedef unsigned int uint_t
+    ctypedef int sint_t
 
     ctypedef struct fvec_t:
         uint_t length
@@ -131,6 +132,104 @@ cdef extern from "aubio.h" nogil:
     uint_t aubio_onset_get_low_latency(const aubio_onset_t *)
     uint_t aubio_onset_set_default_parameters(
         aubio_onset_t *, const char *onset_mode)
+
+    ctypedef struct aubio_pitch_t
+    aubio_pitch_t *new_aubio_pitch(
+        const char *method, uint_t buf_size, uint_t hop_size, uint_t samplerate)
+    void del_aubio_pitch(aubio_pitch_t *)
+    void aubio_pitch_do(aubio_pitch_t *, const fvec_t *input, fvec_t *out)
+    uint_t aubio_pitch_set_tolerance(aubio_pitch_t *, smpl_t tol)
+    smpl_t aubio_pitch_get_tolerance(aubio_pitch_t *)
+    uint_t aubio_pitch_set_unit(aubio_pitch_t *, const char *mode)
+    const char *aubio_pitch_get_unit(const aubio_pitch_t *)
+    uint_t aubio_pitch_set_silence(aubio_pitch_t *, smpl_t silence)
+    smpl_t aubio_pitch_get_silence(aubio_pitch_t *)
+    smpl_t aubio_pitch_get_confidence(aubio_pitch_t *)
+
+    ctypedef struct aubio_notes_t
+    aubio_notes_t *new_aubio_notes(
+        const char *method, uint_t buf_size, uint_t hop_size, uint_t samplerate)
+    void del_aubio_notes(aubio_notes_t *)
+    void aubio_notes_do(aubio_notes_t *, const fvec_t *input, fvec_t *output)
+    uint_t aubio_notes_set_silence(aubio_notes_t *, smpl_t silence)
+    smpl_t aubio_notes_get_silence(const aubio_notes_t *)
+    uint_t aubio_notes_set_minioi_ms(aubio_notes_t *, smpl_t minioi_ms)
+    smpl_t aubio_notes_get_minioi_ms(const aubio_notes_t *)
+    uint_t aubio_notes_set_release_drop(aubio_notes_t *, smpl_t release_drop)
+    smpl_t aubio_notes_get_release_drop(const aubio_notes_t *)
+
+    ctypedef struct aubio_tempo_t
+    aubio_tempo_t *new_aubio_tempo(
+        const char *method, uint_t buf_size, uint_t hop_size, uint_t samplerate)
+    void del_aubio_tempo(aubio_tempo_t *)
+    void aubio_tempo_do(aubio_tempo_t *, const fvec_t *input, fvec_t *tempo)
+    smpl_t aubio_tempo_get_activation(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *)
+    uint_t aubio_tempo_get_last(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_last_s(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *)
+    uint_t aubio_tempo_set_silence(aubio_tempo_t *, smpl_t silence)
+    smpl_t aubio_tempo_get_silence(aubio_tempo_t *)
+    uint_t aubio_tempo_set_threshold(aubio_tempo_t *, smpl_t threshold)
+    smpl_t aubio_tempo_get_threshold(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_period(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_period_s(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_bpm(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_confidence(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_phase(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_pulse(aubio_tempo_t *)
+    uint_t aubio_tempo_set_phase_advance_s(aubio_tempo_t *, smpl_t advance)
+    uint_t aubio_tempo_set_phase_advance_ms(aubio_tempo_t *, smpl_t advance)
+    smpl_t aubio_tempo_get_phase_advance_s(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_phase_advance_ms(aubio_tempo_t *)
+    uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_bar_confidence(aubio_tempo_t *)
+    uint_t aubio_tempo_set_bar_length(aubio_tempo_t *, uint_t beats)
+    uint_t aubio_tempo_get_bar_length(aubio_tempo_t *)
+    uint_t aubio_tempo_set_prior(aubio_tempo_t *, smpl_t centre_bpm, smpl_t width)
+    smpl_t aubio_tempo_get_prior(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_prior_width(aubio_tempo_t *)
+    uint_t aubio_tempo_set_fast_response(aubio_tempo_t *, uint_t fast)
+    uint_t aubio_tempo_get_fast_response(aubio_tempo_t *)
+    uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *, uint_t signature)
+    uint_t aubio_tempo_get_tatum_signature(const aubio_tempo_t *)
+    smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *)
+    uint_t aubio_tempo_set_delay(aubio_tempo_t *, sint_t delay)
+    uint_t aubio_tempo_set_delay_s(aubio_tempo_t *, smpl_t delay)
+    uint_t aubio_tempo_set_delay_ms(aubio_tempo_t *, smpl_t delay)
+    sint_t aubio_tempo_get_delay(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_delay_s(aubio_tempo_t *)
+    smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t *)
+
+    enum:
+        AUBIO_SECTIONS_NOUT
+        AUBIO_SECTIONS_NFEAT
+        aubio_sections_provisional_none
+        aubio_sections_provisional_started
+        aubio_sections_provisional_confirmed
+        aubio_sections_provisional_withdrawn
+    ctypedef struct aubio_sections_t
+    aubio_sections_t *new_aubio_sections(
+        uint_t buf_size, uint_t hop_size, uint_t samplerate)
+    void del_aubio_sections(aubio_sections_t *)
+    void aubio_sections_do(
+        aubio_sections_t *, const fvec_t *input, aubio_tempo_t *, fvec_t *out)
+    void aubio_sections_do_features(
+        aubio_sections_t *, const fvec_t *features, fvec_t *out)
+    void aubio_sections_reset(aubio_sections_t *)
+    uint_t aubio_sections_get_section(const aubio_sections_t *)
+    smpl_t aubio_sections_get_intensity(const aubio_sections_t *)
+    uint_t aubio_sections_get_breakdown(const aubio_sections_t *)
+    smpl_t aubio_sections_get_riser(const aubio_sections_t *)
+    uint_t aubio_sections_get_beats(const aubio_sections_t *)
+    void aubio_sections_get_features(const aubio_sections_t *, fvec_t *features)
+    uint_t aubio_sections_set_silence(aubio_sections_t *, smpl_t silence)
+    smpl_t aubio_sections_get_silence(const aubio_sections_t *)
+    uint_t aubio_sections_set_provisional(aubio_sections_t *, uint_t enable)
+    uint_t aubio_sections_get_provisional(const aubio_sections_t *)
+    uint_t aubio_sections_get_provisional_drop_start(const aubio_sections_t *)
+    smpl_t aubio_sections_get_provisional_probability(const aubio_sections_t *)
 
 # the C code that isn't moved yet
 cdef extern from "legacy.h":

@@ -227,16 +227,6 @@ aubio_sections_t *new_aubio_sections(uint_t buf_size, uint_t hop_size,
               samplerate, hop_size);
     return NULL;
   }
-  /* the classifier was trained on a 1024-point window at 30 kHz (34 ms);
-     1024 and 2048 points at 44.1 kHz (23 and 46 ms) scored within 0.01 of
-     it, a window more than twice as long or as short reads differently */
-  if (buf_size * 30000. > 2. * 1024. * samplerate ||
-      buf_size * 30000. * 2. < 1024. * samplerate) {
-    AUBIO_WRN("sections: a %d-point window at %d Hz is %.0f ms, but the"
-              " classifier was trained on 34 ms (1024 points at 30 kHz); use a"
-              " window of 17 to 68 ms\n",
-              buf_size, samplerate, 1000. * buf_size / samplerate);
-  }
   o = AUBIO_NEW(aubio_sections_t);
   if (!o)
     return NULL;
@@ -281,6 +271,16 @@ aubio_sections_t *new_aubio_sections(uint_t buf_size, uint_t hop_size,
   if (!o->hops || !o->pv || !o->spec || !o->zeros || !o->drums || !o->drums_out)
     goto beach;
   aubio_sections_reset(o);
+  /* the classifier was trained on a 1024-point window at 30 kHz (34 ms);
+     1024 and 2048 points at 44.1 kHz (23 and 46 ms) scored within 0.01 of
+     it, a window more than twice as long or as short reads differently */
+  if (buf_size * 30000. > 2. * 1024. * samplerate ||
+      buf_size * 30000. * 2. < 1024. * samplerate) {
+    AUBIO_WRN("sections: a %d-point window at %d Hz is %.0f ms, but the"
+              " classifier was trained on 34 ms (1024 points at 30 kHz); use a"
+              " window of 17 to 68 ms\n",
+              buf_size, samplerate, 1000. * buf_size / samplerate);
+  }
   return o;
 beach:
   del_aubio_sections(o);

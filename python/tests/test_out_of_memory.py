@@ -110,9 +110,13 @@ RAISES = {
     "dct": "MemoryError",
     "fft": "MemoryError",
     "mfcc": "MemoryError",
+    "notes": "MemoryError",
     "onset": "MemoryError",
+    "pitch": "MemoryError",
     "pvoc": "MemoryError",
+    "sections": "MemoryError",
     "specdesc": "MemoryError",
+    "tempo": "MemoryError",
     "tss": "MemoryError",
     "window": "MemoryError ValueError",
 }

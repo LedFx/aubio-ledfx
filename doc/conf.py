@@ -42,10 +42,8 @@ intersphinx_mapping = {}
 if not tags.has('offline'):  # noqa: F821 (Sphinx defines tags)
     intersphinx_mapping['numpy'] = ('https://numpy.org/doc/stable/', None)
 
-# The classes that python/lib/gen_code.py writes have no docstrings on their
-# methods, so that autodoc can't tell what they take: "set_silence()". Those in
-# Cython have signatures without types. The type stubs have it all, and CI
-# compares them with the module (stubtest).
+# The methods in Cython have signatures without types. The type stubs have them, and
+# CI compares them with the module (stubtest).
 _stub_methods = {}
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                        'python', 'lib', 'aubio', '_aubio.pyi'),
@@ -57,12 +55,9 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                     _stub_methods[_class.name, _method.name] = _method
 
 
-def _stub_method(what, name):
-    return _stub_methods.get(tuple(name.split('.')[-2:])) if what == 'method' else None
-
-
 def _signature_from_stub(app, what, name, obj, options, signature, returns):
-    method = _stub_method(what, name)
+    key = tuple(name.split('.')[-2:])
+    method = _stub_methods.get(key) if what == 'method' else None
     in_cython = getattr(obj, '__text_signature__', None) is not None
     if method is None or signature not in (None, '', '()') and not in_cython:
         return None
@@ -75,18 +70,8 @@ def _signature_from_stub(app, what, name, obj, options, signature, returns):
                  for part in result)
 
 
-def _text_from_stub(app, what, name, obj, options, lines):
-    # the attributes of the generated classes carry this text in the module
-    if lines and lines[0] == 'TODO documentation':
-        del lines[:]
-    method = _stub_method(what, name)
-    if method is not None and not any(lines):
-        lines[:] = (ast.get_docstring(method) or '').splitlines()
-
-
 def setup(app):
     app.connect('autodoc-process-signature', _signature_from_stub)
-    app.connect('autodoc-process-docstring', _text_from_stub)
 
 
 # Add any paths that contain templates here, relative to this directory.

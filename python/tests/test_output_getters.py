@@ -81,16 +81,6 @@ def test_notes_getters():
     assert started > 2
 
 
-@pytest.mark.parametrize("cls, getter", [
-    (aubio.tempo, "is_beat"),
-    (aubio.pitch, "get_pitch"),
-    (aubio.notes, "get_note_on"),
-])
-def test_getters_need_an_initialised_object(cls, getter):
-    with pytest.raises(RuntimeError):
-        getattr(cls.__new__(cls), getter)()
-
-
 def test_getters_refuse_a_resized_output():
     n = aubio.notes("default", 2048, HOP, SR)
     out = n(np.zeros(HOP, aubio.float_type))

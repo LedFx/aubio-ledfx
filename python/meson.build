@@ -2,7 +2,6 @@
 
 py = import('python').find_installation('python3', modules: ['numpy'], required: true)
 
-# Get C compiler for preprocessing (needed by gen_external.py)
 cc = meson.get_compiler('c')
 
 # Get numpy include directory
@@ -19,35 +18,8 @@ else
   error('NumPy is required for building Python bindings. Please install numpy: pip install numpy')
 endif
 
-# Generate Python extension wrapper sources
-# This generates gen-*.c files for each aubio object (notes, pitch, tempo)
-# and aubio-generated.c/.h that ties them all together
-gen_external_script = files('lib/gen_external.py')
-# gen_external.py imports gen_code.py: a change to either regenerates
-gen_code_script = files('lib/gen_code.py')
-
-gen_wrapper_sources = custom_target('generate_python_wrappers',
-  output: [
-    'aubio-generated.c',
-    'aubio-generated.h',
-    'gen-notes.c',
-    'gen-pitch.c',
-    'gen-tempo.c',
-  ],
-  # smpl_t arguments are parsed as float or double to match the library
-  command: [
-    py,
-    gen_external_script,
-    meson.project_source_root() / 'src' / 'aubio.h',
-    '@OUTDIR@',
-  ] + (enable_double ? ['--double'] : []),
-  depend_files: [gen_external_script, gen_code_script],
-  # Set CC environment variable so gen_external.py can find the compiler
-  env: {'CC': ' '.join(cc.cmd_array())},
-)
-
 # The module is being rewritten in Cython, class by class. ext/_aubio.pyx makes
-# it and adds what is still in C, from here and from the generated files.
+# it and adds what is still in C.
 pyaubio_sources = files(
   'ext/aubiomodule.c',
   'ext/aubioproxy.c',
@@ -56,16 +28,10 @@ pyaubio_sources = files(
   'ext/py-filter.c',
   'ext/py-filterbank.c',
   'ext/py-musicutils.c',
-  'ext/py-sections.c',
   'ext/ufuncs.c',
 )
 
-# Add all generated wrapper sources
-pyaubio_sources += gen_wrapper_sources
-
-# Include directories for Python extension
-# The current build directory ('.') is included to find generated aubio-generated.h
-pyaubio_inc = [include_directories('ext', '../src', '.')]
+pyaubio_inc = include_directories('ext', '../src')
 
 # Determine if we should build using installed libaubio or embed it
 # For now, we'll link against the libaubio we just built
@@ -134,18 +100,22 @@ foreach name : [
   'libaubio.pxi',
   'messages.pxi',
   'mfcc.pxi',
+  'notes.pxi',
   'onset.pxi',
   'pcen.pxi',
+  'pitch.pxi',
   'pvoc.pxi',
+  'sections.pxi',
   'shared.pxi',
   'specdesc.pxi',
+  'tempo.pxi',
   'tss.pxi',
 ]
   pyaubio_cython_sources += fs.copyfile('ext' / name, name)
 endforeach
 pyaubio_cython = static_library('aubio_cython',
   pyaubio_cython_sources,
-  include_directories: [include_directories('ext', '../src'), numpy_inc, config_inc],
+  include_directories: [pyaubio_inc, numpy_inc, config_inc],
   dependencies: py.dependency(),
   cython_args: ['--module-name', 'aubio'], # see _aubio.pyx
   c_args: cython_c_args,
