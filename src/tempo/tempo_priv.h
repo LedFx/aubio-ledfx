@@ -20,8 +20,8 @@
 
 /** \file
 
-  Private: lets the tests reach long running times. Not installed (see
-  src/meson.build).
+  Private: what aubio_sections_t needs to know, and what lets the tests reach
+  long running times. Not installed (see src/meson.build).
 
 */
 
@@ -34,6 +34,14 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** 1 if the last aubio_tempo_do() reported a beat, else 0
+
+  aubio_tempo_get_last() doesn't tell, as it also moves with
+  aubio_tempo_set_delay() and aubio_tempo_set_phase_advance_s().
+
+*/
+uint_t aubio_tempo_was_beat(const aubio_tempo_t *o);
 
 /** count `samples` more samples as processed, without processing them
 

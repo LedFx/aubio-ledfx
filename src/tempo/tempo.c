@@ -80,6 +80,7 @@ struct _aubio_tempo_t {
   uint64_t tatum_beat;    /** the beat they are counted from, 0: none yet */
   uint_t tatum;           /** this hop: 2 a beat, 1 a tatum, 0 neither */
   uint_t tatum_signature; /** number of tatum between each beats */
+  uint_t was_beat;        /** the last call reported a beat; 0 if refused */
   uint_t reads_phase;     /** the descriptor reads fftgrain->phas */
   uint_t silent_hops;     /** hops in a row below the silence threshold */
   uint_t fast_response;   /** see aubio_tempo_set_fast_response */
@@ -740,6 +741,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   uint_t step = o->step;
   fvec_t *thresholded;
   smpl_t prev_phase = o->phase, prev_out = o->out_phase, pos;
+  o->was_beat = 0;
   if (input->length < o->hop_size) {
     AUBIO_ERR("tempo: expected a block of at least %d samples, got %d\n",
               o->hop_size, input->length);
@@ -800,7 +802,8 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   }
   if (pos != 0)
     o->tatum_beat = o->last_tatum = o->last_out;
-  o->tatum = pos != 0 ? 2 : 0;
+  o->was_beat = pos != 0;
+  o->tatum = o->was_beat ? 2 : 0;
   tempo->data[0] = pos;
   o->total_frames += o->hop_size;
   return;
@@ -891,6 +894,8 @@ smpl_t aubio_tempo_get_last_s(aubio_tempo_t *o) {
   /* from the 64-bit count, so it stays right past 2^32 samples */
   return (smpl_t)((double)last / (double)o->samplerate);
 }
+
+uint_t aubio_tempo_was_beat(const aubio_tempo_t *o) { return o->was_beat; }
 
 void aubio_tempo_skip(aubio_tempo_t *o, uint64_t samples) {
   o->total_frames += samples;

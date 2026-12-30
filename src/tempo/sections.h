@@ -86,7 +86,9 @@
   the tempo object's own output is the same with or without this one. When
   the tempo object reports its beats early, with
   aubio_tempo_set_phase_advance_s(), each beat is analysed that much later,
-  on the hop of the beat itself, as in training.
+  on the hop of the beat itself, as in training. The delay and the advance can
+  change at any time, and another tempo object can take over: that by itself is
+  no beat.
 
   \example tempo/test-sections.c
 
