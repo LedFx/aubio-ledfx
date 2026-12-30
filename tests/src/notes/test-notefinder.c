@@ -164,6 +164,49 @@ static int check_activations(void) {
   return err;
 }
 
+// a range above the last band folds that band, so a loud low C isn't in it,
+// whether the range or the tuning is set first
+static int check_range_above_bands(void) {
+  const struct {
+    smpl_t fmin, fmax, tuning;
+  } cases[] = {{4100, 4200, 440}, {3700, 3800, 400}, {4190, 4200, 400}};
+  cvec_t *spec = new_cvec(WIN);
+  fvec_t *out = new_fvec(12), *folded = new_fvec(AUBIO_NOTEFINDER_BPO);
+  uint_t i, j, order, err = 0;
+  if (!spec || !out || !folded)
+    return 1;
+  // the FFT bins on both sides of C1, 32.7 Hz
+  spec->norm[4] = spec->norm[5] = 1000.;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    for (order = 0; order < 2; order++) {
+      aubio_notefinder_t *o = new_aubio_notefinder(WIN, SR);
+      if (!o || aubio_notefinder_set_frontend(o, "dsp") ||
+          (order && aubio_notefinder_set_tuning(o, cases[i].tuning)) ||
+          aubio_notefinder_set_range(o, cases[i].fmin, cases[i].fmax) ||
+          (!order && aubio_notefinder_set_tuning(o, cases[i].tuning)))
+        return 1;
+      aubio_notefinder_do(o, spec, out);
+      aubio_notefinder_get_folded(o, folded);
+      for (j = 0; j < AUBIO_NOTEFINDER_BPO; j++) {
+        if (folded->data[j] != 0) {
+          PRINT_ERR("range %.0f to %.0f Hz, tuning %.0f Hz: folded band %u has"
+                    " %f from a sound at 33 Hz\n",
+                    cases[i].fmin, cases[i].fmax, cases[i].tuning, j,
+                    folded->data[j]);
+          err = 1;
+        }
+      }
+      if (aubio_notefinder_get_count(o) != 0)
+        err = 1;
+      del_aubio_notefinder(o);
+    }
+  }
+  del_cvec(spec);
+  del_fvec(out);
+  del_fvec(folded);
+  return err;
+}
+
 static int check_parameters(void) {
   aubio_notefinder_t *o = new_aubio_notefinder(WIN, SR);
   smpl_t nn_threshold;
@@ -225,6 +268,7 @@ int main(void) {
     err |= check_recovery("nn", bad[i]);
   }
   err |= check_activations();
+  err |= check_range_above_bands();
   err |= check_parameters();
   if (!err)
     PRINT_MSG("notefinder: all checks passed\n");

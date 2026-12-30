@@ -223,8 +223,11 @@ static void nf_range_bands(aubio_notefinder_t *o) {
   double kmin = BAND_A4 + BPO * log2((double)o->fmin / (double)o->a4);
   double kmax = BAND_A4 + BPO * log2((double)o->fmax / (double)o->a4);
   sint_t a = (sint_t)ceil(kmin - 1e-9), b = (sint_t)floor(kmax + 1e-9) + 1;
+  /* at least one band: the first at or above fmin, or the last of all */
   if (a < 0)
     a = 0;
+  if (a > NB - 1)
+    a = NB - 1;
   if (b > NB)
     b = NB;
   if (b < a + 1)
