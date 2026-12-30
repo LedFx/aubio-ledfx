@@ -4,20 +4,23 @@ project('aubio', 'c',
   default_options: [
     'warning_level=2',
     'c_std=c99',
+    # The Python module keeps to Python's stable ABI (python/meson.build), but
+    # not on free-threaded Python, where Cython can't. It is asked here because
+    # meson-python reads this option to name the wheel. It tells meson which
+    # Python it builds for by the name "python".
+    'python.allow_limited_api=' + (run_command(
+      find_program(find_program('python', required: false).found() ? 'python' : 'python3'),
+      '-c',
+      'import sysconfig; print("false" if sysconfig.get_config_var("Py_GIL_DISABLED") else "true")',
+      check: false
+    ).stdout().strip() == 'false' ? 'false' : 'true'),
   ],
   meson_version: '>=1.9.0',
 )
 
 # Parse version from VERSION file
 fs = import('fs')
-version_file_path = meson.project_source_root() / 'VERSION'
-version_contents = run_command(
-  find_program('python3', 'python'),
-  '-c',
-  'import sys; print(open(sys.argv[1]).read())',
-  version_file_path,
-  check: true
-).stdout().strip()
+version_contents = fs.read('VERSION').strip()
 
 version_data = {}
 foreach line : version_contents.split('\n')

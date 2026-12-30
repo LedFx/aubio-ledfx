@@ -99,8 +99,8 @@ CI must pass before a pull request is merged. It runs:
 - The Python tests in double precision, and the type stubs
   (`python/lib/aubio/*.pyi`) against the built module, whose build fails on a
   compiler warning too.
-- Wheel builds, which run the Python tests on every platform and fail on any
-  failure.
+- Wheel builds, which run the Python tests on every platform and in every Python
+  version, and fail on any failure.
 - The manual and the C reference (the `Documentation` job). A warning fails it.
 
 CodeQL checks C, Python and the workflows on pull requests, on `main` and weekly.
@@ -267,6 +267,13 @@ The rules:
   section, as they give aubio's warnings and errors. When a setter fails, the reason
   that aubio logged is the text of the error, also if it logged it as a warning.
   What aubio logs in any other call is lost.
+- **Python's C API:** one wheel serves Python 3.11 and every later version, so the
+  module may only use what is in the [stable ABI](https://docs.python.org/3/c-api/stable.html)
+  of 3.11. The compiler refuses the rest, and each wheel build runs
+  [abi3audit](https://github.com/pypa/abi3audit) on it. When support for a version
+  ends, raise `limited_api` in `python/meson.build` with `requires-python` and the
+  `build` list of `[tool.cibuildwheel]` in `pyproject.toml`. Free-threaded Pythons
+  have a wheel each.
 - **Docstrings:** every class, method and attribute has one. That of a class starts
   with its signature and says what a call takes and returns: Python doesn't show a
   docstring of `__call__`. Cython adds the signatures of the methods.

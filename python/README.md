@@ -5,7 +5,7 @@ aubio-ledfx
 >
 > **Why this fork exists:**
 > - The original aubio project is no longer actively maintained with regular releases
-> - We provide Python 3.11-3.15 and free-threaded 3.14t and 3.15t support with pre-built wheels on PyPI
+> - We provide pre-built wheels on PyPI for Python 3.11 and later, and for free-threaded 3.14t and 3.15t
 > - This fork includes the latest fixes and improvements from aubio's main branch
 > - LedFx and other projects depend on aubio and need a reliable, up-to-date package
 >
@@ -33,7 +33,7 @@ efficient tools to process and analyze audio signals, including:
 It analyzes audio you give it as NumPy arrays: read files with soundfile or
 PyAV, and live audio with sounddevice or PyAudio.
 
-This fork supports **Python 3.11 through 3.15**, and free-threaded 3.14t and 3.15t, on Linux (x86_64, ARM64; ARMv7 up to 3.14 and 3.14t), macOS (Intel, Apple Silicon), and Windows (AMD64).
+This fork supports **Python 3.11 and later** (tested on 3.11 to 3.15), and free-threaded 3.14t and 3.15t, on Linux (x86_64, ARM64; ARMv7 without 3.15t), macOS (Intel, Apple Silicon), and Windows (AMD64).
 
 Installation
 ------------
@@ -44,9 +44,10 @@ Install from PyPI:
 pip install aubio-ledfx
 ```
 
-Pre-built wheels are available for:
+Each platform has one pre-built wheel for all of CPython from 3.11 on, and one each
+for free-threaded 3.14t and 3.15t:
 - **Linux:** x86_64, ARM64 (manylinux); ARMv7 (manylinux_2_31: 32-bit
-  Raspberry Pi OS Bullseye and later, CPython 3.11 to 3.14 and 3.14t). numpy publishes
+  Raspberry Pi OS Bullseye and later; not for 3.15t, and not tested on 3.15). numpy publishes
   no ARMv7 wheels, so an installer builds it from source unless it finds one
   elsewhere, such as [piwheels](https://www.piwheels.org/) for Raspberry Pi
   OS's own Python (pip there uses piwheels by default; uv does not read

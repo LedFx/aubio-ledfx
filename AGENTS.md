@@ -78,6 +78,9 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
   `python/lib/aubio/_aubio.pyi`. CI compares the stubs with the built module.
   Then update `python/tests/snapshot.json`, as
   [CONTRIBUTING.md](CONTRIBUTING.md#tests-that-go-with-a-change) says.
+- One wheel serves Python 3.11 and all later ones, so the module uses only what is
+  in the stable ABI of 3.11. On free-threaded Python it is built without that:
+  test a change to the bindings on both.
 - The free-threaded wheels run without the GIL, so different objects compute at
   the same time. Don't add global state that can change. What users are promised
   is under [Threads](doc/python.rst).
