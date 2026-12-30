@@ -13,8 +13,8 @@
 #define WIN 1024
 #define HOP 512
 #define HOPS 200
-#define NO_MORE 1000            /* after the last value that is refused */
-#define MAX_OUT (2 * (WIN + 2)) /* two spectra */
+#define NO_MORE 1000                /* after the last value that is refused */
+#define MAX_OUT (2 * (WIN + 2) + 3) /* two spectra and three settings */
 
 static fvec_t *in;    /* a hop of sound */
 static fvec_t *frame; /* a window of it */
@@ -523,7 +523,9 @@ CHECK(tss, aubio_tss_t, new_aubio_tss(WIN, HOP),
       aubio_tss_set_threshold(o, (smpl_t).03);
       aubio_tss_set_alpha(o, 4);
       aubio_tss_set_beta(o, 2),
-      aubio_tss_do(o, grain, SPECTRUM, second_spectrum(out)), del_aubio_tss)
+      aubio_tss_do(o, grain, SPECTRUM, second_spectrum(out));
+      length = 2 * (WIN + 2); GET(aubio_tss_get_threshold(o));
+      GET(aubio_tss_get_alpha(o)); GET(aubio_tss_get_beta(o)), del_aubio_tss)
 
 static uint_t bad_pvoc(aubio_pvoc_t *o, uint_t i) {
   switch (i) {

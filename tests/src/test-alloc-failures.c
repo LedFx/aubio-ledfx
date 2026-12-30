@@ -292,7 +292,8 @@ TRY(whitening, aubio_spectral_whitening_t,
     RUN(2, 1, aubio_spectral_whitening_do(o, &grain2); sum += grain2.norm[1]),
     del_aubio_spectral_whitening)
 TRY(pcen, aubio_pcen_t, new_aubio_pcen(20, HOP, RATE),
-    RUN(2, 20, aubio_pcen_do(o, noise(20), &out)), del_aubio_pcen)
+    RUN(2, 20, aubio_pcen_do(o, noise(20), &out));
+    RESET(aubio_pcen_reset(o)), del_aubio_pcen)
 TRY(chroma, aubio_chroma_t, new_aubio_chroma(WIN, RATE),
     RUN(2, 12, aubio_chroma_do(o, &grain, &out)), del_aubio_chroma)
 static cvec_t steady = {WIN / 2 + 1, out_data, out_data + WIN};

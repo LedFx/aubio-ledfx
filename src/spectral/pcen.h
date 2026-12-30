@@ -101,9 +101,13 @@ aubio_pcen_t *new_aubio_pcen(uint_t n_channels, uint_t hop_size,
 */
 void aubio_pcen_do(aubio_pcen_t *o, const fvec_t *in, fvec_t *out);
 
-/** forget the smoothed levels: the next frame seeds them again
+/** forget the input so far, to start on another sound
 
   \param o object, as returned by new_aubio_pcen()
+
+  Then the object gives what a new one with the same settings gives: the next
+  frame sets the smoothed levels again. The settings stay, and no memory is
+  allocated.
 
 */
 void aubio_pcen_reset(aubio_pcen_t *o);

@@ -33,9 +33,15 @@ int main(void) {
   // threshold of 0.25 the second is above pi, so no jump would show. The jump of
   // 2.5 radians below enters the window over 4 hops, and on the second one the
   // second difference is about 1.1 radians, well above both.
+  assert(aubio_tss_get_alpha(tss) == 3.);
+  assert(aubio_tss_get_beta(tss) == 4.);
+  assert(aubio_tss_get_threshold(tss) == .25);
   aubio_tss_set_alpha(tss, 4.);
   aubio_tss_set_beta(tss, 3.);
   aubio_tss_set_threshold(tss, (smpl_t).03);
+  assert(aubio_tss_get_alpha(tss) == 4.);
+  assert(aubio_tss_get_beta(tss) == 3.);
+  assert(aubio_tss_get_threshold(tss) == (smpl_t).03);
 
   /* execute stft */
   for (n = 0; n < 36; n++) {

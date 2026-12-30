@@ -93,6 +93,14 @@ void aubio_tss_do(aubio_tss_t *o, const cvec_t *input, cvec_t *trans,
 */
 uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t thrs);
 
+/** get transient / steady state separation threshold
+
+  \param o tss object as returned by new_aubio_tss()
+  \return the threshold, see aubio_tss_set_threshold()
+
+*/
+smpl_t aubio_tss_get_threshold(const aubio_tss_t *o);
+
 /** set parameter a, defaults to 3
 
   \param o tss object as returned by new_aubio_tss()
@@ -102,6 +110,14 @@ uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t thrs);
 */
 uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha);
 
+/** get parameter a
+
+  \param o tss object as returned by new_aubio_tss()
+  \return the alpha parameter, see aubio_tss_set_threshold()
+
+*/
+smpl_t aubio_tss_get_alpha(const aubio_tss_t *o);
+
 /** set parameter b, defaults to 4
 
   \param o tss object as returned by new_aubio_tss()
@@ -110,6 +126,14 @@ uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha);
 
 */
 uint_t aubio_tss_set_beta(aubio_tss_t *o, smpl_t beta);
+
+/** get parameter b
+
+  \param o tss object as returned by new_aubio_tss()
+  \return the beta parameter, see aubio_tss_set_threshold()
+
+*/
+smpl_t aubio_tss_get_beta(const aubio_tss_t *o);
 
 #ifdef __cplusplus
 }

@@ -15,7 +15,7 @@ cdef class pcen:
     This is ``librosa.pcen`` run one frame at a time, with no added
     latency. The smoother starts from the first frame (`M = E`), so a
     steady input gives a steady output from the start; librosa matches
-    with `zi=(1 - b) * S[:, :1]`. Make a new object to start again.
+    with `zi=(1 - b) * S[:, :1]`. :meth:`reset` starts again.
 
     The defaults (gain 0.98, bias 2, power 0.5, time constant 0.4 s,
     eps 1e-6) are librosa's, which expect raw audio values in
@@ -84,6 +84,12 @@ cdef class pcen:
             self, self.o, aubio_pcen_do,
             only_argument(args, kwargs, "pcen", "energies"), "input of pcen",
             self._n_channels, self.out, self._n_channels)
+
+    def reset(self):
+        """Forget the input so far, to start on another sound. Then the object gives what
+        a new one with the same settings gives. The settings stay."""
+        with cython.critical_section(self):
+            aubio_pcen_reset(self.o)
 
     def set_time_constant(self, time_constant, /):
         """Set the time constant of the smoothed level, in seconds, above 0: 0.4 by

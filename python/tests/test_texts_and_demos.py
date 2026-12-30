@@ -94,6 +94,18 @@ def test_tss_returns_a_transient_and_a_steady_part():
     assert in_both and in_neither
 
 
+@pytest.mark.parametrize("name, default", [("threshold", 0.25), ("alpha", 3), ("beta", 4)])
+def test_tss_settings_can_be_read(name: str, default: float) -> None:
+    tss = aubio.tss()
+    get, set_to = getattr(tss, f"get_{name}"), getattr(tss, f"set_{name}")
+    assert get() == default
+    set_to(0.5)
+    assert get() == 0.5
+    with pytest.raises(ValueError, match=f"tss: {name} should be finite, got nan"):
+        set_to(float("nan"))
+    assert get() == 0.5
+
+
 @pytest.mark.parametrize(
     "method",
     [

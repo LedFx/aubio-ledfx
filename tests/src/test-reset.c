@@ -181,6 +181,27 @@ CHECK(specdesc, aubio_specdesc_t, new_aubio_specdesc(method, WIN),
       GET(aubio_specdesc_get_samplerate(o)), aubio_specdesc_reset,
       del_aubio_specdesc)
 
+/* energies, which are not below 0 */
+static fvec_t *bands(void) {
+  static fvec_t some;
+  some.data = grain->norm;
+  some.length = 24;
+  return &some;
+}
+CHECK(
+    pcen, aubio_pcen_t, new_aubio_pcen(24, HOP, RATE),
+    if (with_settings) {
+      aubio_pcen_set_time_constant(o, (smpl_t).1);
+      aubio_pcen_set_gain(o, (smpl_t).8);
+      aubio_pcen_set_bias(o, 1);
+      aubio_pcen_set_power(o, (smpl_t).25);
+      aubio_pcen_set_eps(o, (smpl_t)1e-3);
+    },
+    aubio_pcen_do(o, bands(), OUT(24)), GET(aubio_pcen_get_time_constant(o));
+    GET(aubio_pcen_get_smoothing(o)); GET(aubio_pcen_get_gain(o));
+    GET(aubio_pcen_get_bias(o)); GET(aubio_pcen_get_power(o));
+    GET(aubio_pcen_get_eps(o)), aubio_pcen_reset, del_aubio_pcen)
+
 static fvec_t *one_value(void) {
   static fvec_t one;
   one.data = in->data;
@@ -361,6 +382,7 @@ int main(void) {
   }
   for (with_settings = 0; with_settings < 2; with_settings++) {
     failed += check_pvoc("", 41);
+    failed += check_pcen("", 41);
     failed += check_peakpicker("", SECONDS(9));
     failed += check_recovery("", SECONDS(9));
     for (i = 0; i < sizeof(onsets) / sizeof(onsets[0]); i++) {
