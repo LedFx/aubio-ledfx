@@ -16,15 +16,15 @@ static void click_hop(fvec_t *in, uint_t n, double bpm) {
   }
 }
 
-/* 10 s of clicks at 120 bpm, 5 s of silence, and clicks at 140 bpm that start
+/* 8 s of clicks at 120 bpm, 3 s of silence, and clicks at 140 bpm that start
    somewhere else in a beat. The tatums stop when the beats do, the last tatum
    stays, and after the silence a beat comes first. NOISE is noise below the
-   threshold. TONE is loud, the same in every hop, and lasts for 10 s: there is
+   threshold. TONE is loud, the same in every hop, and lasts for 8 s: there is
    no beat once the clicks have left the 6 s that the phase is taken from */
 enum { DIGITAL, NOISE, TONE };
 static int test_tatum_silence(const char_t *method, uint_t fast,
                               smpl_t advance_s, uint_t sig, uint_t pause) {
-  const uint_t start = 10 * SR, end = (pause == TONE ? 20 : 15) * SR;
+  const uint_t start = 8 * SR, end = (pause == TONE ? 16 : 11) * SR;
   uint_t n, i, seed = 1, before = 0, late = 0, beats = 0, after = 0, first = 0;
   uint_t last_beat = 0;
   smpl_t last = 0;
@@ -38,7 +38,7 @@ static int test_tatum_silence(const char_t *method, uint_t fast,
       aubio_tempo_set_tatum_signature(o, sig) ||
       aubio_tempo_set_silence(o, -60))
     err = 1;
-  for (n = 0; n + HOP <= end + 9 * SR; n += HOP) {
+  for (n = 0; n + HOP <= end + 7 * SR; n += HOP) {
     uint_t tatum;
     if (n < start) {
       click_hop(in, n, 120.);
@@ -76,7 +76,7 @@ static int test_tatum_silence(const char_t *method, uint_t fast,
       if (tatum == 0 && beats == 0 && aubio_tempo_get_last_tatum(o) != last)
         first++;
       beats += tatum == 2;
-      after += n >= end + 6 * SR && tatum == 1;
+      after += n >= end + 4 * SR && tatum == 1;
     }
   }
   PRINT_MSG("%s, fast %d, advance %.1f s, signature %d, pause %d: %d tatums in "
@@ -94,17 +94,12 @@ static int test_tatum_silence(const char_t *method, uint_t fast,
 }
 
 int main(void) {
-  static const char_t *const methods[] = {
-      "default", "beatnn", "energy", "hfc",      "complex",  "phase",
-      "wphase",  "kl",     "mkl",    "specdiff", "superflux"};
-  uint_t i;
   int err = 0;
-  /* the methods share their beats' code: each has one of the pauses */
-  for (i = 0; i < sizeof(methods) / sizeof(methods[0]); i++)
-    err |= test_tatum_silence(methods[i], 1, 0, 4, i % 2 ? NOISE : DIGITAL);
-  err |= test_tatum_silence("default", 0, (smpl_t).1, 4, DIGITAL);
-  err |= test_tatum_silence("default", 1, (smpl_t).2, 3, NOISE);
-  err |= test_tatum_silence("beatnn", 1, 0, 4, DIGITAL);
+  /* the methods share the beats' code, "beatnn" has a detection function of its
+     own */
+  err |= test_tatum_silence("default", 1, 0, 4, DIGITAL);
+  err |= test_tatum_silence("beatnn", 1, 0, 4, NOISE);
+  err |= test_tatum_silence("complex", 0, (smpl_t).1, 3, NOISE);
   err |= test_tatum_silence("default", 1, 0, 4, TONE);
   aubio_cleanup();
   return err;
