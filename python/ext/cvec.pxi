@@ -84,7 +84,7 @@ cdef class cvec:
 cdef cnp.ndarray new_part(cvec self, x, str what):
     """x, for a cvec to keep: aubio reads and writes it for as long as it does. A copy
     if aubio couldn't: strided, unaligned, with swapped bytes or read-only."""
-    cdef cnp.ndarray a = a_vector(x, what)
+    cdef cnp.ndarray a = an_array(x, what, 1)
     check_length(a, what, self._length)
     return cnp.PyArray_FROMANY(
         a, SMPL_TYPE, 1, 1, cnp.NPY_ARRAY_CARRAY | cnp.NPY_ARRAY_NOTSWAPPED)
@@ -137,32 +137,20 @@ cdef tuple cvec_arrays(cvec c, str what, bint to_write, cvec_t *out):
     return arrays
 
 
-cdef tuple input_cvec(x, str what, uint_t length, cvec_t *out):
-    """cvec_arrays() of an argument, which `what` names."""
+cdef cvec a_cvec(x, str what, uint_t length):
     if not isinstance(x, cvec):
         raise ValueError(f"{what} must be an aubio.cvec, not {type_name(x)}")
     if (<cvec>x)._length != length:
         raise ValueError(f"{what} must have length {length}, not {(<cvec>x)._length}")
-    return cvec_arrays(<cvec>x, what, False, out)
+    return <cvec>x
+
+
+cdef tuple input_cvec(x, str what, uint_t length, cvec_t *out):
+    """cvec_arrays() of an argument, which `what` names."""
+    return cvec_arrays(a_cvec(x, what, length), what, False, out)
 
 
 cdef tuple output_cvec(cvec c, cvec_t *out):
     """cvec_arrays() of a cvec that an object keeps for its results, for aubio to write
     into. Callers have it too, and can have changed its arrays."""
     return cvec_arrays(c, "output cvec", True, out)
-
-
-# For the classes that are still in C (aubio-types.h). It goes with the last of them.
-
-cdef public int PyAubio_PyCvecToCCvec(
-        object x, cvec_t *out, PyAubio_CvecArrays *arrays) except 0:
-    arrays.norm = NULL
-    arrays.phas = NULL
-    if not isinstance(x, cvec):
-        raise ValueError("input array should be aubio.cvec")
-    norm, phas = cvec_arrays(<cvec>x, "cvec", False, out)
-    Py_INCREF(norm)
-    Py_INCREF(phas)
-    arrays.norm = <PyObject *>norm
-    arrays.phas = <PyObject *>phas
-    return 1

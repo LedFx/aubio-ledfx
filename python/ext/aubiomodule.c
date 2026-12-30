@@ -399,72 +399,6 @@ static PyMethodDef aubio_methods[] = {
     {NULL, NULL, 0, NULL} /* Sentinel */
 };
 
-#ifdef Py_GIL_DISABLED
-#ifdef _MSC_VER
-#define PYAUBIO_THREAD_LOCAL __declspec(thread)
-#else
-#define PYAUBIO_THREAD_LOCAL __thread
-#endif
-
-struct PyAubio_Warning {
-  PyAubio_Warning *next;
-  char text[512];
-};
-
-// the innermost wrapped call this thread is in, or NULL
-static PYAUBIO_THREAD_LOCAL PyAubio_Call *current_call = NULL;
-
-void PyAubio_BeginCall(PyAubio_Call *call) {
-  call->outer = current_call;
-  call->first = NULL;
-  call->last = &call->first;
-  current_call = call;
-}
-
-static void PyAubio_KeepWarning(PyAubio_Call *call, const char *text) {
-  PyAubio_Warning *warning =
-      (PyAubio_Warning *)PyMem_Malloc(sizeof(PyAubio_Warning));
-  if (warning == NULL) {
-    // out of memory: the warning is lost
-    return;
-  }
-  warning->next = NULL;
-  strcpy(warning->text, text);
-  *call->last = warning;
-  call->last = &warning->next;
-}
-
-int PyAubio_EndCall(PyAubio_Call *call, int failed) {
-  PyAubio_Warning *warning = call->first;
-  PyObject *error = NULL;
-  int result = 0;
-
-  // first: the warnings run Python code, which can make calls of its own
-  current_call = call->outer;
-  if (warning == NULL) {
-    return 0;
-  }
-  if (failed) {
-    error = PyErr_GetRaisedException();
-  }
-  while (warning != NULL) {
-    PyAubio_Warning *next = warning->next;
-    // after one became an exception, the rest are dropped
-    if (result == 0 && PyErr_WarnEx(PyExc_UserWarning, warning->text, 1) < 0) {
-      result = -1;
-    }
-    PyMem_Free(warning);
-    warning = next;
-  }
-  if (failed) {
-    // the call's own error stays, in place of any a warning became
-    PyErr_SetRaisedException(error);
-    return 0;
-  }
-  return result;
-}
-#endif
-
 void PyAubio_LegacyLog(int level, const char *message, void *Py_UNUSED(data)) {
   // drop the trailing \n; message is const, so trim a copy of it
   // (512: the size of aubio_log's own buffer, so nothing is lost)
@@ -479,12 +413,6 @@ void PyAubio_LegacyLog(int level, const char *message, void *Py_UNUSED(data)) {
   if (level == AUBIO_LOG_ERR) {
     PyErr_Format(PyExc_RuntimeError, "%s", text);
   } else {
-#ifdef Py_GIL_DISABLED
-    if (current_call != NULL) {
-      PyAubio_KeepWarning(current_call, text);
-      return;
-    }
-#endif
     // an earlier warning can be an exception by now: PyErr_WarnEx must not
     // run while one is pending, so the later warnings are dropped
     if (PyErr_Occurred() == NULL) {
@@ -494,33 +422,10 @@ void PyAubio_LegacyLog(int level, const char *message, void *Py_UNUSED(data)) {
 }
 
 int PyAubio_AddLegacy(PyObject *module) {
-  static const struct {
-    const char *name;
-    PyTypeObject *type;
-    const PyAubio_TypeConstant *constants; // the indexes of its outputs
-  } types[] = {
-      {"digital_filter", &Py_filterType, NULL},
-      {"filterbank", &Py_filterbankType, NULL},
-      {"drums", &Py_drumsType, Py_drums_constants},
-      {"notefinder", &Py_notefinderType, Py_notefinder_constants},
-  };
-  size_t i;
-
   // for the C files, which don't share the table that Cython's code imports
   if (_import_array() < 0) {
     PyAubio_RaiseNumpyImportError();
     return -1;
-  }
-
-  // fvec is defined in __init__.py
-  for (i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
-    if (PyType_Ready(types[i].type) < 0 ||
-        (types[i].constants != NULL &&
-         PyAubio_AddTypeConstants(types[i].type, types[i].constants) < 0) ||
-        PyModule_AddObjectRef(module, types[i].name,
-                              (PyObject *)types[i].type) < 0) {
-      return -1;
-    }
   }
 
   if (PyModule_AddFunctions(module, aubio_methods) < 0 ||

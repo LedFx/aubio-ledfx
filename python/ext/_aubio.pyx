@@ -19,10 +19,8 @@ cdef extern from *:
     """
 
 cimport numpy as cnp
-from cpython.object cimport PyObject
-from cpython.ref cimport Py_INCREF
 from libc.math cimport isfinite
-from libc.stdlib cimport free, malloc
+from libc.stdlib cimport calloc, free, malloc
 from libc.string cimport memcpy, strcspn, strlen
 
 cdef extern from *:
@@ -65,6 +63,10 @@ include "pitch.pxi"
 include "notes.pxi"
 include "tempo.pxi"
 include "sections.pxi"
+include "filterbank.pxi"
+include "digital_filter.pxi"
+include "drums.pxi"
+include "notefinder.pxi"
 
 PyAubio_AddLegacy(sys.modules[__name__])
 del sys

@@ -163,12 +163,8 @@ cdef class sections:
     def get_features(self):
         """The 144 features of the last beat, as given to the classifier, in a new array.
         All 0 before the first beat."""
-        cdef fvec_t features
-        array = new_vector(AUBIO_SECTIONS_NFEAT)
-        writable_vector(array, "features", &features)
-        with cython.critical_section(self):
-            aubio_sections_get_features(self.o, &features)
-        return array
+        return filled_by(
+            self, self.o, aubio_sections_get_features, AUBIO_SECTIONS_NFEAT)
 
     def do_features(self, features, /):
         """Classify one beat from its 144 features instead of measuring them, and return

@@ -103,23 +103,6 @@ else:
 print(*sorted(raised))
 """
 
-# most say that they failed, as they do for a parameter they can't use
-RAISES = {
-    "chroma": "MemoryError",
-    "cvec": "MemoryError",
-    "dct": "MemoryError",
-    "fft": "MemoryError",
-    "mfcc": "MemoryError",
-    "notes": "MemoryError",
-    "onset": "MemoryError",
-    "pitch": "MemoryError",
-    "pvoc": "MemoryError",
-    "sections": "MemoryError",
-    "specdesc": "MemoryError",
-    "tempo": "MemoryError",
-    "tss": "MemoryError",
-    "window": "MemoryError ValueError",
-}
 NATIVE = ("x86_64", "aarch64")
 NAMES = [
     "chroma", "cvec", "dct", "drums", "fft", "filterbank", "mfcc",
@@ -139,6 +122,7 @@ def test_out_of_memory_raises(name: str) -> None:
         pytest.skip("the memory can't be limited here")
     assert run.returncode != 77, "RLIMIT_AS isn't enforced here"
     assert run.returncode == 0, run.stderr
-    expected = RAISES.get(name, "MemoryError RuntimeError").split()
-    raised = run.stdout.split()
-    assert raised and set(raised) <= set(expected)
+    # window() is a function in C, and raises ValueError where aubio gave no reason
+    expected = {"MemoryError", "ValueError"} if name == "window" else {"MemoryError"}
+    raised = {*run.stdout.split()}
+    assert raised and raised <= expected

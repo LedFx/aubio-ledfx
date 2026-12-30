@@ -227,6 +227,21 @@ def test_reset() -> None:
     assert np.all(np.array(o.get_amplitudes()) == 0)
 
 
+def test_strengths_of_the_notes() -> None:
+    o = aubio.notefinder(WIN, SR)
+    activations = np.zeros(12, aubio.float_type)
+    activations[9] = 0.8
+    spectrum = aubio.cvec(WIN)
+    spectrum.norm[:] = 1  # nothing is found in silence
+    slow = 0.0
+    for _ in range(5):
+        strongest = o.do_activations(spectrum, activations).max()
+        (slot,) = np.flatnonzero(o.get_ids())
+        assert o.get_amplitudes()[slot] == strongest > 0
+        slow += 0.1 * (strongest - slow)
+        assert o.get_slow_amplitudes()[slot] == pytest.approx(slow)
+
+
 def test_getters_shapes() -> None:
     o, _ = run(tone([57], 0.5))
     assert o.get_positions().shape == (aubio.notefinder.MAXNOTES,)
@@ -238,6 +253,18 @@ def test_getters_shapes() -> None:
     assert o.get_folded().shape == (aubio.notefinder.BPO,)
     assert isinstance(o.get_count(), int) and isinstance(o.get_level(), float)
     assert o.buf_size == WIN and o.samplerate == SR
+
+
+@pytest.mark.parametrize("frontend, defaults", [("nn", (0.1, 0.3, 0.6, 0.75, -90)), ("dsp", (0.05, 0.7, 0.4, 1, -80))])
+def test_defaults_are_those_of_the_docstring(frontend: str, defaults: tuple[float, ...]) -> None:
+    o = aubio.notefinder()
+    o.set_frontend(frontend)
+    names = "threshold, attack, release, jump and silence"
+    found = [getattr(o, f"get_{name}")() for name in re.findall(r"\w+(?=,| and|$)", names)]
+    assert found == pytest.approx(defaults)
+    text = " ".join((aubio.notefinder.set_frontend.__doc__ or "").split())
+    assert f"also sets the {names} that go with it" in text
+    assert f'for "{frontend}" ' + "{}, {}, {}, {} and {} dB".format(*defaults) in text
 
 
 def test_frontends_and_their_defaults() -> None:

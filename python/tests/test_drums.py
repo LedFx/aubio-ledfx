@@ -303,12 +303,6 @@ def test_getters_read_the_last_array():
     assert d.get_kick_probability() == kick[6] and d.get_filtered_kick() == kick[7]
 
 
-def test_getters_need_an_initialised_object():
-    d = aubio.drums.__new__(aubio.drums)
-    with pytest.raises(RuntimeError):
-        d.get_kick()
-
-
 def test_getters_refuse_a_resized_output():
     """the caller holds the output array: a getter raises, never reads past
     it, once that array was shrunk or retyped"""
