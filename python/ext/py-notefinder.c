@@ -408,7 +408,7 @@ static PyMethodDef Py_notefinder_methods[] = {
         get_folded, METH_NOARGS,
         "get_folded()\n\n"
         "The folded octave of the last call, BPO values from C, divided by\n"
-        "the largest."),
+        "the largest. All 0 when the level is under get_silence()."),
     PY_NF_M(get_level, METH_NOARGS,
             "get_level()\n\n"
             "The last call's loudest band, in dB: about 0 or less for a full\n"
@@ -466,7 +466,8 @@ static PyMethodDef Py_notefinder_methods[] = {
     PY_NF_M(set_silence, METH_VARARGS,
             "set_silence(db)\n\n"
             "The level, as get_level() gives it, under which a spectrum finds\n"
-            "nothing: -150 to 0 dB."),
+            "nothing: -150 to 0 dB. The folded octave is 0 then, and its\n"
+            "smoothing starts afresh with the next sound."),
     PY_NF_M(get_silence, METH_NOARGS, "get_silence()\n\nThe silence level."),
     PY_NF_M(reset, METH_NOARGS,
             "reset()\n\nForget all notes, to start on a new song."),

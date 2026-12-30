@@ -364,6 +364,15 @@ static void nf_bands(aubio_notefinder_t *o, const cvec_t *fftgrain) {
   uint_t nfold = o->kmax - o->kmin;
   o->level = nf_rel_db(o, fftgrain, NB, o->wstart, o->wlen, o->woff, o->w, o->p,
                        o->spec);
+  if (o->level < o->silence) {
+    /* nothing to fold, and the sound before is forgotten: divided by the
+       largest band, what the smoothing keeps would show it at full scale
+       until it is 0, which rounding can put off for good */
+    for (b = 0; b < BPO; b++)
+      o->fstate[b] = o->g[b] = o->folded[b] = 0;
+    o->started = 0;
+    return;
+  }
   /* fold, with the first and last octave of the range tapered */
   for (b = 0; b < BPO; b++)
     f[b] = 0.;

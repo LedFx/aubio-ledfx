@@ -186,7 +186,9 @@ void aubio_notefinder_get_spectrum(const aubio_notefinder_t *o, fvec_t *out);
 */
 smpl_t aubio_notefinder_get_level(const aubio_notefinder_t *o);
 
-/** the folded octave of the last call, divided by its largest value
+/** the folded octave of the last call, divided by its largest value. All 0
+  when the level is under aubio_notefinder_set_silence(), which also makes the
+  smoothing start afresh with the next sound
 
   \param o object, as returned by new_aubio_notefinder()
   \param out AUBIO_NOTEFINDER_BPO values, C first, a quarter tone apart
@@ -348,7 +350,8 @@ uint_t aubio_notefinder_set_jump(aubio_notefinder_t *o, smpl_t jump);
 smpl_t aubio_notefinder_get_jump(const aubio_notefinder_t *o);
 
 /** set the level, as aubio_notefinder_get_level() reads it, in dB, under
-  which a spectrum is silence and finds nothing, -150 to 0
+  which a spectrum is silence and finds nothing, -150 to 0. The folded octave
+  is 0 then, and its smoothing forgets the sound before
 
   \return 0 on success, non-zero if out of range
 

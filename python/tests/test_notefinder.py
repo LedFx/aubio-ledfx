@@ -149,11 +149,12 @@ def test_notes_keep_their_ids(frontend: str) -> None:
 @pytest.mark.parametrize("frontend", ["dsp", "nn"])
 def test_silence_after_notes(frontend: str) -> None:
     signal = np.concatenate([tone([57, 61, 64], 1.0), np.zeros(2 * SR, aubio.float_type)])
-    o, r = run(signal, frontend)
+    o, r = run(signal, frontend, setup=lambda finder: finder.set_smoothing(0.99))
     assert r["count"][50] > 0
     assert r["count"][-1] == 0
     assert np.all(r["out"][-1] == 0)
     assert np.all(np.array(o.get_positions()) == -1)
+    assert not o.get_folded().any()
 
 
 def test_silence_from_start() -> None:
