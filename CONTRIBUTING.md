@@ -183,13 +183,14 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
   public function refuses or clamps it, in every build. A constructor returns
   `NULL` for a size it can't work with. A refusal logs why with
   `AUBIO_ERR`, with the value as the caller gave it: a time in the unit it came in.
+  Log nothing after it: the last error is the one that Python raises.
 - **Refused settings:** a setter that returns non-zero has changed nothing. Check
   every value, and allocate, before the first change. Add the values that a new
   setter refuses to `tests/src/test-refused-settings.c`. Only a setter that
   clamps, and says so in its header, may return non-zero after a change
   (`aubio_parameter_set_target_value()`).
 - **Allocation:** check every one. On failure, free what was already made and
-  return `NULL`. The constructors do this with `goto beach`.
+  return `NULL`, without an error. The constructors do this with `goto beach`.
 - **Assertions:** `AUBIO_ASSERT_BOUNDS` goes in a function that takes an index, and
   `AUBIO_ASSERT_LENGTH` in one that trusts the length of a caller's buffer. Neither
   goes where a function already refuses or clamps the input. They are

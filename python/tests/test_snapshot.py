@@ -45,6 +45,14 @@ CHANGED: dict[str, tuple[str, str]] = {
     "onset()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
     "setattr(onset, '_nope', 1)": ("returns None", "a class of the stable ABI"),
 }
+CHANGED |= {
+    case: (f"RuntimeError: AUBIO ERROR: {said}", "a later error hid the reason")
+    for case, said in {
+        "notes(buf_size=1)": "onset: got buffer_size 1, but can not be < 2",
+        "notes(method='nope')": "specdesc: unknown spectral descriptor type 'nope'",
+        "tempo(method='nope')": "specdesc: unknown spectral descriptor type 'nope'",
+    }.items()
+}
 
 # The classes that are written in Cython. Their errors name the argument as the
 # caller knows it, and nothing from the inside of aubio.

@@ -213,16 +213,14 @@ static void keep_message(sint_t level, const char_t *message, void *data) {
   snprintf((char *)data, 256, "%s", message);
 }
 
-// the onset object logs why it can't be created; notes must not then blame the
-// method, which may well be a known one
+// the onset object logs why it can't be created, and notes nothing after it
 static int test_creation_message(void) {
   char message[256] = "";
   aubio_notes_t *o;
   aubio_log_set_level_function(AUBIO_LOG_ERR, keep_message, message);
   o = new_aubio_notes("default", 1024, 0, 44100);
   aubio_log_reset();
-  if (o || !strstr(message, "onset detection") ||
-      !strstr(message, "hop size 0") || strstr(message, "unknown")) {
+  if (o || !strstr(message, "onset: got hop_size 0")) {
     PRINT_ERR("hop size 0 gave: %s\n", message);
     return 1;
   }

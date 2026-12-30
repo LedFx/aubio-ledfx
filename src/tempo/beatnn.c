@@ -87,7 +87,6 @@ aubio_beatnn_t *new_aubio_beatnn(uint_t hop_size, uint_t samplerate) {
       aubio_filterbank_set_mel_coeffs(o->fb, (smpl_t)samplerate,
                                       (smpl_t)BEATNN_FMIN,
                                       (smpl_t)fmax) != AUBIO_OK) {
-    AUBIO_ERR("beatnn: failed creating the beat activation network\n");
     del_aubio_beatnn(o);
     return NULL;
   }

@@ -238,6 +238,28 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         ValueError,
         "AUBIO ERROR: onset: delay should fit in 32 bits as samples, got 1e+30 ms",
     ),
+    # the reason comes from the object inside that couldn't be made
+    (
+        "aubio.notes('nope')",
+        RuntimeError,
+        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
+    ),
+    (
+        "aubio.notes('hfc', 512, 1024)",
+        RuntimeError,
+        "AUBIO ERROR: onset: hop size (1024) is larger than win size (512)",
+    ),
+    (
+        "aubio.tempo('nope')",
+        RuntimeError,
+        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
+    ),
+    (
+        "aubio.tempo('beatnn', samplerate=1)",
+        RuntimeError,
+        "AUBIO ERROR: filterbank: set_mel_coeffs freq_min (30.000000) should be lower"
+        " than freq_max (0.500000)",
+    ),
     (
         "aubio.notes().set_minioi_ms(-1)",
         ValueError,
