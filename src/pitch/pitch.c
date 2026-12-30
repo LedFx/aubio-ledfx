@@ -376,6 +376,19 @@ uint_t aubio_pitch_set_unit(aubio_pitch_t *p, const char_t *pitch_unit) {
   return AUBIO_OK;
 }
 
+const char_t *aubio_pitch_get_unit(const aubio_pitch_t *p) {
+  switch (p->mode) {
+  case aubio_pitchm_midi:
+    return "midi";
+  case aubio_pitchm_cent:
+    return "cent";
+  case aubio_pitchm_bin:
+    return "bin";
+  default:
+    return "Hz";
+  }
+}
+
 uint_t aubio_pitch_set_tolerance(aubio_pitch_t *p, smpl_t tol) {
   if (!isfinite(tol)) {
     AUBIO_ERR("pitch: tolerance must be a finite number\n");

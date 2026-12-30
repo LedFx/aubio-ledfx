@@ -12,6 +12,18 @@ class aubio_pitch_Good_Values(TestCase):
         assert_equal ( [p.method, p.buf_size, p.hop_size, p.samplerate],
             ['default', 1024, 512, 44100])
 
+    def test_get_unit(self):
+        " the unit is read back, by its short name "
+        p = pitch()
+        assert_equal (p.get_unit(), 'Hz')
+        for unit, name in [('midi', 'midi'), ('hertz', 'Hz'), ('cent', 'cent'),
+                ('default', 'Hz'), ('bin', 'bin')]:
+            p.set_unit(unit)
+            assert_equal (p.get_unit(), name)
+        with self.assertRaises(ValueError):
+            p.set_unit('nope')
+        assert_equal (p.get_unit(), 'bin')
+
     def test_run_on_silence(self):
         " creating a pitch object with parameters "
         p = pitch('default', 2048, 512, 32000)

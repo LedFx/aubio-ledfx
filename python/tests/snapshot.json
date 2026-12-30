@@ -215,7 +215,8 @@
         "get_confidence": 1.0,
         "get_pitch": 0.0,
         "get_silence": -50.0,
-        "get_tolerance": 0.85
+        "get_tolerance": 0.85,
+        "get_unit": "Hz"
       },
       "other_methods": ["set_silence", "set_tolerance", "set_unit"]
     },
@@ -301,6 +302,7 @@
         "get_prior_width": 1.0,
         "get_pulse": 0.0,
         "get_silence": -90.0,
+        "get_tatum_signature": 4,
         "get_threshold": 0.3,
         "is_beat": false
       },
