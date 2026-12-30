@@ -27,6 +27,7 @@
 #include "onset/drums.h"
 #include "onset/drums_priv.h"
 #include "tempo/tempo.h"
+#include "tempo/tempo_priv.h"
 #include "tempo/sections.h"
 #include "nn/nn.h"
 /* the classifier's weights and the thresholds chosen with them, generated
@@ -169,8 +170,6 @@ struct _aubio_sections_t {
   uint_t cap, pos, since_beat;
   /* silent hops in a row, and whether the next beat is only part of one */
   uint_t silent_run, partial;
-  /* the tempo object's last beat */
-  uint_t last_ref, has_ref;
   /* hops until the beat reported is analysed, 0 when none waits */
   uint_t pending;
   /* beat series */
@@ -322,8 +321,6 @@ void aubio_sections_reset(aubio_sections_t *o) {
   o->since_beat = 0;
   o->silent_run = 0;
   o->partial = 1;
-  o->has_ref = 0;
-  o->last_ref = 0;
   o->pending = 0;
   for (i = 0; i < SEC_NSER; i++) {
     sec_series_t *s = &o->ser[i];
@@ -581,7 +578,7 @@ static void sections_write(const aubio_sections_t *o, fvec_t *out) {
 
 void aubio_sections_do(aubio_sections_t *o, const fvec_t *input,
                        aubio_tempo_t *tempo, fvec_t *out) {
-  uint_t last, beat, nbeats = o->nbeats;
+  uint_t nbeats = o->nbeats;
   if (input->length != o->hop_size || out->length != AUBIO_SECTIONS_NOUT ||
       !tempo) {
     AUBIO_ERR("sections: expected an input of %d, a tempo object and an"
@@ -590,12 +587,8 @@ void aubio_sections_do(aubio_sections_t *o, const fvec_t *input,
     return;
   }
   sections_hop(o, input);
-  last = aubio_tempo_get_last(tempo);
-  beat = o->has_ref && last != o->last_ref;
-  o->last_ref = last;
-  o->has_ref = 1;
   o->drop_start = 0;
-  if (beat) {
+  if (aubio_tempo_was_beat(tempo)) {
     /* a tempo object with a phase advance reports each beat that much
        early: analyse the beat on its own hop, as it was trained */
     double adv = (double)aubio_tempo_get_phase_advance_s(tempo);
