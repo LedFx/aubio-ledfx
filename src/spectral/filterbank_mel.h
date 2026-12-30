@@ -148,6 +148,30 @@ uint_t aubio_filterbank_set_mel_coeffs_htk(aubio_filterbank_t *fb,
                                            smpl_t samplerate, smpl_t fmin,
                                            smpl_t fmax);
 
+/** frequencies evenly spaced on the mel scale, as librosa.mel_frequencies
+
+  \param freqs filled with frequencies in Hz, from `fmin` to `fmax`, with the
+  same step in mel from each to the next. With one value, it is `fmin`
+  \param fmin the first frequency, in Hz
+  \param fmax the last frequency, in Hz
+  \param htk 0 for the scale of aubio_filterbank_set_mel_coeffs(), any other
+  value for that of aubio_filterbank_set_mel_coeffs_htk()
+
+  \return 0 on success, non-zero if `fmin` or `fmax` is below 0, NaN or
+  infinite, or `fmin` isn't below `fmax`: then freqs stays as it was
+
+  Unlike for those two, `fmax` = 0 doesn't stand for `samplerate / 2` here.
+
+  With `n_filters + 2` values, these are the edges and centres of the bands that
+  the two functions make from the same `fmin` and `fmax`, as long as they are up
+  to `samplerate / 2`: filter `i` begins at `freqs[i]`, has its peak at
+  `freqs[i + 1]` and ends at `freqs[i + 2]`. The first and the last value can
+  differ from `fmin` and `fmax` by rounding.
+
+*/
+uint_t aubio_mel_frequencies(fvec_t *freqs, smpl_t fmin, smpl_t fmax,
+                             uint_t htk);
+
 #ifdef __cplusplus
 }
 #endif
