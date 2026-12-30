@@ -257,7 +257,6 @@ def shared_tempo() -> Shared:
             obj.is_beat,
             obj.get_bpm,
             lambda: obj.set_threshold(0.3),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -298,7 +297,6 @@ def shared_pitch() -> Shared:
             obj.get_confidence,
             lambda: obj.set_unit("midi"),
             lambda: obj.set_silence(-60),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -318,7 +316,6 @@ def shared_notes() -> Shared:
             obj.get_note_on,
             obj.get_silence,
             lambda: obj.set_silence(-60),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -556,8 +553,6 @@ def shared_sections() -> Shared:
             lambda: obj.get_probability(0),
             lambda: obj.set_silence(-60),
             obj.reset,
-            lambda: obj.__init__(),
-            lambda: tempo.__init__(),
         ],
         check,
     )
@@ -606,12 +601,10 @@ class Fresh(NamedTuple):
 
 def fresh_objects() -> list[Fresh]:
     hop, spectrum = noise(HOP), a_spectrum()
-    tempo = aubio.tempo()
     filterbank = aubio.filterbank.__new__(aubio.filterbank)
     digital_filter = aubio.digital_filter.__new__(aubio.digital_filter)
     drums = aubio.drums.__new__(aubio.drums)
     notefinder = aubio.notefinder.__new__(aubio.notefinder)
-    sections = aubio.sections.__new__(aubio.sections)
     return [
         Fresh(
             [lambda: filterbank(spectrum), filterbank.get_coeffs],
@@ -625,10 +618,6 @@ def fresh_objects() -> list[Fresh]:
         Fresh(
             [lambda: notefinder(spectrum), notefinder.get_count],
             lambda: notefinder.__init__(),
-        ),
-        Fresh(
-            [lambda: sections(hop, tempo), sections.get_drop_start],
-            lambda: sections.__init__(),
         ),
     ]
 

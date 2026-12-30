@@ -1,8 +1,5 @@
 #include "aubio-types.h"
 
-// aubio.notefinder is written by hand: its getters return arrays, which the
-// generated wrappers (gen_code.py) can not.
-
 static char Py_notefinder_doc[] = "" PYAUBIO_notefinder_doc "";
 
 typedef struct {

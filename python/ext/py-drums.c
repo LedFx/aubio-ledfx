@@ -1,8 +1,5 @@
 #include "aubio-types.h"
 
-// aubio.drums is written by hand: its do_kick() takes a spectrum and the
-// hop's samples, which the generated wrappers (gen_code.py) can not pass.
-
 static char Py_drums_doc[] = "" PYAUBIO_drums_doc "";
 
 typedef struct {

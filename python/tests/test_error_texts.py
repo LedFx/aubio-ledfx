@@ -30,6 +30,8 @@ NAMES: dict[str, object] = {
     "fft": aubio.fft(),
     "mfcc": aubio.mfcc(),
     "onset": aubio.onset(),
+    "sections": aubio.sections(),
+    "tempo": aubio.tempo(),
     "pvoc": aubio.pvoc(),
     "hop": aubio.fvec(512),
     # a class made where there is no __name__ has no __module__
@@ -416,6 +418,33 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "mfcc.set_mel_coeffs(100, 'x')",
         TypeError,
         "mfcc.set_mel_coeffs() argument 'fmax' must be a real number, not str",
+    ),
+    # sections
+    (
+        "sections(hop)",
+        TypeError,
+        "calling an aubio.sections object takes two arguments, input and tempo (1 given)",
+    ),
+    (
+        "sections(hop, tempo=tempo)",
+        TypeError,
+        "calling an aubio.sections object takes no keyword arguments, got 'tempo'",
+    ),
+    (
+        "sections(None, onset)",
+        TypeError,
+        "tempo of sections must be an aubio.tempo, not aubio.onset",
+    ),
+    ("sections(hop[:3], tempo)", ValueError, "input of sections must have length 512, not 3"),
+    (
+        "sections.do_features(hop)",
+        ValueError,
+        "sections.do_features() argument 'features' must have length 144, not 512",
+    ),
+    (
+        "sections.get_probability(4)",
+        ValueError,
+        "sections.get_probability() argument 'section' must be from 0 to 3, got 4",
     ),
     # pvoc
     (

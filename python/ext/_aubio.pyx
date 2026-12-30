@@ -61,6 +61,10 @@ include "pcen.pxi"
 include "chroma.pxi"
 include "tss.pxi"
 include "onset.pxi"
+include "pitch.pxi"
+include "notes.pxi"
+include "tempo.pxi"
+include "sections.pxi"
 
 PyAubio_AddLegacy(sys.modules[__name__])
 del sys

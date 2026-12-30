@@ -210,9 +210,9 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 ## Writing the Python module
 
 `python/ext/_aubio.pyx` makes the module and includes the `.pxi` files. Their
-classes are in [Cython](https://cython.org), and more follow: the C files and the
-generator (`python/lib/gen_*.py`) go when the last class has moved. `onset.pxi`
-shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The rules:
+classes are in [Cython](https://cython.org), and more follow: the C files go when the
+last class has moved. `onset.pxi` shows how a class looks. A new `.pxi` goes into
+`python/meson.build` too. The rules:
 
 - **Write it once:** `shared.pxi` has what every class does, `convert.pxi` the arguments
   and arrays, `messages.pxi` what aubio logs. What a second class needs goes there too.
@@ -226,8 +226,8 @@ shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The ru
   takes `None`, and its errors don't say which argument is wrong. If a method takes
   several, convert all with `as_int()` before `not_negative()` refuses one. Write `/`
   after the argument of a method that has only one: it can't be given by name.
-- **Setters** go through `set_count()`, `set_float()` or `set_floats()`. A class that
-  uses one of these, or one of the two below, goes into the list `object_t`.
+- **Setters** go through `set_count()`, `set_float()`, `set_floats()` or `set_text()`. A
+  class that uses one of these, or one of the two below, goes into the list `object_t`.
 - **Calls** that take one array and return one go through `from_samples()` or
   `from_spectrum()`, as in `dct.pxi` and `mfcc.pxi`.
 - **Arrays** in any other call go through `input_vector()`, or `a_vector()` and then
@@ -267,10 +267,10 @@ shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The ru
   are in `python/tests`.
 - Add a new constructor, or a setter that allocates, to
   `tests/src/test-alloc-failures.c`.
-- `python/tests/snapshot.json` holds the Python module's names and default values,
-  what it answers to odd arguments (an error, or a result), and what still has no
-  docstring. When a change means to alter one of these, write the file again from
-  the module you built, and check what became different:
+- `python/tests/snapshot.json` holds the Python module's names and default values, and
+  what it answers to odd arguments (an error, or a result). When a change means to
+  alter one of these, write the file again from the module you built, and check what
+  became different:
 
   ```sh
   uv run --locked --no-editable --group typing python python/tests/test_snapshot.py --update

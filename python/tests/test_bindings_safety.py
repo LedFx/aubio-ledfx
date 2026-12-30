@@ -78,11 +78,6 @@ UNINITIALISED_CALLS = {
     "digital_filter": ["obj(aubio.fvec(512))",
                        "obj.set_biquad(1, 0, 0, 0, 0)",
                        "obj.set_a_weighting(44100)", "obj.reset()"],
-    "tempo": ["obj(aubio.fvec(512))", "obj.get_bpm()",
-              "obj.set_threshold(0.3)"],
-    "pitch": ["obj(aubio.fvec(512))", "obj.get_confidence()",
-              "obj.set_unit('midi')"],
-    "notes": ["obj(aubio.fvec(512))", "obj.get_silence()"],
 }
 
 UNINITIALISED_SCRIPT = """

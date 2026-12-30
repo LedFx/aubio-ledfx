@@ -49,6 +49,16 @@ def spectrum() -> aubio.cvec:
     return made
 
 
+def features() -> np.ndarray:
+    return np.ones(aubio.sections.NFEAT, aubio.float_type)
+
+
+def sections() -> Callable[[np.ndarray], np.ndarray]:
+    """with a tempo that only the call holds: it can go once that is over"""
+    made = aubio.sections(SIZE, SIZE, 44100)
+    return lambda hop: made(hop, aubio.tempo("default", SIZE, SIZE, 44100))
+
+
 class Case(NamedTuple):
     """something new to call, and the arguments for it"""
 
@@ -65,13 +75,24 @@ CASES = {
     "fft()": Case(lambda: aubio.fft(SIZE), [samples, swapped]),
     "fft().rdo": Case(lambda: aubio.fft(SIZE).rdo, [spectrum]),
     "mfcc()": Case(lambda: aubio.mfcc(SIZE), [spectrum]),
+    "notes()": Case(
+        lambda: aubio.notes("energy", SIZE, SIZE, 44100), [samples, swapped]
+    ),
     "onset()": Case(
         lambda: aubio.onset("energy", SIZE, SIZE, 44100), [samples, swapped]
     ),
     "pcen()": Case(lambda: aubio.pcen(SIZE), [samples, swapped]),
+    "pitch()": Case(
+        lambda: aubio.pitch("schmitt", SIZE, SIZE, 44100), [samples, swapped]
+    ),
     "pvoc()": Case(lambda: aubio.pvoc(SIZE, SIZE), [samples, swapped]),
     "pvoc().rdo": Case(lambda: aubio.pvoc(SIZE, SIZE).rdo, [spectrum]),
+    "sections()": Case(sections, [samples, swapped]),
+    "sections().do_features": Case(lambda: aubio.sections().do_features, [features]),
     "specdesc()": Case(lambda: aubio.specdesc("energy", SIZE), [spectrum]),
+    "tempo()": Case(
+        lambda: aubio.tempo("default", SIZE, SIZE, 44100), [samples, swapped]
+    ),
     "tss()": Case(lambda: aubio.tss(SIZE, SIZE), [spectrum]),
 }
 

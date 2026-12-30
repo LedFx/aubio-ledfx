@@ -4,31 +4,23 @@
 Analysis
 --------
 
-Some methods have no description here. The C function of the same name has one,
-in the `C reference <https://ledfx.github.io/aubio-ledfx/api/>`_: for
-``tempo.set_prior`` it is ``aubio_tempo_set_prior``.
-
 .. autoclass:: onset
   :members:
-  :undoc-members:
 
 .. autoclass:: drums
   :members:
 
 .. autoclass:: pitch
   :members:
-  :undoc-members:
 
 .. autoclass:: tempo
   :members:
-  :undoc-members:
 
 .. autoclass:: sections
   :members:
 
 .. autoclass:: notes
   :members:
-  :undoc-members:
 
 .. autoclass:: notefinder
   :members:

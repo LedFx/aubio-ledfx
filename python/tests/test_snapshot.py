@@ -87,10 +87,14 @@ IN_CYTHON = (
     "dct",
     "fft",
     "mfcc",
+    "notes",
     "onset",
     "pcen",
+    "pitch",
     "pvoc",
+    "sections",
     "specdesc",
+    "tempo",
     "tss",
 )
 CHANGED |= {
@@ -104,6 +108,10 @@ CHANGED |= {
     f"setattr({name}, '_nope', 1)": ("returns None", "a class of the stable ABI")
     for name in IN_CYTHON
 }
+CHANGED |= {
+    f"sections()({given})": ("TypeError", "says what came")
+    for given in ("zeros(512), None", "zeros(512), onset()", "[1.0], None")
+}
 INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
 
 # So these say something else than snapshot.json too, and those of better_texts().
@@ -112,6 +120,9 @@ BETTER_TEXTS = {
         "AUBIO ERROR: onset: 'nope' is not an onset method, should be default, hfc,"
         " energy, complex, complexdomain, phase, wphase, specdiff, mkl, kl, specflux,"
         " superflux or old_default"
+    ),
+    "sections().get_probability(-1)": (
+        "sections.get_probability() argument 'section' must be from 0 to 3, got -1"
     ),
     "delattr(cvec(), 'norm')": "cvec.norm can't be deleted",
     "delattr(cvec(), 'phas')": "cvec.phas can't be deleted",
@@ -303,7 +314,6 @@ class Snapshot(TypedDict):
     ufuncs: list[str]
     others: list[str]
     classes: dict[str, ClassSnapshot]
-    undocumented: dict[str, list[str]]
     # what happens, and in which calls
     calls: dict[str, list[str]]
 
@@ -611,14 +621,23 @@ def places(name: str) -> Iterator[Place]:
             if form == name:
                 before, after = f"{parameter.name}=", ""
             elif form == f"{name}()":
-                told = f"input of {name}"
+                told = f"{parameter.name if i else 'input'} of {name}"
             yield Place(parameter, fits[i], told, f"{form}({before}", f"{after})")
+
+
+# -1 is a number like any other for the first, and has its own text in the second
+NOT_COUNTS = (
+    "tempo.set_delay() argument 'delay'",
+    "sections.get_probability() argument 'section'",
+)
 
 
 def better_texts() -> Iterator[tuple[str, str]]:
     """The cases of refusals() for every argument of the classes in Cython."""
     for name in IN_CYTHON:
         for place in places(name):
+            if place.told in NOT_COUNTS:
+                continue
             for value, said in refusals(place.parameter, place.fits).items():
                 yield f"{place.before}{value}{place.after}", f"{place.told} {said}"
         # with all of them negative, the first one is told
@@ -639,18 +658,17 @@ CHANGED |= {
     for case, said in BETTER_TEXTS.items()
 }
 CHANGED |= {
-    f"{name}()({fitting(f'{name}()', signatures()[f'{name}()'][0])}, nope=1)": (
+    f"{name}()({', '.join(fitting(f'{name}()', p) for p in parameters)}, nope=1)": (
         "TypeError",
         "unknown keywords are refused",
     )
     for name in IN_CYTHON
-    if f"{name}()" in signatures()
+    if (parameters := signatures().get(f"{name}()"))
 }
 
 
-# These types of error are Python's, and so are their texts, but for this one.
+# These types of error are Python's, and so are most of their texts.
 PYTHONS = (AttributeError, OverflowError, TypeError)
-OUR_TYPE_ERROR = "sections: the second argument must be an aubio.tempo"
 # and this text is Python's, although the type is one that aubio uses
 PYTHONS_VALUE_ERROR = "embedded null character"
 
@@ -671,9 +689,7 @@ def outcome(case: str) -> str:
             end = f"returns {'None' if result is None else type(result).__name__}"
         except Exception as error:
             end, message = type(error).__name__, str(error)
-            if message == OUR_TYPE_ERROR or not (
-                isinstance(error, PYTHONS) or message == PYTHONS_VALUE_ERROR
-            ):
+            if not (isinstance(error, PYTHONS) or message == PYTHONS_VALUE_ERROR):
                 end += f": {text(message)}"
     told = Counter(f"{w.category.__name__}: {text(w.message)}" for w in caught)
     return "; ".join([end, *(f"{count} x {what}" for what, count in told.items())])
@@ -713,15 +729,6 @@ def class_snapshot(name: str) -> ClassSnapshot:
     }
 
 
-def undocumented(name: str) -> list[str]:
-    nothing = (None, "", "TODO documentation")
-    return [
-        member
-        for member in [*methods(name), *attributes(name)]
-        if getattr(CLASSES[name], member).__doc__ in nothing
-    ]
-
-
 def dumped(value: object, before: int = 0, indent: str = "") -> str:
     """JSON that people can read, with as much in each line as fits after the
     text before it."""
@@ -753,11 +760,6 @@ def dumped(value: object, before: int = 0, indent: str = "") -> str:
 
 
 def update() -> None:
-    if SNAPSHOT.exists():
-        known = snapshot()["undocumented"]
-        for name in CLASSES:
-            if new := set(undocumented(name)) - set(known.get(name, [])):
-                raise SystemExit(f"aubio.{name}: write docstrings for {sorted(new)}")
     before = outcomes() if CHANGED else {}
     calls: dict[str, list[str]] = {}
     for case in cases():
@@ -768,9 +770,6 @@ def update() -> None:
         "ufuncs": UFUNCS,
         "others": sorted(set(PUBLIC) - {*CLASSES, *FUNCTIONS, *UFUNCS}),
         "classes": {name: class_snapshot(name) for name in CLASSES},
-        "undocumented": {
-            name: undocumented(name) for name in CLASSES if undocumented(name)
-        },
         "calls": dict(sorted(calls.items())),
     }
     SNAPSHOT.write_text(dumped(found) + "\n", encoding="utf-8", newline="\n")
@@ -882,6 +881,7 @@ WRONG_TYPES = {
     "int": ("'x'", "None", "1.5", "2**31"),
     "float": ("'x'", "None", "10**400"),
     "str": ("1", "None", "b'default'"),
+    "tempo": ("onset()", "None", "zeros(512)"),
 }
 
 
@@ -901,9 +901,9 @@ def test_classes_and_functions_have_docstrings() -> None:
 
 
 @each_class
-def test_undocumented_only_shrinks(name: str) -> None:
-    """Whoever writes a missing docstring takes its name out of snapshot.json."""
-    assert undocumented(name) == snapshot()["undocumented"].get(name, [])
+def test_methods_and_attributes_have_docstrings(name: str) -> None:
+    every = [*methods(name), *attributes(name)]
+    assert [m for m in every if not getattr(CLASSES[name], m).__doc__] == []
 
 
 @each_class
@@ -916,6 +916,8 @@ def test_size_of_zero_means_the_default(name: str) -> None:
                 assert getattr(made, attribute) == getattr(default, attribute)
 
 
+# twice the samplerate makes the window of sections shorter than it should be
+@pytest.mark.filterwarnings("ignore:AUBIO WARNING. sections")
 # not cvec, whose length is that of its arrays
 @pytest.mark.parametrize("name", sorted(set(CLASSES) - {"cvec"}))
 def test_constructor_takes_its_arguments_in_order(name: str) -> None:

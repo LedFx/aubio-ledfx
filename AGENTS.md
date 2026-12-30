@@ -43,7 +43,6 @@ src/                 the C library; aubio.h includes all public headers
   spectral/pffft/    third-party code, as is spectral/ooura_fft8g.c: leave it as it is
 python/ext/          the Python module: _aubio.pyx and its .pxi files in Cython, and the
                      classes that are still in C
-python/lib/          gen_external.py and gen_code.py, which generate the rest of the C
 python/lib/aubio/    the Python package and its type stubs (.pyi)
 tests/               C tests and fuzzers
 python/tests/        Python tests
@@ -76,9 +75,7 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
 - It is being rewritten in Cython, class by class. New bindings are in Cython:
   `onset.pxi` is the pattern, and
   [Writing the Python module](CONTRIBUTING.md#writing-the-python-module) has the
-  rules. Name such a class in `default_skip_objects` in `python/lib/gen_external.py`.
-- The generator writes the C for the other classes from the headers that
-  `src/aubio.h` includes. `python/meson.build` names each `gen-X.c`.
+  rules.
 - A new or changed function also needs its type in
   `python/lib/aubio/_aubio.pyi`. CI compares the stubs with the built module.
   Then update `python/tests/snapshot.json`, as

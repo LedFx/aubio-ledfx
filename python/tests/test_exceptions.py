@@ -1,6 +1,5 @@
 """Warnings turned into errors, and aubio's own reason in what gets raised."""
 
-import sysconfig
 import warnings
 from collections.abc import Callable
 
@@ -10,14 +9,6 @@ import pytest
 import aubio
 
 CONVERSIONS = ["hztomel", "meltohz", "hztomel_htk", "meltohz_htk"]
-
-
-# without the GIL a call gives its warnings once it is over, so an __init__
-# that they make fail has replaced the object already
-needs_gil = pytest.mark.skipif(
-    bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
-    reason="warnings are given after the call",
-)
 
 
 def raises_when_strict(
@@ -76,21 +67,6 @@ def test_constructor_warning_as_error(make: Callable[[], object], match: str) ->
     raises_when_strict(make, UserWarning, match)
     with pytest.warns(UserWarning, match=match):
         assert make() is not None
-
-
-@needs_gil
-def test_second_init_of_sections_failing_keeps_the_object() -> None:
-    with pytest.warns(UserWarning):
-        sections = aubio.sections(4096, 512, 44100)
-    sections.set_silence(-50.0)
-    raises_when_strict(
-        lambda: sections.__init__(4096, 512, 44100),
-        UserWarning,
-        "classifier was trained",
-    )
-    assert sections.get_silence() == -50.0
-    features = aubio.fvec(aubio.sections.NFEAT)
-    assert len(sections.do_features(features)) == aubio.sections.NOUT
 
 
 def test_two_warnings_in_one_call_as_errors() -> None:

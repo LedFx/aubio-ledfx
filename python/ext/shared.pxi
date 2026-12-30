@@ -29,6 +29,14 @@ cdef list constructor_arguments(
     return values
 
 
+cdef list method_and_sizes(tuple args, dict kwargs, str called):
+    """constructor_arguments() of the classes that take samples and a method: onset,
+    tempo, pitch and notes."""
+    return constructor_arguments(
+        args, kwargs, called, ("method", "buf_size", "hop_size", "samplerate"),
+        ("default", 1024, 512, 44100))
+
+
 cdef uint_t only_size(
         tuple args, dict kwargs, str called, str name, uint_t default) except? 0:
     """constructor_arguments() for a class that takes one number: faster, as each fft
@@ -62,14 +70,18 @@ cdef inline int only_init(bint *ran, str name) except -1:
 
 
 cdef inline object only_argument(tuple args, dict kwargs, str name, str argument):
-    """The argument of a call of an object. Cython's own errors would say __call__()."""
+    """The argument of a call of an object."""
+    if kwargs or len(args) != 1:
+        wrong_call(args, kwargs, name, f"one argument, {argument}")
+    return args[0]
+
+
+cdef int wrong_call(tuple args, dict kwargs, str name, str takes) except -1:
+    """Cython's own errors would say __call__()."""
     if kwargs:
         raise TypeError(f"calling an aubio.{name} object takes no keyword arguments,"
                         f" got '{next(iter(kwargs))}'")
-    if len(args) != 1:
-        raise TypeError(f"calling an aubio.{name} object takes one argument, {argument}"
-                        f" ({len(args)} given)")
-    return args[0]
+    raise TypeError(f"calling an aubio.{name} object takes {takes} ({len(args)} given)")
 
 
 # The setters and calls of most classes. aubio's functions each take the object of
@@ -82,9 +94,14 @@ ctypedef fused object_t:
     aubio_dct_t
     aubio_fft_t
     aubio_mfcc_t
+    aubio_notes_t
     aubio_onset_t
     aubio_pcen_t
+    aubio_pitch_t
+    aubio_pvoc_t
+    aubio_sections_t
     aubio_specdesc_t
+    aubio_tempo_t
     aubio_tss_t
 
 
@@ -123,6 +140,20 @@ cdef int set_floats(
     with cython.critical_section(self):
         begin()
         err = setter(o, first, second)
+    return refused(err, called)
+
+
+cdef int set_text(
+        self, object_t *o,
+        uint_t (*setter)(object_t *, const char *) noexcept nogil,
+        x, str called, str name) except -1:
+    """A setter that takes a text."""
+    cdef uint_t err
+    cdef bytes encoded = as_text(x, called, name)
+    cdef const char *value = encoded
+    with cython.critical_section(self):
+        begin()
+        err = setter(o, value)
     return refused(err, called)
 
 
