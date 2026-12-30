@@ -221,6 +221,13 @@ cdef class sections:
             return aubio_sections_get_provisional_probability(self.o)
 
     def reset(self):
-        """Forget the past, to start on a new song. The settings stay."""
-        with cython.critical_section(self):
-            aubio_sections_reset(self.o)
+        """Forget the sound so far, to start on another song without making a new object:
+        this one then gives what a new one with the same settings gives. All settings
+        stay, and nothing is allocated. Reset the tempo too.
+
+        The array that the last call returned is set to 0, so get_drop_start() is
+        False.
+        Raises ValueError if that array was resized or made read-only: then nothing is
+        reset."""
+        start_again(
+            self, self.o, aubio_sections_reset, self.out, AUBIO_SECTIONS_NOUT)

@@ -11,6 +11,8 @@ cdef extern from "aubio.h" nogil:
         uint_t length
         smpl_t *data
 
+    void fvec_zeros(fvec_t *)
+
     ctypedef struct cvec_t:
         uint_t length
         smpl_t *norm
@@ -32,6 +34,7 @@ cdef extern from "aubio.h" nogil:
     ctypedef struct aubio_pvoc_t
     aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s)
     void del_aubio_pvoc(aubio_pvoc_t *)
+    void aubio_pvoc_reset(aubio_pvoc_t *)
     void aubio_pvoc_do(aubio_pvoc_t *, const fvec_t *input, cvec_t *fftgrain)
     void aubio_pvoc_rdo(aubio_pvoc_t *, cvec_t *fftgrain, fvec_t *output)
     uint_t aubio_pvoc_set_window(aubio_pvoc_t *, const char *window_type)
@@ -106,6 +109,7 @@ cdef extern from "aubio.h" nogil:
     aubio_onset_t *new_aubio_onset(
         const char *method, uint_t buf_size, uint_t hop_size, uint_t samplerate)
     void del_aubio_onset(aubio_onset_t *)
+    void aubio_onset_reset(aubio_onset_t *)
     void aubio_onset_do(aubio_onset_t *, const fvec_t *input, fvec_t *onset)
     uint_t aubio_onset_get_last(const aubio_onset_t *)
     smpl_t aubio_onset_get_last_s(const aubio_onset_t *)
@@ -141,6 +145,7 @@ cdef extern from "aubio.h" nogil:
     aubio_pitch_t *new_aubio_pitch(
         const char *method, uint_t buf_size, uint_t hop_size, uint_t samplerate)
     void del_aubio_pitch(aubio_pitch_t *)
+    void aubio_pitch_reset(aubio_pitch_t *)
     void aubio_pitch_do(aubio_pitch_t *, const fvec_t *input, fvec_t *out)
     uint_t aubio_pitch_set_tolerance(aubio_pitch_t *, smpl_t tol)
     smpl_t aubio_pitch_get_tolerance(aubio_pitch_t *)
@@ -154,6 +159,7 @@ cdef extern from "aubio.h" nogil:
     aubio_notes_t *new_aubio_notes(
         const char *method, uint_t buf_size, uint_t hop_size, uint_t samplerate)
     void del_aubio_notes(aubio_notes_t *)
+    void aubio_notes_reset(aubio_notes_t *)
     void aubio_notes_do(aubio_notes_t *, const fvec_t *input, fvec_t *output)
     uint_t aubio_notes_set_silence(aubio_notes_t *, smpl_t silence)
     smpl_t aubio_notes_get_silence(const aubio_notes_t *)
@@ -166,6 +172,7 @@ cdef extern from "aubio.h" nogil:
     aubio_tempo_t *new_aubio_tempo(
         const char *method, uint_t buf_size, uint_t hop_size, uint_t samplerate)
     void del_aubio_tempo(aubio_tempo_t *)
+    void aubio_tempo_reset(aubio_tempo_t *)
     void aubio_tempo_do(aubio_tempo_t *, const fvec_t *input, fvec_t *tempo)
     smpl_t aubio_tempo_get_activation(aubio_tempo_t *)
     smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *)

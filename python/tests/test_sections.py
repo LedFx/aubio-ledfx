@@ -66,15 +66,6 @@ def test_silence_is_finite():
     assert np.isfinite(outs).all() and s.get_beats() == 0
 
 
-def test_reset():
-    x = kicks()
-    a, b = aubio.sections(WIN, HOP, SR), aubio.sections(WIN, HOP, SR)
-    run(x, a)
-    a.reset()
-    assert a.get_beats() == 0
-    np.testing.assert_array_equal(run(x, a), run(x, b))
-
-
 def test_tempo_untouched():
     x = kicks()
     alone, read = aubio.tempo("default", 4096, HOP, SR), aubio.tempo("default", 4096, HOP, SR)

@@ -72,6 +72,17 @@ cdef class tempo:
         with cython.critical_section(self):
             return output_value(self.out, 0) != 0
 
+    def reset(self):
+        """Forget the sound so far, to start on another song without making a new object:
+        this one then gives what a new one with the same settings gives, has no tempo and
+        counts the time from 0. All settings stay, and nothing is allocated.
+        set_fast_response() can be called again.
+
+        The array that the last call returned is set to 0, so is_beat() is False.
+        Raises ValueError if that array was resized or made read-only: then nothing is
+        reset."""
+        start_again(self, self.o, aubio_tempo_reset, self.out, 1)
+
     def get_activation(self):
         """With the method `beatnn`, the probability from 0 to 1 that a beat fell 2 hops
         before the end of the last hop. With any other, the value of the onset detection
@@ -258,8 +269,8 @@ cdef class tempo:
         1 estimates the tempo every second from the last 6 seconds, of which the newest
         count most, 0 every 1.5 s from all of them alike. A change is followed about 2 s
         sooner with 1, but music of 80 to 100 bpm is read at double its tempo more often:
-        set_prior() helps. Once the object has been called this can't be changed any
-        more: ValueError is raised, as it is if the tempo of set_prior() would then be
+        set_prior() helps. Once the object has been called this can't be changed until
+        reset(): ValueError is raised, as it is if the tempo of set_prior() would then be
         out of range."""
         set_count(
             self, self.o, aubio_tempo_set_fast_response, fast,

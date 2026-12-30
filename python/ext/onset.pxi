@@ -140,6 +140,21 @@ cdef class onset:
         with cython.critical_section(self):
             return aubio_onset_get_thresholded_descriptor(self.o)
 
+    def reset(self):
+        """Forget the sound so far, to start on another song without making a new object:
+        this one then gives what a new one with the same settings gives, and counts the
+        time from 0. All settings stay, and nothing is allocated.
+
+        Call it when a new song starts. Where adaptive whitening is on, as it is by
+        default with `complex`, `mkl`, `kl` and `specflux`, a quiet song after a much
+        louder one gives few onsets or none until the whitening has forgotten the loud
+        one, which can take 10 seconds and more: see get_awhitening().
+
+        The array that the last call returned is set to 0, so is_onset() is False.
+        Raises ValueError if that array was resized or made read-only: then nothing is
+        reset."""
+        start_again(self, self.o, aubio_onset_reset, self.out, 1)
+
     def set_threshold(self, threshold, /):
         """Set the peak picker's threshold: a higher one gives fewer onsets.
         Raises ValueError if it is not finite."""
