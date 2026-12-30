@@ -78,6 +78,10 @@ void del_aubio_notes(aubio_notes_t *o);
    - 1. the note velocity
    - 2. the midi note to turn off
 
+  A block quieter than the threshold of aubio_notes_set_silence() is silence:
+  it turns off the note that is on, and an onset whose note is still to come
+  gives none.
+
   A block of fewer than hop_size samples or of more than 4 * buf_size, and an
   output of fewer than 3 values, are refused: an error is logged, the output is
   0 and the object is as it was before the call.
@@ -90,6 +94,9 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *output);
   \param o notes detection object as returned by new_aubio_notes()
   \param silence new silence detection threshold, in dB, from -200 to 0
   (default -70)
+
+  No note starts in a quieter block, and the first quieter block ends the note
+  that is on.
 
   \return 0 on success, non-zero otherwise
 
@@ -146,9 +153,8 @@ smpl_t aubio_notes_get_release_drop(const aubio_notes_t *o);
 
   Defaults to `10`, in dB.
 
-  \note This parameter was added in version `0.4.8`. Results obtained with
-  earlier versions can be reproduced by setting this value to `100`, so that
-  note-off will not be played until the next note.
+  \note This parameter was added in version `0.4.8`. With a value of `100`, as in
+  earlier versions, a note lasts until the next one, or until silence.
 
   \param o notes detection object as returned by new_aubio_notes()
   \param release_drop new release drop level, in dB, finite and above 0
