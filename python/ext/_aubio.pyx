@@ -20,6 +20,7 @@ cdef extern from *:
 
 cimport numpy as cnp
 from cpython.object cimport PyObject
+from libc.math cimport isfinite
 from libc.stdlib cimport free, malloc
 from libc.string cimport memcpy, strcspn, strlen
 

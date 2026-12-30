@@ -307,6 +307,17 @@ def test_text(code: str, error: type[Exception], text: str) -> None:
     assert str(raised.value) == text
 
 
+@pytest.mark.skipif(aubio.float_type == "float64", reason="a float64 holds it")
+def test_number_that_only_a_float64_holds() -> None:
+    """aubio would get infinity, and say that"""
+    with pytest.raises(ValueError) as raised:
+        set_silence(-1e300)
+    assert str(raised.value) == (
+        "onset.set_silence() argument 'silence' is out of the range of float32,"
+        " got -1e+300"
+    )
+
+
 def test_traceback_names_the_source_file() -> None:
     """and not where it lay when aubio was built"""
     with pytest.raises(TypeError) as raised:

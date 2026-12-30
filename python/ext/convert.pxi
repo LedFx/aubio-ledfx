@@ -87,14 +87,20 @@ cdef int out_of_range(long long value, int overflow, str what) except -1:
 
 
 cdef inline double as_float(x, str what) except? -1:
+    cdef double value = 0
     try:
-        return PyFloat_AsDouble(x)
+        value = PyFloat_AsDouble(x)
     except TypeError as error:
         wrong_type(error, x, what, "a real number", ("__float__", "__index__"))
     except OverflowError:
         if type(x) is not int:
             raise  # that of its own __float__
         raise OverflowError(f"{what} is out of the range of a float") from None
+    # aubio would get infinity, and say so
+    if isfinite(value) and not isfinite(<smpl_t>value):
+        raise ValueError(f"{what} is out of the range of {SMPL_NAME.decode()},"
+                         f" got {value}")
+    return value
 
 
 cdef inline uint_t or_default(int value, uint_t default, str what) except? 0:
