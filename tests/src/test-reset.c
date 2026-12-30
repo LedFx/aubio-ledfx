@@ -173,7 +173,7 @@ static void run_pvoc(aubio_pvoc_t *o, smpl_t *out) {
 }
 CHECK(pvoc, aubio_pvoc_t, new_aubio_pvoc(WIN, HOP),
       if (with_settings) aubio_pvoc_set_window(o, "hamming"), run_pvoc(o, out),
-      GET(aubio_pvoc_input_was_valid(o)), aubio_pvoc_reset, del_aubio_pvoc)
+      (void)0, aubio_pvoc_reset, del_aubio_pvoc)
 
 CHECK(specdesc, aubio_specdesc_t, new_aubio_specdesc(method, WIN),
       if (with_settings) aubio_specdesc_set_samplerate(o, 30000),

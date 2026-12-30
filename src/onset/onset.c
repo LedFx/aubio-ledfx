@@ -178,6 +178,14 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
     return;
   }
   level = aubio_level_lin(input);
+  if (o->reads_phase) {
+    aubio_pvoc_do(o->pv, input, o->fftgrain);
+  } else {
+    aubio_pvoc_do_norm(o->pv, input, o->fftgrain);
+  }
+  /* a block with a value that no sound has is silence: it has no level */
+  if (!aubio_pvoc_is_valid(input->data, input->length))
+    level = 0.;
   /* as aubio_silence_detection, which would measure the level again */
   silent = 10 * LOG10(level) < o->silence;
   if (silent) {
@@ -186,14 +194,6 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   } else {
     o->silent_hops = 0;
   }
-  if (o->reads_phase) {
-    aubio_pvoc_do(o->pv, input, o->fftgrain);
-  } else {
-    aubio_pvoc_do_norm(o->pv, input, o->fftgrain);
-  }
-  /* a block the phase vocoder read as silence has no level */
-  if (!aubio_pvoc_input_was_valid(o->pv))
-    level = 0.;
   if (o->apply_awhitening) {
     aubio_spectral_whitening_do(o->spectral_whitening, o->fftgrain);
   }

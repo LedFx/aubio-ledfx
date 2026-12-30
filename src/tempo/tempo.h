@@ -136,8 +136,9 @@ smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
 
 /** set tempo detection silence threshold
 
-  A block quieter than the threshold is silence. A silence of up to a beat
-  period changes nothing. In a longer one, and before the first sound, until a
+  A block quieter than the threshold is silence, and so is one with a sample that
+  is NaN, infinite or beyond 1e10 in magnitude. A silence of up to a beat period
+  changes nothing. In a longer one, and before the first sound, until a
   block is louder than the threshold again:
 
   - aubio_tempo_do() gives no beats and aubio_tempo_was_tatum() no tatums;

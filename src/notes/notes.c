@@ -23,6 +23,7 @@
 #include "pitch/pitch.h"
 #include "mathutils.h"
 #include "onset/onset.h"
+#include "spectral/spectral_priv.h"
 #include "notes/notes.h"
 
 #define AUBIO_DEFAULT_NOTES_SILENCE -70.
@@ -199,8 +200,6 @@ static smpl_t aubio_notes_get_latest_note(aubio_notes_t *o) {
  * note-off must name. */
 static smpl_t aubio_notes_set_note_on(fvec_t *notes, smpl_t pitch,
                                       smpl_t level) {
-  /* not converted to an int: very loud input has an infinite level, and
-   * input with NaN in it a NaN one, which is sent as 1 */
   smpl_t velocity = 127 + FLOOR(level);
   notes->data[0] = MAX(0, MIN(127, pitch));
   notes->data[1] = velocity >= 1 ? MIN(127, velocity) : 1;
@@ -225,9 +224,11 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   fvec_push(o->note_buffer, ROUND(AUBIO_DEFAULT_CENT_PRECISION * new_pitch));
 
   curlevel = aubio_db_spl(input);
-  if (curlevel < o->silence_threshold) {
+  if (curlevel < o->silence_threshold ||
+      !aubio_pvoc_is_valid(input->data, input->length)) {
     /* the note ends with the sound, whatever its level was, and an onset whose
-     * note was still to come gives none */
+     * note was still to come gives none. A block with a value that no sound has
+     * is silence, as it is for the onset and the pitch */
     o->isready = 0;
     notes->data[2] = o->curnote;
     // that note is off now: do not send its note-off again

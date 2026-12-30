@@ -17,7 +17,7 @@ cdef class onset:
     Some methods measure each sound against the loudest of the last seconds or
     minutes: `specdiff`, `kl`, `complex`, `mkl`, `specflux` and `phase`. For 10 s and
     more they miss onsets of a song that is 20 to 30 dB quieter than the one before, so
-    make a new object between the two.
+    call :meth:`reset` between the two.
 
     `set_low_latency(1)` makes the peak picker report each onset on the
     hop of its peak instead of two hops later, after librosa's peak_pick

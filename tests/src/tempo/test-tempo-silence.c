@@ -171,8 +171,62 @@ static int test_short_sound(const char_t *method) {
   return err;
 }
 
+/* a block with a value that no sound has is silence as well: it gives what one of
+   zeros gives, then and later, and in silence it wakes nothing. Also when it is
+   longer than the hop and only its end is broken */
+static int test_broken_block(const char_t *method, uint_t hops) {
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -(smpl_t)INFINITY,
+                        (smpl_t)1e30};
+  uint_t n, i, seed = 1;
+  int err = 0;
+  fvec_t *in = new_fvec(hops * HOP), *hop = new_fvec(HOP);
+  fvec_t *out = new_fvec(1), *expected = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo(method, WIN, HOP, SR);
+  aubio_tempo_t *ref = new_aubio_tempo(method, WIN, HOP, SR);
+  if (!in || !hop || !out || !expected || !o || !ref)
+    return 1;
+  for (n = START; n < BACK && !err; n += HOP) {
+    /* every 0.75 s, in the clicks and in the silence after them */
+    const uint_t k = (n - START) / HOP;
+    make_hop(hop, n, 0, &seed);
+    for (i = 0; i < in->length; i++)
+      in->data[i] = hop->data[i % HOP];
+    if (k % 45 == 0)
+      in->data[(hops - 1) * HOP + 7] = bad[k / 45 % 4];
+    aubio_tempo_do(o, in, out);
+    if (k % 45 == 0)
+      fvec_zeros(in);
+    aubio_tempo_do(ref, in, expected);
+    if (out->data[0] != expected->data[0] ||
+        aubio_tempo_get_phase(o) != aubio_tempo_get_phase(ref) ||
+        aubio_tempo_get_pulse(o) != aubio_tempo_get_pulse(ref) ||
+        aubio_tempo_get_bpm(o) != aubio_tempo_get_bpm(ref) ||
+        aubio_tempo_get_confidence(o) != aubio_tempo_get_confidence(ref) ||
+        aubio_tempo_get_activation(o) != aubio_tempo_get_activation(ref)) {
+      PRINT_ERR("%s, broken in hop %u of a block, %.2f s: beat %f, phase %f, "
+                "activation %f, with zeros %f, %f, %f\n",
+                method, hops, (double)n / SR, (double)out->data[0],
+                (double)aubio_tempo_get_phase(o),
+                (double)aubio_tempo_get_activation(o),
+                (double)expected->data[0], (double)aubio_tempo_get_phase(ref),
+                (double)aubio_tempo_get_activation(ref));
+      err = 1;
+    }
+  }
+  del_aubio_tempo(ref);
+  del_aubio_tempo(o);
+  del_fvec(expected);
+  del_fvec(out);
+  del_fvec(hop);
+  del_fvec(in);
+  return err;
+}
+
 int main(void) {
   int err = 0;
+  err |= test_broken_block("default", 1);
+  err |= test_broken_block("default", 2);
+  err |= test_broken_block("beatnn", 2);
   err |= test_short_sound("default");
   err |= test_short_sound("beatnn");
   err |= test_silence("default", 1, 0, 1);

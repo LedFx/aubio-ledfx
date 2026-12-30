@@ -80,7 +80,8 @@ void del_aubio_notes(aubio_notes_t *o);
 
   A block quieter than the threshold of aubio_notes_set_silence() is silence:
   it turns off the note that is on, and an onset whose note is still to come
-  gives none.
+  gives none. A block with a sample that is NaN, infinite or beyond 1e10 in
+  magnitude is read as silence, too.
 
   A block of fewer than hop_size samples or of more than 4 * buf_size, and an
   output of fewer than 3 values, are refused: an error is logged, the output is

@@ -20,6 +20,7 @@ int test_refused_compression(void);
 int test_huge_compression(void);
 int test_defaults_after_specflux(void);
 int test_last_before_the_start(void);
+int test_broken_block(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
                  smpl_t *hops_late);
 
@@ -145,6 +146,8 @@ int test_wrong_params(void) {
   if (test_low_latency())
     return 1;
   if (test_digital_silence())
+    return 1;
+  if (test_broken_block())
     return 1;
   if (test_quiet_start())
     return 1;
@@ -796,6 +799,61 @@ static sint_t same_onsets(aubio_onset_t *a, aubio_onset_t *b, uint_t start,
   del_fvec(out_a);
   del_fvec(out_b);
   return found;
+}
+
+// a block with a value that no sound has gives what one of zeros gives, then and
+// later, also when it is longer than the hop and only its end is broken. At the
+// start it was an onset
+int test_broken_block(void) {
+  const char_t *methods[] = {"hfc", "complex", "superflux"};
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -(smpl_t)INFINITY,
+                        (smpl_t)1e30};
+  const uint_t hop_size = 500;
+  uint_t m, b, hops, i, err = 0;
+  fvec_t *out = new_fvec(1), *expected = new_fvec(1);
+  if (!out || !expected)
+    return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++)
+    for (b = 0; b < sizeof(bad) / sizeof(bad[0]); b++)
+      for (hops = 1; hops <= 2; hops++) {
+        fvec_t *in = new_fvec(hops * hop_size);
+        aubio_onset_t *o = new_aubio_onset(methods[m], 1024, hop_size, 30000);
+        aubio_onset_t *ref = new_aubio_onset(methods[m], 1024, hop_size, 30000);
+        if (!in || !o || !ref)
+          return 1;
+        for (i = 0; i < 120; i++) {
+          const uint_t broken = i == 0 || i == 30 || i == 31 || i == 75;
+          if (i < 10)
+            fvec_zeros(in);
+          else
+            loud_notes(in, i);
+          if (broken)
+            in->data[(hops - 1) * hop_size + 7] = bad[b];
+          aubio_onset_do(o, in, out);
+          if (broken)
+            fvec_zeros(in);
+          aubio_onset_do(ref, in, expected);
+          if (out->data[0] != expected->data[0] ||
+              aubio_onset_get_descriptor(o) !=
+                  aubio_onset_get_descriptor(ref)) {
+            PRINT_ERR(
+                "%s, %f in hop %u of a block: at block %u the onset is %f "
+                "and the descriptor %f, with zeros %f and %f\n",
+                methods[m], (double)bad[b], hops, i, (double)out->data[0],
+                (double)aubio_onset_get_descriptor(o),
+                (double)expected->data[0],
+                (double)aubio_onset_get_descriptor(ref));
+            err = 1;
+            break;
+          }
+        }
+        del_aubio_onset(ref);
+        del_aubio_onset(o);
+        del_fvec(in);
+      }
+  del_fvec(expected);
+  del_fvec(out);
+  return err;
 }
 
 // a factor that is not finite or below 0 is refused and changes nothing: an
