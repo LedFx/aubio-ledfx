@@ -211,8 +211,8 @@ aubio_pitch_t *new_aubio_pitch(const char_t *method, uint_t buf_size,
   number) or "bin" (position in an FFT of buf_size points, with a fraction).
   Defaults to "Hz". In every unit, 0 means no pitch.
 
-  \return 0 if successful, non-zero otherwise: an unknown mode sets the default,
-  and NULL is refused and changes nothing
+  \return 0 if successful, non-zero otherwise: an unknown mode, or NULL, changes
+  nothing
 
 */
 uint_t aubio_pitch_set_unit(aubio_pitch_t *o, const char_t *mode);

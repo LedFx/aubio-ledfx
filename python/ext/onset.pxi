@@ -242,8 +242,8 @@ cdef class onset:
 
     def set_default_parameters(self, onset_mode, /):
         """Set all settings to the defaults of this onset novelty function. The one
-        that the object computes stays the same. For an unknown name, general
-        defaults are set, and ValueError is raised."""
+        that the object computes stays the same. For an unknown name, ValueError
+        is raised, and no setting changes."""
         cdef uint_t err
         cdef bytes mode = as_text(
             onset_mode, "onset.set_default_parameters()", "onset_mode")

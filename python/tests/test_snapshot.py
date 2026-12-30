@@ -93,8 +93,9 @@ BETTER_TEXTS = {
         " a null character"
     ),
     "onset().set_default_parameters('nope')": (
-        "AUBIO ERROR: onset: unknown spectral descriptor type nope,"
-        " using default parameters."
+        "AUBIO ERROR: onset: 'nope' is not an onset method, should be default, hfc,"
+        " energy, complex, complexdomain, phase, wphase, specdiff, mkl, kl, specflux,"
+        " superflux or old_default"
     ),
     "setattr(cvec(), 'norm', zeros(3))": "cvec.norm must have length 513, not 3",
     "setattr(cvec(), 'phas', zeros(3))": "cvec.phas must have length 513, not 3",

@@ -347,6 +347,13 @@ TRY_SET(onset_set_low_latency, aubio_onset_t,
         RUN(9, 1, aubio_onset_do(o, noise(HOP), &out);
             sum += fabs(aubio_onset_get_thresholded_descriptor(o))),
         del_aubio_onset)
+TRY_SET(onset_set_default_parameters, aubio_onset_t,
+        new_aubio_onset("energy", WIN, HOP, RATE),
+        aubio_onset_set_default_parameters(o, "hfc"),
+        RUN(9, 1, aubio_onset_do(o, noise(HOP), &out);
+            sum += fabs(aubio_onset_get_thresholded_descriptor(o)) +
+                   aubio_onset_get_compression(o) + aubio_onset_get_delay(o)),
+        del_aubio_onset)
 TRY(drums, aubio_drums_t, new_aubio_drums(WIN, HOP, RATE),
     RUN(9, AUBIO_DRUMS_KICK_NOUT,
         aubio_drums_do_kick(o, &grain, noise(HOP), &out)),
@@ -508,6 +515,7 @@ static const case_t cases[] = {
     CASE(notes),
     CASE(notefinder),
     CASE(onset_set_low_latency),
+    CASE(onset_set_default_parameters),
     CASE(tempo_set_fast_response),
     CASE(notefinder_set_tuning),
 };

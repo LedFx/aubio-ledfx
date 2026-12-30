@@ -208,6 +208,106 @@ static int test_tempo_untouched(void) {
   return err;
 }
 
+// only a beat of the tempo object is a beat: not a change of its delay or of its
+// phase advance, nor a new tempo object. a and b hear the same, and on hops
+// without a beat, b's tempo object
+enum {
+  CHANGE_DELAY,   // reports the times another delay later or earlier
+  CHANGE_ADVANCE, // has an advance while it is read
+  // is replaced every 10 s, in both: by a new one, then by one that has run from
+  // the start and has reported more beats
+  CHANGE_OBJECT,
+  CHANGE_REFUSED, // refuses a short block, in both, after every other beat
+  N_CHANGES
+};
+
+static int test_changes_are_no_beats(uint_t change) {
+  const sint_t delays[3] = {-1000000, 500, 0};
+  uint_t hop = FIX_HOP, n, i, changes = 0, false_beats = 0, differ = 0;
+  uint_t beats, err;
+  fvec_t *x = new_fvec(FIX_SR * FIX_SECONDS), *in = new_fvec(hop);
+  fvec_t *beat = new_fvec(1), *same = new_fvec(1);
+  fvec_t *too_short = new_fvec(hop - 1);
+  fvec_t *oa = new_fvec(AUBIO_SECTIONS_NOUT);
+  fvec_t *ob = new_fvec(AUBIO_SECTIONS_NOUT);
+  aubio_tempo_t *ta = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *tb = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *sa = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *sb = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_sections_t *a = new_aubio_sections(1024, hop, FIX_SR);
+  aubio_sections_t *b = new_aubio_sections(1024, hop, FIX_SR);
+  if (!x || !in || !beat || !same || !too_short || !oa || !ob || !ta || !tb ||
+      !sa || !sb || !a || !b)
+    return 1;
+  fixture_signal(x);
+  for (n = 0; (n + 1) * hop <= x->length; n++) {
+    uint_t changed = 0;
+    for (i = 0; i < hop; i++)
+      in->data[i] = x->data[n * hop + i];
+    aubio_tempo_do(ta, in, same);
+    aubio_tempo_do(tb, in, beat);
+    if (sa) {
+      aubio_tempo_do(sa, in, same);
+      aubio_tempo_do(sb, in, same);
+    }
+    if (change == CHANGE_OBJECT && beat->data[0] == 0 && same->data[0] == 0 &&
+        changes < 2 && n >= (changes + 1) * 10 * FIX_SR / hop) {
+      del_aubio_tempo(ta);
+      del_aubio_tempo(tb);
+      ta = changes ? sa : new_aubio_tempo("default", 4096, hop, FIX_SR);
+      tb = changes ? sb : new_aubio_tempo("default", 4096, hop, FIX_SR);
+      if (!ta || !tb)
+        return 1;
+      if (changes)
+        sa = sb = NULL;
+      changes++;
+    } else if (change == CHANGE_REFUSED) {
+      if (beat->data[0] != 0 && ++changes % 2) {
+        EXPECT_LOGGED(aubio_tempo_do(ta, too_short, same));
+        EXPECT_LOGGED(aubio_tempo_do(tb, too_short, beat));
+      }
+    } else if (change != CHANGE_OBJECT && beat->data[0] == 0 && n % 7 == 0) {
+      changed = 1;
+      if (change == CHANGE_DELAY)
+        aubio_tempo_set_delay(tb, delays[changes % 3]);
+      else
+        aubio_tempo_set_phase_advance_s(tb, (smpl_t)0.1);
+      changes++;
+    }
+    beats = aubio_sections_get_beats(b);
+    aubio_sections_do(a, in, ta, oa);
+    aubio_sections_do(b, in, tb, ob);
+    if (beat->data[0] == 0 && aubio_sections_get_beats(b) != beats)
+      false_beats++;
+    for (i = 0; i < AUBIO_SECTIONS_NOUT; i++)
+      differ += oa->data[i] != ob->data[i];
+    if (changed && change == CHANGE_ADVANCE)
+      aubio_tempo_set_phase_advance_s(tb, 0);
+  }
+  err = false_beats || differ || !changes || aubio_sections_get_beats(b) < 10;
+  if (err)
+    PRINT_ERR("change %d: %d times, %d beats of %d without a beat of the tempo"
+              " object, %d values differ\n",
+              change, changes, false_beats, aubio_sections_get_beats(b),
+              differ);
+  del_aubio_tempo(ta);
+  del_aubio_tempo(tb);
+  if (sa) {
+    del_aubio_tempo(sa);
+    del_aubio_tempo(sb);
+  }
+  del_aubio_sections(a);
+  del_aubio_sections(b);
+  del_fvec(x);
+  del_fvec(in);
+  del_fvec(beat);
+  del_fvec(same);
+  del_fvec(too_short);
+  del_fvec(oa);
+  del_fvec(ob);
+  return err;
+}
+
 // after reset, the object gives what a new one gives
 static int test_reset(void) {
   uint_t nhops = FIX_SR * FIX_SECONDS / FIX_HOP, n, i, err = 0;
@@ -367,7 +467,7 @@ static int test_snares_as_trained(void) {
 
 int main(void) {
   int err = 0;
-  uint_t hop = FIX_HOP, sr = FIX_SR;
+  uint_t hop = FIX_HOP, sr = FIX_SR, change;
   aubio_sections_t *s;
   aubio_tempo_t *t;
   fvec_t *in, *out, *bad, *feat;
@@ -375,6 +475,8 @@ int main(void) {
   err |= test_classifier();
   err |= test_fixture();
   err |= test_tempo_untouched();
+  for (change = 0; change < N_CHANGES; change++)
+    err |= test_changes_are_no_beats(change);
   err |= test_reset();
   err |= test_snares_as_trained();
   err |= test_signals(1024, 500, 30000);
