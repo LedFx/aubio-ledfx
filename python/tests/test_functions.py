@@ -10,6 +10,7 @@ import sys
 import warnings
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 import numpy as np
 import pytest
@@ -213,6 +214,231 @@ def test_ufunc_writes_into_its_input(name: str, dtype: str) -> None:
     values = np.linspace(20, 120, 50).astype(dtype)
     ufunc(values[:-1], out=values[1:])
     np.testing.assert_array_equal(values[1:], expected[:-1])
+
+
+# ------------------------------------------------- arrays in the conversions of numbers
+
+
+
+def with_rate(convert: Callable[..., object]) -> Callable[..., object]:
+    def call(x: object) -> object:
+        return convert(x, SR, SIZE)
+
+    return call
+
+
+TAKE_ARRAYS: dict[str, Callable[..., object]] = {
+    "hztomel": aubio.hztomel,
+    "hztomel, htk": partial(aubio.hztomel, htk=True),
+    "hztomel_htk": aubio.hztomel_htk,
+    "meltohz": aubio.meltohz,
+    "meltohz, htk": partial(aubio.meltohz, htk=True),
+    "meltohz_htk": aubio.meltohz_htk,
+    "bintofreq": with_rate(aubio.bintofreq),
+    "freqtobin": with_rate(aubio.freqtobin),
+    "bintomidi": with_rate(aubio.bintomidi),
+    "miditobin": with_rate(aubio.miditobin),
+}
+takes_arrays = pytest.mark.parametrize("name", TAKE_ARRAYS)
+
+
+def assert_as_numbers(name: str, given: np.ndarray) -> None:
+    """The result has the shape of what was given, and the bits that each number gives."""
+    convert, before = TAKE_ARRAYS[name], given.copy()
+    result = convert(given)
+    assert isinstance(result, np.ndarray) and type(result) is np.ndarray
+    assert result.dtype == FLOAT and result.shape == given.shape and result.flags.c_contiguous
+    assert not np.shares_memory(result, given)
+    expected = [convert(x) for x in given.ravel().tolist()]
+    assert result.ravel().tolist() == expected
+    np.testing.assert_array_equal(given, before)
+
+
+@takes_arrays
+def test_number_gives_a_float(name: str) -> None:
+    convert = TAKE_ARRAYS[name]
+    expected = convert(69.0)
+    assert type(expected) is float
+    for number in (69, np.float32(69), np.float64(69), np.int16(69), np.array(69)):
+        assert type(convert(number)) is float
+        assert convert(number) == expected
+
+
+@takes_arrays
+@pytest.mark.parametrize(
+    "dtype",
+    ["f2", "f4", "f8", "g", ">f4", ">f8", "i1", "i4", "i8", "u1", "u8", ">i2", "?"],
+)
+def test_array_types(name: str, dtype: str) -> None:
+    assert_as_numbers(name, np.array([0, 0.5, 1, 69.25, 120.7]).astype(dtype))
+
+
+@takes_arrays
+def test_array_shapes_and_steps(name: str) -> None:
+    values = np.linspace(0, 130, 24).reshape(2, 3, 4)
+    readonly = values.copy()
+    readonly.flags.writeable = False
+    unaligned = np.frombuffer(b"-" + values.tobytes(), values.dtype, offset=1)
+    for given in (
+        values,
+        values[0, 0],
+        values[:, ::-2, 1:3],
+        values.T,
+        np.asfortranarray(values),
+        np.broadcast_to(values[0, 0], (3, 4)),
+        readonly,
+        unaligned,
+        values.astype("f4").view(np.recarray),
+        values[:1, :1, :1],
+        values[:0],
+        np.zeros((2, 0, 3)),
+    ):
+        assert_as_numbers(name, given)
+
+
+@takes_arrays
+def test_array_of_odd_numbers(name: str) -> None:
+    """A float64 that is out of the range of a float32 is infinite, as a number is."""
+    given = np.array([math.nan, math.inf, 1e39, 1e30])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = TAKE_ARRAYS[name](given)
+        expected = [TAKE_ARRAYS[name](x) for x in given.tolist()]
+    np.testing.assert_array_equal(np.array(result), expected)
+
+
+@takes_arrays
+@pytest.mark.parametrize(
+    "values",
+    [
+        np.array([1j]),
+        np.array(["1"]),
+        np.array([1], object),
+        np.array([1], "M8[s]"),
+        np.array([1], "m8[s]"),
+        np.zeros(1, "f4,f4"),
+    ],
+)
+def test_array_of_something_else(name: str, values: np.ndarray) -> None:
+    function = name.partition(",")[0]
+    text = rf"{function}\(\) argument '\w+' must be a real number or an array of them, not of"
+    with pytest.raises(TypeError, match=text):
+        TAKE_ARRAYS[name](values)
+
+
+@pytest.mark.parametrize("samplerate, fftsize", [(np.ones(2), 1), (1, np.ones(2))])
+def test_only_the_first_argument_can_be_an_array(
+    samplerate: object, fftsize: object
+) -> None:
+    bintofreq: Callable[..., object] = aubio.bintofreq
+    with pytest.raises(TypeError, match="must be a real number, not numpy.ndarray"):
+        bintofreq(np.ones(2), samplerate, fftsize)
+
+
+@pytest.mark.parametrize(
+    "function", [aubio.bintofreq, aubio.freqtobin, aubio.bintomidi, aubio.miditobin]
+)
+def test_the_first_wrong_argument_is_named(function: Callable[..., object]) -> None:
+    for first in "x", np.array(["x"]):
+        with pytest.raises(TypeError, match="argument '(fftbin|freq|midi)' must"):
+            function(first, "x", "x")
+    for first in 1, np.ones(2):
+        with pytest.raises(TypeError, match="argument 'samplerate' must"):
+            function(first, "x", "x")
+
+
+@pytest.mark.parametrize("name", [n for n in TAKE_ARRAYS if "mel" in n])
+def test_negative_values_warn_once(name: str) -> None:
+    values = np.array([100, -1, 200, -2, -3])
+    with pytest.warns(UserWarning, match="should be >= 0") as told:
+        result = TAKE_ARRAYS[name](values)
+    assert isinstance(result, np.ndarray)
+    assert len(told) == 1
+    assert result[[1, 3, 4]].tolist() == [0, 0, 0] and (result[[0, 2]] > 0).all()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(UserWarning, match="should be >= 0"):
+            TAKE_ARRAYS[name](values)
+
+
+# -------------------------------------------------------------------- mel_frequencies
+
+
+@pytest.mark.parametrize("use_htk", [False, True])
+def test_mel_frequencies(use_htk: bool) -> None:
+    freqs = aubio.mel_frequencies(50, 20, 15000, htk=use_htk)
+    assert freqs.dtype == FLOAT and freqs.shape == (50,)
+    to_mel, from_mel = (htk, from_htk) if use_htk else (slaney, from_slaney)
+    mels = np.linspace(to_mel(20), to_mel(15000), 50)
+    np.testing.assert_allclose(freqs, [from_mel(mel) for mel in mels], rtol=3e-6)
+    np.testing.assert_array_equal(
+        aubio.mel_frequencies(n=50, fmin=20, fmax=15000, htk=use_htk), freqs
+    )
+    assert aubio.mel_frequencies(1, 440, 880, use_htk) == pytest.approx([440])
+
+
+@pytest.mark.parametrize("fmax, tolerance", [(15000, 0), (22050, 2e-7)])
+@pytest.mark.parametrize("use_htk", [False, True])
+def test_mel_frequencies_are_those_of_the_filterbank(
+    use_htk: bool, fmax: float, tolerance: float
+) -> None:
+    """The last one can be above half the sampling rate, where the filterbank cuts it."""
+    by_name, by_edges = aubio.filterbank(40, 4096), aubio.filterbank(40, 4096)
+    if use_htk:
+        by_name.set_mel_coeffs_htk(44100, 100, fmax)
+    else:
+        by_name.set_mel_coeffs(44100, 100, fmax)
+    freqs = aubio.mel_frequencies(42, 100, fmax, use_htk)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        by_edges.set_triangle_bands(freqs, 44100)
+    np.testing.assert_allclose(
+        by_edges.get_coeffs(), by_name.get_coeffs(), rtol=0, atol=tolerance
+    )
+
+
+@pytest.mark.parametrize(
+    ("n", "fmin", "fmax", "text"),
+    [
+        (0, 0, 1, "mel_frequencies() argument 'n' must be at least 1, got 0"),
+        (-1, 0, 1, "mel_frequencies() argument 'n' must not be negative, got -1"),
+        (
+            3,
+            math.nan,
+            1,
+            "AUBIO ERROR: mel_frequencies: fmin should be >= 0 and finite, got nan",
+        ),
+        (
+            3,
+            5,
+            5,
+            "AUBIO ERROR: mel_frequencies: fmin (5) should be lower than fmax (5)",
+        ),
+    ],
+)
+def test_mel_frequencies_refuses(n: int, fmin: float, fmax: float, text: str) -> None:
+    with pytest.raises(ValueError) as told:
+        aubio.mel_frequencies(n, fmin, fmax)
+    assert str(told.value) == text
+
+
+# --------------------------------------------------------------- integers of numpy
+
+
+@pytest.mark.parametrize("dtype", ["i1", "u1", "i8", "u8"])
+def test_integers_of_numpy(dtype: str) -> None:
+    number = np.dtype(dtype).type(60)
+    assert aubio.midi2note(number) == "C4"
+    assert aubio.fvec(number).shape == (60,)
+
+
+def test_time_is_no_integer() -> None:
+    """numpy's timedelta64 is a subclass of its integers"""
+    midi2note: Callable[..., object] = aubio.midi2note
+    fvec: Callable[..., object] = aubio.fvec
+    for call in midi2note, fvec:
+        with pytest.raises(TypeError):
+            call(np.timedelta64(60, "s"))
 
 
 # -------------------------------------------------------------------------- messages

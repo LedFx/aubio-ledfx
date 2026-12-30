@@ -1,9 +1,9 @@
 {
   "functions": [
     "alpha_norm", "bintofreq", "bintomidi", "db_spl", "freqtobin", "hztomel",
-    "hztomel_htk", "ishift", "level_detection", "level_lin", "meltohz", "meltohz_htk",
-    "miditobin", "min_removal", "shift", "silence_detection", "window",
-    "zero_crossing_rate"
+    "hztomel_htk", "ishift", "level_detection", "level_lin", "mel_frequencies",
+    "meltohz", "meltohz_htk", "miditobin", "min_removal", "shift", "silence_detection",
+    "window", "zero_crossing_rate"
   ],
   "ufuncs": ["freqtomidi", "miditofreq", "unwrap2pi"],
   "others": ["float_type"],
@@ -408,7 +408,8 @@
       "sections(buf_size=2**31)", "sections(hop_size=2**31)",
       "sections(samplerate=2**31)", "sections().get_probability(2**31)",
       "digital_filter(order=2**31)", "digital_filter(5).set_c_weighting(2**31)",
-      "digital_filter().set_a_weighting(2**31)", "window('hanning', 2**31)"
+      "digital_filter().set_a_weighting(2**31)", "window('hanning', 2**31)",
+      "mel_frequencies(2**31, 100.0, 1000.0, True)"
     ],
     "RuntimeError: AUBIO ERROR: chroma: got buf_size 1, but can not be < 2": ["chroma(buf_size=1)"],
     "RuntimeError: AUBIO ERROR: dct: expected an input and an output of 1024, got 3 and 1024": [
@@ -724,8 +725,13 @@
       "freqtobin(0.5, 'x', 1024.0)", "freqtobin(0.5, None, 1024.0)",
       "freqtobin(0.5, 44100, 'x')", "freqtobin(0.5, 44100, None)",
       "freqtobin(-1, 44100, 'x')",
-      "freqtobin(freq=0.5, samplerate=44100, fftsize=1024.0)", "alpha_norm()",
-      "alpha_norm(zeros(512), 'x')", "alpha_norm(zeros(512), None)",
+      "freqtobin(freq=0.5, samplerate=44100, fftsize=1024.0)", "mel_frequencies()",
+      "mel_frequencies('x', 100.0, 1000.0, True)",
+      "mel_frequencies(None, 100.0, 1000.0, True)",
+      "mel_frequencies(1.5, 100.0, 1000.0, True)",
+      "mel_frequencies(2, 'x', 1000.0, True)", "mel_frequencies(2, None, 1000.0, True)",
+      "mel_frequencies(2, 100.0, 'x', True)", "mel_frequencies(2, 100.0, None, True)",
+      "alpha_norm()", "alpha_norm(zeros(512), 'x')", "alpha_norm(zeros(512), None)",
       "alpha_norm([1.0], 'x')", "alpha_norm(vec=zeros(512), alpha=0.5)",
       "zero_crossing_rate()", "zero_crossing_rate(vec=zeros(512))", "min_removal()",
       "min_removal(vec=zeros(512))"
@@ -809,6 +815,12 @@
     "ValueError: AUBIO ERROR: filterbank: set_mel_coeffs_slaney samplerate should be a finite number > 0, got -1.000000": ["filterbank().set_mel_coeffs_slaney(-1)"],
     "ValueError: AUBIO ERROR: filterbank: set_mel_coeffs_slaney samplerate should be a finite number > 0, got inf": ["filterbank().set_mel_coeffs_slaney(inf)"],
     "ValueError: AUBIO ERROR: filterbank: set_mel_coeffs_slaney samplerate should be a finite number > 0, got nan": ["filterbank().set_mel_coeffs_slaney(nan)"],
+    "ValueError: AUBIO ERROR: mel_frequencies: fmax should be >= 0 and finite, got -1": ["mel_frequencies(2, 100.0, -1, True)"],
+    "ValueError: AUBIO ERROR: mel_frequencies: fmax should be >= 0 and finite, got inf": ["mel_frequencies(2, 100.0, inf, True)"],
+    "ValueError: AUBIO ERROR: mel_frequencies: fmax should be >= 0 and finite, got nan": ["mel_frequencies(2, 100.0, nan, True)"],
+    "ValueError: AUBIO ERROR: mel_frequencies: fmin should be >= 0 and finite, got -1": ["mel_frequencies(2, -1, 1000.0, True)"],
+    "ValueError: AUBIO ERROR: mel_frequencies: fmin should be >= 0 and finite, got inf": ["mel_frequencies(2, inf, 1000.0, True)"],
+    "ValueError: AUBIO ERROR: mel_frequencies: fmin should be >= 0 and finite, got nan": ["mel_frequencies(2, nan, 1000.0, True)"],
     "ValueError: AUBIO ERROR: notefinder: attack -1.000000 is out of range": ["notefinder().set_attack(-1)"],
     "ValueError: AUBIO ERROR: notefinder: attack inf is out of range": ["notefinder().set_attack(inf)"],
     "ValueError: AUBIO ERROR: notefinder: attack nan is out of range": ["notefinder().set_attack(nan)"],
@@ -1149,6 +1161,10 @@
     "ValueError: input size of specdesc should be 513, not 5": ["specdesc()(cvec(8))"],
     "ValueError: input size of tempo should be 512, not 3": ["tempo()(zeros(3))"],
     "ValueError: input size of tss should be 513, not 5": ["tss()(cvec(8))"],
+    "ValueError: mel_frequencies() argument 'n' must not be negative, got -1": [
+      "mel_frequencies(-1, 100.0, 1000.0, True)",
+      "mel_frequencies(-1, 100.0, 1000.0, None)"
+    ],
     "ValueError: notefinder.do_activations expects 12 activations, not 3": ["notefinder().do_activations(cvec(), zeros(3))"],
     "ValueError: onset.set_awhitening: can not use negative value for enable": ["onset().set_awhitening(-1)"],
     "ValueError: onset.set_delay: can not use negative value for delay": ["onset().set_delay(-1)"],
@@ -1301,6 +1317,8 @@
       "sections().do_features(zeros(288)[::2])", "digital_filter()(zeros(3))",
       "digital_filter()(readonly(zeros(512)))", "digital_filter()(zeros(1024)[::2])",
       "digital_filter()(zeros(512), nope=1)", "shift(zeros(3))", "ishift(zeros(3))",
+      "mel_frequencies(2, 100.0, 1000.0, None)", "mel_frequencies(2, 100.0, 1000.0, 2)",
+      "mel_frequencies(n=2, fmin=100.0, fmax=1000.0, htk=True)",
       "min_removal(zeros(3))"
     ],
     "returns notefinder": ["notefinder(samplerate=1)"],

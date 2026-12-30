@@ -53,7 +53,8 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
             for _method in _class.body:
                 if isinstance(_method, ast.FunctionDef):
                     _stubs['method', _class.name, _method.name] = _method
-        elif isinstance(_class, ast.FunctionDef):
+        # one with overloads says in its docstring what it takes
+        elif isinstance(_class, ast.FunctionDef) and not _class.decorator_list:
             _stubs['function', 'aubio', _class.name] = _class
 
 

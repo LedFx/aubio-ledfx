@@ -20,7 +20,7 @@ from typing import NamedTuple
 
 import numpy as np
 import pytest
-from test_snapshot import signatures
+from test_snapshot import overloads
 
 import aubio
 
@@ -156,8 +156,25 @@ class Case(NamedTuple):
     arguments: list[Callable[[], object]]
 
 
+def with_bins(
+    function: Callable[[np.ndarray, float, float], object],
+) -> Callable[..., object]:
+    """a function that takes a sampling rate and a size too"""
+
+    def call(array: np.ndarray) -> object:
+        return function(array, 44100, SIZE)
+
+    return call
+
+
 CASES = {
     "alpha_norm": Case(lambda: with_level(aubio.alpha_norm, 2), [samples, swapped]),
+    "bintofreq": Case(
+        lambda: with_bins(aubio.bintofreq), [frequencies, swapped_frequencies]
+    ),
+    "bintomidi": Case(
+        lambda: with_bins(aubio.bintomidi), [frequencies, swapped_frequencies]
+    ),
     "chroma()": Case(lambda: aubio.chroma(SIZE), [spectrum]),
     "cvec().norm": Case(lambda: partial(setattr, spectrum(), "norm"), [bins]),
     "cvec().phas": Case(lambda: partial(setattr, spectrum(), "phas"), [bins]),
@@ -182,12 +199,26 @@ CASES = {
     "filterbank().set_triangle_bands": Case(
         lambda: set_triangle_bands, [frequencies, swapped_frequencies]
     ),
+    "freqtobin": Case(
+        lambda: with_bins(aubio.freqtobin), [frequencies, swapped_frequencies]
+    ),
+    "hztomel": Case(lambda: aubio.hztomel, [frequencies, swapped_frequencies]),
+    "hztomel_htk": Case(
+        lambda: aubio.hztomel_htk, [frequencies, swapped_frequencies]
+    ),
     "ishift": Case(lambda: copied(aubio.ishift), [samples]),
     "level_detection": Case(
         lambda: with_level(aubio.level_detection, -10), [samples, swapped]
     ),
     "level_lin": Case(lambda: aubio.level_lin, [samples, swapped]),
+    "meltohz": Case(lambda: aubio.meltohz, [frequencies, swapped_frequencies]),
+    "meltohz_htk": Case(
+        lambda: aubio.meltohz_htk, [frequencies, swapped_frequencies]
+    ),
     "mfcc()": Case(lambda: aubio.mfcc(SIZE), [spectrum]),
+    "miditobin": Case(
+        lambda: with_bins(aubio.miditobin), [frequencies, swapped_frequencies]
+    ),
     "min_removal": Case(lambda: copied(aubio.min_removal), [samples]),
     "notefinder()": Case(lambda: aubio.notefinder(SIZE, 44100), [spectrum]),
     "notefinder().do_activations": Case(
@@ -308,8 +339,9 @@ def test_cases_are_complete() -> None:
     """Every method and function that takes an array has one."""
     takes_an_array = {
         form
-        for form, parameters in signatures().items()
-        if any(p.kind in ("cvec", "_FMat", "_FVec") for p in parameters)
+        for form, every in overloads().items()
+        for parameters in every
+        if any(p.kind in ("cvec", "_FMat", "_FVec", "_Numbers") for p in parameters)
     }
     assert takes_an_array == {*CASES} - {"cvec().norm", "cvec().phas"}
 

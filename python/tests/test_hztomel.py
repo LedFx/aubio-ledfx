@@ -1,5 +1,6 @@
 #! /usr/bin/env python
 
+from collections.abc import Callable
 from unittest import main
 from numpy.testing import TestCase
 from numpy.testing import assert_equal, assert_almost_equal
@@ -86,28 +87,15 @@ class aubio_hztomel_htk_test_case(TestCase):
             assert_almost_equal(hztomel_htk(meltohz_htk(f)) - f, 0, decimal=1)
 
 
-class aubio_hztomel_wrong_values(TestCase):
-    """ more tests to cover all branches """
+@pytest.mark.parametrize('convert', [hztomel, meltohz, hztomel_htk, meltohz_htk])
+@pytest.mark.parametrize('arguments', [(), ('0',), (b'ad',), (None,), ([1.],)])
+def test_wrong_values(
+        convert: Callable[..., object], arguments: tuple[object, ...]) -> None:
+    with pytest.raises(TypeError):
+        convert(*arguments)
 
-    def test_hztomel_wrong_values(self):
-        with self.assertRaises(TypeError):
-            hztomel('s')
 
-    def test_meltohz_wrong_values(self):
-        with self.assertRaises(TypeError):
-            meltohz(bytes('ad'))
-
-    def test_meltohz_no_arg(self):
-        with self.assertRaises(TypeError):
-            meltohz()
-
-    def test_meltohz_htk_no_arg(self):
-        with self.assertRaises(TypeError):
-            meltohz_htk()
-
-    def test_hztomel_htk_wrong_values(self):
-        with self.assertRaises(TypeError):
-            hztomel_htk('0')
+class aubio_hztomel_htk_false(TestCase):
 
     def test_hztomel_htk_false(self):
         assert hztomel(120, htk=False) == hztomel(120)

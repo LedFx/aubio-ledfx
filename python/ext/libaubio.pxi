@@ -288,6 +288,8 @@ cdef extern from "aubio.h" nogil:
     smpl_t aubio_filterbank_get_norm(aubio_filterbank_t *)
     uint_t aubio_filterbank_set_power(aubio_filterbank_t *, smpl_t power)
     smpl_t aubio_filterbank_get_power(aubio_filterbank_t *)
+    uint_t aubio_mel_frequencies(
+        fvec_t *freqs, smpl_t fmin, smpl_t fmax, uint_t htk)
 
     ctypedef struct aubio_filter_t
     aubio_filter_t *new_aubio_filter(uint_t order)

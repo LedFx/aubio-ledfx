@@ -240,7 +240,9 @@ The rules:
   line with `filled_by()`.
 - **Arrays** in any other call go through `input_vector()`, `input_matrix()` or, if any
   length will do, `input_of_any_length()` and then `point_at()`. These can return a
-  copy: keep it in a variable until aubio is done.
+  copy: keep it in a variable until aubio is done. An array that aubio writes into goes
+  through `writable_vector()` and, if any length will do, `check_any_length()`. One of
+  numbers to convert one by one goes through `as_numbers()`.
 - **Errors** say which argument is wrong, what is allowed and what came, with the names
   that the caller wrote: `onset() argument 'buf_size' must be an integer, not float`,
   never `__cinit__()` or `aubio_onset_set_silence`. So `__cinit__` and `__call__` take

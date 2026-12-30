@@ -19,7 +19,7 @@ cdef extern from *:
 cimport numpy as cnp
 from libc.math cimport isfinite
 from libc.stdlib cimport calloc, free, malloc
-from libc.string cimport memcpy, strcspn, strlen
+from libc.string cimport memcmp, memcpy, strcspn, strlen
 
 cdef extern from *:
     """

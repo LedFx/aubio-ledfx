@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """ utilities to convert midi note number to and from note names """
 
+import operator
+
+import numpy
+
 from ._aubio import freqtomidi, miditofreq
 
 __all__ = ['note2midi', 'midi2note', 'freq2note', 'note2freq']
@@ -128,6 +132,8 @@ def midi2note(midi):
     --------
     note2midi, miditofreq, freqtomidi
     """
+    if isinstance(midi, numpy.integer):
+        midi = operator.index(midi)  # refuses numpy.timedelta64, which is one too
     if not isinstance(midi, int_instances):
         raise TypeError("an integer is required, got %s" % midi)
     if midi not in range(0, 128):
