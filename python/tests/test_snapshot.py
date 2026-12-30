@@ -45,6 +45,15 @@ CHANGED: dict[str, tuple[str, str]] = {
     "onset()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
     "setattr(onset, '_nope', 1)": ("returns None", "a class of the stable ABI"),
 }
+# what the C library says
+CHANGED |= {
+    case: (f"RuntimeError: AUBIO ERROR: {said}", "says what is wrong with which argument")
+    for case, said in {
+        "fft(win_s=1)": "fft: got size 1, but can not be < 2",
+        "fft(win_s=True)": "fft: got size 1, but can not be < 2",
+        "pvoc(win_s=1)": "pvoc: got win_s 1, but can not be < 2",
+    }.items()
+}
 
 # The classes that are written in Cython. Their errors name the argument as the
 # caller knows it, and nothing from the inside of aubio.

@@ -197,6 +197,25 @@ struct _aubio_fft_t {
   fvec_t *compspec;
 };
 
+#ifndef HAVE_FFTW3 // which takes any size
+// says which sizes to use instead: the powers of two on both sides of size, from
+// smallest up
+static void aubio_fft_refuse_size(uint_t size, uint_t smallest) {
+  uint_t above = smallest;
+  while (above < size && above < 0x40000000u)
+    above *= 2;
+  if (above > smallest && above > size) {
+    AUBIO_ERR("fft: got size %d, which this build of aubio can not compute:"
+              " use %d or %d\n",
+              size, above / 2, above);
+  } else {
+    AUBIO_ERR("fft: got size %d, which this build of aubio can not compute:"
+              " use %d\n",
+              size, above);
+  }
+}
+#endif
+
 aubio_fft_t *new_aubio_fft(uint_t winsize) {
   aubio_fft_t *s = AUBIO_NEW(aubio_fft_t);
 
@@ -204,7 +223,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
     return NULL;
   }
   if ((sint_t)winsize < 2) {
-    AUBIO_ERR("fft: got winsize %d, but can not be < 2\n", winsize);
+    AUBIO_ERR("fft: got size %d, but can not be < 2\n", winsize);
     goto beach;
   }
 
@@ -253,12 +272,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
 
 #elif defined HAVE_ACCELERATE // using ACCELERATE
   if (!aubio_is_vdsp_size(winsize)) {
-    AUBIO_ERR(
-        "fft: vDSP/Accelerate supports FFT with sizes = "
-        "f * 2 ** n, where n >= 4 and f in [1, 3, 5, 15], but requested %d. "
-        "Use the closest power of two, or try recompiling aubio with FFTW "
-        "(-Dfftw3f=enabled, or -Dfftw3=enabled in double precision).\n",
-        winsize);
+    aubio_fft_refuse_size(winsize, 16);
     goto beach;
   }
   s->winsize = winsize;
@@ -285,11 +299,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   IppStatus status;
 
   if (winsize <= 4 || aubio_is_power_of_two(winsize) != 1) {
-    AUBIO_ERR("intel IPP fft: can only create with sizes > 4 and power of two, "
-              "requested %d,"
-              " try recompiling aubio with FFTW (-Dintelipp=disabled, and"
-              " -Dfftw3f=enabled or, in double precision, -Dfftw3=enabled)\n",
-              winsize);
+    aubio_fft_refuse_size(winsize, 8);
     goto beach;
   }
 
@@ -322,10 +332,7 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
 
 #else // using OOURA
   if (aubio_is_power_of_two(winsize) != 1) {
-    AUBIO_ERR("fft: can only create with sizes power of two, requested %d,"
-              " try recompiling aubio with FFTW (-Dfftw3f=enabled, or"
-              " -Dfftw3=enabled in double precision)\n",
-              winsize);
+    aubio_fft_refuse_size(winsize, 2);
     goto beach;
   }
   s->winsize = winsize;

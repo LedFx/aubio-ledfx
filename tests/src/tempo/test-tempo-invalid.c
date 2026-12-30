@@ -435,11 +435,6 @@ static uint_t test_unknown_method(void) {
   return 0;
 }
 
-static void keep_error(sint_t level, const char_t *message, void *data) {
-  (void)level;
-  snprintf((char *)data, 256, "%s", message);
-}
-
 /* the error names the time as the caller gave it, with its unit */
 static uint_t test_refused_time_messages(void) {
   const struct {
@@ -460,10 +455,10 @@ static uint_t test_refused_time_messages(void) {
   if (!o)
     return 1;
   for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
-    char message[256] = "", expected[256];
+    char message[KEPT_LOG_SIZE] = "", expected[256];
     snprintf(expected, sizeof(expected), "AUBIO ERROR: tempo: %s\n",
              refused[i].message);
-    aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
+    aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_tests_keep_log, message);
     ret = refused[i].set(o, refused[i].time);
     aubio_log_reset();
     if (ret == 0 || strcmp(message, expected) != 0) {

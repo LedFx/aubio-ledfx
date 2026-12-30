@@ -661,11 +661,6 @@ int test_times_that_do_not_fit(void) {
   return err;
 }
 
-static void keep_error(sint_t level, const char_t *message, void *data) {
-  (void)level;
-  snprintf((char *)data, 256, "%s", message);
-}
-
 // a refused time is logged as the caller gave it, with its unit and the name of
 // its setting, and the value in place is kept
 int test_refused_time_messages(void) {
@@ -689,7 +684,7 @@ int test_refused_time_messages(void) {
     for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
       const char *unit = settings[k].unit;
       smpl_t time = bad[i] * settings[k].per_s;
-      char message[256] = "", why[64], expected[256];
+      char message[KEPT_LOG_SIZE] = "", why[64], expected[256];
       if (bad[i] > 0 && isfinite(bad[i]))
         snprintf(why, sizeof(why), "fit in 32 bits as samples");
       else
@@ -697,7 +692,8 @@ int test_refused_time_messages(void) {
       snprintf(expected, sizeof(expected),
                "AUBIO ERROR: onset: %s should %s, got %g %s\n",
                settings[k].name, why, (double)time, unit);
-      aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
+      aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_tests_keep_log,
+                                   message);
       ret = settings[k].set(o, time);
       aubio_log_reset();
       if (ret == 0 || strcmp(message, expected) != 0 ||
