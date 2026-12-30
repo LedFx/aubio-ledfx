@@ -179,6 +179,20 @@ def test_result_as_input(size: int):
         np.testing.assert_array_equal(transform(transform(x)), twice)
 
 
+@pytest.mark.parametrize("size", [13, 16, 48, 240, 512])
+def test_same_bits_wherever_the_input_starts(size: int) -> None:
+    """ on macOS the last digits could differ, for sizes such as 48 """
+    d = aubio.dct(size)
+    x = np.random.default_rng(size).uniform(-1, 1, size).astype(aubio.float_type)
+    room = np.zeros(size + 32, aubio.float_type)
+    for transform in (d, d.rdo):
+        found: set[bytes] = set()
+        for start in range(32):
+            room[start:start + size] = x
+            found.add(transform(room[start:start + size]).tobytes())
+        assert len(found) == 1
+
+
 def test_mfcc_filter_counts():
     """ mfcc with a number of filters that is no power of two """
     for buf_size, n_filters in ((512, 48), (2048, 80)):
