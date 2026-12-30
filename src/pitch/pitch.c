@@ -327,7 +327,6 @@ static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
 }
 
 uint_t aubio_pitch_set_unit(aubio_pitch_t *p, const char_t *pitch_unit) {
-  uint_t err = AUBIO_OK;
   aubio_pitch_mode pitch_mode;
   if (pitch_unit == NULL) {
     AUBIO_ERR("pitch: can not use NULL for the pitch detection unit\n");
@@ -352,10 +351,10 @@ uint_t aubio_pitch_set_unit(aubio_pitch_t *p, const char_t *pitch_unit) {
   else if (strcmp(pitch_unit, "default") == 0)
     pitch_mode = aubio_pitchm_default;
   else {
-    AUBIO_WRN("pitch: unknown pitch detection unit ‘%s’, using default\n",
+    AUBIO_ERR("pitch: unknown pitch detection unit '%s', should be Hz, midi, "
+              "cent or bin\n",
               pitch_unit);
-    pitch_mode = aubio_pitchm_default;
-    err = AUBIO_FAIL;
+    return AUBIO_FAIL;
   }
   p->mode = pitch_mode;
   switch (p->mode) {
@@ -374,7 +373,7 @@ uint_t aubio_pitch_set_unit(aubio_pitch_t *p, const char_t *pitch_unit) {
   default:
     break;
   }
-  return err;
+  return AUBIO_OK;
 }
 
 uint_t aubio_pitch_set_tolerance(aubio_pitch_t *p, smpl_t tol) {

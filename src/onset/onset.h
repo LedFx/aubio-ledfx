@@ -398,16 +398,16 @@ uint_t aubio_onset_get_low_latency(const aubio_onset_t *o);
     `mkl` and `kl`, 10 for `specflux`, 0 (off) for the others
   - adaptive whitening on for `complex`, `complexdomain`, `mkl`, `kl` and
     `specflux`, off for the others
-  - the low-latency peak picker, except for `energy`, `old_default` and unknown
-    modes: delay buf_size / 4, and a threshold from 0.04 to 0.4 that depends on
+  - the low-latency peak picker, except for `energy` and `old_default`:
+    delay buf_size / 4, and a threshold from 0.04 to 0.4 that depends on
     the method and the window
   - without it: delay 4.3 hops (`complex`, `complexdomain`: 4.6), threshold
     0.058 for `hfc` and `default`, 0.15 for `complex` and `complexdomain`, 0.05
     for `mkl`, 0.35 for `kl`, 0.18 for `specflux`, 1 for `superflux`, 0.3 for
     the others
 
-  \return 0 if successful, non-zero otherwise: an unknown mode sets general
-  defaults, and NULL is refused and changes nothing
+  \return 0 if successful, non-zero otherwise: an unknown mode, or NULL, changes
+  nothing, nor does a lack of memory
 
  */
 uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,

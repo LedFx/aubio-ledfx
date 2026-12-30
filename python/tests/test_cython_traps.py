@@ -135,7 +135,7 @@ def test_objects_are_freed() -> None:
     assert grown_kb("", call, times=500) < 8 * 1024
 
 
-# aubio logs the reason as a warning
+# aubio logs the reason
 REFUSED = """
 def refused():
     try:
@@ -163,14 +163,14 @@ def test_message_of_a_refused_call_stays_there() -> None:
 
 
 @pytest.mark.parametrize("action", ["always", "error"])
-def test_warning_with_the_reason_becomes_the_error(
+def test_logged_reason_becomes_the_error(
     action: Literal["always", "error"],
 ) -> None:
-    """aubio logs a warning when it refuses this, and the caller gets it once."""
+    """aubio logs why it refuses this, and the caller gets it once."""
     onset = aubio.onset()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter(action)
-        with pytest.raises(ValueError, match="unknown spectral descriptor type nope"):
+        with pytest.raises(ValueError, match="'nope' is not an onset method"):
             onset.set_default_parameters("nope")
         onset(aubio.fvec(512))
         aubio.onset()

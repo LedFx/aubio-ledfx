@@ -107,7 +107,7 @@ def test_tss_returns_a_transient_and_a_steady_part():
     ],
 )
 def test_onset_refuses_the_spectral_shape_functions(method: str):
-    reason = f"unknown spectral descriptor type {method}"
+    reason = f"'{method}' is not an onset method"
     with pytest.raises(RuntimeError, match=reason):
         aubio.onset(method)
 
