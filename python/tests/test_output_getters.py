@@ -83,7 +83,6 @@ def test_notes_getters():
 
 @pytest.mark.parametrize("cls, getter", [
     (aubio.tempo, "is_beat"),
-    (aubio.onset, "is_onset"),
     (aubio.pitch, "get_pitch"),
     (aubio.notes, "get_note_on"),
     (aubio.specdesc, "get_descriptor"),

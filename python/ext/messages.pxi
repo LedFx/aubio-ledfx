@@ -6,8 +6,9 @@
 #     err = aubio_onset_set_silence(o, silence)
 #     refused(err, "onset.set_silence()")
 #
-# Nothing else may stand between begin() and done() or refused(), but the end of
-# a critical section: an exception there would leave this thread recording.
+# made() is for a constructor, and done() for a call that returns nothing. Nothing else
+# may stand between begin() and these three but the end of a critical section: an
+# exception there would leave this thread recording.
 
 cdef extern from *:
     """
@@ -112,6 +113,17 @@ cdef inline int refused(uint_t err, str called) except -1:
         tell(ValueError, err != 0)
     if err:
         raise ValueError(f"{called} failed")
+    return 0
+
+
+cdef inline int made(bint there, str name) except -1:
+    """done() for new_aubio_X(), which gives NULL when it can't make the object. It logs
+    why, unless there is no memory."""
+    logged.recording = False
+    if logged.failed or logged.first is not NULL:
+        tell(RuntimeError, not there)
+    if not there:
+        raise MemoryError(f"not enough memory for an aubio.{name}")
     return 0
 
 

@@ -19,7 +19,6 @@ cdef extern from *:
     """
 
 cimport numpy as cnp
-from cpython.object cimport PyObject
 from libc.math cimport isfinite
 from libc.stdlib cimport free, malloc
 from libc.string cimport memcpy, strcspn, strlen
@@ -49,6 +48,7 @@ del _load_numpy
 include "libaubio.pxi"
 include "messages.pxi"
 include "convert.pxi"
+include "shared.pxi"
 include "onset.pxi"
 
 PyAubio_AddLegacy(sys.modules[__name__])

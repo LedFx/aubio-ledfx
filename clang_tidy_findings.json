@@ -102,7 +102,7 @@
     "bugprone-narrowing-conversions": 2
   },
   "src/spectral/phasevoc.c": {
-    "bugprone-narrowing-conversions": 3,
+    "bugprone-narrowing-conversions": 1,
     "bugprone-signed-bitwise": 1
   },
   "src/spectral/specdesc.c": {

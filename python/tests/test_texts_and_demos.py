@@ -93,7 +93,6 @@ def test_tss_returns_a_transient_and_a_steady_part():
     assert in_both and in_neither
 
 
-@pytest.mark.filterwarnings("ignore::UserWarning")
 @pytest.mark.parametrize(
     "method",
     [
@@ -108,7 +107,8 @@ def test_tss_returns_a_transient_and_a_steady_part():
     ],
 )
 def test_onset_refuses_the_spectral_shape_functions(method: str):
-    with pytest.raises(RuntimeError):
+    reason = f"'{method}' is not an onset method"
+    with pytest.raises(RuntimeError, match=reason):
         aubio.onset(method)
 
 

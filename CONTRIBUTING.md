@@ -206,26 +206,35 @@ classes are in [Cython](https://cython.org), and more follow: the C files and th
 generator (`python/lib/gen_*.py`) go when the last class has moved. `onset.pxi`
 shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The rules:
 
-- **Arguments:** take each as an object and convert it with `as_int()`, `as_float()`,
-  `as_text()` or `input_vector()`. With `int x`, Cython cuts 1.5 to 1, with `str x` it
-  takes `None`, and its errors don't say which argument is wrong. Convert all
-  arguments before you refuse any. Write `/` after the argument of a method that has
+- **Write it once:** `shared.pxi` has what every class does, `convert.pxi` the arguments
+  and arrays, `messages.pxi` what aubio logs. What a second class needs goes there too.
+- **The aubio object** is made in `__cinit__` with `constructor_arguments()` and `made()`,
+  freed in `__dealloc__`, and never replaced: so a method uses `self.o` without a check.
+  The defaults say which arguments are numbers, where 0 stands for the default, and
+  which are texts. `__init__` has only `only_init()`, which refuses a second call.
+- **Arguments:** take each as an object and convert it with `as_int()`, `as_count()`,
+  `as_float()` or `as_text()`. With `int x`, Cython cuts 1.5 to 1, with `str x` it
+  takes `None`, and its errors don't say which argument is wrong. If a method takes
+  several, convert all with `as_int()` before `not_negative()` refuses one. Write `/` after the argument of a method that has
   only one: it can't be given by name.
+- **Setters** go through a function of the class, such as `onset_set_float()`.
+- **Arrays** go through `input_samples()`, or `a_vector()` and then `readable()`. These
+  can return a copy: keep it in a variable until aubio is done.
 - **Errors** say which argument is wrong, what is allowed and what came, with the names
   that the caller wrote: `onset() argument 'buf_size' must be an integer, not float`,
   never `__cinit__()` or `aubio_onset_set_silence`. So `__cinit__` and `__call__` take
-  `*args, **kwargs` and read them with `arguments()` and `only_argument()`. Errors that
-  aubio itself logged are given as they are. Each kind of error has a row in
-  `python/tests/test_error_texts.py`.
+  `*args, **kwargs` and read them with `constructor_arguments()` and `input_samples()`
+  or `only_argument()`. Errors that aubio itself logged are given as they are. Each kind
+  of error has a row in `python/tests/test_error_texts.py`.
 - **Python code runs where you don't expect it:** when an argument is converted,
-  a warning given or an object released. It can call `__init__` of the same object.
+  a warning given or an object released. It can call any method of the same object.
   And while an array is copied, other threads get in, also into a critical section.
-  So read `self.o` after the conversions and `input_vector()`, and do nothing but
+  So get the pointers into the arrays that the object keeps last, and do nothing but
   checks between that and the call into aubio.
-- **Threads:** read or change `self.o` and what aubio writes into only in
+- **Threads:** call aubio with `self.o`, and read what it writes, only in
   `with cython.critical_section(self):`.
-- **Messages:** a call into aubio that can log stands between `begin()` and `done()`
-  or `refused()`, with nothing else in between. Those two come after the critical
+- **Messages:** a call into aubio that can log stands between `begin()` and `done()`,
+  `made()` or `refused()`, with nothing else in between. Those come after the critical
   section, as they give aubio's warnings and errors. When a setter fails, the reason
   that aubio logged is the text of the error, also if it logged it as a warning.
 - **Docstrings:** every class, method and attribute has one. That of a class starts

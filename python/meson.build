@@ -139,6 +139,7 @@ foreach name : [
   'libaubio.pxi',
   'messages.pxi',
   'onset.pxi',
+  'shared.pxi',
 ]
   pyaubio_cython_sources += fs.copyfile('ext' / name, name)
 endforeach

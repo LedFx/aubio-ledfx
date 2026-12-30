@@ -38,9 +38,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "aubio.onset(nope=1)",
         TypeError,
-        "onset() got an unexpected keyword argument 'nope'"
-        if sys.version_info >= (3, 13)
-        else "'nope' is an invalid keyword argument for onset()",
+        "onset() got an unexpected keyword argument 'nope'",
     ),
     (
         "aubio.onset('hfc', 1024, 512, 44100, 5)",
@@ -50,7 +48,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "aubio.onset('hfc', method='hfc')",
         TypeError,
-        "argument for onset() given by name ('method') and position (1)",
+        "onset() got multiple values for argument 'method'",
     ),
     (
         "aubio.onset(1)",
@@ -121,21 +119,32 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
     ),
     (
+        "aubio.onset('centroid')",
+        RuntimeError,
+        "AUBIO ERROR: onset: 'centroid' is not an onset method, should be default,"
+        " hfc, energy, complex, complexdomain, phase, wphase, specdiff, mkl, kl,"
+        " specflux, superflux or old_default",
+    ),
+    (
         "aubio.onset('hfc', 512, 1024)",
         RuntimeError,
         "AUBIO ERROR: onset: hop size (1024) is larger than win size (512)",
     ),
     # a call
-    ("onset()", TypeError, "calling an onset object takes one argument, input (0 given)"),
+    (
+        "onset()",
+        TypeError,
+        "calling an aubio.onset object takes one argument, input (0 given)",
+    ),
     (
         "onset(hop, hop)",
         TypeError,
-        "calling an onset object takes one argument, input (2 given)",
+        "calling an aubio.onset object takes one argument, input (2 given)",
     ),
     (
         "onset(hop, nope=1)",
         TypeError,
-        "calling an onset object takes no keyword arguments, got 'nope'",
+        "calling an aubio.onset object takes no keyword arguments, got 'nope'",
     ),
     ("onset([1.0])", ValueError, f"input of onset {VECTOR}, not list"),
     ("onset(None)", ValueError, f"input of onset {VECTOR}, not None"),
@@ -258,13 +267,6 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         " superflux or old_default",
     ),
     (
-        "aubio.onset('centroid')",
-        RuntimeError,
-        "AUBIO ERROR: onset: 'centroid' is not an onset method, should be default,"
-        " hfc, energy, complex, complexdomain, phase, wphase, specdiff, mkl, kl,"
-        " specflux, superflux or old_default",
-    ),
-    (
         "aubio.pitch().set_unit('nope')",
         ValueError,
         "AUBIO ERROR: pitch: unknown pitch detection unit 'nope', should be Hz,"
@@ -299,9 +301,9 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     ),
     ("pickle.dumps(onset)", TypeError, "cannot pickle 'aubio.onset' object"),
     (
-        "aubio.onset.__new__(aubio.onset)(hop)",
+        "onset.__init__()",
         RuntimeError,
-        "aubio.onset object is not initialised",
+        "an aubio.onset can't be set up again: make a new one",
     ),
     (
         "aubio.onset.get_last(3)",
