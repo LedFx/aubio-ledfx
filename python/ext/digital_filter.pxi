@@ -17,7 +17,8 @@ cdef class digital_filter:
 
     So `a` has the signs that `scipy.signal` gives it, where `a[0]` is 1. A new filter
     has `b[0] = 1` and no others: it gives back what it gets. Set the coefficients with
-    :meth:`set_a_weighting`, :meth:`set_c_weighting` or :meth:`set_biquad`.
+    :meth:`set_a_weighting`, :meth:`set_c_weighting` or :meth:`set_biquad`, and read them
+    with :meth:`get_feedforward` (`b`) and :meth:`get_feedback` (`a`).
 
     Parameters
     ----------
@@ -131,6 +132,21 @@ cdef class digital_filter:
             err = aubio_filter_set_biquad(self.o, c0, c1, c2, d1, d2)
         refused(err, called)
 
+    def get_samplerate(self):
+        """The sampling rate that :meth:`set_a_weighting` or :meth:`set_c_weighting` made
+        the coefficients for, in Hz. 0 if none did."""
+        with cython.critical_section(self):
+            return aubio_filter_get_samplerate(self.o)
+
+    def get_feedforward(self):
+        """The `order` coefficients `b`, as float64 in a new array. With them and those of
+        :meth:`get_feedback`, `scipy.signal.freqz(b, a)` gives the frequency response."""
+        return coefficients(self, aubio_filter_get_feedforward)
+
+    def get_feedback(self):
+        """The `order` coefficients `a`, as float64 in a new array. The first is 1."""
+        return coefficients(self, aubio_filter_get_feedback)
+
     def reset(self):
         """Forget the samples so far, as if there had only been silence. The coefficients
         stay.
@@ -139,3 +155,17 @@ cdef class digital_filter:
         that the next one starts clean."""
         with cython.critical_section(self):
             aubio_filter_do_reset(self.o)
+
+
+cdef cnp.ndarray coefficients(
+        digital_filter self,
+        lvec_t *(*getter)(const aubio_filter_t *) noexcept nogil):
+    cdef cnp.npy_intp i, order = self._order
+    cdef cnp.ndarray array = cnp.PyArray_ZEROS(1, &order, cnp.NPY_DOUBLE, 0)
+    cdef double *values = <double *>cnp.PyArray_DATA(array)
+    cdef const lvec_t *kept
+    with cython.critical_section(self):
+        kept = getter(self.o)
+        for i in range(order):
+            values[i] = kept.data[i]
+    return array

@@ -33,7 +33,12 @@
     "digital_filter": {
       "attributes": {"order": 7},
       "constants": {},
-      "methods": {"reset": null},
+      "methods": {
+        "get_feedback": "[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+        "get_feedforward": "[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+        "get_samplerate": 0,
+        "reset": null
+      },
       "other_methods": ["set_a_weighting", "set_biquad", "set_c_weighting"]
     },
     "drums": {

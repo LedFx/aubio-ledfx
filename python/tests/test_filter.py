@@ -1,5 +1,6 @@
 #! /usr/bin/env python
 
+import numpy as np
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
 from aubio import fvec, digital_filter
 from utils import array_from_text_file
@@ -84,6 +85,35 @@ class aubio_filter_test_case(TestCase):
         f = digital_filter(5)
         for sr in rates:
             f.set_c_weighting(sr)
+
+    def test_read_back(self):
+        f = digital_filter(3)
+        assert_equal(f.get_feedforward(), [1, 0, 0])
+        assert_equal(f.get_feedback(), [1, 0, 0])
+        assert_equal(f.get_samplerate(), 0)
+        f.set_biquad(.1, .2, .3, -.4, .05)
+        # exact: they are doubles in every build
+        assert_equal(f.get_feedforward(), [.1, .2, .3])
+        assert_equal(f.get_feedback(), [1, -.4, .05])
+        f.get_feedback()[:] = 0  # an array of its own
+        assert_equal(f.get_feedback(), [1, -.4, .05])
+
+    def test_read_back_weighting(self):
+        for order, set_weighting in ((7, "set_a_weighting"), (5, "set_c_weighting")):
+            f = digital_filter(order)
+            getattr(f, set_weighting)(48000)
+            assert_equal(f.get_samplerate(), 48000)
+            b, a = f.get_feedforward(), f.get_feedback()
+            assert b.dtype == a.dtype == np.float64
+            assert b.shape == a.shape == (order,)
+            # the equation of the docstring
+            x = np.random.default_rng(1).uniform(-1, 1, 200)
+            y = np.zeros(len(x) + order)
+            x = np.concatenate((np.zeros(order), x))
+            for n in range(order, len(x)):
+                y[n] = b @ x[n - order + 1:n + 1][::-1]
+                y[n] -= a[1:] @ y[n - order + 1:n][::-1]
+            assert_almost_equal(f(fvec(x[order:])), y[order:], decimal=5)
 
 class aubio_filter_wrong_params(TestCase):
 

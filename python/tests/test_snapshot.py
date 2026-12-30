@@ -737,8 +737,9 @@ def outcome(case: str) -> str:
 
 def described(value: object) -> Value:
     if isinstance(value, np.ndarray):
-        assert (value == value.flat[0]).all()
-        return f"{value.shape} of {value.flat[0]}, {text(value.dtype)}"
+        if (value == value.flat[0]).all():
+            return f"{value.shape} of {value.flat[0]}, {text(value.dtype)}"
+        return str(value.tolist())
     if isinstance(value, float):
         return float(f"{value:.6g}")
     assert value is None or isinstance(value, int | str)

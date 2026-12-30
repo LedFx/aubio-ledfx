@@ -19,6 +19,10 @@ cdef extern from "aubio.h" nogil:
         smpl_t *norm
         smpl_t *phas
 
+    ctypedef struct lvec_t:
+        uint_t length
+        lsmp_t *data
+
     ctypedef struct fmat_t:
         uint_t length
         uint_t height
@@ -292,6 +296,9 @@ cdef extern from "aubio.h" nogil:
     void del_aubio_filter(aubio_filter_t *)
     void aubio_filter_do_outplace(aubio_filter_t *, const fvec_t *input, fvec_t *out)
     void aubio_filter_do_reset(aubio_filter_t *)
+    lvec_t *aubio_filter_get_feedforward(const aubio_filter_t *)
+    lvec_t *aubio_filter_get_feedback(const aubio_filter_t *)
+    uint_t aubio_filter_get_samplerate(const aubio_filter_t *)
     uint_t aubio_filter_set_a_weighting(aubio_filter_t *, uint_t samplerate)
     uint_t aubio_filter_set_c_weighting(aubio_filter_t *, uint_t samplerate)
     uint_t aubio_filter_set_biquad(
