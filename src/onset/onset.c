@@ -320,21 +320,24 @@ uint_t aubio_onset_set_minioi(aubio_onset_t *o, uint_t minioi) {
 
 uint_t aubio_onset_get_minioi(const aubio_onset_t *o) { return o->minioi; }
 
-/* convert time, in seconds, to samples; name is the setting, for the errors */
+/* convert time, of which a second has per_s, to samples. name is the setting
+ * and unit that of time: the errors say what the caller gave */
 static uint_t aubio_onset_time_to_samples(const aubio_onset_t *o,
                                           const char_t *name, smpl_t time,
+                                          smpl_t per_s, const char_t *unit,
                                           uint_t *samples) {
   /* a negative or non-finite value has no uint_t conversion */
   if (!isfinite(time) || time < 0) {
-    AUBIO_ERR("onset: %s should be a positive time, got %f\n", name,
-              (double)time);
+    AUBIO_ERR("onset: %s should be 0 %s or more and finite, got %g %s\n", name,
+              unit, (double)time, unit);
     return AUBIO_FAIL;
   }
-  smpl_t rounded = ROUND(time * (smpl_t)o->samplerate);
+  smpl_t rounded = ROUND(time / per_s * (smpl_t)o->samplerate);
   /* compared as a float, before the conversion: (smpl_t)UINT_MAX would round
    * up to 2^32, one more than fits */
   if (!(rounded < (smpl_t)4294967296.)) {
-    AUBIO_ERR("onset: %s should fit in samples, got %f\n", name, (double)time);
+    AUBIO_ERR("onset: %s should fit in 32 bits as samples, got %g %s\n", name,
+              (double)time, unit);
     return AUBIO_FAIL;
   }
   *samples = (uint_t)rounded;
@@ -343,7 +346,7 @@ static uint_t aubio_onset_time_to_samples(const aubio_onset_t *o,
 
 uint_t aubio_onset_set_minioi_s(aubio_onset_t *o, smpl_t minioi) {
   uint_t samples;
-  if (aubio_onset_time_to_samples(o, "minioi", minioi, &samples))
+  if (aubio_onset_time_to_samples(o, "minioi", minioi, 1, "s", &samples))
     return AUBIO_FAIL;
   return aubio_onset_set_minioi(o, samples);
 }
@@ -353,7 +356,10 @@ smpl_t aubio_onset_get_minioi_s(const aubio_onset_t *o) {
 }
 
 uint_t aubio_onset_set_minioi_ms(aubio_onset_t *o, smpl_t minioi) {
-  return aubio_onset_set_minioi_s(o, minioi / 1000);
+  uint_t samples;
+  if (aubio_onset_time_to_samples(o, "minioi", minioi, 1000, "ms", &samples))
+    return AUBIO_FAIL;
+  return aubio_onset_set_minioi(o, samples);
 }
 
 smpl_t aubio_onset_get_minioi_ms(const aubio_onset_t *o) {
@@ -369,7 +375,7 @@ uint_t aubio_onset_get_delay(const aubio_onset_t *o) { return o->delay; }
 
 uint_t aubio_onset_set_delay_s(aubio_onset_t *o, smpl_t delay) {
   uint_t samples;
-  if (aubio_onset_time_to_samples(o, "delay", delay, &samples))
+  if (aubio_onset_time_to_samples(o, "delay", delay, 1, "s", &samples))
     return AUBIO_FAIL;
   return aubio_onset_set_delay(o, samples);
 }
@@ -379,7 +385,10 @@ smpl_t aubio_onset_get_delay_s(const aubio_onset_t *o) {
 }
 
 uint_t aubio_onset_set_delay_ms(aubio_onset_t *o, smpl_t delay) {
-  return aubio_onset_set_delay_s(o, delay / 1000);
+  uint_t samples;
+  if (aubio_onset_time_to_samples(o, "delay", delay, 1000, "ms", &samples))
+    return AUBIO_FAIL;
+  return aubio_onset_set_delay(o, samples);
 }
 
 smpl_t aubio_onset_get_delay_ms(const aubio_onset_t *o) {

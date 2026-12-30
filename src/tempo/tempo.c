@@ -905,22 +905,28 @@ uint_t aubio_tempo_set_delay(aubio_tempo_t *o, sint_t delay) {
   return AUBIO_OK;
 }
 
-uint_t aubio_tempo_set_delay_s(aubio_tempo_t *o, smpl_t delay) {
-  smpl_t samples = ROUND(delay * (smpl_t)o->samplerate);
+/* delay is a time of which a second has per_s, called unit in the error */
+static uint_t aubio_tempo_set_delay_time(aubio_tempo_t *o, smpl_t delay,
+                                         smpl_t per_s, const char_t *unit) {
+  smpl_t samples = ROUND(delay / per_s * (smpl_t)o->samplerate);
   /* NaN fails both comparisons. -INT_MIN is INT_MAX + 1, which, unlike
    * INT_MAX, a float holds exactly */
   if (!(samples >= (smpl_t)INT_MIN && samples < -(smpl_t)INT_MIN)) {
-    AUBIO_ERR("tempo: delay should be a finite time that fits in samples,"
-              " got %f\n",
-              (double)delay);
+    AUBIO_ERR("tempo: delay should be finite and fit in 32 bits as samples,"
+              " got %g %s\n",
+              (double)delay, unit);
     return AUBIO_FAIL;
   }
   o->delay = (sint_t)samples;
   return AUBIO_OK;
 }
 
+uint_t aubio_tempo_set_delay_s(aubio_tempo_t *o, smpl_t delay) {
+  return aubio_tempo_set_delay_time(o, delay, 1, "s");
+}
+
 uint_t aubio_tempo_set_delay_ms(aubio_tempo_t *o, smpl_t delay) {
-  return aubio_tempo_set_delay_s(o, delay / 1000);
+  return aubio_tempo_set_delay_time(o, delay, 1000, "ms");
 }
 
 sint_t aubio_tempo_get_delay(aubio_tempo_t *o) { return o->delay; }
@@ -1014,19 +1020,28 @@ smpl_t aubio_tempo_get_phase(aubio_tempo_t *o) { return o->out_phase; }
 
 smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o) { return o->out_pulse; }
 
-uint_t aubio_tempo_set_phase_advance_s(aubio_tempo_t *o, smpl_t advance) {
-  if (!(advance >= 0 &&
-        (double)advance <= AUBIO_TEMPO_PHASE_ADVANCE_MAX + 1e-6)) {
-    AUBIO_ERR("tempo: phase advance %.3f s is not between 0 and %.3f s\n",
-              (double)advance, AUBIO_TEMPO_PHASE_ADVANCE_MAX);
+/* advance is a time of which a second has per_s, called unit in the error */
+static uint_t aubio_tempo_set_phase_advance_time(aubio_tempo_t *o,
+                                                 smpl_t advance, smpl_t per_s,
+                                                 const char_t *unit) {
+  smpl_t seconds = advance / per_s;
+  if (!(seconds >= 0 &&
+        (double)seconds <= AUBIO_TEMPO_PHASE_ADVANCE_MAX + 1e-6)) {
+    AUBIO_ERR("tempo: phase advance %g %s is not between 0 and %g %s\n",
+              (double)advance, unit,
+              AUBIO_TEMPO_PHASE_ADVANCE_MAX * (double)per_s, unit);
     return AUBIO_FAIL;
   }
-  o->advance = advance;
+  o->advance = seconds;
   return AUBIO_OK;
 }
 
+uint_t aubio_tempo_set_phase_advance_s(aubio_tempo_t *o, smpl_t advance) {
+  return aubio_tempo_set_phase_advance_time(o, advance, 1, "s");
+}
+
 uint_t aubio_tempo_set_phase_advance_ms(aubio_tempo_t *o, smpl_t advance) {
-  return aubio_tempo_set_phase_advance_s(o, advance / 1000);
+  return aubio_tempo_set_phase_advance_time(o, advance, 1000, "ms");
 }
 
 smpl_t aubio_tempo_get_phase_advance_s(aubio_tempo_t *o) { return o->advance; }

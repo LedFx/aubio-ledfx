@@ -223,7 +223,7 @@ def test_each_thread_gets_its_own_messages() -> None:
         onset = aubio.onset()
         barrier.wait()
         for _ in range(200):
-            with pytest.raises(ValueError, match=f"got -{number}[.]0"):
+            with pytest.raises(ValueError, match=f"got -{number} s$"):
                 onset.set_minioi_s(-number)
             onset.set_minioi_s(number)
 

@@ -181,7 +181,8 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
   resort.
 - **Input:** where callers can get an argument wrong with ordinary values, a
   public function refuses or clamps it, in every build. A constructor returns
-  `NULL` for a size it can't work with. A refusal logs why with `AUBIO_ERR`.
+  `NULL` for a size it can't work with. A refusal logs why with
+  `AUBIO_ERR`, with the value as the caller gave it: a time in the unit it came in.
 - **Allocation:** check every one. On failure, free what was already made and
   return `NULL`. The constructors do this with `goto beach`.
 - **Assertions:** `AUBIO_ASSERT_BOUNDS` goes in a function that takes an index, and
