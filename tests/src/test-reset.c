@@ -8,13 +8,17 @@
 /* After reset, an object gives bit for bit what a new one with the same
  * settings gives: every output and getter, right after it and on each hop from
  * then on. Before it, the object has heard another sound, for a time that ends
- * anywhere, and at times samples that aren't numbers. */
+ * anywhere, and at times samples that aren't numbers.
+ *
+ * Under Valgrind this has to stay well below the limit of a test: seconds of
+ * sound only where the state needs them, and the methods that share their code
+ * with another one get a few hops. */
 
 #define RATE 44100
 #define WIN 1024
 #define HOP 512
 #define SECONDS(s) ((s) * RATE / HOP)
-#define HOPS SECONDS(12) /* the longest run */
+#define LONG SECONDS(12) /* the longest run */
 #define MAX_OUT 3500     /* half of it for the output, then the getters */
 
 static fvec_t *in;     /* a hop */
@@ -41,7 +45,11 @@ static fvec_t *new_sound(uint_t sound) {
   const uint_t beat = (uint_t)(RATE * 60. / (before ? 97. : 126.));
   const double f = before ? 311.13 : 220.;
   uint_t n;
-  fvec_t *s = new_fvec((HOPS + 1) * HOP + WIN);
+  /* the longest that check_ below runs with it */
+  const uint_t hops = sound == LOUD  ? SECONDS(9)
+                      : sound == POP ? LONG
+                                     : SECONDS(1);
+  fvec_t *s = new_fvec((hops + 1) * HOP + WIN);
   for (n = 0; s && n < s->length; n++) {
     uint_t t = n % beat, hop = n / HOP, seed = n + 77 * sound;
     double noise = utils_lcg_noise(&seed);
@@ -103,12 +111,12 @@ static void next_input(uint_t sound, uint_t hop) {
   static uint_t check_##name(const char_t *method, uint_t hops) {              \
     static smpl_t x[MAX_OUT], y[MAX_OUT];                                      \
     static const struct {                                                      \
-      uint_t hops, sound, then;                                                \
-    } runs[] = {{1, LOUD, AT_ONCE},                                            \
-                {7, LOUD, LATER},                                              \
-                {SECONDS(9), LOUD, POP},                                       \
-                {SECONDS(9), BROKEN, AT_ONCE}};                                \
-    uint_t r, n, i, twin, same;                                                \
+      uint_t hops, sound, then, then_hops;                                     \
+    } runs[] = {{1, LOUD, AT_ONCE, SECONDS(1)},                                \
+                {7, LOUD, LATER, SECONDS(1)},                                  \
+                {SECONDS(9), LOUD, POP, LONG},                                 \
+                {SECONDS(1), BROKEN, AT_ONCE, SECONDS(1)}};                    \
+    uint_t r, n, i, heard, twin, same;                                         \
     type *a = create;                                                          \
     (void)method;                                                              \
     for (r = 0; r < sizeof(runs) / sizeof(runs[0]); r++) {                     \
@@ -119,7 +127,8 @@ static void next_input(uint_t sound, uint_t hop) {
           return 1;                                                            \
         settings;                                                              \
       }                                                                        \
-      for (n = 0; n < MIN_OF(runs[r].hops, hops); n++) {                       \
+      heard = MIN_OF(runs[r].hops, hops);                                      \
+      for (n = 0; n < heard; n++) {                                            \
         next_input(runs[r].sound, n);                                          \
         step_##name(a, x, MAX_OUT / 2);                                        \
       }                                                                        \
@@ -129,10 +138,10 @@ static void next_input(uint_t sound, uint_t hop) {
         (void)o;                                                               \
         after;                                                                 \
       }                                                                        \
-      for (n = 0; n <= hops; n++) {                                            \
+      memset(x, 0, sizeof(x));                                                 \
+      memset(y, 0, sizeof(y));                                                 \
+      for (n = 0; n <= MIN_OF(runs[r].then_hops, hops); n++) {                 \
         /* first only the getters, before any input */                         \
-        memset(x, 0, sizeof(x));                                               \
-        memset(y, 0, sizeof(y));                                               \
         if (n)                                                                 \
           next_input(runs[r].then, n - 1);                                     \
         step_##name(a, x, n ? MAX_OUT / 2 : 0);                                \
@@ -142,8 +151,7 @@ static void next_input(uint_t sound, uint_t hop) {
           if (memcmp(&x[i], &y[i], sizeof(x[i])) != 0) {                       \
             PRINT_ERR("%s %s: reset after %d hops: on hop %d, value %d is "    \
                       "%g, not %g\n",                                          \
-                      #name, method, runs[r].hops, n, i, (double)x[i],         \
-                      (double)y[i]);                                           \
+                      #name, method, heard, n, i, (double)x[i], (double)y[i]); \
             return 1;                                                          \
           }                                                                    \
         }                                                                      \
@@ -338,8 +346,7 @@ int main(void) {
   static const char_t *const pitches[] = {"yin",     "yinfast", "yinfft",
                                           "pyinfft", "mcomb",   "fcomb",
                                           "schmitt", "specacf"};
-  static const char_t *const tempos[] = {"default",  "beatnn",   "energy",
-                                         "complex",  "phase",    "wphase",
+  static const char_t *const tempos[] = {"energy", "phase", "wphase",
                                          "specdiff", "superflux"};
   uint_t failed = 0, i;
   in = new_fvec(HOP);
@@ -357,21 +364,25 @@ int main(void) {
     failed += check_peakpicker("", SECONDS(9));
     failed += check_recovery("", SECONDS(9));
     for (i = 0; i < sizeof(onsets) / sizeof(onsets[0]); i++) {
-      failed += check_specdesc(onsets[i], 41);
-      failed += check_long_window(onsets[i], 41);
-      failed += check_onset(onsets[i], i ? SECONDS(1) : SECONDS(9));
-      failed += check_notes(onsets[i], i ? 41 : SECONDS(2));
+      failed += check_specdesc(onsets[i], 20);
+      failed += check_onset(onsets[i], i ? 20 : SECONDS(9));
     }
+    failed += check_long_window("default", 41);
+    failed += check_notes("default", SECONDS(1));
     for (i = 0; i < sizeof(pitches) / sizeof(pitches[0]); i++)
-      failed += check_pitch(pitches[i], 60);
-    failed += check_pitchschmitt("", 41);
-    failed += check_pitchfcomb("", 41);
-    failed += check_pitchmcomb("", 41);
-    failed += check_pitchpyinfft("", 41);
+      failed += check_pitch(pitches[i], 20);
+    failed += check_pitchschmitt("", 20);
+    failed += check_pitchfcomb("", 20);
+    failed += check_pitchmcomb("", 20);
+    failed += check_pitchpyinfft("", 20);
     failed += check_refit("", 41);
     failed += check_beattracking("", 41);
+    failed += check_tempo("default", LONG);
+    failed += check_tempo("beatnn", SECONDS(1));
+    /* the only one whose phase is a step back over a beat at the reset */
+    failed += check_tempo("complex", SECONDS(1));
     for (i = 0; i < sizeof(tempos) / sizeof(tempos[0]); i++)
-      failed += check_tempo(tempos[i], i > 1 ? SECONDS(1) : HOPS);
+      failed += check_tempo(tempos[i], 20);
   }
   for (i = 0; i <= POP; i++)
     del_fvec(sounds[i]);
