@@ -325,13 +325,16 @@ void fvec_clamp(fvec_t *in, smpl_t absmax) {
 
 smpl_t aubio_level_lin(const fvec_t *f) {
   smpl_t energy = 0.;
-#ifndef HAVE_BLAS
+#if defined(HAVE_ACCELERATE)
+  // not its cblas_sdot, whose last digits depend on where the data starts
+  aubio_vDSP_dotpr(f->data, 1, f->data, 1, &energy, f->length);
+#elif defined(HAVE_BLAS)
+  energy = aubio_cblas_dot((int)f->length, f->data, 1, f->data, 1);
+#else
   uint_t j;
   for (j = 0; j < f->length; j++) {
     energy += SQR(f->data[j]);
   }
-#else
-  energy = aubio_cblas_dot((int)f->length, f->data, 1, f->data, 1);
 #endif
   return energy / (smpl_t)f->length;
 }
