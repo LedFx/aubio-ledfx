@@ -41,7 +41,10 @@ SNAPSHOT = Path(__file__).with_name("snapshot.json")
 # Calls that give something else than snapshot.json says: what now, and why.
 # --update keeps what the file says about them, so that it goes on telling what
 # changed.
-CHANGED: dict[str, tuple[str, str]] = {}
+CHANGED: dict[str, tuple[str, str]] = {
+    "onset()(zeros(512), nope=1)": ("TypeError", "Cython refuses unknown keywords"),
+    "setattr(onset, '_nope', 1)": ("returns None", "a class of the stable ABI"),
+}
 
 Value: TypeAlias = float | bool | str | None
 

@@ -43,8 +43,9 @@ if not tags.has('offline'):  # noqa: F821 (Sphinx defines tags)
     intersphinx_mapping['numpy'] = ('https://numpy.org/doc/stable/', None)
 
 # The classes that python/lib/gen_code.py writes have no docstrings on their
-# methods, so that autodoc can't tell what they take: "set_silence()". The type
-# stubs can, and CI compares them with the module (stubtest).
+# methods, so that autodoc can't tell what they take: "set_silence()". Those in
+# Cython have signatures without types. The type stubs have it all, and CI
+# compares them with the module (stubtest).
 _stub_methods = {}
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                        'python', 'lib', 'aubio', '_aubio.pyi'),
@@ -62,7 +63,8 @@ def _stub_method(what, name):
 
 def _signature_from_stub(app, what, name, obj, options, signature, returns):
     method = _stub_method(what, name)
-    if method is None or signature not in (None, '', '()'):
+    in_cython = getattr(obj, '__text_signature__', None) is not None
+    if method is None or signature not in (None, '', '()') and not in_cython:
         return None
     args = [arg.arg.rstrip('_') + ': ' + ast.unparse(arg.annotation)
             for arg in method.args.posonlyargs + method.args.args

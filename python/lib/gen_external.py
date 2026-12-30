@@ -15,6 +15,7 @@ source_header = """// this file is generated! do not modify
 default_skip_objects = [
     # already in ext/
     'fft',
+    'onset',
     'pvoc',
     'drums',
     'notefinder',

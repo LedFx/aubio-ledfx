@@ -21,7 +21,7 @@ uv sync --locked --no-editable --group typing --managed-python --python 3.12
 ```
 
 Both build the Python module. Build it again whenever its sources change. Meson,
-Python and NumPy come with the uv sync.
+Cython, Python and NumPy come with the uv sync.
 
 The checks run in [hk](https://hk.jdx.dev), which has no build for Intel Macs.
 There, `mise run check`, `mise run fix` and `hk install` don't work: use the uv
@@ -192,6 +192,29 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
   `length - 1`, an unsigned `length` of 0 wraps around.
 - **Strings:** no `strcpy`, `strcat`, `sprintf` or `gets`. Leave room for the
   final null byte, and write it.
+
+## Writing the Python module
+
+`python/ext/_aubio.pyx` makes the module and includes the `.pxi` files. Their
+classes are in [Cython](https://cython.org), and more follow: the C files and the
+generator (`python/lib/gen_*.py`) go when the last class has moved. `onset.pxi`
+shows how a class looks. The rules:
+
+- **Arguments:** take a whole number or a string as an object and convert it with
+  `as_int()` or `as_text()`. With `int x`, Cython cuts 1.5 to 1, and with `str x` it
+  takes `None`. `smpl_t x` is right. Convert all arguments before you refuse any.
+- **Python code runs where you don't expect it:** when an argument is converted,
+  an array copied, a warning given or an object released. It can call `__init__`
+  of the same object. So read `self.o` after the conversions, and do nothing but
+  checks between that and the call into aubio.
+- **Threads:** read or change `self.o` and what aubio writes into only in
+  `with cython.critical_section(self):`.
+- **Messages:** a call into aubio that can log stands between `begin()` and `done()`
+  or `refused()`, with nothing else in between. Those two come after the critical
+  section, as they give aubio's warnings and errors.
+- **Docstrings:** every class, method and attribute has one. That of a class starts
+  with its signature and says what a call takes and returns: Python doesn't show a
+  docstring of `__call__`. Cython adds the signatures of the methods.
 
 ## Tests that go with a change
 

@@ -74,7 +74,8 @@ aubio uses the [Meson build system](https://mesonbuild.com/) and needs no extern
 - **Ninja**: `pip install ninja` or `apt install ninja-build`
 - **C compiler**: GCC, Clang, or MSVC
 - **Python 3**, which the build runs; 3.11 or later for the Python module
-- **NumPy** (for the Python module): `pip install numpy`
+- **NumPy** and **Cython** >= 3.3 (for the Python module):
+  `pip install numpy "cython>=3.3"`
 
 ### Building the C Library
 

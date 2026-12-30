@@ -139,7 +139,7 @@ external libraries.
 
 ```bash
 # Install build dependencies
-pip install "meson>=1.9.0" meson-python ninja numpy
+pip install "meson>=1.9.0" meson-python ninja numpy "cython>=3.3"
 
 # Build and install
 pip install .

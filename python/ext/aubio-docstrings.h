@@ -208,19 +208,6 @@
   "...         print(float(note_on))\n"                                        \
   "69.0\n"
 
-#define PYAUBIO_onset_doc                                                      \
-  "onset(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n" \
-  "\n"                                                                         \
-  "Onset detection object. `method` is one of the onset novelty functions\n"   \
-  "of :class:`specdesc`, or `default`, which is `hfc`.\n"                      \
-  "\n"                                                                         \
-  "`set_low_latency(1)` makes the peak picker report each onset on the\n"      \
-  "hop of its peak instead of two hops later, after librosa's peak_pick\n"     \
-  "with no frame after the current one. It also sets the threshold and\n"      \
-  "the delay to the method's defaults for that mode and window, so call\n"     \
-  "it before `set_threshold`. It is on by default for every method but\n"      \
-  "`energy`; `set_low_latency(0)` goes back to the default picker.\n"
-
 #define PYAUBIO_pcen_doc                                                       \
   "pcen(n_channels=40, hop_size=512, samplerate=44100)\n"                      \
   "\n"                                                                         \
