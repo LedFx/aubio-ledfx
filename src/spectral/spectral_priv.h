@@ -37,10 +37,6 @@
 #ifndef AUBIO_SPECTRAL_PRIV_H
 #define AUBIO_SPECTRAL_PRIV_H
 
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
-
 #include "fvec.h"
 #include "cvec.h"
 #include "spectral/fft.h"
@@ -61,24 +57,6 @@ static inline uint_t aubio_is_vdsp_size(uint_t size) {
   }
   return order >= 4 && (size == 1 || size == 3 || size == 5 || size == 15);
 }
-
-#if defined(HAVE_ACCELERATE)
-/** zeros for a DFT or a DCT of vDSP to work on, or NULL. AUBIO_FREE frees them.
- *
- * vDSP can round in another way when its arrays don't start at a multiple of 64
- * bytes. calloc gives any multiple of 16, and a caller's array starts anywhere,
- * so the last digits could differ for the same values. */
-static inline smpl_t *aubio_vdsp_array(uint_t length) {
-  const size_t count = length;
-  void *array = NULL;
-  if (count > SIZE_MAX / sizeof(smpl_t) ||
-      posix_memalign(&array, 64, count * sizeof(smpl_t)) != 0) {
-    return NULL;
-  }
-  memset(array, 0, count * sizeof(smpl_t));
-  return (smpl_t *)array;
-}
-#endif
 
 /** forward FFT that fills spectrum->norm only, leaving spectrum->phas as it was */
 void aubio_fft_do_norm(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);

@@ -30,7 +30,6 @@ struct _aubio_dct_accelerate_t {
   uint_t size;
   vDSP_DFT_Setup setup;
   vDSP_DFT_Setup setupInv;
-  smpl_t *in, *out; // vDSP works on these, not on the vectors of the caller
 };
 
 aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size) {
@@ -49,9 +48,7 @@ aubio_dct_accelerate_t *new_aubio_dct_accelerate(uint_t size) {
 
   s->setup = vDSP_DCT_CreateSetup(NULL, (vDSP_Length)size, vDSP_DCT_II);
   s->setupInv = vDSP_DCT_CreateSetup(NULL, (vDSP_Length)size, vDSP_DCT_III);
-  s->in = aubio_vdsp_array(size);
-  s->out = aubio_vdsp_array(size);
-  if (!s->setup || !s->setupInv || !s->in || !s->out) {
+  if (s->setup == NULL || s->setupInv == NULL) {
     goto beach;
   }
 
@@ -69,37 +66,36 @@ void del_aubio_dct_accelerate(aubio_dct_accelerate_t *s) {
     vDSP_DFT_DestroySetup(s->setup);
   if (s->setupInv)
     vDSP_DFT_DestroySetup(s->setupInv);
-  AUBIO_FREE(s->in);
-  AUBIO_FREE(s->out);
   AUBIO_FREE(s);
 }
 
 void aubio_dct_accelerate_do(aubio_dct_accelerate_t *s, const fvec_t *input,
                              fvec_t *output) {
 
-  memcpy(s->in, input->data, s->size * sizeof(smpl_t));
-  vDSP_DCT_Execute(s->setup, s->in, s->out);
+  vDSP_DCT_Execute(s->setup, input->data, output->data);
 
   // apply orthonormal scaling
-  output->data[0] = s->out[0] * SQRT((smpl_t)(1. / s->size));
+  output->data[0] *= SQRT((smpl_t)(1. / s->size));
   smpl_t scaler = SQRT((smpl_t)(2. / s->size));
 
-  aubio_vDSP_vsmul(s->out + 1, 1, &scaler, output->data + 1, 1, s->size - 1);
+  aubio_vDSP_vsmul(output->data + 1, 1, &scaler, output->data + 1, 1,
+                   output->length - 1);
 }
 
 void aubio_dct_accelerate_rdo(aubio_dct_accelerate_t *s, const fvec_t *input,
                               fvec_t *output) {
 
-  s->in[0] = input->data[0] / SQRT((smpl_t)(1. / s->size));
+  output->data[0] = input->data[0] / SQRT((smpl_t)(1. / s->size));
   smpl_t scaler = (smpl_t)(1. / (double)SQRT((smpl_t)(2. / s->size)));
 
-  aubio_vDSP_vsmul(input->data + 1, 1, &scaler, s->in + 1, 1, s->size - 1);
+  aubio_vDSP_vsmul(input->data + 1, 1, &scaler, output->data + 1, 1,
+                   output->length - 1);
 
-  vDSP_DCT_Execute(s->setupInv, s->in, s->out);
+  vDSP_DCT_Execute(s->setupInv, output->data, output->data);
 
   scaler = (smpl_t)(2. / s->size);
 
-  aubio_vDSP_vsmul(s->out, 1, &scaler, output->data, 1, s->size);
+  aubio_vDSP_vsmul(output->data, 1, &scaler, output->data, 1, output->length);
 }
 
 #endif // AUBIO_DCT_ACCELERATE
