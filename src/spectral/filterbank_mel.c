@@ -250,68 +250,24 @@ uint_t aubio_filterbank_set_mel_coeffs_slaney(aubio_filterbank_t *fb,
   return retval;
 }
 
-static uint_t aubio_filterbank_check_freq(const char_t *name, smpl_t freq) {
+static uint_t aubio_mel_check_freq(const char_t *who, const char_t *name,
+                                   smpl_t freq) {
   if (!isfinite(freq) || freq < 0) {
-    AUBIO_ERR("filterbank: %s should be >= 0 and finite, got %g\n", name,
+    AUBIO_ERR("%s: %s should be >= 0 and finite, got %g\n", who, name,
               (double)freq);
     return AUBIO_FAIL;
   }
   return AUBIO_OK;
 }
 
-static uint_t aubio_filterbank_check_freqs(aubio_filterbank_t *fb UNUSED,
-                                           smpl_t samplerate, smpl_t *freq_min,
-                                           smpl_t *freq_max) {
-  if (aubio_filterbank_check_rate(samplerate)) {
-    return AUBIO_FAIL;
-  }
-  if (aubio_filterbank_check_freq("fmin", *freq_min) ||
-      aubio_filterbank_check_freq("fmax", *freq_max)) {
-    return AUBIO_FAIL;
-  }
-  if (*freq_max == 0) {
-    *freq_max = samplerate / 2;
-  }
-  if (*freq_min >= *freq_max) {
-    AUBIO_ERR("filterbank: fmin (%g) should be lower than fmax (%g)\n",
-              (double)*freq_min, (double)*freq_max);
+static uint_t aubio_mel_check_range(const char_t *who, smpl_t fmin,
+                                    smpl_t fmax) {
+  if (fmin >= fmax) {
+    AUBIO_ERR("%s: fmin (%g) should be lower than fmax (%g)\n", who,
+              (double)fmin, (double)fmax);
     return AUBIO_FAIL;
   }
   return AUBIO_OK;
-}
-
-uint_t aubio_filterbank_set_mel_coeffs(aubio_filterbank_t *fb,
-                                       smpl_t samplerate, smpl_t freq_min,
-                                       smpl_t freq_max) {
-  uint_t m, retval;
-  smpl_t start = freq_min, end = freq_max, step;
-  fvec_t *freqs;
-  const fmat_t *coeffs = aubio_filterbank_peek_coeffs(fb);
-  uint_t n_bands = coeffs->height;
-
-  if (aubio_filterbank_check_freqs(fb, samplerate, &start, &end)) {
-    return AUBIO_FAIL;
-  }
-
-  start = aubio_hztomel(start);
-  end = aubio_hztomel(end);
-
-  freqs = new_fvec(n_bands + 2);
-  if (!freqs) {
-    return AUBIO_FAIL;
-  }
-  step = (end - start) / (smpl_t)(n_bands + 1);
-
-  for (m = 0; m < n_bands + 2; m++) {
-    freqs->data[m] =
-        MIN(aubio_meltohz(start + step * (smpl_t)m), samplerate / 2);
-  }
-
-  retval = aubio_filterbank_set_triangle_bands(fb, freqs, samplerate);
-
-  /* destroy vector used to store frequency limits */
-  del_fvec(freqs);
-  return retval;
 }
 
 /* the HTK mel scale, mel = 1127 ln(1 + f / 700), in double precision with
@@ -326,33 +282,68 @@ static double aubio_filterbank_meltohz_htk(double mel) {
   return 700. * expm1(mel / 1127.);
 }
 
-uint_t aubio_filterbank_set_mel_coeffs_htk(aubio_filterbank_t *fb,
-                                           smpl_t samplerate, smpl_t freq_min,
-                                           smpl_t freq_max) {
-  uint_t m, retval;
-  smpl_t fmin = freq_min, fmax = freq_max;
-  double start, end, step;
-  fvec_t *freqs;
-  const fmat_t *coeffs = aubio_filterbank_peek_coeffs(fb);
-  uint_t n_bands = coeffs->height;
+/* frequencies from fmin to fmax with the same step in mel from each to the
+   next. Slaney's scale is computed in smpl_t: in double, the coefficients made
+   from it would change */
+static void aubio_mel_fill(fvec_t *freqs, smpl_t fmin, smpl_t fmax,
+                           uint_t htk) {
+  const uint_t steps = MAX(freqs->length - 1, 1);
+  uint_t m;
+  if (htk) {
+    const double start = aubio_filterbank_hztomel_htk((double)fmin);
+    const double end = aubio_filterbank_hztomel_htk((double)fmax);
+    const double step = (end - start) / (double)steps;
+    for (m = 0; m < freqs->length; m++) {
+      freqs->data[m] =
+          (smpl_t)aubio_filterbank_meltohz_htk(start + step * (double)m);
+    }
+  } else {
+    const smpl_t start = aubio_hztomel(fmin);
+    const smpl_t end = aubio_hztomel(fmax);
+    const smpl_t step = (end - start) / (smpl_t)steps;
+    for (m = 0; m < freqs->length; m++) {
+      freqs->data[m] = aubio_meltohz(start + step * (smpl_t)m);
+    }
+  }
+}
 
-  if (aubio_filterbank_check_freqs(fb, samplerate, &fmin, &fmax)) {
+uint_t aubio_mel_frequencies(fvec_t *freqs, smpl_t fmin, smpl_t fmax,
+                             uint_t htk) {
+  if (aubio_mel_check_freq("mel_frequencies", "fmin", fmin) ||
+      aubio_mel_check_freq("mel_frequencies", "fmax", fmax) ||
+      aubio_mel_check_range("mel_frequencies", fmin, fmax)) {
+    return AUBIO_FAIL;
+  }
+  aubio_mel_fill(freqs, fmin, fmax, htk);
+  return AUBIO_OK;
+}
+
+static uint_t aubio_filterbank_set_mel(aubio_filterbank_t *fb,
+                                       smpl_t samplerate, smpl_t fmin,
+                                       smpl_t fmax, uint_t htk) {
+  uint_t m, retval;
+  fvec_t *freqs;
+
+  if (aubio_filterbank_check_rate(samplerate) ||
+      aubio_mel_check_freq("filterbank", "fmin", fmin) ||
+      aubio_mel_check_freq("filterbank", "fmax", fmax)) {
+    return AUBIO_FAIL;
+  }
+  if (fmax == 0) {
+    fmax = samplerate / 2;
+  }
+  if (aubio_mel_check_range("filterbank", fmin, fmax)) {
     return AUBIO_FAIL;
   }
 
-  start = aubio_filterbank_hztomel_htk((double)fmin);
-  end = aubio_filterbank_hztomel_htk((double)fmax);
-
-  freqs = new_fvec(n_bands + 2);
+  /* the lower edge, the centre and the upper edge of each band */
+  freqs = new_fvec(aubio_filterbank_peek_coeffs(fb)->height + 2);
   if (!freqs) {
     return AUBIO_FAIL;
   }
-  step = (end - start) / (double)(n_bands + 1);
-
-  for (m = 0; m < n_bands + 2; m++) {
-    freqs->data[m] =
-        (smpl_t)MIN(aubio_filterbank_meltohz_htk(start + step * (double)m),
-                    (double)samplerate / 2.);
+  aubio_mel_fill(freqs, fmin, fmax, htk);
+  for (m = 0; m < freqs->length; m++) {
+    freqs->data[m] = MIN(freqs->data[m], samplerate / 2);
   }
 
   retval = aubio_filterbank_set_triangle_bands(fb, freqs, samplerate);
@@ -360,4 +351,16 @@ uint_t aubio_filterbank_set_mel_coeffs_htk(aubio_filterbank_t *fb,
   /* destroy vector used to store frequency limits */
   del_fvec(freqs);
   return retval;
+}
+
+uint_t aubio_filterbank_set_mel_coeffs(aubio_filterbank_t *fb,
+                                       smpl_t samplerate, smpl_t freq_min,
+                                       smpl_t freq_max) {
+  return aubio_filterbank_set_mel(fb, samplerate, freq_min, freq_max, 0);
+}
+
+uint_t aubio_filterbank_set_mel_coeffs_htk(aubio_filterbank_t *fb,
+                                           smpl_t samplerate, smpl_t freq_min,
+                                           smpl_t freq_max) {
+  return aubio_filterbank_set_mel(fb, samplerate, freq_min, freq_max, 1);
 }

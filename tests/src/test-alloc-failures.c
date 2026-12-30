@@ -38,6 +38,7 @@ static uint_t calls = 0;     /* allocations so far */
 static uint_t fail_from = 0; /* the first one to fail, 0 for none */
 static uint_t fail_to = 0;   /* the last one to fail */
 static sint_t live = 0;      /* allocated and not freed yet */
+static uint_t errors = 0;    /* logged so far */
 static uint_t in_reset = 0;  /* allocations that a reset made: there are none */
 
 static int fails(void) {
@@ -545,7 +546,7 @@ static int run_case(const case_t *c, uint_t first, uint_t last) {
 
 /* returns the number of faults found */
 static int check_case(const case_t *c) {
-  uint_t n, all;
+  uint_t n, all, told;
   sint_t before = live;
   double whole, unset = 0.;
   int faults = 0;
@@ -564,8 +565,17 @@ static int check_case(const case_t *c) {
   skip_set = 0;
   for (all = 0; all < 2; all++) {
     for (n = 1;; n++) {
-      int made = run_case(c, n, all ? UINT_MAX : n);
-      double expected = made == 2 ? unset : whole;
+      int made;
+      double expected;
+      told = errors;
+      made = run_case(c, n, all ? UINT_MAX : n);
+      expected = made == 2 ? unset : whole;
+      if (!made && errors != told) {
+        PRINT_ERR("%s: logged an error after allocation %d failed: only for"
+                  " what the caller can mend\n",
+                  c->name, n);
+        faults++;
+      }
       if (live != before) {
         PRINT_ERR("%s: %d allocations lost after allocation %d failed\n",
                   c->name, live - before, n);
@@ -610,16 +620,15 @@ static int check_in_child(const case_t *c) {
   return WEXITSTATUS(status) != 0;
 }
 
-/* aubio says why it returns NULL, thousands of times here */
-static void ignore_log(sint_t level, const char_t *message, void *data) {
-  (void)level;
+static void count_errors(sint_t level, const char_t *message, void *data) {
   (void)message;
   (void)data;
+  errors += level == AUBIO_LOG_ERR;
 }
 
 int main(void) {
   uint_t i, failed = 0;
-  aubio_log_set_function(ignore_log, NULL);
+  aubio_log_set_function(count_errors, NULL);
   still = new_aubio_tempo("default", WIN, HOP, RATE);
   if (!still)
     return 1;

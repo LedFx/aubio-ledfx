@@ -67,7 +67,7 @@ smpl_t aubio_meltohz_htk(smpl_t mel) {
   const smpl_t split_hz = 700.;
   const smpl_t log_space = (smpl_t)(1. / 1127.);
   if (mel < 0) {
-    AUBIO_WRN("meltohz_htk: input frequency should be >= 0\n");
+    AUBIO_WRN("meltohz_htk: input mel should be >= 0\n");
     return 0;
   }
   return split_hz * (EXP(mel * log_space) - 1);

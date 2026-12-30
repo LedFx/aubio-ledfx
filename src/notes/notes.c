@@ -93,12 +93,8 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
 
   o->onset = new_aubio_onset(onset_method, o->onset_buf_size, o->hop_size,
                              o->samplerate);
-  if (o->onset == NULL) {
-    AUBIO_ERR("notes: could not create the onset detection with method \"%s\", "
-              "buffer size %u, hop size %u, samplerate %u\n",
-              method, buf_size, hop_size, samplerate);
+  if (o->onset == NULL)
     goto fail;
-  }
   /* notes keeps the default peak picker: the low-latency one, the onset
    * default, was measured on onsets alone */
   aubio_onset_set_low_latency(o->onset, 0);
@@ -144,12 +140,10 @@ void aubio_notes_reset(aubio_notes_t *o) {
 
 uint_t aubio_notes_set_silence(aubio_notes_t *o, smpl_t silence) {
   smpl_t previous = aubio_pitch_get_silence(o->pitch);
-  // the pitch object first: its range is narrower than the onset's
-  if (aubio_pitch_set_silence(o->pitch, silence) != AUBIO_OK) {
-    AUBIO_ERR("notes: silence threshold should be from -200 to 0, got %f\n",
-              (double)silence);
+  // the pitch object first: its range is narrower than the onset's, and it
+  // says which it is
+  if (aubio_pitch_set_silence(o->pitch, silence) != AUBIO_OK)
     return AUBIO_FAIL;
-  }
   if (aubio_onset_set_silence(o->onset, silence) != AUBIO_OK) {
     aubio_pitch_set_silence(o->pitch, previous);
     return AUBIO_FAIL;

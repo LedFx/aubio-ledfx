@@ -13,8 +13,8 @@
 #define WIN 1024
 #define HOP 512
 #define HOPS 200
-#define NO_MORE 1000 /* after the last value that is refused */
-#define MAX_OUT 2048
+#define NO_MORE 1000            /* after the last value that is refused */
+#define MAX_OUT (2 * (WIN + 2)) /* two spectra */
 
 static fvec_t *in;    /* a hop of sound */
 static fvec_t *frame; /* a window of it */
@@ -46,6 +46,15 @@ static void next_input(uint_t hop) {
   (bins.norm = out, bins.phas = out + grain->length,                           \
    bins.length = grain->length, &bins)
 #define GET(value) out[length++] = (smpl_t)(value)
+
+/* another one after it */
+static cvec_t *second_spectrum(smpl_t *out) {
+  static cvec_t view;
+  view.length = grain->length;
+  view.norm = out + 2 * view.length;
+  view.phas = view.norm + view.length;
+  return &view;
+}
 
 /* a hop of the output, after the spectrum */
 static fvec_t *rest(smpl_t *out) {
@@ -473,13 +482,48 @@ static uint_t bad_mfcc(aubio_mfcc_t *o, uint_t i) {
     return aubio_mfcc_set_mel_coeffs(o, 500, 400);
   case 1:
     return aubio_mfcc_set_mel_coeffs_htk(o, -1, 400);
+  case 2:
+    return aubio_mfcc_set_power(o, (smpl_t)NAN);
+  case 3:
+    return aubio_mfcc_set_power(o, (smpl_t)-INFINITY);
+  case 4:
+    return aubio_mfcc_set_scale(o, (smpl_t)NAN);
+  case 5:
+    return aubio_mfcc_set_scale(o, (smpl_t)INFINITY);
   default:
     return NO_MORE;
   }
 }
 CHECK(mfcc, aubio_mfcc_t, new_aubio_mfcc(WIN, 40, 13, RATE),
-      aubio_mfcc_set_mel_coeffs(o, 100, 5000), aubio_mfcc_do(o, grain, OUT(13)),
-      del_aubio_mfcc)
+      aubio_mfcc_set_mel_coeffs(o, 100, 5000);
+      aubio_mfcc_set_power(o, 2);
+      aubio_mfcc_set_scale(o, (smpl_t).5), aubio_mfcc_do(o, grain, OUT(13));
+      length = 13; GET(aubio_mfcc_get_power(o));
+      GET(aubio_mfcc_get_scale(o)), del_aubio_mfcc)
+
+static uint_t bad_tss(aubio_tss_t *o, uint_t i) {
+  switch (i) {
+  case 0:
+    return aubio_tss_set_threshold(o, (smpl_t)NAN);
+  case 1:
+    return aubio_tss_set_threshold(o, (smpl_t)INFINITY);
+  case 2:
+    return aubio_tss_set_alpha(o, (smpl_t)NAN);
+  case 3:
+    return aubio_tss_set_alpha(o, (smpl_t)INFINITY);
+  case 4:
+    return aubio_tss_set_beta(o, (smpl_t)NAN);
+  case 5:
+    return aubio_tss_set_beta(o, (smpl_t)-INFINITY);
+  default:
+    return NO_MORE;
+  }
+}
+CHECK(tss, aubio_tss_t, new_aubio_tss(WIN, HOP),
+      aubio_tss_set_threshold(o, (smpl_t).03);
+      aubio_tss_set_alpha(o, 4);
+      aubio_tss_set_beta(o, 2),
+      aubio_tss_do(o, grain, SPECTRUM, second_spectrum(out)), del_aubio_tss)
 
 static uint_t bad_pvoc(aubio_pvoc_t *o, uint_t i) {
   switch (i) {
@@ -579,6 +623,7 @@ int main(void) {
   failed += check_whitening();
   failed += check_filterbank();
   failed += check_mfcc();
+  failed += check_tss();
   failed += check_pvoc();
   failed += check_specdesc();
   failed += check_filter();

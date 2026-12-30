@@ -8,6 +8,8 @@ static int test_no_result(void);
 static int test_wphase(void);
 static int test_null_method(void);
 static int test_names(void);
+static int test_unknown_name(void);
+static int test_recovers_from_infinity(const char_t *method);
 
 int main(void) {
   uint_t win_s = 1024;          // window size
@@ -89,6 +91,10 @@ int main(void) {
   err |= test_wphase();
   err |= test_null_method();
   err |= test_names();
+  err |= test_unknown_name();
+  err |= test_recovers_from_infinity("phase");
+  err |= test_recovers_from_infinity("wphase");
+  err |= test_recovers_from_infinity("specdiff");
 
   aubio_cleanup();
 
@@ -422,8 +428,69 @@ static int test_names(void) {
     }
     del_aubio_specdesc(o);
   }
-  EXPECT_LOGGED(if (new_aubio_specdesc("unknown", win_s)) return 1);
   del_cvec(in);
   del_fvec(out);
+  return err;
+}
+
+// the error lists the names, once for each method
+static int test_unknown_name(void) {
+  char_t said[KEPT_LOG_SIZE] = "";
+  const char_t *expected =
+      "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'. Onset"
+      " novelty functions: energy, specdiff, hfc, complex, phase, wphase, mkl,"
+      " kl, specflux, superflux, default. Spectral shape functions: centroid,"
+      " spread, skewness, kurtosis, slope, decrease, rolloff, flatness.\n";
+  aubio_specdesc_t *o;
+  aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_tests_keep_log, said);
+  o = new_aubio_specdesc("nope", 1024);
+  aubio_log_reset();
+  if (o || strcmp(said, expected) != 0) {
+    PRINT_ERR("an unknown name gave: %s", said);
+    del_aubio_specdesc(o);
+    return 1;
+  }
+  return 0;
+}
+
+// Of two objects that get the same noise, one gets an infinite magnitude in one
+// frame, where the other gets none. It stayed the peak that the magnitudes are
+// compared with, so every later result was 0. The result of that frame, and of
+// the next one, stays finite.
+static int test_recovers_from_infinity(const char_t *method) {
+  const uint_t win_s = 1024;
+  aubio_specdesc_t *o = new_aubio_specdesc(method, win_s);
+  aubio_specdesc_t *twin = new_aubio_specdesc(method, win_s);
+  cvec_t *in = new_cvec(win_s);
+  fvec_t *out = new_fvec(1), *expected = new_fvec(1);
+  uint_t f, j, seed = 7;
+  int err = 0;
+  if (!o || !twin || !in || !out || !expected)
+    return 1;
+  for (f = 0; f < 8; f++) {
+    for (j = 0; j < in->length; j++) {
+      in->norm[j] = (smpl_t)(1. + utils_lcg_noise(&seed));
+      in->phas[j] = (smpl_t)(M_PI * utils_lcg_noise(&seed));
+    }
+    if (f == 2)
+      in->norm[5] = 0;
+    aubio_specdesc_do(twin, in, expected);
+    if (f == 2)
+      in->norm[5] = INFINITY;
+    aubio_specdesc_do(o, in, out);
+    // specdiff compares a frame with the one before
+    if (!isfinite(out->data[0]) ||
+        (f > 3 && (out->data[0] != expected->data[0] || !(out->data[0] > 0)))) {
+      PRINT_ERR("%s, frame %d, with an infinite magnitude in frame 2: %g,"
+                " expected %g\n",
+                method, f, (double)out->data[0], (double)expected->data[0]);
+      err = 1;
+    }
+  }
+  del_aubio_specdesc(o);
+  del_aubio_specdesc(twin);
+  del_cvec(in);
+  del_fvec(out);
+  del_fvec(expected);
   return err;
 }

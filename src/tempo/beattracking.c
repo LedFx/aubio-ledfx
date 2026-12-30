@@ -571,8 +571,8 @@ uint_t aubio_beattracking_set_prior(aubio_beattracking_t *bt, smpl_t centre_bpm,
                                     smpl_t width) {
   smpl_t rayparam;
   if (!(centre_bpm > 0) || !(width > 0)) {
-    AUBIO_ERR("beattracking: the prior's tempo and width should be above 0,"
-              " got %f bpm and %f\n",
+    AUBIO_ERR("tempo: the prior's tempo and width should be > 0, got %g bpm"
+              " and %g\n",
               (double)centre_bpm, (double)width);
     return AUBIO_FAIL;
   }
@@ -584,9 +584,20 @@ uint_t aubio_beattracking_set_prior(aubio_beattracking_t *bt, smpl_t centre_bpm,
   /* the prior has to peak inside the filterbank, which spans lags 1 to
    * laglen - 2 */
   if (rayparam < 2 || rayparam > (smpl_t)bt->rwv->length - 1) {
-    AUBIO_ERR("beattracking: a prior at %f bpm is out of the range of"
-              " periods\n",
-              (double)centre_bpm);
+    /* rounded inwards, by more than smpl_t rounds, so that both can be set */
+    const double hops = 60. * bt->samplerate / bt->hop_size; /* in a minute */
+    const double most = floor(10. * hops / 2 * (1 - 1e-6)) / 10;
+    const double least =
+        ceil(10. * hops / MAX(bt->rwv->length - 1, 1) * (1 + 1e-6)) / 10;
+    if (least < most) {
+      AUBIO_ERR("tempo: the prior should be from %.1f to %.1f bpm with this hop"
+                " size and samplerate, got %g\n",
+                least, most, (double)centre_bpm);
+    } else {
+      AUBIO_ERR("tempo: a hop of %d samples is too long to choose the prior,"
+                " got %g bpm\n",
+                bt->hop_size, (double)centre_bpm);
+    }
     return AUBIO_FAIL;
   }
   bt->prior_bpm = centre_bpm;

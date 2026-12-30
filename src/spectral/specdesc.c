@@ -111,7 +111,8 @@ static smpl_t aubio_specdesc_norm_threshold(aubio_specdesc_t *o,
   uint_t j;
   smpl_t frame_max = 0.;
   for (j = 0; j < fftgrain->length; j++) {
-    if (fftgrain->norm[j] > frame_max)
+    /* infinity would stay the peak for good */
+    if (fftgrain->norm[j] > frame_max && isfinite(fftgrain->norm[j]))
       frame_max = fftgrain->norm[j];
   }
   o->peak = MAX(frame_max, o->peak * (smpl_t)AUBIO_SPECDESC_PEAK_DECAY);
@@ -164,7 +165,8 @@ static void aubio_specdesc_complex(aubio_specdesc_t *o, const cvec_t *fftgrain,
 
 /* Writes the phase deviation of each bin to dev1: how far its phase is from
  * the one that the last two frames predict, in [0, pi], and 0 for the bins
- * under the threshold. Then remembers the phases of this frame. */
+ * under the threshold or of an infinite magnitude. Then remembers the phases
+ * of this frame. */
 static void aubio_specdesc_phase_deviation(aubio_specdesc_t *o,
                                            const cvec_t *fftgrain) {
   uint_t j;
@@ -174,7 +176,7 @@ static void aubio_specdesc_phase_deviation(aubio_specdesc_t *o,
   for (j = 0; j < nbins; j++) {
     o->dev1->data[j] = aubio_unwrap2pi(
         fftgrain->phas[j] - 2 * o->theta1->data[j] + o->theta2->data[j]);
-    if (threshold < fftgrain->norm[j])
+    if (threshold < fftgrain->norm[j] && isfinite(fftgrain->norm[j]))
       o->dev1->data[j] = ABS(o->dev1->data[j]);
     else
       o->dev1->data[j] = 0.0;
@@ -224,7 +226,8 @@ static void aubio_specdesc_specdiff(aubio_specdesc_t *o, const cvec_t *fftgrain,
   for (j = 0; j < nbins; j++) {
     o->dev1->data[j] =
         SQRT(ABS(SQR(fftgrain->norm[j]) - SQR(o->oldmag->data[j])));
-    if (threshold < fftgrain->norm[j])
+    /* infinite if one of the two magnitudes is */
+    if (threshold < fftgrain->norm[j] && isfinite(o->dev1->data[j]))
       o->dev1->data[j] = ABS(o->dev1->data[j]);
     else
       o->dev1->data[j] = 0.0;
@@ -393,7 +396,8 @@ void aubio_specdesc_do(aubio_specdesc_t *o, const cvec_t *fftgrain,
   o->funcpointer(o, fftgrain, onset);
 }
 
-/* the names new_aubio_specdesc takes, and the function behind each */
+/* the names new_aubio_specdesc takes, and the function behind each. A second
+ * name of a method comes right after the first */
 static const struct {
   const char_t *name;
   aubio_specdesc_type type;
@@ -403,8 +407,8 @@ static const struct {
     {"energy", aubio_onset_energy, aubio_specdesc_energy},
     {"specdiff", aubio_onset_specdiff, aubio_specdesc_specdiff},
     {"hfc", aubio_onset_hfc, aubio_specdesc_hfc},
-    {"complexdomain", aubio_onset_complex, aubio_specdesc_complex},
     {"complex", aubio_onset_complex, aubio_specdesc_complex},
+    {"complexdomain", aubio_onset_complex, aubio_specdesc_complex},
     {"phase", aubio_onset_phase, aubio_specdesc_phase},
     {"wphase", aubio_onset_wphase, aubio_specdesc_wphase},
     {"mkl", aubio_onset_mkl, aubio_specdesc_mkl},
@@ -419,9 +423,29 @@ static const struct {
     {"decrease", aubio_specmethod_decrease, aubio_specdesc_decrease},
     {"rolloff", aubio_specmethod_rolloff, aubio_specdesc_rolloff},
     {"flatness", aubio_specmethod_flatness, aubio_specdesc_flatness},
-    {"old_default", aubio_onset_default, aubio_specdesc_hfc},
     {"default", aubio_onset_default, aubio_specdesc_hfc},
+    {"old_default", aubio_onset_default, aubio_specdesc_hfc},
 };
+#define N_METHODS                                                              \
+  (sizeof(aubio_specdesc_methods) / sizeof(aubio_specdesc_methods[0]))
+
+/* log which names there are, each method by its first one */
+static void aubio_specdesc_unknown(const char_t *onset_mode) {
+  char_t onset[128] = "", shape[128] = "";
+  uint_t i;
+  for (i = 0; i < N_METHODS; i++) {
+    const aubio_specdesc_type type = aubio_specdesc_methods[i].type;
+    char_t *names = type < aubio_specmethod_centroid ? onset : shape;
+    const size_t used = strlen(names);
+    if (i > 0 && type == aubio_specdesc_methods[i - 1].type)
+      continue;
+    snprintf(names + used, sizeof(onset) - used, "%s%s", used ? ", " : "",
+             aubio_specdesc_methods[i].name);
+  }
+  AUBIO_ERR("specdesc: unknown spectral descriptor type '%.100s'. Onset novelty"
+            " functions: %s. Spectral shape functions: %s.\n",
+            onset_mode, onset, shape);
+}
 
 /* Allocate memory for an onset detection
  * depending on the choosen type, allocate memory as needed
@@ -430,8 +454,6 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
   aubio_specdesc_t *o;
   uint_t rsize = size / 2 + 1;
   uint_t i;
-  const uint_t n_methods =
-      sizeof(aubio_specdesc_methods) / sizeof(aubio_specdesc_methods[0]);
 
   if (onset_mode == NULL) {
     AUBIO_ERR("specdesc: can not use NULL for the descriptor type\n");
@@ -443,12 +465,12 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *onset_mode, uint_t size) {
     return NULL;
   }
 
-  for (i = 0; i < n_methods; i++) {
+  for (i = 0; i < N_METHODS; i++) {
     if (strcmp(onset_mode, aubio_specdesc_methods[i].name) == 0)
       break;
   }
-  if (i == n_methods) {
-    AUBIO_ERR("specdesc: unknown spectral descriptor type '%s'\n", onset_mode);
+  if (i == N_METHODS) {
+    aubio_specdesc_unknown(onset_mode);
     AUBIO_FREE(o);
     return NULL;
   }

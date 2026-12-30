@@ -1096,8 +1096,8 @@ uint_t aubio_tempo_set_fast_response(aubio_tempo_t *o, uint_t fast) {
     return AUBIO_OK;
   /* the buffers depend on the step: only before the first hop */
   if (o->total_frames != 0) {
-    AUBIO_ERR("tempo: fast response can only be changed before the first call"
-              " to aubio_tempo_do\n");
+    AUBIO_ERR("tempo: fast response can only be changed before the first block"
+              " of input\n");
     return AUBIO_FAIL;
   }
   return aubio_tempo_new_tracker(o, fast);
@@ -1150,7 +1150,7 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
   o->pv = new_aubio_pvoc(buf_size, hop_size);
   o->pp = new_aubio_peakpicker();
   if (!o->pp)
-    goto failed;
+    goto beach;
   aubio_peakpicker_set_threshold(o->pp, o->threshold);
   specdesc_func = tempo_mode;
   if (strcmp(tempo_mode, "default") == 0 || strcmp(tempo_mode, "beatnn") == 0)
@@ -1191,7 +1191,7 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
     o->phdf = new_fvec(phlen);
     o->phwin = new_fvec(phlen);
     if (!o->phdf || !o->phwin)
-      goto failed;
+      goto beach;
     for (i = 0; i < phlen; i++) {
       double s = sin(.5 * PI * (phlen - 1. - i) / (phlen - 1.));
       o->phwin->data[i] = (smpl_t)(s * s);
@@ -1206,11 +1206,11 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
     for (i = 0; i < AUBIO_TEMPO_PHASE_BANDS; i++) {
       o->phbdf[i] = new_fvec(phlen);
       if (!o->phbdf[i])
-        goto failed;
+        goto beach;
     }
     o->phmag = new_fvec(buf_size / 2 + 1);
     if (!o->phmag)
-      goto failed;
+      goto beach;
     /* the first bin of each band, then the number of bins */
     o->phedge[0] = 0;
     o->phedge[3] = buf_size / 2 + 1;
@@ -1225,10 +1225,10 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
   }
   /* fast_response is on by default: see aubio_tempo_set_fast_response */
   if (aubio_tempo_new_tracker(o, 1) != AUBIO_OK)
-    goto failed;
+    goto beach;
   if (!o->dfframe || !o->fftgrain || !o->out || !o->pv || !o->pp || !o->od ||
       !o->of || !o->bt || !o->onset)
-    goto failed;
+    goto beach;
   o->reads_phase = aubio_specdesc_reads_phase(o->od);
   o->tatum_signature = 4;
   {
@@ -1243,8 +1243,6 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
   aubio_tempo_reset(o);
   return o;
 
-failed:
-  AUBIO_ERR("tempo: failed creating tempo object\n");
 beach:
   del_aubio_tempo(o);
   return NULL;

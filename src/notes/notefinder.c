@@ -726,7 +726,7 @@ uint_t aubio_notefinder_set_frontend(aubio_notefinder_t *o,
     nf_frontend_defaults(o, FRONTEND_NN);
     return AUBIO_OK;
   }
-  AUBIO_ERR("notefinder: unknown front end %s\n",
+  AUBIO_ERR("notefinder: unknown front end '%s', should be dsp or nn\n",
             frontend ? frontend : "(null)");
   return AUBIO_FAIL;
 }
@@ -737,10 +737,11 @@ const char_t *aubio_notefinder_get_frontend(const aubio_notefinder_t *o) {
 
 uint_t aubio_notefinder_set_range(aubio_notefinder_t *o, smpl_t fmin,
                                   smpl_t fmax) {
-  if (!(fmin >= 30) || !(fmax > fmin) || fmax > 4200 ||
-      fmax > (smpl_t)o->samplerate / 2) {
-    AUBIO_ERR("notefinder: range %f to %f Hz is not valid\n", (double)fmin,
-              (double)fmax);
+  const smpl_t most = MIN(4200, (smpl_t)o->samplerate / 2);
+  if (!(fmin >= 30) || !(fmax > fmin) || fmax > most) {
+    AUBIO_ERR("notefinder: range should be 30 <= fmin < fmax <= %g Hz, got %g"
+              " and %g\n",
+              (double)most, (double)fmin, (double)fmax);
     return AUBIO_FAIL;
   }
   o->fmin = fmin;
@@ -759,7 +760,7 @@ smpl_t aubio_notefinder_get_fmax(const aubio_notefinder_t *o) {
 
 uint_t aubio_notefinder_set_tuning(aubio_notefinder_t *o, smpl_t a4) {
   if (!(a4 >= 400) || !(a4 <= 480)) {
-    AUBIO_ERR("notefinder: tuning %f Hz is not between 400 and 480\n",
+    AUBIO_ERR("notefinder: tuning should be from 400 to 480 Hz, got %g\n",
               (double)a4);
     return AUBIO_FAIL;
   }
@@ -776,9 +777,11 @@ smpl_t aubio_notefinder_get_tuning(const aubio_notefinder_t *o) {
 #define NF_PARAM(name, lo, hi, lo_open)                                        \
   uint_t aubio_notefinder_set_##name(aubio_notefinder_t *o, smpl_t v) {        \
     /* as smpl_t: the float nearest 0.99 is above the double 0.99 */           \
-    if (!(lo_open ? v > (smpl_t)(lo) : v >= (smpl_t)(lo)) ||                   \
+    if (!((lo_open) ? v > (smpl_t)(lo) : v >= (smpl_t)(lo)) ||                 \
         !(v <= (smpl_t)(hi))) {                                                \
-      AUBIO_ERR("notefinder: " #name " %f is out of range\n", (double)v);      \
+      AUBIO_ERR("notefinder: " #name " should be %s %g and <= %g, got %g\n",   \
+                (lo_open) ? ">" : ">=", (double)(lo), (double)(hi),            \
+                (double)v);                                                    \
       return AUBIO_FAIL;                                                       \
     }                                                                          \
     o->name = v;                                                               \
