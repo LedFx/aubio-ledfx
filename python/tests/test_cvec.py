@@ -1,7 +1,12 @@
 #! /usr/bin/env python
 
+import weakref
+from collections.abc import Callable
+
 import numpy as np
+import numpy.typing as npt
 from numpy.testing import TestCase, assert_equal
+import aubio
 from aubio import cvec, fvec, float_type
 
 wrong_type = 'float32' if float_type == 'float64' else 'float64'
@@ -142,6 +147,52 @@ class aubio_cvec_wrong_norm_input(TestCase):
         a = cvec(512)
         with self.assertRaises(ValueError):
             a.norm = np.zeros((512//2+1, 2), dtype = float_type)
+
+Result = cvec | npt.NDArray[np.float32] | tuple[cvec, cvec]
+
+
+def with_bands() -> aubio.filterbank:
+    bank = aubio.filterbank(40, 1024)
+    bank.set_mel_coeffs_slaney(44100)
+    return bank
+
+
+# everything that takes a cvec, from a new object each time
+TAKE_A_CVEC: dict[str, Callable[[cvec], Result]] = {
+    "fft.rdo": lambda spectrum: aubio.fft(1024).rdo(spectrum),
+    "pvoc.rdo": lambda spectrum: aubio.pvoc(1024, 512).rdo(spectrum),
+    "filterbank": lambda spectrum: with_bands()(spectrum),
+    "mfcc": lambda spectrum: aubio.mfcc(1024, 40, 13, 44100)(spectrum),
+    "specdesc": lambda spectrum: aubio.specdesc("hfc", 1024)(spectrum),
+    "chroma": lambda spectrum: aubio.chroma(1024, 44100)(spectrum),
+    "tss": lambda spectrum: aubio.tss(1024, 512)(spectrum),
+    "drums": lambda spectrum: aubio.drums(1024, 512, 44100)(spectrum),
+    "notefinder": lambda spectrum: aubio.notefinder(1024, 44100)(spectrum),
+}
+
+
+def values(result: Result) -> bytes:
+    if isinstance(result, tuple):
+        return b"".join(values(each) for each in result)
+    if isinstance(result, cvec):
+        return result.norm.tobytes() + result.phas.tobytes()
+    return result.tobytes()
+
+
+def test_cvec_passes_between_all_classes() -> None:
+    """Some classes are in Cython and some in C: what one makes, the others take, with
+    the same values as a cvec that Python filled, and nobody keeps its arrays."""
+    noise = np.random.default_rng(2).uniform(-0.5, 0.5, 512).astype(float_type)
+    from_pvoc = aubio.pvoc(1024, 512)(noise)
+    for spectrum in (from_pvoc, *aubio.tss(1024, 512)(from_pvoc)):
+        filled = cvec(1024)
+        filled.norm, filled.phas = spectrum.norm.copy(), spectrum.phas.copy()
+        for name, take in TAKE_A_CVEC.items():
+            assert values(take(spectrum)) == values(take(filled)), name
+        arrays = [weakref.ref(filled.norm), weakref.ref(filled.phas)]
+        filled.norm, filled.phas = cvec(1024).norm, cvec(1024).phas
+        assert [array() for array in arrays] == [None, None]
+
 
 if __name__ == '__main__':
     from unittest import main

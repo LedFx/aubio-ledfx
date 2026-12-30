@@ -95,15 +95,17 @@ class aubio_tempo_params(TestCase):
         assert_equal(self.o.get_last_tatum(), self.o.get_last())
 
     def test_set_tatum_signature(self):
-        self.o.set_tatum_signature(8)
-        self.o.set_tatum_signature(64)
-        self.o.set_tatum_signature(1)
+        self.assertEqual(self.o.get_tatum_signature(), 4)
+        for signature in (8, 64, 1):
+            self.o.set_tatum_signature(signature)
+            self.assertEqual(self.o.get_tatum_signature(), signature)
 
     def test_set_wrong_tatum_signature(self):
         with self.assertRaises(ValueError):
             self.o.set_tatum_signature(101)
         with self.assertRaises(ValueError):
             self.o.set_tatum_signature(0)
+        self.assertEqual(self.o.get_tatum_signature(), 4)
 
 def click_train(bpm, samplerate, seconds=20):
     """ short noise bursts every beat """

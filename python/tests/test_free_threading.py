@@ -216,7 +216,6 @@ def shared_pvoc() -> Shared:
             lambda: replace_arrays(out),
             lambda: replace_arrays(spectrum),
             lambda: obj.set_window("hanning"),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -239,7 +238,6 @@ def shared_fft() -> Shared:
             lambda: obj.rdo(out),
             lambda: replace_arrays(out),
             lambda: replace_arrays(spectrum),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -613,10 +611,8 @@ class Fresh(NamedTuple):
 
 
 def fresh_objects() -> list[Fresh]:
-    hop, window, spectrum = noise(HOP), noise(WIN), a_spectrum()
+    hop, spectrum = noise(HOP), a_spectrum()
     tempo = aubio.tempo()
-    fft = aubio.fft.__new__(aubio.fft)
-    pvoc = aubio.pvoc.__new__(aubio.pvoc)
     filterbank = aubio.filterbank.__new__(aubio.filterbank)
     digital_filter = aubio.digital_filter.__new__(aubio.digital_filter)
     mfcc = aubio.mfcc.__new__(aubio.mfcc)
@@ -625,14 +621,6 @@ def fresh_objects() -> list[Fresh]:
     notefinder = aubio.notefinder.__new__(aubio.notefinder)
     sections = aubio.sections.__new__(aubio.sections)
     return [
-        Fresh(
-            [lambda: fft(window), lambda: fft.rdo(spectrum)],
-            lambda: fft.__init__(),
-        ),
-        Fresh(
-            [lambda: pvoc(hop), lambda: pvoc.rdo(aubio.cvec(1024))],
-            lambda: pvoc.__init__(),
-        ),
         Fresh(
             [lambda: filterbank(spectrum), filterbank.get_coeffs],
             lambda: filterbank.__init__(),

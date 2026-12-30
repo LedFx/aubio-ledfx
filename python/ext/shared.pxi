@@ -22,11 +22,20 @@ cdef list constructor_arguments(
         number = as_int(x, called, names[i])
         if number < 0 and negative < 0:
             negative = i
-        values.append(number or default)
+        values.append(number if number else default)
     # only now: a wrong type is told before a wrong value
     if negative >= 0:
         not_negative(values[negative], called, names[negative])
     return values
+
+
+cdef uint_t only_size(
+        tuple args, dict kwargs, str called, str name, uint_t default) except? 0:
+    """constructor_arguments() for a class that takes one number: faster, as each fft
+    and pvoc makes a cvec too."""
+    if len(args) == 1 and not kwargs:
+        return as_count(args[0], called, name) or default
+    return constructor_arguments(args, kwargs, called, (name,), (default,))[0]
 
 
 cdef int check_names(tuple args, dict kwargs, str called, tuple names) except -1:
@@ -71,9 +80,10 @@ cdef cnp.ndarray input_samples(
     x = only_argument(args, kwargs, name, "input")
     if not is_vector(x):
         wrong_vector(x, f"input of {name}")
-    a = <cnp.ndarray>x
-    # not vec.length, which wraps around for a huge array
+    a = readable(<cnp.ndarray>x, vec)
+    # after the copy, during which others can resize x. Not vec.length, which wraps
+    # around for a huge array
     if cnp.PyArray_SIZE(a) != <cnp.npy_intp>size:
         raise ValueError(f"input size of {name} should be {size},"
                          f" not {cnp.PyArray_SIZE(a)}")
-    return readable(a, vec)
+    return a

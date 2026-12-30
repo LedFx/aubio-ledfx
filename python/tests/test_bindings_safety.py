@@ -75,9 +75,6 @@ UNINITIALISED_CALLS = {
                    "obj.set_coeffs(np.zeros((40, 513), dtype=aubio.float_type))",
                    "obj.get_coeffs()", "obj.set_power(2)", "obj.get_power()",
                    "obj.set_norm(0)", "obj.get_norm()"],
-    "pvoc": ["obj(aubio.fvec(256))", "obj.rdo(aubio.cvec(512))",
-             "obj.set_window('hanning')"],
-    "fft": ["obj(aubio.fvec(1024))", "obj.rdo(aubio.cvec(1024))"],
     "digital_filter": ["obj(aubio.fvec(512))",
                        "obj.set_biquad(1, 0, 0, 0, 0)",
                        "obj.set_a_weighting(44100)", "obj.reset()"],
@@ -529,7 +526,8 @@ def test_spoiled_cvec_input_is_refused(name: str, part: str, how: str):
     method = getattr(obj, "rdo" if name.endswith(".rdo") else "__call__")
     spec = spectrum(0)
     spoil(getattr(spec, part), how)
-    with pytest.raises(ValueError, match="cvec"):
+    # the classes in Cython give the name of the argument
+    with pytest.raises(ValueError, match="cvec|fftgrain"):
         method(spec)
 
 

@@ -307,23 +307,26 @@ int main(void) {
 
   o = new_aubio_pitch("default", win_s, hop_s, samplerate);
 
-  if (aubio_pitch_set_unit(o, "freq"))
-    return 1;
-  if (aubio_pitch_set_unit(o, "hertz"))
-    return 1;
-  if (aubio_pitch_set_unit(o, "Hertz"))
-    return 1;
-  if (aubio_pitch_set_unit(o, "Hz"))
-    return 1;
-  if (aubio_pitch_set_unit(o, "f0"))
-    return 1;
-  if (aubio_pitch_set_unit(o, "midi"))
-    return 1;
-  if (aubio_pitch_set_unit(o, "cent"))
-    return 1;
-  if (aubio_pitch_set_unit(o, "bin"))
-    return 1;
-  EXPECT_LOGGED(if (!aubio_pitch_set_unit(o, "unknown")) return 1);
+  // each unit, and the name it is read back with
+  {
+    const char_t *units[][2] = {
+        {"default", "Hz"}, {"midi", "midi"}, {"freq", "Hz"},
+        {"cent", "cent"},  {"hertz", "Hz"},  {"bin", "bin"},
+        {"Hertz", "Hz"},   {"f0", "Hz"},     {"Hz", "Hz"}};
+    uint_t i;
+    if (strcmp(aubio_pitch_get_unit(o), "Hz") != 0)
+      return 1;
+    for (i = 0; i < sizeof(units) / sizeof(units[0]); i++) {
+      if (aubio_pitch_set_unit(o, units[i][0]) ||
+          strcmp(aubio_pitch_get_unit(o), units[i][1]) != 0)
+        return 1;
+    }
+    if (aubio_pitch_set_unit(o, "bin"))
+      return 1;
+    EXPECT_LOGGED(if (!aubio_pitch_set_unit(o, "unknown")) return 1);
+    if (strcmp(aubio_pitch_get_unit(o), "bin") != 0)
+      return 1;
+  }
   if (test_no_unit())
     return 1;
 

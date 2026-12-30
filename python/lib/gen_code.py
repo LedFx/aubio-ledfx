@@ -39,6 +39,19 @@ pyfromtype_fn = {
         'sint_t': 'PyLong_FromLong',
         'fvec_t*': 'PyAubio_CFvecToArray',
         'fmat_t*': 'PyAubio_CFmatToArray',
+        'char_t*': 'PyUnicode_FromString',
+        }
+
+# The help of getters, by class and name
+objgetterdocs = {
+        'pitch': {
+            'get_unit': "get_unit()\\n\\nThe unit of set_unit(): `Hz`, `midi`, "
+                "`cent` or `bin`.",
+            },
+        'tempo': {
+            'get_tatum_signature': "get_tatum_signature()\\n\\nHow many "
+                "tatums a beat has, as set_tatum_signature() sets it.",
+            },
         }
 
 # inputs whose arrays are held during the call; fvec inputs use pytoaubio_in_fn
@@ -150,7 +163,7 @@ objinputsize = {
         }
 
 def get_name(proto):
-    name = proto.replace(' *', '* ').split()[1].split('(')[0]
+    name = proto.removeprefix('const ').replace(' *', '* ').split()[1].split('(')[0]
     name = name.replace('*','')
     if name == '': raise ValueError(proto + "gave empty name")
     return name
@@ -158,7 +171,7 @@ def get_name(proto):
 def get_return_type(proto):
     import re
     paramregex = re.compile(r'(\w+ ?\*?).*')
-    outputs = paramregex.findall(proto)
+    outputs = paramregex.findall(proto.removeprefix('const '))
     assert len(outputs) == 1
     return outputs[0].replace(' ', '')
 
@@ -710,6 +723,8 @@ Pyaubio_{shortname}_set_{param} (Py_{shortname} *self, PyObject *{args})
             param = method_name.split('aubio_'+self.shortname+'_get_')[-1]
             paramtype = get_return_type(method)
             ptypeconv = pyfromtype_fn[paramtype]
+            if method.startswith('const '):
+                paramtype = 'const ' + paramtype
             out += """
 static PyObject *
 Pyaubio_{shortname}_get_{param} (Py_{shortname} *self, PyObject *Py_UNUSED(unused))
@@ -778,9 +793,11 @@ static PyMethodDef Py_{shortname}_methods[] = {{""".format(**self.__dict__)
         for m in self.prototypes['get']:
             name = get_name(m)
             shortname = name.replace('aubio_%s_' % self.shortname, '')
+            doc = objgetterdocs.get(self.shortname, {}).get(shortname, '')
             out += """
   {{"{shortname}", (PyCFunction) PYAUBIO_LOCKED (Py{name}),
-    METH_NOARGS, ""}},""".format(name = name, shortname = shortname)
+    METH_NOARGS, "{doc}"}},""".format(name = name, shortname = shortname,
+                    doc = doc)
         for m in self.prototypes['rdo']:
             name = get_name(m)
             shortname = name.replace('aubio_%s_' % self.shortname, '')
