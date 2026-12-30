@@ -103,7 +103,10 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset);
 
   \param o onset detection object as returned by new_aubio_onset()
 
-  \return onset detection timestamps (in samples)
+  \return onset detection timestamps (in samples), 0 before the first onset
+
+  An onset at the start of the input is at 0 too: the output of
+  aubio_onset_do() tells whether there was one.
 
   The time is counted on 64 bits, but returned modulo 2^32: past 2^32
   samples (27 hours at 44100 Hz, 39.8 hours at 30000 Hz), use
@@ -116,7 +119,7 @@ uint_t aubio_onset_get_last(const aubio_onset_t *o);
 
   \param o onset detection object as returned by new_aubio_onset()
 
-  \return onset detection timestamps (in seconds)
+  \return onset detection timestamps (in seconds), 0 before the first onset
 
 */
 smpl_t aubio_onset_get_last_s(const aubio_onset_t *o);
@@ -125,7 +128,7 @@ smpl_t aubio_onset_get_last_s(const aubio_onset_t *o);
 
   \param o onset detection object as returned by new_aubio_onset()
 
-  \return onset detection timestamps (in milliseconds)
+  \return onset detection timestamps (in milliseconds), 0 before the first onset
 
 */
 smpl_t aubio_onset_get_last_ms(const aubio_onset_t *o);

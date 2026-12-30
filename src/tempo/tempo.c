@@ -912,22 +912,22 @@ static sint_t aubio_tempo_advance_samples(aubio_tempo_t *o) {
   return (sint_t)ROUND(o->advance * (smpl_t)o->samplerate);
 }
 
+/* the time of the last beat reported, in samples: 0 when a negative delay
+ * would put it before the start */
+static int64_t aubio_tempo_last_time(aubio_tempo_t *o) {
+  int64_t last =
+      (int64_t)o->last_out + o->delay + (int64_t)aubio_tempo_advance_samples(o);
+  return MAX(last, 0);
+}
+
 uint_t aubio_tempo_get_last(aubio_tempo_t *o) {
   /* modulo 2^32, as the return type is 32 bit */
-  return (uint_t)(o->last_out + (uint64_t)(int64_t)o->delay +
-                  (uint64_t)aubio_tempo_advance_samples(o));
+  return (uint_t)aubio_tempo_last_time(o);
 }
 
 smpl_t aubio_tempo_get_last_s(aubio_tempo_t *o) {
-  int64_t last =
-      (int64_t)o->last_out + o->delay + (int64_t)aubio_tempo_advance_samples(o);
-  /* a negative delay before the first beat: keep the value
-   * aubio_tempo_get_last gives */
-  if (last < 0) {
-    return (smpl_t)aubio_tempo_get_last(o) / (smpl_t)o->samplerate;
-  }
   /* from the 64-bit count, so it stays right past 2^32 samples */
-  return (smpl_t)((double)last / (double)o->samplerate);
+  return (smpl_t)((double)aubio_tempo_last_time(o) / (double)o->samplerate);
 }
 
 uint_t aubio_tempo_was_beat(const aubio_tempo_t *o) { return o->was_beat; }

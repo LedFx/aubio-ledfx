@@ -241,18 +241,20 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   return;
 }
 
+/* the time of the last onset, in samples: 0 before the first one, and when the
+ * delay is longer than the time since the start */
+static uint64_t aubio_onset_last_time(const aubio_onset_t *o) {
+  return o->last_onset > o->delay ? o->last_onset - o->delay : 0;
+}
+
 uint_t aubio_onset_get_last(const aubio_onset_t *o) {
   /* modulo 2^32, as the return type is 32 bit */
-  return (uint_t)(o->last_onset - o->delay);
+  return (uint_t)aubio_onset_last_time(o);
 }
 
 smpl_t aubio_onset_get_last_s(const aubio_onset_t *o) {
-  /* before the first onset, keep the value aubio_onset_get_last gives */
-  if (o->last_onset < o->delay) {
-    return (smpl_t)aubio_onset_get_last(o) / (smpl_t)o->samplerate;
-  }
   /* from the 64-bit count, so it stays right past 2^32 samples */
-  return (smpl_t)((double)(o->last_onset - o->delay) / (double)o->samplerate);
+  return (smpl_t)((double)aubio_onset_last_time(o) / (double)o->samplerate);
 }
 
 void aubio_onset_skip(aubio_onset_t *o, uint64_t samples) {
