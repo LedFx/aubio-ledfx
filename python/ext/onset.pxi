@@ -125,12 +125,14 @@ cdef class onset:
             return aubio_onset_get_last(onset_ptr(self))
 
     def get_last_s(self):
-        """Time of the last onset, in seconds."""
+        """Time of the last onset, in seconds. Before the first onset this is a
+        large number of no use."""
         with cython.critical_section(self):
             return aubio_onset_get_last_s(onset_ptr(self))
 
     def get_last_ms(self):
-        """Time of the last onset, in milliseconds."""
+        """Time of the last onset, in milliseconds. Before the first onset this is a
+        large number of no use."""
         with cython.critical_section(self):
             return aubio_onset_get_last_ms(onset_ptr(self))
 

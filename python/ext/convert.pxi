@@ -54,7 +54,8 @@ cdef bytes as_text(x):
     cdef Py_ssize_t length
     cdef const char *text
     if not isinstance(x, str):
-        raise TypeError(f"argument must be str, not {type(x).__name__}")
+        given = "None" if x is None else type(x).__name__
+        raise TypeError(f"argument must be str, not {given}")
     text = PyUnicode_AsUTF8AndSize(x, &length)
     if strlen(text) != <size_t>length:
         raise ValueError("embedded null character")

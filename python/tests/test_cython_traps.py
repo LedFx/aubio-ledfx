@@ -39,6 +39,7 @@ def test_unknown_keyword_of_a_call() -> None:
 
 
 def test_float_keeps_its_precision() -> None:
+    """In a double precision build, which is the only one that can lose some."""
     onset = aubio.onset()
     onset.set_threshold(0.1)
     assert onset.get_threshold() == float(np.dtype(aubio.float_type).type(0.1))
@@ -116,6 +117,35 @@ def test_second_init_frees_the_first() -> None:
     assert grown_kb(setup, "o.__init__()", times=500) < 8 * 1024
 
 
+# a warning that ends its call with an exception, one of them no Exception
+INTERRUPTED = """
+import warnings
+
+def refused():
+    try:
+        o.set_default_parameters("nope")
+    except (ValueError, KeyboardInterrupt):
+        pass
+
+def interrupt(*args):
+    raise KeyboardInterrupt
+
+o = aubio.onset()
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
+@pytest.mark.parametrize(
+    "how",
+    [
+        "warnings.simplefilter('error')",
+        "warnings.simplefilter('always'); warnings.showwarning = interrupt",
+    ],
+)
+def test_warnings_are_freed_when_one_raises(how: str) -> None:
+    assert grown_kb(INTERRUPTED + how, "refused()", times=20_000) < 4 * 1024
+
+
 # with no memory left for what aubio allocates, which is far more than Python
 # and numpy may still have in reserve
 FAILING_INIT = """
@@ -131,11 +161,17 @@ with open("/proc/self/statm") as statm:
     used = int(statm.read().split()[0]) * getpagesize()
 setrlimit(RLIMIT_AS, (used + 2 ** 20, hard))
 try:
+    aubio.onset("default", 2 ** 22, 512, 44100)
+except (MemoryError, RuntimeError):
+    pass
+else:
+    sys.exit("no limit")
+try:
     onset.__init__()
 except (MemoryError, RuntimeError):
     pass
 else:
-    sys.exit("made")
+    sys.exit("made, as if the first object was freed before")
 setrlimit(RLIMIT_AS, (hard, hard))
 assert onset.get_threshold() == 0.5
 assert onset(aubio.fvec(512)) is output
@@ -147,8 +183,8 @@ def test_second_init_failing_keeps_the_object() -> None:
     run = subprocess.run(
         [sys.executable, "-c", FAILING_INIT], capture_output=True, text=True, timeout=120
     )
-    if run.stderr == "made\n":
-        pytest.skip("the limit has no effect here, as under QEMU")
+    if run.stderr == "no limit\n":
+        pytest.skip("QEMU ignores the limit")
     assert run.returncode == 0, run.stderr[-2000:]
 
 

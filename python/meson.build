@@ -115,6 +115,9 @@ endif
 # strict_c_args, as Cython writes the C, and Python's stable ABI, which the C
 # files above don't keep to. Free-threaded Python has none that this can use.
 add_languages('cython', native: false)
+if meson.get_compiler('cython').version().version_compare('<3.3')
+  error('The Python bindings need Cython 3.3 or later: pip install "cython>=3.3"')
+endif
 cython_c_args = aubio_public_c_args + [
   '-DNPY_NO_DEPRECATED_API=NPY_1_7_API_VERSION',
   '-DCYTHON_USE_TYPE_SPECS=1',
