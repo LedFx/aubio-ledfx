@@ -267,6 +267,9 @@ last class has moved. `onset.pxi` shows how a class looks. A new `.pxi` goes int
   are in `python/tests`.
 - Add a new constructor, or a setter that allocates, to
   `tests/src/test-alloc-failures.c`.
+- Make a new class a case in `python/tests/test_rest_after_music.py`: when the music
+  stops, all it gives has to come to rest. What a class or a new getter keeps on
+  purpose goes on a list there, with the reason.
 - `python/tests/snapshot.json` holds the Python module's names and default values, and
   what it answers to odd arguments (an error, or a result). When a change means to
   alter one of these, write the file again from the module you built, and check what
