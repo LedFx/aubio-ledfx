@@ -64,6 +64,10 @@ void aubio_fft_do_norm(aubio_fft_t *s, const fvec_t *input, cvec_t *spectrum);
 /** aubio_pvoc_do, filling fftgrain->norm only, leaving fftgrain->phas as it was */
 void aubio_pvoc_do_norm(aubio_pvoc_t *pv, const fvec_t *in, cvec_t *fftgrain);
 
+/** 0 if one of these samples is not finite or absurdly large, so that a block
+ * with them is read as silence, else 1 */
+uint_t aubio_pvoc_is_valid(const smpl_t *x, uint_t length);
+
 /** 0 if the last block given to pv was read as silence, because a sample was
  * not finite or absurdly large, else 1 */
 uint_t aubio_pvoc_input_was_valid(const aubio_pvoc_t *pv);
