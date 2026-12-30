@@ -12,9 +12,10 @@ cdef class sections:
     breakdown.
 
     A call takes a hop of `hop_size` samples and the :class:`tempo` that has just
-    processed it. That has to be made with the same `hop_size` and `samplerate`, and is
-    only read, so its beats are the same with or without `sections`. A hop with a sample
-    that is NaN, infinite or beyond 1e10 is read as silence.
+    processed it. That has to be made with the same `hop_size` and `samplerate`, or
+    ValueError is raised, and is only read, so its beats are the same with or without
+    `sections`. A hop with a sample that is NaN, infinite or beyond 1e10 is read as
+    silence.
 
     It returns 8 values: the probabilities of other, buildup, drop and
     breakdown (they sum to 1), the intensity (the probabilities weighted
@@ -101,6 +102,10 @@ cdef class sections:
             raise TypeError(
                 f"tempo of sections must be an aubio.tempo, not {type_name(given)}")
         beats = <tempo>given
+        if (beats._hop_size, beats._samplerate) != (self._hop_size, self._samplerate):
+            raise ValueError(
+                f"tempo of sections must have hop_size {self._hop_size} and samplerate"
+                f" {self._samplerate}, not {beats._hop_size} and {beats._samplerate}")
         # aubio reads the tempo, which other threads can call
         with cython.critical_section(self, beats):
             array = input_vector(x, "input of sections", self._hop_size, &samples)

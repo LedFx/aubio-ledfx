@@ -305,7 +305,8 @@
         "get_silence": -90.0,
         "get_tatum_signature": 4,
         "get_threshold": 0.3,
-        "is_beat": false
+        "is_beat": false,
+        "was_tatum": 0
       },
       "other_methods": [
         "set_bar_length", "set_delay", "set_delay_ms", "set_delay_s",

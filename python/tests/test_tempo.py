@@ -107,6 +107,50 @@ class aubio_tempo_params(TestCase):
             self.o.set_tatum_signature(0)
         self.assertEqual(self.o.get_tatum_signature(), 4)
 
+class aubio_tempo_tatums(TestCase):
+
+    def tatums(self, signature):
+        " what each hop of clicks at 120 bpm has, and the time of the last tatum "
+        o = tempo("default", 1024, 512, 44100)
+        o.set_tatum_signature(signature)
+        found = []
+        for hop in click_train(120., 44100, 12)[:1000 * 512].reshape(-1, 512):
+            o(hop)
+            found.append((o.was_tatum(), o.is_beat(), o.get_last_tatum()))
+            assert_equal(o.was_tatum(), found[-1][0])
+        return found
+
+    def test_tatums_divide_the_beats(self):
+        for signature in (1, 2, 4, 6):
+            found = self.tatums(signature)
+            assert all((kind == 2) == beat for kind, beat, _ in found)
+            events = [(kind, time) for kind, _, time in found if kind]
+            assert_equal(events[0][0], 2)
+            # once the tempo is steady
+            steady = events[-6 * signature:]
+            assert_equal(sorted(kind for kind, _ in steady),
+                [1] * 6 * (signature - 1) + [2] * 6)
+            assert_almost_equal(np.diff([time for _, time in steady]) / 22050,
+                1 / signature, decimal=2)
+
+    def test_tatums_stop_in_silence(self):
+        " with the beats, and the time of the last one stays "
+        o = tempo("default", 1024, 512, 44100)
+        clicks = click_train(120., 44100, 12)[:1000 * 512]
+        silence = np.zeros(300 * 512, dtype=float_type)
+        found = []
+        for hop in np.concatenate([clicks, silence]).reshape(-1, 512):
+            o(hop)
+            found.append((o.was_tatum(), o.get_last_tatum()))
+        kinds, last = zip(*found)
+        # a beat is 43 hops
+        assert any(kinds[950:1000])
+        assert not any(kinds[1000 + 2 * 43:])
+        assert_equal(last[1000 + 2 * 43], last[-1])
+
+    def test_no_tatum_before_the_first_beat(self):
+        assert_equal(tempo().was_tatum(), 0)
+
 def click_train(bpm, samplerate, seconds=20):
     """ short noise bursts every beat """
     n = int(seconds * samplerate)

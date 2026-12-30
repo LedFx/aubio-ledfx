@@ -255,6 +255,7 @@ def shared_tempo() -> Shared:
             lambda: obj(hop),
             lambda: obj(copied),
             obj.is_beat,
+            obj.was_tatum,
             obj.get_bpm,
             lambda: obj.set_threshold(0.3),
         ],

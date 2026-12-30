@@ -435,6 +435,16 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         TypeError,
         "tempo of sections must be an aubio.tempo, not aubio.onset",
     ),
+    (
+        "sections(hop, aubio.tempo(hop_size=256))",
+        ValueError,
+        "tempo of sections must have hop_size 512 and samplerate 44100, not 256 and 44100",
+    ),
+    (
+        "sections(hop, aubio.tempo(samplerate=48000))",
+        ValueError,
+        "tempo of sections must have hop_size 512 and samplerate 44100, not 512 and 48000",
+    ),
     ("sections(hop[:3], tempo)", ValueError, "input of sections must have length 512, not 3"),
     (
         "sections.do_features(hop)",

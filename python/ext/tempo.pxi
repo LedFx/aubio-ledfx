@@ -271,9 +271,8 @@ cdef class tempo:
             return aubio_tempo_get_fast_response(self.o)
 
     def set_tatum_signature(self, signature, /):
-        """Set the number of tatums in a beat, from 1 to 64: 4 by default. No other
-        method tells the tatums between two beats yet. Raises ValueError if it is out of
-        this range."""
+        """Set the number of tatums in a beat, from 1 to 64: 4 by default. See
+        was_tatum(). Raises ValueError if it is out of this range."""
         set_count(
             self, self.o, aubio_tempo_set_tatum_signature, signature,
             "tempo.set_tatum_signature()", "signature")
@@ -283,9 +282,29 @@ cdef class tempo:
         with cython.critical_section(self):
             return aubio_tempo_get_tatum_signature(self.o)
 
+    def was_tatum(self):
+        """Whether the last hop has a beat (2), a tatum (1) or neither (0). None comes
+        before the first beat.
+
+        Tatums divide the time after a beat, at the period of the tempo, into 4 parts a
+        beat unless set_tatum_signature() was called. There can be more or fewer of them
+        between two beats while the tempo changes. The phase advance moves them earlier,
+        with the beats.
+
+        They stop with the beats: once the sound has stayed below the level of
+        set_silence() for longer than a beat, and while there is no phase. The next one
+        comes after the next beat.
+
+        Call this once after each hop, as tatums are only found by asking. The tatum of a
+        hop that wasn't asked about can come with the next one, but a beat is lost. If
+        several tatums fall in one hop, the latest counts."""
+        with cython.critical_section(self):
+            return aubio_tempo_was_tatum(self.o)
+
     def get_last_tatum(self):
-        """Time of the last beat, in samples, with the delay and the phase advance added
-        as in get_last(), but below 0 if it is before the start."""
+        """Time of the last beat, or of a tatum that was_tatum() has reported since, in
+        samples, with the delay and the phase advance added as in get_last(), but below 0
+        if it is before the start."""
         with cython.critical_section(self):
             return aubio_tempo_get_last_tatum(self.o)
 

@@ -198,6 +198,7 @@ cdef extern from "aubio.h" nogil:
     uint_t aubio_tempo_get_fast_response(aubio_tempo_t *)
     uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *, uint_t signature)
     uint_t aubio_tempo_get_tatum_signature(const aubio_tempo_t *)
+    uint_t aubio_tempo_was_tatum(aubio_tempo_t *)
     smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *)
     uint_t aubio_tempo_set_delay(aubio_tempo_t *, sint_t delay)
     uint_t aubio_tempo_set_delay_s(aubio_tempo_t *, smpl_t delay)
