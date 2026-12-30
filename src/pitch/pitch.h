@@ -217,6 +217,16 @@ aubio_pitch_t *new_aubio_pitch(const char_t *method, uint_t buf_size,
 */
 uint_t aubio_pitch_set_unit(aubio_pitch_t *o, const char_t *mode);
 
+/** get the output unit of the pitch detection object
+
+  \param o pitch detection object as returned by new_aubio_pitch()
+
+  \return "Hz", "midi", "cent" or "bin": "Hz" also when it was set by one of its
+  other names
+
+*/
+const char_t *aubio_pitch_get_unit(const aubio_pitch_t *o);
+
 /** set the silence threshold of the pitch detection object
 
   \param o pitch detection object as returned by new_aubio_pitch()

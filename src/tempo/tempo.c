@@ -1335,6 +1335,10 @@ uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature) {
   }
 }
 
+uint_t aubio_tempo_get_tatum_signature(const aubio_tempo_t *o) {
+  return o->tatum_signature;
+}
+
 void del_aubio_tempo(aubio_tempo_t *o) {
   if (!o)
     return;

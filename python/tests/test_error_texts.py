@@ -8,6 +8,7 @@ import pickle
 import re
 import sys
 import traceback
+import warnings
 from collections.abc import Callable
 
 import numpy as np
@@ -24,7 +25,10 @@ NAMES: dict[str, object] = {
     "np": np,
     "nan": float("nan"),
     "pickle": pickle,
+    "cvec": aubio.cvec(),
+    "fft": aubio.fft(),
     "onset": aubio.onset(),
+    "pvoc": aubio.pvoc(),
     "hop": aubio.fvec(512),
     # a class made where there is no __name__ has no __module__
     "NoModule": eval("type('NoModule', (), {})", {}),
@@ -32,6 +36,13 @@ NAMES: dict[str, object] = {
 }
 
 VECTOR = f"must be a numpy array of {aubio.float_type}"
+
+UNKNOWN_METHOD = (
+    "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'. Onset novelty"
+    " functions: energy, specdiff, hfc, complex, phase, wphase, mkl, kl, specflux,"
+    " superflux, default. Spectral shape functions: centroid, spread, skewness,"
+    " kurtosis, slope, decrease, rolloff, flatness."
+)
 
 ROWS: list[tuple[str, type[Exception], str]] = [
     # the constructor
@@ -116,7 +127,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "aubio.onset('nope')",
         RuntimeError,
-        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
+        UNKNOWN_METHOD,
     ),
     (
         "aubio.onset('centroid')",
@@ -242,7 +253,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "aubio.notes('nope')",
         RuntimeError,
-        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
+        UNKNOWN_METHOD,
     ),
     (
         "aubio.notes('hfc', 512, 1024)",
@@ -252,13 +263,12 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "aubio.tempo('nope')",
         RuntimeError,
-        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
+        UNKNOWN_METHOD,
     ),
     (
         "aubio.tempo('beatnn', samplerate=1)",
         RuntimeError,
-        "AUBIO ERROR: filterbank: set_mel_coeffs freq_min (30.000000) should be lower"
-        " than freq_max (0.500000)",
+        "AUBIO ERROR: filterbank: fmin (30) should be lower than fmax (0.5)",
     ),
     (
         "aubio.notes().set_minioi_ms(-1)",
@@ -332,6 +342,91 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         TypeError,
         "descriptor 'get_last' for 'aubio.onset' objects doesn't apply to a 'int' object",
     ),
+    # cvec
+    ("aubio.cvec(8, 8)", TypeError, "cvec() takes at most 1 argument (2 given)"),
+    (
+        "aubio.cvec(1.5)",
+        TypeError,
+        "cvec() argument 'length' must be an integer, not float",
+    ),
+    (
+        "aubio.cvec(-1)",
+        ValueError,
+        "cvec() argument 'length' must not be negative, got -1",
+    ),
+    ("cvec.norm = [1.0]", ValueError, f"cvec.norm {VECTOR}, not list"),
+    ("cvec.phas = hop[0]", ValueError, f"cvec.phas {VECTOR}, not numpy.{aubio.float_type}"),
+    ("cvec.phas = hop", ValueError, "cvec.phas must have length 513, not 512"),
+    ("del cvec.norm", ValueError, "cvec.norm can't be deleted"),
+    (
+        "cvec.length = 1",
+        AttributeError,
+        "attribute 'length' of 'aubio.cvec' objects is not writable",
+    ),
+    ("pickle.dumps(cvec)", TypeError, "cannot pickle 'aubio.cvec' object"),
+    # fft
+    (
+        "aubio.fft('x')",
+        TypeError,
+        "fft() argument 'win_s' must be an integer, not str",
+    ),
+    ("aubio.fft(-1)", ValueError, "fft() argument 'win_s' must not be negative, got -1"),
+    ("fft()", TypeError, "calling an aubio.fft object takes one argument, input (0 given)"),
+    ("fft(cvec)", ValueError, f"input of fft {VECTOR}, not aubio.cvec"),
+    ("fft(hop)", ValueError, "input size of fft should be 1024, not 512"),
+    ("fft.rdo()", TypeError, "fft.rdo() takes exactly one argument (0 given)"),
+    (
+        "fft.rdo(hop)",
+        ValueError,
+        "fft.rdo() argument 'fftgrain' must be an aubio.cvec, not numpy.ndarray",
+    ),
+    (
+        "fft.rdo(aubio.cvec(8))",
+        ValueError,
+        "fft.rdo() argument 'fftgrain' must have length 513, not 5",
+    ),
+    # pvoc
+    (
+        "aubio.pvoc(1024, 1.5)",
+        TypeError,
+        "pvoc() argument 'hop_s' must be an integer, not float",
+    ),
+    (
+        "aubio.pvoc(512, -1)",
+        ValueError,
+        "pvoc() argument 'hop_s' must not be negative, got -1",
+    ),
+    (
+        "aubio.pvoc(1)",
+        RuntimeError,
+        "AUBIO ERROR: pvoc: got win_s 1, but can not be < 2",
+    ),
+    (
+        "aubio.pvoc(512, 1024)",
+        RuntimeError,
+        "AUBIO ERROR: pvoc: hop_s (1024) is larger than win_s (512)",
+    ),
+    (
+        "pvoc(hop, nope=1)",
+        TypeError,
+        "calling an aubio.pvoc object takes no keyword arguments, got 'nope'",
+    ),
+    ("pvoc(hop[:3])", ValueError, "input size of pvoc should be 512, not 3"),
+    (
+        "pvoc.rdo(None)",
+        ValueError,
+        "pvoc.rdo() argument 'fftgrain' must be an aubio.cvec, not None",
+    ),
+    (
+        "pvoc.set_window(1)",
+        TypeError,
+        "pvoc.set_window() argument 'window_type' must be a str, not int",
+    ),
+    (
+        "pvoc.set_window('nope')",
+        ValueError,
+        "AUBIO ERROR: unknown window type `nope`.",
+    ),
 ]
 
 
@@ -353,6 +448,54 @@ def test_number_that_only_a_float64_holds() -> None:
     assert str(raised.value) == (
         "onset.set_silence() argument 'silence' is out of the range of float32,"
         " got -1e+300"
+    )
+
+
+# A caller has the arrays of a cvec, and those that calls return, and can change them.
+
+
+def told(call: Callable[..., object], argument: object) -> str:
+    with pytest.raises(ValueError) as raised:
+        call(argument)
+    return str(raised.value)
+
+
+def test_changed_argument() -> None:
+    fft = aubio.fft(8)
+    spectrum = aubio.cvec(8)
+    spectrum.norm.resize(4, refcheck=False)
+    assert told(fft.rdo, spectrum) == (
+        "fft.rdo() argument 'fftgrain' was resized: its norm has length 4,"
+        " but should have length 5"
+    )
+    spectrum = aubio.cvec(8)
+    # setattr: the numpy stubs call dtype read-only
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        setattr(spectrum.phas, "dtype", "int8")
+    assert told(fft.rdo, spectrum) == (
+        "fft.rdo() argument 'fftgrain' was changed: its phas is of int8,"
+        f" but should be of {aubio.float_type}"
+    )
+
+
+def test_changed_output() -> None:
+    fft = aubio.fft(8)
+    samples, spectrum = aubio.fvec(8), aubio.cvec(8)
+    out = fft(samples)
+    out.phas.resize(6, refcheck=False)
+    assert told(fft, samples) == (
+        "output cvec was resized: its phas has length 6, but should have length 5"
+    )
+    out.phas.resize(5, refcheck=False)
+    out.norm.flags.writeable = False
+    assert told(fft, samples) == (
+        "norm of output cvec is read-only, but aubio writes its result into it"
+    )
+    signal = fft.rdo(spectrum)
+    signal.flags.writeable = False
+    assert told(fft.rdo, spectrum) == (
+        "output array is read-only, but aubio writes its result into it"
     )
 
 

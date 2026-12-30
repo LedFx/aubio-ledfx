@@ -321,7 +321,8 @@ static uint_t test_refused_settings(void) {
   if (!a || !b || !in || !out)
     return 1;
   /* an infinite width is a flat prior */
-  if (aubio_tempo_set_prior(a, 100, (smpl_t)INFINITY) ||
+  if (aubio_tempo_get_tatum_signature(a) != 4 ||
+      aubio_tempo_set_prior(a, 100, (smpl_t)INFINITY) ||
       aubio_tempo_set_prior(b, 100, (smpl_t)INFINITY) ||
       aubio_tempo_set_tatum_signature(a, 8) ||
       aubio_tempo_set_tatum_signature(b, 8))
@@ -331,7 +332,7 @@ static uint_t test_refused_settings(void) {
   aubio_tempo_do(b, in, out);
   for (i = 0; i < 2; i++) {
     EXPECT_LOGGED(ret = aubio_tempo_set_tatum_signature(b, signatures[i]));
-    if (ret == 0)
+    if (ret == 0 || aubio_tempo_get_tatum_signature(b) != 8)
       err = 1;
   }
   for (i = 0; i < sizeof(priors) / sizeof(priors[0]); i++) {
@@ -441,11 +442,6 @@ static uint_t test_reason_of_a_refusal(void) {
   return err;
 }
 
-static void keep_error(sint_t level, const char_t *message, void *data) {
-  (void)level;
-  snprintf((char *)data, 256, "%s", message);
-}
-
 /* the error names the time as the caller gave it, with its unit */
 static uint_t test_refused_time_messages(void) {
   const struct {
@@ -466,10 +462,10 @@ static uint_t test_refused_time_messages(void) {
   if (!o)
     return 1;
   for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
-    char message[256] = "", expected[256];
+    char message[KEPT_LOG_SIZE] = "", expected[256];
     snprintf(expected, sizeof(expected), "AUBIO ERROR: tempo: %s\n",
              refused[i].message);
-    aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
+    aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_tests_keep_log, message);
     ret = refused[i].set(o, refused[i].time);
     aubio_log_reset();
     if (ret == 0 || strcmp(message, expected) != 0) {

@@ -57,14 +57,11 @@ gen_wrapper_sources = custom_target('generate_python_wrappers',
 pyaubio_sources = files(
   'ext/aubiomodule.c',
   'ext/aubioproxy.c',
-  'ext/py-cvec.c',
   'ext/py-drums.c',
   'ext/py-notefinder.c',
-  'ext/py-fft.c',
   'ext/py-filter.c',
   'ext/py-filterbank.c',
   'ext/py-musicutils.c',
-  'ext/py-phasevoc.c',
   'ext/py-sections.c',
   'ext/ufuncs.c',
 )
@@ -136,9 +133,12 @@ pyaubio_cython_sources = []
 foreach name : [
   '_aubio.pyx',
   'convert.pxi',
+  'cvec.pxi',
+  'fft.pxi',
   'libaubio.pxi',
   'messages.pxi',
   'onset.pxi',
+  'pvoc.pxi',
   'shared.pxi',
 ]
   pyaubio_cython_sources += fs.copyfile('ext' / name, name)

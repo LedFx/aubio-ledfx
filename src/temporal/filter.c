@@ -38,6 +38,11 @@ struct _aubio_filter_t {
 
 void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in,
                               fvec_t *out) {
+  if (out->length != in->length) {
+    AUBIO_ERR("filter: expected an output of %d values, got %d\n", in->length,
+              out->length);
+    return;
+  }
   fvec_copy(in, out);
   aubio_filter_do(f, out);
 }

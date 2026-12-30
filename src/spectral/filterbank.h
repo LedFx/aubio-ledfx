@@ -97,6 +97,7 @@ uint_t aubio_filterbank_set_coeffs(aubio_filterbank_t *f,
 
   \param f filterbank object, as returned by new_aubio_filterbank()
   \param norm `1` to norm the filters, `0` otherwise.
+  \return 0 on success, non-zero if norm is another value
 
   If set to `0`, the filters will not be normalized. If set to `1`,
   each triangular filter is scaled to an area of 1 over frequency in Hz (see
@@ -123,6 +124,7 @@ smpl_t aubio_filterbank_get_norm(aubio_filterbank_t *f);
   \param f filterbank object, as returned by new_aubio_filterbank()
   \param power Raise norm of the input spectrum norm to this power before
   computing filterbank.  Defaults to `1`.
+  \return 0 on success, non-zero if power is NaN or infinite
 
   The powered spectrum is computed in a buffer of the filterbank: the input
   spectrum passed to aubio_filterbank_do() is left unchanged.

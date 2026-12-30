@@ -255,7 +255,7 @@ def test_frontends_and_their_defaults() -> None:
 
 
 @pytest.mark.parametrize("name, good, bad", [
-    ("threshold", 0.4, 1.5), ("release", 0.2, -0.1), ("attack", 0.9, 0.0), ("smoothing", 0.3, 1.0),
+    ("threshold", 0.4, 1.5), ("release", 0.2, -0.1), ("attack", 0.9, 0.0), ("smoothing", 0.99, 1.0),
     ("blur", 0.5, 2.0), ("contrast", 4.0, 0.5), ("exponent", 1.5, 3.0), ("jump", 1.5, 5.0),
     ("silence", -60.0, 10.0), ("tuning", 442.0, 100.0)])
 def test_parameters(name: str, good: float, bad: float) -> None:

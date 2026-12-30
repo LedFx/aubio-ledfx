@@ -22,6 +22,15 @@ int main(void) {
   if (aubio_filterbank_set_norm(o, norm)) {
     return 1;
   }
+  // refused, and the old values stay
+  EXPECT_LOGGED(if (!aubio_filterbank_set_power(o, (smpl_t)NAN)) return 1);
+  EXPECT_LOGGED(if (!aubio_filterbank_set_power(o, (smpl_t)INFINITY)) return 1);
+  EXPECT_LOGGED(if (!aubio_filterbank_set_norm(o, -1.)) return 1);
+  EXPECT_LOGGED(if (!aubio_filterbank_set_norm(o, (smpl_t)NAN)) return 1);
+  if (aubio_filterbank_get_power(o) != power ||
+      aubio_filterbank_get_norm(o) != norm) {
+    return 1;
+  }
 
   // apply filterbank ten times
   uint_t n = 10;
