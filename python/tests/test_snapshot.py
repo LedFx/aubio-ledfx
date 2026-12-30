@@ -99,6 +99,7 @@ BETTER_TEXTS = {
 }
 # aubio's own, which say a time in the unit that it came in
 TIMES = ("-1", "inf", "nan")
+RATE = "samplerate should be > 0 and finite"
 BETTER_TEXTS |= {
     f"{setter}_{unit}({time})": (
         f"AUBIO ERROR: onset: {name} should be 0 {unit} or more and finite,"
@@ -127,6 +128,52 @@ BETTER_TEXTS |= {
     )
     for unit, most in (("s", "0.2"), ("ms", "200"))
     for time in TIMES
+}
+BETTER_TEXTS |= {
+    f"{call})": f"AUBIO ERROR: filterbank: {said}, got {value}"
+    for value in TIMES
+    for call, said in (
+        (f"filterbank().set_triangle_bands(ramp(42), {value}", RATE),
+        (f"filterbank().set_mel_coeffs_slaney({value}", RATE),
+        (f"filterbank().set_mel_coeffs({value}, 100.0, 1000.0", RATE),
+        (f"filterbank().set_mel_coeffs_htk({value}, 100.0, 1000.0", RATE),
+        (f"filterbank().set_norm({value}", "norm should be 0 or 1"),
+    )
+}
+BETTER_TEXTS |= {
+    f"{setter}{scale}({first}{given})": (
+        f"AUBIO ERROR: filterbank: {name} should be >= 0 and finite, got {value}"
+    )
+    for value in TIMES
+    for setter, first in (
+        ("filterbank().set_mel_coeffs", "44100, "),
+        ("mfcc().set_mel_coeffs", ""),
+    )
+    for scale in ("", "_htk")
+    for name, given in (("fmin", f"{value}, 1000.0"), ("fmax", f"100.0, {value}"))
+}
+CHANGED["mfcc(samplerate=1)"] = (
+    "returns mfcc; 1 x UserWarning: AUBIO WARNING: filterbank: 42 of the 42 band edges"
+    " are above samplerate / 2, 0.5 Hz: the highest is at 6853.84 Hz",
+    "one warning for all of them",
+)
+CHANGED |= {
+    f"{name}().set_power({value})": (
+        f"ValueError: AUBIO ERROR: filterbank: power should be finite, got {value}",
+        "it spoiled every later result",
+    )
+    for name in ("filterbank", "mfcc")
+    for value in ("inf", "nan")
+}
+CHANGED |= {
+    "digital_filter(3).set_biquad({}, {}, {}, {}, {})".format(*given): (
+        "ValueError: AUBIO ERROR: biquad: the coefficients should be finite,"
+        " got b0 {}, b1 {}, b2 {}, a1 {}, a2 {}".format(*given),
+        "it spoiled every later result",
+    )
+    for value in ("inf", "nan")
+    for i in range(5)
+    for given in [[value if j == i else "0.5" for j in range(5)]]
 }
 CHANGED |= {
     case: (f"ValueError: {said}", "says what is wrong with which argument")

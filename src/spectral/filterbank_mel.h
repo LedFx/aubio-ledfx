@@ -56,8 +56,13 @@ extern "C" {
   the filterbank norm is set (see aubio_filterbank_set_norm()).
 
   `freqs` holds `n_filters + 2` values. With fewer, the last filters are set
-  to 0, and with more, the extra bands are not used; both log a warning. Give them
-  from low to high, and none below 0.
+  to 0, and with more, the extra bands are not used; both log a warning. So do
+  frequencies above `samplerate / 2` by more than rounding: the spectrum has no
+  bins there.
+
+  \return 0 on success, non-zero if a frequency is below 0, NaN, infinite or
+  lower than the one before it, or if samplerate isn't a finite number above 0:
+  then the filters stay as they were
 
 */
 uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,

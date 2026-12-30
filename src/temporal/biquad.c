@@ -33,6 +33,13 @@ uint_t aubio_filter_set_biquad(aubio_filter_t *f, lsmp_t b0, lsmp_t b1,
     AUBIO_ERROR("order of biquad filter must be 3, not %d\n", order);
     return AUBIO_FAIL;
   }
+  if (!isfinite(b0) || !isfinite(b1) || !isfinite(b2) || !isfinite(a1) ||
+      !isfinite(a2)) {
+    AUBIO_ERR("biquad: the coefficients should be finite, got b0 %g, b1 %g,"
+              " b2 %g, a1 %g, a2 %g\n",
+              (double)b0, (double)b1, (double)b2, (double)a1, (double)a2);
+    return AUBIO_FAIL;
+  }
   bs->data[0] = b0;
   bs->data[1] = b1;
   bs->data[2] = b2;
@@ -48,6 +55,9 @@ aubio_filter_t *new_aubio_filter_biquad(lsmp_t b0, lsmp_t b1, lsmp_t b2,
   if (!f) {
     return NULL;
   }
-  aubio_filter_set_biquad(f, b0, b1, b2, a1, a2);
+  if (aubio_filter_set_biquad(f, b0, b1, b2, a1, a2)) {
+    del_aubio_filter(f);
+    return NULL;
+  }
   return f;
 }
