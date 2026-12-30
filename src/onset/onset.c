@@ -264,7 +264,7 @@ smpl_t aubio_onset_get_last_ms(const aubio_onset_t *o) {
 }
 
 uint_t aubio_onset_set_awhitening(aubio_onset_t *o, uint_t enable) {
-  o->apply_awhitening = enable == 1 ? 1 : 0;
+  o->apply_awhitening = enable ? 1 : 0;
   return AUBIO_OK;
 }
 

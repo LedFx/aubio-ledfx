@@ -104,7 +104,7 @@ cdef class onset:
             return aubio_onset_get_last_ms(self.o)
 
     def set_awhitening(self, enable, /):
-        """Switch adaptive whitening of the spectrum on (1) or off (0)."""
+        """Switch adaptive whitening of the spectrum off (0) or on (any other value)."""
         onset_set_count(
             self, aubio_onset_set_awhitening, enable,
             "onset.set_awhitening()", "enable")

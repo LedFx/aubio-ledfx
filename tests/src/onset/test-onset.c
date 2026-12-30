@@ -105,6 +105,14 @@ int test_wrong_params(void) {
   EXPECT_LOGGED(
       if (!aubio_onset_set_default_parameters(o, "wrong_type")) return 1);
 
+  // any value but 0 switches the whitening on
+  aubio_onset_set_awhitening(o, 2);
+  if (aubio_onset_get_awhitening(o) != 1.)
+    return 1;
+  aubio_onset_set_awhitening(o, 0);
+  if (aubio_onset_get_awhitening(o) != 0.)
+    return 1;
+
   // no method: refused, and every parameter is kept
   if (aubio_onset_set_low_latency(o, 1))
     return 1;
