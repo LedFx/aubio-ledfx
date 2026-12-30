@@ -118,8 +118,23 @@ cdef class tempo:
             return aubio_tempo_get_last_ms(self.o)
 
     def set_silence(self, silence, /):
-        """Report no beats once the sound has stayed below this level, in dB, for longer
-        than a beat: -90 by default. Raises ValueError if it is not finite."""
+        """Set the level below which a hop is silence, in dB: -90 by default. Raises
+        ValueError if it is not finite.
+
+        A silence of up to a beat changes nothing. In a longer one, and before the first
+        sound, until a hop is louder again:
+
+        - there are no beats, and get_last() and get_last_tatum() keep the last one,
+        - get_phase(), get_pulse() and get_confidence() are 0,
+        - get_bpm(), get_period() and get_period_s() keep the last tempo, 0 if there was
+          none,
+        - get_bar_beat() and get_bar_confidence() stay, and get_bar_position() is the
+          bar beat, as the phase is 0.
+
+        With the sound, all of them come back at once and settle on the new music. The
+        count of the bar goes on from the last beat, so the downbeat can be wrong until
+        the music since has shown another one: set_bar_length() starts the bar again, and
+        a new object all of it."""
         set_float(
             self, self.o, aubio_tempo_set_silence, silence, "tempo.set_silence()",
             "silence")
@@ -142,23 +157,26 @@ cdef class tempo:
             return aubio_tempo_get_threshold(self.o)
 
     def get_period(self):
-        """Time from one beat to the next, in samples. 0 before the first estimate."""
+        """Time from one beat to the next, in samples. 0 before the first estimate. In
+        silence it stays, see set_silence()."""
         with cython.critical_section(self):
             return aubio_tempo_get_period(self.o)
 
     def get_period_s(self):
-        """Time from one beat to the next, in seconds. 0 before the first estimate."""
+        """Time from one beat to the next, in seconds, see get_period()."""
         with cython.critical_section(self):
             return aubio_tempo_get_period_s(self.o)
 
     def get_bpm(self):
-        """The tempo, in beats per minute. 0 before the first estimate."""
+        """The tempo, in beats per minute. 0 before the first estimate. In silence it
+        stays, see set_silence()."""
         with cython.critical_section(self):
             return aubio_tempo_get_bpm(self.o)
 
     def get_confidence(self):
         """How sure the tempo is, from 0 to 1. It stays 0 until the tracker has locked on
-        a steady period, also while get_bpm() gives a tempo already."""
+        a steady period, also while get_bpm() gives a tempo already, and is 0 in
+        silence, see set_silence()."""
         with cython.critical_section(self):
             return aubio_tempo_get_confidence(self.o)
 
@@ -168,14 +186,15 @@ cdef class tempo:
 
         It changes on every hop and corrects itself when the music drifts, so it can
         drive an animation. A beat is reported where it goes from 1 to 0. While there is
-        no tempo it is 0, and also after about 6 s of digital silence (with `beatnn` and
-        some other methods it can go on). set_phase_advance_s() moves it earlier."""
+        no tempo it is 0, and also in silence, see set_silence(). set_phase_advance_s()
+        moves it earlier."""
         with cython.critical_section(self):
             return aubio_tempo_get_phase(self.o)
 
     def get_pulse(self):
         """1 on the beat, falling to 0 a quarter of a beat before and after it:
-        max(cos(2 * pi * phase), 0) of get_phase(). 0 while there is no tempo."""
+        max(cos(2 * pi * phase), 0) of get_phase(). 0 while there is no tempo and in
+        silence, see set_silence()."""
         with cython.critical_section(self):
             return aubio_tempo_get_pulse(self.o)
 
@@ -219,7 +238,7 @@ cdef class tempo:
 
     def get_bar_position(self):
         """Place in the bar, in beats: get_bar_beat() plus get_phase(), from 0 on a
-        downbeat, always below get_bar_length()."""
+        downbeat, always below get_bar_length(). For silence see set_silence()."""
         with cython.critical_section(self):
             return aubio_tempo_get_bar_position(self.o)
 
