@@ -210,9 +210,9 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 ## Writing the Python module
 
 `python/ext/_aubio.pyx` makes the module and includes the `.pxi` files. Their
-classes are in [Cython](https://cython.org), and more follow: the C files go when the
-last class has moved. `onset.pxi` shows how a class looks. A new `.pxi` goes into
-`python/meson.build` too. The rules:
+classes are in [Cython](https://cython.org). Only functions are still in C, such as
+`window()`: the C files go when they have moved too. `onset.pxi` shows how a class
+looks. A new `.pxi` goes into `python/meson.build` too. The rules:
 
 - **Write it once:** `shared.pxi` has what every class does, `convert.pxi` the arguments
   and arrays, `messages.pxi` what aubio logs. What a second class needs goes there too.
@@ -225,13 +225,20 @@ last class has moved. `onset.pxi` shows how a class looks. A new `.pxi` goes int
   `as_float()` or `as_text()`. With `int x`, Cython cuts 1.5 to 1, with `str x` it
   takes `None`, and its errors don't say which argument is wrong. If a method takes
   several, convert all with `as_int()` before `not_negative()` refuses one. Write `/`
-  after the argument of a method that has only one: it can't be given by name.
+  after the arguments of a method: they can't be given by name.
+- **Setters and getters:** many of aubio's functions have the same type, so the
+  compiler doesn't see when a method calls the wrong one. `test_snapshot.py` finds it
+  for `set_x()` and `get_x()`; other pairs need a test that tells them apart.
 - **Setters** go through `set_count()`, `set_float()`, `set_floats()` or `set_text()`. A
-  class that uses one of these, or one of the two below, goes into the list `object_t`.
+  class that uses one of these, or of the functions of the next point, goes into the
+  list `object_t`.
 - **Calls** that take one array and return one go through `from_samples()` or
-  `from_spectrum()`, as in `dct.pxi` and `mfcc.pxi`.
-- **Arrays** in any other call go through `input_vector()`, or `an_array()` and then
-  `readable()`. These can return a copy: keep it in a variable until aubio is done.
+  `from_spectrum()`, as in `dct.pxi` and `mfcc.pxi`, those that take a `cvec` and an
+  array through `from_spectrum_and_values()`. A getter that fills a new array is one
+  line with `filled_by()`.
+- **Arrays** in any other call go through `input_vector()`, `input_matrix()` or, if any
+  length will do, `input_of_any_length()` and then `point_at()`. These can return a
+  copy: keep it in a variable until aubio is done.
 - **Errors** say which argument is wrong, what is allowed and what came, with the names
   that the caller wrote: `onset() argument 'buf_size' must be an integer, not float`,
   never `__cinit__()` or `aubio_onset_set_silence`. So `__cinit__` and `__call__` take

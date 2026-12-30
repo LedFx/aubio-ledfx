@@ -18,15 +18,11 @@ else
   error('NumPy is required for building Python bindings. Please install numpy: pip install numpy')
 endif
 
-# The module is being rewritten in Cython, class by class. ext/_aubio.pyx makes
-# it and adds what is still in C.
+# ext/_aubio.pyx makes the module, in Cython. It adds the functions, which are
+# still in C: these files.
 pyaubio_sources = files(
   'ext/aubiomodule.c',
   'ext/aubioproxy.c',
-  'ext/py-drums.c',
-  'ext/py-notefinder.c',
-  'ext/py-filter.c',
-  'ext/py-filterbank.c',
   'ext/py-musicutils.c',
   'ext/ufuncs.c',
 )
@@ -96,10 +92,14 @@ foreach name : [
   'convert.pxi',
   'cvec.pxi',
   'dct.pxi',
+  'digital_filter.pxi',
+  'drums.pxi',
   'fft.pxi',
+  'filterbank.pxi',
   'libaubio.pxi',
   'messages.pxi',
   'mfcc.pxi',
+  'notefinder.pxi',
   'notes.pxi',
   'onset.pxi',
   'pcen.pxi',

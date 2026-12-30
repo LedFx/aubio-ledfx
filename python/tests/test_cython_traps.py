@@ -81,6 +81,11 @@ def test_huge_array_is_not_cut_to_32_bits() -> None:
         pytest.skip("not enough address space")
     with pytest.raises(ValueError, match="must have length 512, not 4294967808"):
         aubio.onset()(huge)
+    any_length = "must have length 4294967295 or less, not 4294967808"
+    with pytest.raises(ValueError, match=f"^input of digital_filter {any_length}$"):
+        aubio.digital_filter()(huge)
+    with pytest.raises(ValueError, match=f"argument 'freqs' {any_length}$"):
+        aubio.filterbank().set_triangle_bands(huge, 44100)
 
 
 def test_copy_of_an_array_runs_no_python_code() -> None:
@@ -135,8 +140,13 @@ def grown_kb(setup: str, call: str, times: int) -> int:
     [
         "chroma(4096)",
         "dct(4096)",
+        "digital_filter(512)",
+        "drums(4096, 512, 44100)",
         "fft(4096)",
+        # the pointers to its rows are 8 MB, and the values of a call 4
+        "filterbank(2048, 16)",
         "mfcc(16, 2048, 2048)",
+        "notefinder(4096, 44100)",
         "notes('default', 1024, 512, 44100)",
         "onset('default', 4096, 512, 44100)",
         "pcen(4096)",

@@ -4,6 +4,7 @@ cdef extern from "aubio.h" nogil:
     # float, or double with -Ddouble=true. Cython has to take it for a double: it
     # would round what it converts to a float.
     ctypedef double smpl_t
+    ctypedef double lsmp_t # that, or long double with -Ddouble=true
     ctypedef unsigned int uint_t
     ctypedef int sint_t
 
@@ -17,6 +18,11 @@ cdef extern from "aubio.h" nogil:
         uint_t length
         smpl_t *norm
         smpl_t *phas
+
+    ctypedef struct fmat_t:
+        uint_t length
+        uint_t height
+        smpl_t **data
 
     enum:
         AUBIO_LOG_ERR
@@ -243,10 +249,103 @@ cdef extern from "aubio.h" nogil:
     uint_t aubio_sections_get_provisional_drop_start(const aubio_sections_t *)
     smpl_t aubio_sections_get_provisional_probability(const aubio_sections_t *)
 
-# the C code that isn't moved yet
+    ctypedef struct aubio_filterbank_t
+    aubio_filterbank_t *new_aubio_filterbank(uint_t n_filters, uint_t win_s)
+    void del_aubio_filterbank(aubio_filterbank_t *)
+    void aubio_filterbank_do(aubio_filterbank_t *, const cvec_t *input, fvec_t *out)
+    uint_t aubio_filterbank_set_triangle_bands(
+        aubio_filterbank_t *, const fvec_t *freqs, smpl_t samplerate)
+    uint_t aubio_filterbank_set_mel_coeffs_slaney(
+        aubio_filterbank_t *, smpl_t samplerate)
+    uint_t aubio_filterbank_set_mel_coeffs(
+        aubio_filterbank_t *, smpl_t samplerate, smpl_t fmin, smpl_t fmax)
+    uint_t aubio_filterbank_set_mel_coeffs_htk(
+        aubio_filterbank_t *, smpl_t samplerate, smpl_t fmin, smpl_t fmax)
+    uint_t aubio_filterbank_set_coeffs(aubio_filterbank_t *, const fmat_t *filters)
+    uint_t aubio_filterbank_set_norm(aubio_filterbank_t *, smpl_t norm)
+    smpl_t aubio_filterbank_get_norm(aubio_filterbank_t *)
+    uint_t aubio_filterbank_set_power(aubio_filterbank_t *, smpl_t power)
+    smpl_t aubio_filterbank_get_power(aubio_filterbank_t *)
+
+    ctypedef struct aubio_filter_t
+    aubio_filter_t *new_aubio_filter(uint_t order)
+    void del_aubio_filter(aubio_filter_t *)
+    void aubio_filter_do_outplace(aubio_filter_t *, const fvec_t *input, fvec_t *out)
+    void aubio_filter_do_reset(aubio_filter_t *)
+    uint_t aubio_filter_set_a_weighting(aubio_filter_t *, uint_t samplerate)
+    uint_t aubio_filter_set_c_weighting(aubio_filter_t *, uint_t samplerate)
+    uint_t aubio_filter_set_biquad(
+        aubio_filter_t *, lsmp_t b0, lsmp_t b1, lsmp_t b2, lsmp_t a1, lsmp_t a2)
+
+    enum:
+        AUBIO_DRUMS_KICK_NOUT
+        AUBIO_DRUMS_KICK_NFEAT
+    ctypedef struct aubio_drums_t
+    aubio_drums_t *new_aubio_drums(uint_t buf_size, uint_t hop_size, uint_t samplerate)
+    void del_aubio_drums(aubio_drums_t *)
+    void aubio_drums_do(aubio_drums_t *, const cvec_t *fftgrain, fvec_t *out)
+    void aubio_drums_do_kick(
+        aubio_drums_t *, const cvec_t *fftgrain, const fvec_t *input, fvec_t *out)
+    uint_t aubio_drums_get_kick_delay(const aubio_drums_t *)
+    void aubio_drums_get_kick_features(const aubio_drums_t *, fvec_t *features)
+    smpl_t aubio_drums_kick_probability(const aubio_drums_t *, const fvec_t *features)
+    void aubio_drums_reset(aubio_drums_t *)
+    uint_t aubio_drums_set_threshold(aubio_drums_t *, smpl_t threshold)
+    smpl_t aubio_drums_get_threshold(const aubio_drums_t *)
+    uint_t aubio_drums_set_kick_threshold(aubio_drums_t *, smpl_t kick_threshold)
+    smpl_t aubio_drums_get_kick_threshold(const aubio_drums_t *)
+
+    enum:
+        AUBIO_NOTEFINDER_MAXNOTES
+        AUBIO_NOTEFINDER_NBANDS
+        AUBIO_NOTEFINDER_BPO
+    ctypedef struct aubio_notefinder_t
+    aubio_notefinder_t *new_aubio_notefinder(uint_t buf_size, uint_t samplerate)
+    void del_aubio_notefinder(aubio_notefinder_t *)
+    void aubio_notefinder_do(aubio_notefinder_t *, const cvec_t *fftgrain, fvec_t *out)
+    void aubio_notefinder_do_activations(
+        aubio_notefinder_t *, const cvec_t *fftgrain, const fvec_t *activations,
+        fvec_t *out)
+    uint_t aubio_notefinder_get_count(const aubio_notefinder_t *)
+    void aubio_notefinder_get_positions(const aubio_notefinder_t *, fvec_t *out)
+    void aubio_notefinder_get_amplitudes(const aubio_notefinder_t *, fvec_t *out)
+    void aubio_notefinder_get_slow_amplitudes(const aubio_notefinder_t *, fvec_t *out)
+    void aubio_notefinder_get_ids(const aubio_notefinder_t *, fvec_t *out)
+    void aubio_notefinder_get_activations(const aubio_notefinder_t *, fvec_t *out)
+    void aubio_notefinder_get_spectrum(const aubio_notefinder_t *, fvec_t *out)
+    void aubio_notefinder_get_folded(const aubio_notefinder_t *, fvec_t *out)
+    smpl_t aubio_notefinder_get_level(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_frontend(aubio_notefinder_t *, const char *frontend)
+    const char *aubio_notefinder_get_frontend(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_range(aubio_notefinder_t *, smpl_t fmin, smpl_t fmax)
+    smpl_t aubio_notefinder_get_fmin(const aubio_notefinder_t *)
+    smpl_t aubio_notefinder_get_fmax(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_tuning(aubio_notefinder_t *, smpl_t tuning)
+    smpl_t aubio_notefinder_get_tuning(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_threshold(aubio_notefinder_t *, smpl_t threshold)
+    smpl_t aubio_notefinder_get_threshold(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_release(aubio_notefinder_t *, smpl_t release)
+    smpl_t aubio_notefinder_get_release(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_attack(aubio_notefinder_t *, smpl_t attack)
+    smpl_t aubio_notefinder_get_attack(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_smoothing(aubio_notefinder_t *, smpl_t smoothing)
+    smpl_t aubio_notefinder_get_smoothing(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_blur(aubio_notefinder_t *, smpl_t blur)
+    smpl_t aubio_notefinder_get_blur(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_contrast(aubio_notefinder_t *, smpl_t contrast)
+    smpl_t aubio_notefinder_get_contrast(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_exponent(aubio_notefinder_t *, smpl_t exponent)
+    smpl_t aubio_notefinder_get_exponent(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_jump(aubio_notefinder_t *, smpl_t jump)
+    smpl_t aubio_notefinder_get_jump(const aubio_notefinder_t *)
+    uint_t aubio_notefinder_set_silence(aubio_notefinder_t *, smpl_t silence)
+    smpl_t aubio_notefinder_get_silence(const aubio_notefinder_t *)
+    void aubio_notefinder_reset(aubio_notefinder_t *)
+
+cdef extern from "spectral/filterbank_priv.h" nogil:
+    const fmat_t *aubio_filterbank_peek_coeffs(const aubio_filterbank_t *)
+
+# the functions, which are still in C
 cdef extern from "legacy.h":
     int PyAubio_AddLegacy(object module) except -1
     void PyAubio_LegacyLog(int level, const char *message, void *data) noexcept nogil
-    ctypedef struct PyAubio_CvecArrays:
-        PyObject *norm
-        PyObject *phas

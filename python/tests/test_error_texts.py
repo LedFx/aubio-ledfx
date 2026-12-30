@@ -1,6 +1,6 @@
 """What the errors say: which argument is wrong, what is allowed and what came, with
-the names that the caller wrote. A class that moves to Cython adds its rows, and its
-name to IN_CYTHON (test_snapshot.py), which looks at all of its errors."""
+the names that the caller wrote. test_snapshot.py looks at all errors of every class:
+here is a row for each kind."""
 
 from __future__ import annotations
 
@@ -27,7 +27,10 @@ NAMES: dict[str, object] = {
     "pickle": pickle,
     "cvec": aubio.cvec(),
     "dct": aubio.dct(),
+    "digital_filter": aubio.digital_filter(3),
+    "drums": aubio.drums(),
     "fft": aubio.fft(),
+    "filterbank": aubio.filterbank(),
     "mfcc": aubio.mfcc(),
     "onset": aubio.onset(),
     "sections": aubio.sections(),
@@ -418,6 +421,76 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "mfcc.set_mel_coeffs(100, 'x')",
         TypeError,
         "mfcc.set_mel_coeffs() argument 'fmax' must be a real number, not str",
+    ),
+    # filterbank
+    ("filterbank(None)", ValueError, "input of filterbank must be an aubio.cvec, not None"),
+    (
+        "filterbank.set_mel_coeffs(44100, 'x', 0)",
+        TypeError,
+        "filterbank.set_mel_coeffs() argument 'fmin' must be a real number, not str",
+    ),
+    (
+        "filterbank.set_mel_coeffs(44100, 300, 200)",
+        ValueError,
+        "AUBIO ERROR: filterbank: fmin (300) should be lower than fmax (200)",
+    ),
+    (
+        "filterbank.set_triangle_bands(hop[:0], 44100)",
+        ValueError,
+        "filterbank.set_triangle_bands() argument 'freqs' must not be empty",
+    ),
+    (
+        "filterbank.set_coeffs([[1.0]])",
+        ValueError,
+        f"filterbank.set_coeffs() argument 'coeffs' {VECTOR}, not list",
+    ),
+    (
+        "filterbank.set_coeffs(hop)",
+        ValueError,
+        "filterbank.set_coeffs() argument 'coeffs' must have two dimensions, not 1",
+    ),
+    (
+        "filterbank.set_coeffs(hop.reshape(4, 128))",
+        ValueError,
+        "filterbank.set_coeffs() argument 'coeffs' must have shape (40, 513),"
+        " not (4, 128)",
+    ),
+    # digital_filter
+    (
+        "aubio.digital_filter(513)",
+        RuntimeError,
+        "AUBIO ERROR: filter: order 513 is unrealistic (max 512), aborting",
+    ),
+    (
+        "digital_filter.set_biquad(1, 0, 0, None, 0)",
+        TypeError,
+        "digital_filter.set_biquad() argument 'a1' must be a real number, not None",
+    ),
+    (
+        "digital_filter.set_biquad(1, 0, 0)",
+        TypeError,
+        "set_biquad() takes exactly 5 positional arguments (3 given)",
+    ),
+    (
+        "digital_filter.set_a_weighting(44100)",
+        ValueError,
+        "AUBIO ERROR: aubio_filter: order of A-weighting filter must be 7, not 3",
+    ),
+    # drums
+    (
+        "aubio.drums(1)",
+        RuntimeError,
+        "AUBIO ERROR: drums: got buf_size 1, but can not be < 2",
+    ),
+    (
+        "drums.do_kick(cvec, hop[:3])",
+        ValueError,
+        "drums.do_kick() argument 'samples' must have length 512, not 3",
+    ),
+    (
+        "drums.do_kick(hop, cvec)",
+        ValueError,
+        "drums.do_kick() argument 'spectrum' must be an aubio.cvec, not numpy.ndarray",
     ),
     # sections
     (

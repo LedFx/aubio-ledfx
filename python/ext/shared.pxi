@@ -92,8 +92,12 @@ cdef int wrong_call(tuple args, dict kwargs, str name, str takes) except -1:
 ctypedef fused object_t:
     aubio_chroma_t
     aubio_dct_t
+    aubio_drums_t
     aubio_fft_t
+    aubio_filter_t
+    aubio_filterbank_t
     aubio_mfcc_t
+    aubio_notefinder_t
     aubio_notes_t
     aubio_onset_t
     aubio_pcen_t
@@ -199,6 +203,27 @@ cdef cnp.ndarray from_spectrum(
         output_vector(out, out_length, &results)
         begin()
         compute(o, &bins, &results)
+    done(RuntimeError)
+    return out
+
+
+cdef cnp.ndarray from_spectrum_and_values(
+        self, object_t *o,
+        void (*compute)(object_t *, const cvec_t *, const fvec_t *, fvec_t *)
+            noexcept nogil,
+        x, str what, uint_t win_s, values, str values_what, uint_t length,
+        cnp.ndarray out, uint_t out_length):
+    """The same for a method that takes an array of this length too."""
+    cdef cvec_t bins
+    cdef fvec_t others, results
+    with cython.critical_section(self):
+        # its arrays last: a copy of the values lets others in, who can resize them
+        spectrum = a_cvec(x, what, win_s // 2 + 1)
+        array = input_vector(values, values_what, length, &others)
+        arrays = cvec_arrays(spectrum, what, False, &bins)
+        output_vector(out, out_length, &results)
+        begin()
+        compute(o, &bins, &others, &results)
     done(RuntimeError)
     return out
 

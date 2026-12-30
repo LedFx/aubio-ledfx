@@ -323,13 +323,6 @@
       "severity": "error"
     },
     {
-      "column": 38,
-      "path": "python/tests/test_bindings_safety.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_uninitialised_object_raises` is missing an annotation for parameter `kind`",
-      "severity": "error"
-    },
-    {
       "column": 39,
       "path": "python/tests/test_bindings_safety.py",
       "name": "implicit-any-parameter",

@@ -20,13 +20,14 @@ from typing import NamedTuple
 
 import numpy as np
 import pytest
-from test_snapshot import IN_CYTHON, signatures
+from test_snapshot import signatures
 
 import aubio
 
 # so many values that the memory of an array goes back to the system when it shrinks
 SIZE = 1 << 18
-ENVIRONMENT = {"MALLOC_MMAP_THRESHOLD_": "65536"}
+# other memory is overwritten when it is freed (by glibc)
+ENVIRONMENT = {"MALLOC_MMAP_THRESHOLD_": "65536", "MALLOC_PERTURB_": "165"}
 
 
 def samples() -> np.ndarray:
@@ -49,14 +50,83 @@ def spectrum() -> aubio.cvec:
     return made
 
 
+def matrix() -> np.ndarray:
+    return np.ones((2, SIZE // 2 + 1), aubio.float_type)
+
+
+def swapped_matrix() -> np.ndarray:
+    values = matrix()
+    return values.astype(values.dtype.newbyteorder())
+
+
+def frequencies() -> np.ndarray:
+    return np.linspace(0, 1000, SIZE, dtype=aubio.float_type)
+
+
+def swapped_frequencies() -> np.ndarray:
+    values = frequencies()
+    return values.astype(values.dtype.newbyteorder())
+
+
 def features() -> np.ndarray:
     return np.ones(aubio.sections.NFEAT, aubio.float_type)
+
+
+def kick_features() -> np.ndarray:
+    return np.ones(aubio.drums.KICK_NFEAT, aubio.float_type)
+
+
+def spectrum_and_samples() -> tuple[aubio.cvec, np.ndarray]:
+    return spectrum(), samples()
+
+
+def spectrum_and_swapped() -> tuple[aubio.cvec, np.ndarray]:
+    return spectrum(), swapped()
+
+
+def spectrum_and_activations() -> tuple[aubio.cvec, np.ndarray]:
+    return spectrum(), np.ones(12, aubio.float_type)
+
+
+def spectrum_and_strided_activations() -> tuple[aubio.cvec, np.ndarray]:
+    return spectrum(), np.ones(24, aubio.float_type)[::2]
+
+
+def filterbank() -> aubio.filterbank:
+    """that reads every bin"""
+    made = aubio.filterbank(2, SIZE)
+    made.set_coeffs(matrix())
+    return made
+
+
+def set_triangle_bands(freqs: np.ndarray) -> None:
+    aubio.filterbank(2, 16).set_triangle_bands(freqs, 44100)
+
+
+def digital_filter() -> Callable[[np.ndarray], np.ndarray]:
+    """whose array for the results has another length, so that it makes a new one"""
+    made = aubio.digital_filter(1)
+
+    def call(hop: np.ndarray) -> np.ndarray:
+        made(aubio.fvec(1))
+        return made(hop)
+
+    return call
 
 
 def sections() -> Callable[[np.ndarray], np.ndarray]:
     """with a tempo that only the call holds: it can go once that is over"""
     made = aubio.sections(SIZE, SIZE, 44100)
     return lambda hop: made(hop, aubio.tempo("default", SIZE, SIZE, 44100))
+
+
+def starred(method: Callable[..., object]) -> Callable[..., object]:
+    """a method that takes more than one argument, as one that takes a tuple"""
+
+    def call(arguments: tuple[object, ...]) -> object:
+        return method(*arguments)
+
+    return call
 
 
 class Case(NamedTuple):
@@ -72,9 +142,30 @@ CASES = {
     "cvec().phas": Case(lambda: partial(setattr, spectrum(), "phas"), [bins]),
     "dct()": Case(lambda: aubio.dct(SIZE), [samples, swapped]),
     "dct().rdo": Case(lambda: aubio.dct(SIZE).rdo, [samples, swapped]),
+    "digital_filter()": Case(digital_filter, [samples, swapped]),
+    "drums()": Case(lambda: aubio.drums(SIZE, SIZE, 44100), [spectrum]),
+    "drums().do_kick": Case(
+        lambda: starred(aubio.drums(SIZE, SIZE, 44100).do_kick),
+        [spectrum_and_samples, spectrum_and_swapped],
+    ),
+    "drums().kick_probability": Case(
+        lambda: aubio.drums().kick_probability, [kick_features]
+    ),
     "fft()": Case(lambda: aubio.fft(SIZE), [samples, swapped]),
     "fft().rdo": Case(lambda: aubio.fft(SIZE).rdo, [spectrum]),
+    "filterbank()": Case(filterbank, [spectrum]),
+    "filterbank().set_coeffs": Case(
+        lambda: aubio.filterbank(2, SIZE).set_coeffs, [matrix, swapped_matrix]
+    ),
+    "filterbank().set_triangle_bands": Case(
+        lambda: set_triangle_bands, [frequencies, swapped_frequencies]
+    ),
     "mfcc()": Case(lambda: aubio.mfcc(SIZE), [spectrum]),
+    "notefinder()": Case(lambda: aubio.notefinder(SIZE, 44100), [spectrum]),
+    "notefinder().do_activations": Case(
+        lambda: starred(aubio.notefinder(SIZE, 44100).do_activations),
+        [spectrum_and_activations, spectrum_and_strided_activations],
+    ),
     "notes()": Case(
         lambda: aubio.notes("energy", SIZE, SIZE, 44100), [samples, swapped]
     ),
@@ -107,6 +198,13 @@ def arrays(value: object) -> list[np.ndarray]:
     return []
 
 
+def values(result: object) -> list[np.ndarray]:
+    """a copy of what a call gave"""
+    if isinstance(result, float):
+        return [np.array(result)]
+    return [array.copy() for array in arrays(result)]
+
+
 def resized_during(
     call: Callable[..., object],
     argument: object,
@@ -114,10 +212,13 @@ def resized_during(
     collection: int,
     threshold: int,
     before: int,
+    expected: list[np.ndarray],
 ) -> bool:
     """Resize an array, of those that the call reads or writes, at the start of this
     collection. False if there are fewer collections during the call. One comes when
-    there are more new objects than the threshold, of which some are made before."""
+    there are more new objects than the threshold, of which some are made before.
+
+    If the call takes no notice, it has to give what is expected."""
     victim = [*arrays(argument), *arrays(call(argument))][which]
     left, done = -1, False
 
@@ -125,7 +226,7 @@ def resized_during(
         nonlocal left, done
         if phase == "start":
             if left == 0:
-                victim.resize(16, refcheck=False)
+                victim.resize(min(16, victim.size // 2), refcheck=False)
                 done = True
             left -= 1
 
@@ -135,29 +236,35 @@ def resized_during(
     gc.callbacks.append(resize)
     gc.collect(0)
     left = collection
+    results: list[np.ndarray] = []
     try:
         gc.set_threshold(threshold)
         for i in range(before):
             kept[i] = []
-        call(argument)
+        results = values(call(argument))
     except (RuntimeError, ValueError):
         pass  # it saw that the array was resized
     finally:
         gc.set_threshold(700)
         gc.callbacks.remove(resize)
+    if [result.shape for result in results] == [right.shape for right in expected]:
+        for result, right in zip(results, expected, strict=True):
+            np.testing.assert_array_equal(result, right)
     return done
 
 
 def try_every_collection(name: str) -> None:
     case, resized = CASES[name], 0
     for make in case.arguments:
-        count = len(arrays(make())) + len(arrays(case.make()(make())))
+        call = case.make()
+        count = len(arrays(make())) + len(arrays(call(make())))
+        expected = values(call(make()))
         for which, threshold, before in itertools.product(
             range(count), range(1, 4), range(4)
         ):
             for collection in range(20):
                 if not resized_during(
-                    case.make(), make(), which, collection, threshold, before
+                    case.make(), make(), which, collection, threshold, before, expected
                 ):
                     break
                 resized += 1
@@ -165,11 +272,11 @@ def try_every_collection(name: str) -> None:
 
 
 def test_cases_are_complete() -> None:
-    """A class that moves to Cython adds its methods that take an array."""
+    """Every method that takes an array has one."""
     takes_an_array = {
         form
         for form, parameters in signatures().items()
-        if form.partition("(")[0] in IN_CYTHON
+        if "()" in form  # not the functions
         and any(p.kind in ("cvec", "_FMat", "_FVec") for p in parameters)
     }
     assert takes_an_array == {*CASES} - {"cvec().norm", "cvec().phas"}
@@ -188,5 +295,6 @@ def test_array_is_resized_during_a_call(name: str) -> None:
 
 
 if __name__ == "__main__":
-    warnings.simplefilter("ignore", DeprecationWarning)  # of resize()
+    # of resize(), and that a filterbank has fewer filters than there are frequencies
+    warnings.simplefilter("ignore")
     try_every_collection(sys.argv[1])

@@ -180,8 +180,8 @@ def values(result: Result) -> bytes:
 
 
 def test_cvec_passes_between_all_classes() -> None:
-    """Some classes are in Cython and some in C: what one makes, the others take, with
-    the same values as a cvec that Python filled, and nobody keeps its arrays."""
+    """What one class makes, the others take, with the same values as a cvec that Python
+    filled, and nobody keeps its arrays."""
     noise = np.random.default_rng(2).uniform(-0.5, 0.5, 512).astype(float_type)
     from_pvoc = aubio.pvoc(1024, 512)(noise)
     for spectrum in (from_pvoc, *aubio.tss(1024, 512)(from_pvoc)):

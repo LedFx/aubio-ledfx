@@ -64,56 +64,6 @@ def test_failed_constructor_does_not_leak(name):
     assert growth < 64 * 1024, f"{name}: {growth} bytes kept after 20000 calls"
 
 
-# X.__new__(X) without __init__: each call must raise, not crash
-UNINITIALISED_CALLS = {
-    "cvec": ["obj.norm.shape == (513,) or fail()",
-             "obj.phas.shape == (513,) or fail()",
-             "aubio.fft(1024).rdo(obj).shape == (1024,) or fail()"],
-    "filterbank": ["obj(aubio.cvec(1024))",
-                   "obj.set_mel_coeffs(44100, 20, 20000)",
-                   "obj.set_triangle_bands(aubio.fvec(42), 44100)",
-                   "obj.set_coeffs(np.zeros((40, 513), dtype=aubio.float_type))",
-                   "obj.get_coeffs()", "obj.set_power(2)", "obj.get_power()",
-                   "obj.set_norm(0)", "obj.get_norm()"],
-    "digital_filter": ["obj(aubio.fvec(512))",
-                       "obj.set_biquad(1, 0, 0, 0, 0)",
-                       "obj.set_a_weighting(44100)", "obj.reset()"],
-}
-
-UNINITIALISED_SCRIPT = """
-import sys
-import numpy as np
-import aubio
-
-def fail():
-    raise SystemExit("unexpected value")
-
-kind, calls = sys.argv[1], sys.argv[2:]
-cls = getattr(aubio, kind)
-obj = cls.__new__(cls)
-for call in calls:
-    try:
-        eval(call)
-    except RuntimeError as e:
-        assert "not initialised" in str(e), (call, e)
-    else:
-        if kind != "cvec":
-            raise SystemExit(call + " did not raise")
-del obj
-print("ok")
-"""
-
-
-@pytest.mark.parametrize("kind", sorted(UNINITIALISED_CALLS))
-def test_uninitialised_object_raises(kind):
-    run = subprocess.run(
-        [sys.executable, "-c", UNINITIALISED_SCRIPT, kind]
-        + UNINITIALISED_CALLS[kind],
-        capture_output=True, text=True, timeout=120)
-    assert run.returncode == 0 and run.stdout.strip() == "ok", \
-        f"rc={run.returncode}\n{run.stdout}\n{run.stderr[-2000:]}"
-
-
 # 64 windows of 2 ** 20 values need 256 MB together (512 in double precision).
 # In a process of its own, so that no other test changes the memory in use.
 WINDOW_SCRIPT = """
@@ -393,9 +343,7 @@ def test_resized_output_is_refused(name: str):
     assert call(1) is out
     for wrong in (length - 1, length + 1, 4 * length):
         out.resize(wrong, refcheck=False)
-        # an empty array has a message of its own in the classes in C
-        match = "resized" if wrong else "resized|greater than 0"
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(ValueError, match="resized"):
             call(2)
     out.resize(length, refcheck=False)
     assert call(3) is out

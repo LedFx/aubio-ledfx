@@ -19,6 +19,7 @@ cdef extern from "limits.h":
     enum:
         INT_MAX
         INT_MIN
+    unsigned int UINT_MAX
 
 cdef extern from "Python.h":
     double PyFloat_AsDouble(object) except? -1
@@ -133,6 +134,13 @@ cdef inline cnp.ndarray new_vector(cnp.npy_intp n):
     return cnp.PyArray_ZEROS(1, &n, SMPL_TYPE, 0)
 
 
+cdef inline cnp.ndarray new_matrix(cnp.npy_intp height, cnp.npy_intp length):
+    """height rows of length zeros"""
+    cdef cnp.npy_intp shape[2]
+    shape[0], shape[1] = height, length
+    return cnp.PyArray_ZEROS(2, shape, SMPL_TYPE, 0)
+
+
 cdef inline bint is_array(x, int dimensions) noexcept:
     """Whether x is an array of smpl_t with so many dimensions, and some values."""
     if not cnp.PyArray_Check(x):
@@ -197,6 +205,31 @@ cdef cnp.ndarray input_vector(x, str what, uint_t length, fvec_t *vec):
     # after the copy, during which others can resize x
     check_length(a, what, length)
     point_at(a, vec)
+    return a
+
+
+cdef cnp.ndarray input_of_any_length(x, str what):
+    """readable() for an argument whose length is up to the caller. Then point_at() what
+    this returns."""
+    cdef cnp.ndarray a = readable(an_array(x, what, 1))
+    if <unsigned long long>cnp.PyArray_SIZE(a) > UINT_MAX:
+        raise ValueError(f"{what} must have length {UINT_MAX} or less,"
+                         f" not {cnp.PyArray_SIZE(a)}")
+    return a
+
+
+cdef cnp.ndarray input_matrix(x, str what, fmat_t *mat):
+    """input_vector() for a matrix. The caller owns mat: its height and length are those
+    that x has to have, and its data has room for the pointers to so many rows. They are
+    filled in here, after the copy, during which another thread can use mat too."""
+    cdef uint_t i
+    cdef cnp.ndarray a = readable(an_array(x, what, 2))
+    cdef cnp.npy_intp height = cnp.PyArray_DIM(a, 0), length = cnp.PyArray_DIM(a, 1)
+    if height != <cnp.npy_intp>mat.height or length != <cnp.npy_intp>mat.length:
+        raise ValueError(f"{what} must have shape ({mat.height}, {mat.length}),"
+                         f" not ({height}, {length})")
+    for i in range(mat.height):
+        mat.data[i] = <smpl_t *>cnp.PyArray_GETPTR1(a, i)
     return a
 
 
