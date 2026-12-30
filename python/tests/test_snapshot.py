@@ -42,8 +42,56 @@ SNAPSHOT = Path(__file__).with_name("snapshot.json")
 # --update keeps what the file says about them, so that it goes on telling what
 # changed.
 CHANGED: dict[str, tuple[str, str]] = {
-    "onset()(zeros(512), nope=1)": ("TypeError", "Cython refuses unknown keywords"),
+    "onset()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
     "setattr(onset, '_nope', 1)": ("returns None", "a class of the stable ABI"),
+}
+
+# The classes that are written in Cython. Their errors name the argument as the
+# caller knows it, and nothing from the inside of aubio.
+IN_CYTHON = ("onset",)
+INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
+
+# So these say something else than snapshot.json too.
+VECTOR = "must be a numpy array of {float_type}, not"
+BETTER_TEXTS = {
+    "onset(method='a\\0b')": "onset() argument 'method' must not contain a null character",
+    "onset(buf_size=-1)": "onset() argument 'buf_size' must not be negative, got -1",
+    "onset(hop_size=-1)": "onset() argument 'hop_size' must not be negative, got -1",
+    "onset(samplerate=-1)": "onset() argument 'samplerate' must not be negative, got -1",
+    "onset(buf_size=-1, hop_size=-1, samplerate=-1)": (
+        "onset() argument 'buf_size' must not be negative, got -1"
+    ),
+    "onset()([1.0])": f"input of onset {VECTOR} list",
+    "onset()(None)": f"input of onset {VECTOR} None",
+    "onset()(zeros(512, other_float))": f"input of onset {VECTOR} of {{other_float}}",
+    "onset()(zeros(512, 'int32'))": f"input of onset {VECTOR} of int32",
+    "onset()(zeros(()))": "input of onset must have one dimension, not 0",
+    "onset()(zeros((1, 512)))": "input of onset must have one dimension, not 2",
+    "onset()(zeros(0))": "input of onset must not be empty",
+    "onset().set_awhitening(-1)": (
+        "onset.set_awhitening() argument 'enable' must not be negative, got -1"
+    ),
+    "onset().set_minioi(-1)": (
+        "onset.set_minioi() argument 'minioi' must not be negative, got -1"
+    ),
+    "onset().set_delay(-1)": (
+        "onset.set_delay() argument 'delay' must not be negative, got -1"
+    ),
+    "onset().set_low_latency(-1)": (
+        "onset.set_low_latency() argument 'enable' must not be negative, got -1"
+    ),
+    "onset().set_default_parameters('a\\0b')": (
+        "onset.set_default_parameters() argument 'onset_mode' must not contain"
+        " a null character"
+    ),
+    "onset().set_default_parameters('nope')": (
+        "AUBIO ERROR: onset: unknown spectral descriptor type nope,"
+        " using default parameters."
+    ),
+}
+CHANGED |= {
+    case: (f"ValueError: {said}", "says what is wrong with which argument")
+    for case, said in BETTER_TEXTS.items()
 }
 
 Value: TypeAlias = float | bool | str | None
@@ -136,6 +184,7 @@ def signatures() -> dict[str, list[Parameter]]:
 # ------------------------------------------------------------------ the calls
 
 FLOAT = aubio.float_type
+OTHER_FLOAT = "float32" if FLOAT == "float64" else "float64"
 
 
 def zeros(shape: int | tuple[int, ...], dtype: str = FLOAT) -> np.ndarray:
@@ -157,7 +206,7 @@ NAMES: dict[str, object] = {
     "inf": math.inf,
     "int64": np.int64,
     "nan": math.nan,
-    "other_float": "float32" if FLOAT == "float64" else "float64",
+    "other_float": OTHER_FLOAT,
     "ramp": ramp,
     "readonly": readonly,
     "zeros": zeros,
@@ -327,7 +376,7 @@ PYTHONS_VALUE_ERROR = "embedded null character"
 def text(message: object) -> str:
     # Windows writes "-nan(ind)" and Linux "-nan" for some
     plain = re.sub(r"-?nan(\(\w+\))?", "nan", str(message))
-    return plain.replace(FLOAT, "{float_type}")
+    return plain.replace(FLOAT, "{float_type}").replace(OTHER_FLOAT, "{other_float}")
 
 
 def outcome(case: str) -> str:
@@ -525,6 +574,21 @@ def test_refusals(case: str) -> None:
         assert outcome(case) == now != outcomes()[case]
     else:
         assert outcome(case) == outcomes()[case]
+
+
+@pytest.mark.parametrize("name", IN_CYTHON)
+def test_errors_name_what_the_caller_wrote(name: str) -> None:
+    for case in cases():
+        if not re.match(rf"(setattr\(|delattr\()?{name}\b", case):
+            continue
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            try:
+                eval(case, dict(NAMES))
+            except Exception as error:
+                told = str(error)
+                assert not INSIDE.search(told), case
+                assert name in told or told.startswith("AUBIO ERROR: "), case
 
 
 def test_classes_and_functions_have_docstrings() -> None:

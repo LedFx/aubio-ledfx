@@ -1,12 +1,24 @@
-# cython: language_level=3, freethreading_compatible=True, auto_pickle=False, binding=False, embedsignature=True, embedsignature.format=clinic, autotestdict=False
+# cython: language_level=3, freethreading_compatible=True, auto_pickle=False, binding=False, always_allow_keywords=False, embedsignature=True, embedsignature.format=clinic, autotestdict=False
 """Python module for the aubio library"""
 
 import sys
 
 cimport cython
 cimport numpy as cnp
+from cpython.object cimport PyObject
 from libc.stdlib cimport free, malloc
 from libc.string cimport memcpy, strcspn, strlen
+
+cdef extern from *:
+    """
+    /* meson.build tells Cython that this module is "aubio": so its classes are
+     * aubio.onset and so on in every error, as people know them. Python looks for
+     * the function of _aubio. Import it as aubio._aubio only: without the package,
+     * Cython would put this module in its place in sys.modules. */
+    PyMODINIT_FUNC PyInit_aubio(void);
+    PyMODINIT_FUNC PyInit__aubio(void);
+    PyMODINIT_FUNC PyInit__aubio(void) { return PyInit_aubio(); }
+    """
 
 
 def _load_numpy():

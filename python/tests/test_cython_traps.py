@@ -8,7 +8,7 @@ import threading
 import warnings
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import TextIO
+from typing import Literal
 
 import numpy as np
 import pytest
@@ -20,7 +20,7 @@ new_onset: Callable[..., aubio.onset] = aubio.onset
 
 
 def test_float_is_no_size() -> None:
-    with pytest.raises(TypeError, match="cannot be interpreted as an integer"):
+    with pytest.raises(TypeError, match="must be an integer, not float"):
         new_onset(buf_size=1024.0)
 
 
@@ -68,17 +68,29 @@ def test_argument_may_make_the_object_again(name: str) -> None:
     assert getattr(onset, f"get_{name}")() == 5
 
 
-def test_array_may_make_the_object_again() -> None:
-    onset = aubio.onset()
+@pytest.mark.skipif(sys.platform != "linux", reason="needs memory that isn't used")
+def test_huge_array_is_not_cut_to_32_bits() -> None:
+    try:
+        huge = np.zeros(2**32 + 512, aubio.float_type)
+    except (MemoryError, ValueError):
+        pytest.skip("not enough address space")
+    with pytest.raises(ValueError, match="should be 512, not 4294967808"):
+        aubio.onset()(huge)
+
+
+def test_copy_of_an_array_runs_no_python_code() -> None:
+    """aubio copies strided input. numpy can call this method for a copy, which
+    could make the object again while it is in use."""
+    seen: list[object] = []
 
     def finalize(self: object, obj: object) -> None:
-        onset.__init__()
+        seen.append(obj)
 
-    # numpy calls that when aubio makes a copy
-    copied = type("Copied", (np.ndarray,), {"__array_finalize__": finalize})
-    strided = aubio.fvec(1024).view(copied)[::2]
-    first = onset(strided)
-    assert onset(strided) is not first
+    subclass = type("Subclass", (np.ndarray,), {"__array_finalize__": finalize})
+    strided = aubio.fvec(1024).view(subclass)[::2]
+    seen.clear()
+    aubio.onset()(strided)
+    assert seen == []
 
 
 # Everything in a process of its own, so that no other test changes the memory
@@ -118,33 +130,21 @@ def test_second_init_frees_the_first() -> None:
     assert grown_kb(setup, "o.__init__()", times=500) < 8 * 1024
 
 
-# a warning that ends its call with an exception, one of them no Exception
-INTERRUPTED = """
-import warnings
-
+# aubio logs the reason as a warning
+REFUSED = """
 def refused():
     try:
         o.set_default_parameters("nope")
-    except (ValueError, KeyboardInterrupt):
+    except ValueError:
         pass
-
-def interrupt(*args):
-    raise KeyboardInterrupt
 
 o = aubio.onset()
 """
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
-@pytest.mark.parametrize(
-    "how",
-    [
-        "warnings.simplefilter('error')",
-        "warnings.simplefilter('always'); warnings.showwarning = interrupt",
-    ],
-)
-def test_warnings_are_freed_when_one_raises(how: str) -> None:
-    assert grown_kb(INTERRUPTED + how, "refused()", times=20_000) < 4 * 1024
+def test_warning_with_the_reason_is_freed() -> None:
+    assert grown_kb(REFUSED, "refused()", times=20_000) < 4 * 1024
 
 
 # with no memory left for what aubio allocates, which is far more than Python
@@ -199,45 +199,19 @@ def test_message_of_a_refused_call_stays_there() -> None:
         aubio.fft(1024)(aubio.fvec(1024))
 
 
-def test_warning_may_use_the_object() -> None:
-    """The warning of a refused method runs Python code, which makes the object
-    again, calls it, and gets a refusal of its own."""
+@pytest.mark.parametrize("action", ["always", "error"])
+def test_warning_with_the_reason_becomes_the_error(
+    action: Literal["always", "error"],
+) -> None:
+    """aubio logs a warning when it refuses this, and the caller gets it once."""
     onset = aubio.onset()
-    seen: list[str] = []
-
-    def show(
-        message: Warning | str,
-        category: type[Warning],
-        filename: str,
-        lineno: int,
-        file: TextIO | None = None,
-        line: str | None = None,
-    ) -> None:
-        onset.__init__()
-        onset(aubio.fvec(512))
-        with pytest.raises(ValueError, match="silence threshold"):
-            onset.set_silence(float("nan"))
-        seen.append(str(message))
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("always")
-        warnings.showwarning = show
-        with pytest.raises(ValueError, match="^error running aubio_onset_set_default"):
-            onset.set_default_parameters("nope")
-    assert len(seen) == 1 and "unknown spectral descriptor type nope" in seen[0]
-
-
-def test_warning_as_error_is_the_reason() -> None:
-    onset = aubio.onset()
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter(action)
         with pytest.raises(ValueError, match="unknown spectral descriptor type nope"):
             onset.set_default_parameters("nope")
         onset(aubio.fvec(512))
-    # and it isn't given again
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
         aubio.onset()
+    assert caught == []
 
 
 def test_each_thread_gets_its_own_messages() -> None:

@@ -405,8 +405,8 @@ def test_resized_output_is_refused(name: str):
     assert call(1) is out
     for wrong in (length - 1, length + 1, 4 * length):
         out.resize(wrong, refcheck=False)
-        # an empty array has a message of its own
-        match = "resized" if wrong else "greater than 0"
+        # an empty array has a message of its own in the classes in C
+        match = "resized" if wrong else "resized|greater than 0"
         with pytest.raises(ValueError, match=match):
             call(2)
     out.resize(length, refcheck=False)

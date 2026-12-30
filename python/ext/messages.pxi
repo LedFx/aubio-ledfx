@@ -4,7 +4,7 @@
 #
 #     begin()
 #     err = aubio_onset_set_silence(o, silence)
-#     refused(err, "error running aubio_onset_set_silence")
+#     refused(err, "onset.set_silence()")
 #
 # Nothing else may stand between begin() and done() or refused(), but the end of
 # a critical section: an exception there would leave this thread recording.
@@ -99,30 +99,42 @@ cdef inline int done(kind) except -1:
     """Give the warnings since begin(), and raise the last error as kind."""
     logged.recording = False
     if logged.failed or logged.first is not NULL:
-        tell(kind)
+        tell(kind, False)
     return 0
 
 
-cdef inline int refused(uint_t err, str text) except -1:
-    """done() for a setter, which also returned err: ValueError if it isn't 0,
-    with text if aubio didn't say why."""
-    done(ValueError)
+cdef inline int refused(uint_t err, str called) except -1:
+    """done() for a setter, which also returned err: ValueError if it isn't 0, with
+    the reason that aubio logged. Some functions log it as a warning: the last one
+    is the error then, and not a warning too."""
+    logged.recording = False
+    if logged.failed or logged.first is not NULL:
+        tell(ValueError, err != 0)
     if err:
-        raise ValueError(text)
+        raise ValueError(f"{called} failed")
     return 0
 
 
-cdef int tell(kind) except -1:
+cdef str as_str(const char *message):
+    """Not every message is UTF-8: some hold what the caller gave, cut anywhere."""
+    return message[:strlen(message)].decode("utf-8", "replace")
+
+
+cdef int tell(kind, bint warning_is_reason) except -1:
     cdef kept_warning *kept = logged.first
     cdef kept_warning *warning
+    cdef kept_warning *reason = NULL
     error = None
     # The record is empty before a warning runs Python code.
     logged.first = NULL
     try:
         if logged.failed:
             logged.failed = False
-            error = logged.error[:strlen(logged.error)].decode("utf-8", "replace")
-        while kept is not NULL:
+            error = as_str(logged.error)
+        elif warning_is_reason:
+            reason = logged.last
+            error = "AUBIO ERROR: " + as_str(reason.text).removeprefix("AUBIO WARNING: ")
+        while kept is not reason:
             try:
                 PyErr_WarnFormat(UserWarning, 1, b"%s", kept.text)
             except Exception as e:
