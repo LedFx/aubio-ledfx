@@ -133,7 +133,102 @@ int test_spectrum_length(void) {
   return err;
 }
 
+int test_resynthesis_gain(void);
+
+// take a signal of -0.5 and 0.5 apart and put it together again: the mean, the
+// lowest and the highest gain of its samples, over a few hops
+static int measure_gain(const char_t *window, uint_t win_s, uint_t hop_s,
+                        double *mean, double *low, double *high) {
+  const uint_t blocks = win_s / hop_s + 6, late = win_s - hop_s;
+  aubio_pvoc_t *pv = new_aubio_pvoc(win_s, hop_s);
+  fvec_t *x = new_fvec(blocks * hop_s), *out = new_fvec(hop_s);
+  cvec_t *grain = new_cvec(win_s);
+  uint_t i, n, seed = 1, count = 0;
+  if (!pv || !x || !out || !grain)
+    return 1;
+  if (window && aubio_pvoc_set_window(pv, window))
+    return 1;
+  for (i = 0; i < x->length; i++) {
+    seed = seed * 1103515245u + 12345u;
+    x->data[i] = (seed >> 16) & 1 ? (smpl_t)0.5 : (smpl_t)-0.5;
+  }
+  *mean = 0.;
+  *low = 1e9;
+  *high = -1e9;
+  for (n = 0; n < blocks; n++) {
+    fvec_t in = {hop_s, x->data + n * hop_s};
+    aubio_pvoc_do(pv, &in, grain);
+    aubio_pvoc_rdo(pv, grain, out);
+    if (n + 4 < blocks)
+      continue;
+    for (i = 0; i < hop_s; i++) {
+      double gain = (double)(out->data[i] / x->data[n * hop_s + i - late]);
+      *mean += gain;
+      *low = fmin(*low, gain);
+      *high = fmax(*high, gain);
+      count++;
+    }
+  }
+  *mean /= count;
+  del_aubio_pvoc(pv);
+  del_fvec(x);
+  del_fvec(out);
+  del_cvec(grain);
+  return 0;
+}
+
+// what do takes apart, rdo gives back at the same level, whatever the overlap
+// and the window. Within a hop the gain goes up and down by the ripple given for
+// each size. phasevoc.h has a table of it
+int test_resynthesis_gain(void) {
+  const double exact = 2e-5; // for rounding
+  const struct {
+    uint_t win_s, hop_s;
+    double ripple;
+  } sizes[] = {
+      {1024, 512, 0},    {1024, 256, 0},     {1024, 128, 0},
+      {1024, 64, 0},     {1024, 16, 0},      {4096, 500, 1e-4},
+      {1024, 200, 4e-4}, {2048, 441, .002},  {1024, 250, .001},
+      {1024, 300, .009}, {1024, 342, .0005}, {2048, 735, .023},
+      {1024, 410, .09},  {1024, 511, .331},  {1024, 600, .172},
+      {1024, 735, .472}, {1024, 1024, 1.},
+  };
+  const char_t *const windows[] = {
+      "default",   "hanning", "hanningz", "ones",
+      "rectangle", "hamming", "blackman", "blackman_harris",
+      "gaussian",  "welch",   "parzen",
+  };
+  const uint_t hops[] = {1024, 600, 512, 300, 256, 128, 64};
+  uint_t i, j, err = 0;
+  double mean, low, high;
+  for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+    const double ripple = sizes[i].ripple + exact;
+    if (measure_gain(NULL, sizes[i].win_s, sizes[i].hop_s, &mean, &low, &high))
+      return 1;
+    PRINT_MSG("%u / %u: gain %.5f, from %.5f to %.5f\n", sizes[i].win_s,
+              sizes[i].hop_s, mean, low, high);
+    if (fabs(mean - 1.) > exact || low < 1. - ripple || high > 1. + ripple) {
+      PRINT_ERR("the gain should be 1, give or take %.5f\n", ripple);
+      err = 1;
+    }
+  }
+  for (i = 0; i < sizeof(windows) / sizeof(windows[0]); i++) {
+    for (j = 0; j < sizeof(hops) / sizeof(hops[0]); j++) {
+      if (measure_gain(windows[i], 1024, hops[j], &mean, &low, &high))
+        return 1;
+      if (fabs(mean - 1.) > exact) {
+        PRINT_ERR("window %s, 1024 / %u: gain %.5f, should be 1\n", windows[i],
+                  hops[j], mean);
+        err = 1;
+      }
+    }
+  }
+  return err;
+}
+
 int main(void) {
+  if (test_resynthesis_gain())
+    return 1;
   if (test_hop_above_half_window())
     return 1;
   if (test_spectrum_length())
