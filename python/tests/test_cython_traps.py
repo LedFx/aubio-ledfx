@@ -2,7 +2,6 @@
 noticing: numbers that are cut, arguments that run Python code, objects that are
 never freed, and messages of aubio that end up in another call."""
 
-import subprocess
 import sys
 import threading
 import warnings
@@ -12,6 +11,7 @@ from typing import Literal
 
 import numpy as np
 import pytest
+from utils import grown_kb
 
 import aubio
 
@@ -101,42 +101,6 @@ def test_copy_of_an_array_runs_no_python_code() -> None:
     seen.clear()
     aubio.onset()(strided)
     assert seen == []
-
-
-# Everything in a process of its own, so that no other test changes the memory
-# in use.
-GROWTH = """
-import aubio
-
-def resident_kb():
-    with open("/proc/self/status") as status:
-        for line in status:
-            if line.startswith("VmRSS:"):
-                return int(line.split()[1])
-
-{setup}
-for _ in range(50):
-    {call}
-grown = []
-for _ in range(3):
-    before = resident_kb()
-    for _ in range({times}):
-        {call}
-    grown.append(resident_kb() - before)
-print(min(grown))
-"""
-
-
-def grown_kb(setup: str, call: str, times: int) -> int:
-    """By how much these calls make the process grow, after 50 others: the least of three
-    rounds. A leak grows in each. The system can add megabytes once, whatever is called:
-    a free-threaded Python has 12 to 16 MB of holes that huge pages would fill."""
-    script = GROWTH.format(setup=setup, call=call, times=times)
-    run = subprocess.run(
-        [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
-    )
-    assert run.returncode == 0, run.stderr[-2000:]
-    return int(run.stdout)
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
