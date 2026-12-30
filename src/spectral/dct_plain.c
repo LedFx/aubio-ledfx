@@ -25,8 +25,10 @@
 #include "spectral/dct_priv.h"
 
 struct _aubio_dct_plain_t {
-  fmat_t *dct_coeffs;  /** DCT type II orthonormal transform, size * size */
-  fmat_t *idct_coeffs; /** DCT type III orthonormal transform, size * size */
+  /** DCT type II orthonormal transform, size * size. The type III one is its
+   * transpose */
+  fmat_t *dct_coeffs;
+  fvec_t *column; /** of dct_coeffs, for a dot product */
 };
 
 aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
@@ -47,8 +49,8 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
   }
 
   s->dct_coeffs = new_fmat(size, size);
-  s->idct_coeffs = new_fmat(size, size);
-  if (!s->dct_coeffs || !s->idct_coeffs) {
+  s->column = new_fvec(size);
+  if (!s->dct_coeffs || !s->column) {
     goto failure;
   }
 
@@ -64,14 +66,6 @@ aubio_dct_plain_t *new_aubio_dct_plain(uint_t size) {
     s->dct_coeffs->data[0][i] = (smpl_t)(1. / sqrt(size));
   }
 
-  /* the DCT type-III matrix is the transpose of the type-II one:
-     idct_coeffs[j][i] = cos ( i * (j+.5) * PI / size )
-  */
-  for (j = 0; j < size; j++) {
-    for (i = 0; i < size; i++) {
-      s->idct_coeffs->data[j][i] = s->dct_coeffs->data[i][j];
-    }
-  }
   return s;
 failure:
   del_aubio_dct_plain(s);
@@ -81,8 +75,8 @@ failure:
 void del_aubio_dct_plain(aubio_dct_plain_t *s) {
   if (s->dct_coeffs)
     del_fmat(s->dct_coeffs);
-  if (s->idct_coeffs)
-    del_fmat(s->idct_coeffs);
+  if (s->column)
+    del_fvec(s->column);
   AUBIO_FREE(s);
 }
 
@@ -93,5 +87,29 @@ void aubio_dct_plain_do(aubio_dct_plain_t *s, const fvec_t *input,
 
 void aubio_dct_plain_rdo(aubio_dct_plain_t *s, const fvec_t *input,
                          fvec_t *output) {
-  fmat_vecmul(s->idct_coeffs, input, output);
+  /* fmat_vecmul with the transpose: the same sums in the same order */
+  const uint_t size = s->dct_coeffs->length;
+  smpl_t *const *coeffs = s->dct_coeffs->data;
+  uint_t j, k;
+#if !defined(HAVE_ACCELERATE) && !defined(HAVE_BLAS)
+  fvec_zeros(output);
+  for (j = 0; j < size; j++) {
+    for (k = 0; k < size; k++) {
+      output->data[k] += input->data[j] * coeffs[j][k];
+    }
+  }
+#else
+  for (k = 0; k < size; k++) {
+    for (j = 0; j < size; j++) {
+      s->column->data[j] = coeffs[j][k];
+    }
+#if defined(HAVE_ACCELERATE)
+    aubio_vDSP_dotpr(input->data, 1, s->column->data, 1, &output->data[k],
+                     size);
+#else
+    output->data[k] =
+        aubio_cblas_dot((int)size, input->data, 1, s->column->data, 1);
+#endif
+  }
+#endif
 }

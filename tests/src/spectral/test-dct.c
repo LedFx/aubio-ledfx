@@ -69,15 +69,17 @@ static void dct_definition(const double *cosines, const smpl_t *in, double *out,
   }
 }
 
-// do and rdo of one size against the definition, adding to max_error
+// do and rdo of one size against the definition, adding to max_error, and with
+// the input as the output
 static int test_size(uint_t size, double *max_error) {
   static double cosines[4 * MAX_SIZE], expected[MAX_SIZE];
   uint_t i, inverse, seed = size;
   uint_t logged = aubio_tests_logged;
   fvec_t *in = new_fvec(size);
   fvec_t *out = new_fvec(size);
+  fvec_t *same = new_fvec(size);
   aubio_dct_t *dct;
-  if (!in || !out)
+  if (!in || !out || !same)
     return 1;
   for (i = 0; i < 4 * size; i++) {
     cosines[i] = cos(M_PI * i / (2. * size));
@@ -117,6 +119,19 @@ static int test_size(uint_t size, double *max_error) {
     }
     if (error > *max_error)
       *max_error = error;
+    fvec_copy(in, same);
+    if (inverse) {
+      aubio_dct_rdo(dct, same, same);
+    } else {
+      aubio_dct_do(dct, same, same);
+    }
+    for (i = 0; i < size; i++) {
+      if (same->data[i] != out->data[i]) {
+        PRINT_ERR("dct of size %d: %s into its input gives %f at %d, not %f\n",
+                  size, inverse ? "rdo" : "do", same->data[i], i, out->data[i]);
+        return 1;
+      }
+    }
   }
   if (aubio_tests_logged != logged) {
     PRINT_ERR("dct of size %d logged an error or a warning\n", size);
@@ -125,6 +140,7 @@ static int test_size(uint_t size, double *max_error) {
   del_aubio_dct(dct);
   del_fvec(in);
   del_fvec(out);
+  del_fvec(same);
   return 0;
 }
 

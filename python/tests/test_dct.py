@@ -129,7 +129,7 @@ def test_dct_reference():
 def test_all_sizes(capsys: pytest.CaptureFixture[str]):
     """ do and rdo of every size up to 512, f * 2**n up to 2048, 2**n to 8192 """
     # above 2048 only powers of two: without Accelerate or FFTW the others are
-    # computed directly, with two matrices of size * size
+    # computed directly, with a matrix of size * size
     large = {f << n for f in (1, 3, 5, 15) for n in range(4, 14)
              if f << n <= (8192 if f == 1 else 2048)}
     sizes = sorted(large | set(range(1, 513)))
@@ -165,6 +165,18 @@ def test_all_sizes(capsys: pytest.CaptureFixture[str]):
             % (platform.system(), platform.machine(), aubio.float_type,
                as_ranges(sizes), ", ".join(map(str, vdsp_only)),
                largest_error, fft_48))
+
+
+@pytest.mark.parametrize("size", [13, 16, 40])
+def test_result_as_input(size: int):
+    """ the array that a call returns is written by the next call """
+    d = aubio.dct(size)
+    x = np.random.default_rng(size).uniform(-1, 1, size).astype(aubio.float_type)
+    for transform in (d, d.rdo):
+        once = transform(x).copy()
+        twice = transform(once).copy()
+        assert twice.any()
+        np.testing.assert_array_equal(transform(transform(x)), twice)
 
 
 def test_mfcc_filter_counts():
