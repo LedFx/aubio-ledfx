@@ -38,6 +38,28 @@ int main(void) {
   aubio_filter_do_outplace(o, in, out);
   fvec_print(out);
 
+  // an output of another length is refused, and neither it nor the memory of
+  // the filter changes
+  {
+    fvec_t *other = new_fvec(win_s - 1), *again = new_fvec(win_s);
+    uint_t i;
+    if (!other || !again)
+      return 1;
+    fvec_set_all(other, .25);
+    aubio_filter_do_reset(o);
+    EXPECT_LOGGED(aubio_filter_do_outplace(o, in, other));
+    aubio_filter_do_outplace(o, in, again);
+    for (i = 0; i < win_s; i++) {
+      if (again->data[i] != out->data[i] ||
+          (i < other->length && other->data[i] != .25)) {
+        PRINT_ERR("an output of another length was filtered\n");
+        return 1;
+      }
+    }
+    del_fvec(other);
+    del_fvec(again);
+  }
+
   aubio_filter_set_a_weighting(o, 32000);
   in->data[impulse_at] = 0.5;
   fvec_print(in);
