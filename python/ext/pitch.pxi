@@ -11,6 +11,9 @@ cdef class pitch:
     :meth:`get_pitch` reads too: the pitch in the unit of :meth:`set_unit`, in Hz if
     none was set, or 0 for no pitch. The next call writes into the same array.
 
+    A hop with NaN, infinity or a value beyond 1e10 in it is read as silence, as in
+    :class:`pvoc`: it has no pitch, and counts as zeros in the window of the next.
+
     :meth:`set_tolerance` works for `yin`, `yinfast` and `yinfft` only.
     :meth:`get_confidence` is always 0 with `schmitt`, `fcomb` and `mcomb`.
 

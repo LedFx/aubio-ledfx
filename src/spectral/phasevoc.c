@@ -232,7 +232,7 @@ void del_aubio_pvoc(aubio_pvoc_t *pv) {
  * after it, and drums and onset no hits. */
 #define AUBIO_PVOC_INPUT_MAX ((smpl_t)1e10)
 
-static uint_t aubio_pvoc_is_valid(const smpl_t *x, uint_t length) {
+uint_t aubio_pvoc_is_valid(const smpl_t *x, uint_t length) {
   uint_t i, bad = 0;
   /* also true of NaN */
   for (i = 0; i < length; i++)

@@ -242,6 +242,66 @@ static int test_mcomb_long_block(void) {
   return err;
 }
 
+// a block with a value that no sound has is read as silence by every method: it
+// has no pitch, and pitch and confidence are the same as with zeros in its
+// place. After a NaN, yin and yinfast gave a confidence of NaN and the lowest
+// pitch there is for as long as it was in the window
+static int test_not_finite(void) {
+  const char_t *methods[] = {"yin",   "yinfast", "yinfft",  "pyinfft",
+                             "mcomb", "fcomb",   "schmitt", "specacf"};
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -(smpl_t)INFINITY,
+                        (smpl_t)1e30};
+  const uint_t win_s = 2048, hop_s = 512, samplerate = 44100, hops = 24;
+  uint_t m, b, n, i;
+  int err = 0;
+  fvec_t *in = new_fvec(hop_s), *out = new_fvec(1), *expected = new_fvec(1);
+  if (!in || !out || !expected)
+    return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+    for (b = 0; b < sizeof(bad) / sizeof(bad[0]); b++) {
+      aubio_pitch_t *o = new_aubio_pitch(methods[m], win_s, hop_s, samplerate);
+      aubio_pitch_t *ref =
+          new_aubio_pitch(methods[m], win_s, hop_s, samplerate);
+      if (!o || !ref)
+        return 1;
+      for (n = 0; n < hops; n++) {
+        for (i = 0; i < hop_s; i++)
+          in->data[i] = (smpl_t)(.5 * sin(2. * M_PI * 440. * (n * hop_s + i) /
+                                          samplerate));
+        if (n == 10)
+          in->data[b * 100] = bad[b];
+        aubio_pitch_do(o, in, out);
+        if (n == 10)
+          fvec_zeros(in);
+        aubio_pitch_do(ref, in, expected);
+        // an infinity is loud, a NaN has no level, and zeros are silent
+        if (out->data[0] != expected->data[0] ||
+            aubio_pitch_get_confidence(o) != aubio_pitch_get_confidence(ref) ||
+            (n == 10 && out->data[0] != 0)) {
+          PRINT_ERR("%s, %f, %d blocks on: pitch %f, confidence %f instead of "
+                    "%f, %f\n",
+                    methods[m], (double)bad[b], (int)n - 10,
+                    (double)out->data[0], (double)aubio_pitch_get_confidence(o),
+                    (double)expected->data[0],
+                    (double)aubio_pitch_get_confidence(ref));
+          err = 1;
+        }
+      }
+      // and the tone is found again
+      if (!(fabs(out->data[0] - 440.) < 5.)) {
+        PRINT_ERR("%s: %f Hz at the end\n", methods[m], (double)out->data[0]);
+        err = 1;
+      }
+      del_aubio_pitch(o);
+      del_aubio_pitch(ref);
+    }
+  }
+  del_fvec(expected);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
 int main(void) {
   // 1. allocate some memory
   uint_t n = 0;              // frame counter
@@ -375,6 +435,8 @@ int main(void) {
   if (test_no_period())
     return 1;
   if (test_mcomb_long_block())
+    return 1;
+  if (test_not_finite())
     return 1;
 
   return 0;
