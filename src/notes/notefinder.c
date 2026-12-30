@@ -383,6 +383,9 @@ static void nf_bands(aubio_notefinder_t *o, const cvec_t *fftgrain) {
     o->fstate[b] = o->started
                        ? o->smoothing * o->fstate[b] + (1 - o->smoothing) * f[b]
                        : f[b];
+    /* rounding would keep a smoothing over 0.5 from ever getting to 0 */
+    if (IS_DENORMAL(o->fstate[b]))
+      o->fstate[b] = 0;
   }
   for (b = 0; b < BPO; b++) {
     smpl_t l = o->fstate[(b + BPO - 1) % BPO], r = o->fstate[(b + 1) % BPO];
@@ -390,6 +393,9 @@ static void nf_bands(aubio_notefinder_t *o, const cvec_t *fftgrain) {
     if (o->g[b] > gmax)
       gmax = o->g[b];
   }
+  /* in silence, what the smoothing keeps of the sound before would read 1 */
+  if (o->level < o->silence)
+    gmax = 0;
   for (b = 0; b < BPO; b++)
     o->folded[b] = gmax > 0 ? o->g[b] / gmax : 0;
   o->started = 1;

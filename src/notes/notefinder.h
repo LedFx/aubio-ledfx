@@ -167,7 +167,8 @@ void aubio_notefinder_get_ids(const aubio_notefinder_t *o, fvec_t *out);
 void aubio_notefinder_get_activations(const aubio_notefinder_t *o, fvec_t *out);
 
 /** the bands of the last call, in dB below the loudest band, scaled
-  so that 0 dB reads 1 and 80 dB below reads 0
+  so that 0 dB reads 1 and 80 dB below reads 0. The loudest band of a faint
+  noise reads 1 too: aubio_notefinder_get_level() tells silence
 
   \param o object, as returned by new_aubio_notefinder()
   \param out AUBIO_NOTEFINDER_NBANDS values, C1 first, 24 an octave
@@ -186,7 +187,10 @@ void aubio_notefinder_get_spectrum(const aubio_notefinder_t *o, fvec_t *out);
 */
 smpl_t aubio_notefinder_get_level(const aubio_notefinder_t *o);
 
-/** the folded octave of the last call, divided by its largest value
+/** the folded octave of the last call, divided by its largest value. All 0
+  when the level is under aubio_notefinder_set_silence(). With a strong
+  smoothing (0.9 and more) the sound before a pause still weighs when sound
+  returns: aubio_notefinder_reset() ends that
 
   \param o object, as returned by new_aubio_notefinder()
   \param out AUBIO_NOTEFINDER_BPO values, C first, a quarter tone apart
@@ -348,7 +352,8 @@ uint_t aubio_notefinder_set_jump(aubio_notefinder_t *o, smpl_t jump);
 smpl_t aubio_notefinder_get_jump(const aubio_notefinder_t *o);
 
 /** set the level, as aubio_notefinder_get_level() reads it, in dB, under
-  which a spectrum is silence and finds nothing, -150 to 0
+  which a spectrum is silence and finds nothing, -150 to 0. The folded octave
+  is 0 then
 
   \return 0 on success, non-zero if out of range
 
