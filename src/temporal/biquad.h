@@ -52,7 +52,8 @@ extern "C" {
   \param a1 feedback filter coefficient
   \param a2 feedback filter coefficient
 
-  \return 0 if successful, 1 if the order of f is not 3
+  \return 0 if successful, 1 if the order of f is not 3, or if a coefficient is
+  NaN or infinite: then the filter stays as it was
 
 */
 uint_t aubio_filter_set_biquad(aubio_filter_t *f, lsmp_t b0, lsmp_t b1,
@@ -65,6 +66,9 @@ uint_t aubio_filter_set_biquad(aubio_filter_t *f, lsmp_t b0, lsmp_t b1,
   \param b2 forward filter coefficient
   \param a1 feedback filter coefficient
   \param a2 feedback filter coefficient
+
+  \return the filter, or NULL if a coefficient is NaN or infinite, or there is
+  no memory
 
 */
 aubio_filter_t *new_aubio_filter_biquad(lsmp_t b0, lsmp_t b1, lsmp_t b2,

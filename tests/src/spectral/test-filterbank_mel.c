@@ -4,6 +4,8 @@
 
 int test_short_freqs(void);
 int test_wrong_mel_params(void);
+int test_refused_bands(void);
+int test_bands_above_half_the_rate(void);
 int test_narrow_triangles(void);
 int test_htk_edges(void);
 int test_freqs_from_coeffs(void);
@@ -116,6 +118,89 @@ int test_short_freqs(void) {
   del_fvec(freqs2);
   del_fvec(freqs1);
   return 0;
+}
+
+// set_triangle_bands refuses frequencies and sample rates that no band can be
+// made of, and keeps the filters it had
+int test_refused_bands(void) {
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -1.};
+  // the last two are above half the sample rate
+  static const smpl_t good[] = {100., 200., 9000., 23000., 24000.};
+  const smpl_t rates[] = {(smpl_t)NAN, (smpl_t)INFINITY, 0., -44100.};
+  aubio_filterbank_t *fb = new_aubio_filterbank(3, 512);
+  fvec_t *freqs = new_fvec(5);
+  fmat_t *before = new_fmat(3, 257);
+  const fmat_t *coeffs;
+  uint_t i, j, err = 0;
+  if (!fb || !freqs || !before)
+    return 1;
+  coeffs = aubio_filterbank_get_coeffs(fb);
+  for (i = 0; i < 5; i++)
+    freqs->data[i] = good[i];
+  EXPECT_LOGGED(err = aubio_filterbank_set_triangle_bands(fb, freqs, 44100.));
+  if (err)
+    return 1;
+  fmat_copy(coeffs, before);
+  for (i = 0; i < 5; i++) {
+    for (j = 0; j < 3; j++) {
+      freqs->data[i] = bad[j];
+      EXPECT_LOGGED(if (!aubio_filterbank_set_triangle_bands(fb, freqs, 44100.))
+                        err = 1);
+    }
+    freqs->data[i] = good[i];
+  }
+  for (i = 0; i < 4; i++) {
+    EXPECT_LOGGED(if (!aubio_filterbank_set_triangle_bands(fb, freqs, rates[i]))
+                      err = 1);
+  }
+  // not sorted, above half the sample rate too
+  for (i = 1; i < 5; i++) {
+    freqs->data[i] = good[i - 1];
+    freqs->data[i - 1] = good[i];
+    EXPECT_LOGGED(if (!aubio_filterbank_set_triangle_bands(fb, freqs, 44100.))
+                      err = 1);
+    freqs->data[i] = good[i];
+    freqs->data[i - 1] = good[i - 1];
+  }
+  if (err)
+    PRINT_ERR("bands that can't be made were taken\n");
+  for (i = 0; i < coeffs->height; i++) {
+    for (j = 0; j < coeffs->length; j++) {
+      if (coeffs->data[i][j] != before->data[i][j])
+        err = 1;
+    }
+  }
+  del_aubio_filterbank(fb);
+  del_fvec(freqs);
+  del_fmat(before);
+  return (int)err;
+}
+
+// one warning for all the frequencies above half the sample rate, and none for
+// half the sample rate that came back from mel a little higher
+int test_bands_above_half_the_rate(void) {
+  aubio_filterbank_t *fb = new_aubio_filterbank(40, 512);
+  fvec_t *freqs = new_fvec(42);
+  uint_t i, before = aubio_tests_logged, err = 0;
+  if (!fb || !freqs)
+    return 1;
+  aubio_tests_capture_log();
+  for (i = 0; i < 42; i++)
+    freqs->data[i] = (smpl_t)(1000. * (i + 1));
+  err |= aubio_filterbank_set_triangle_bands(fb, freqs, 30000.);
+  if (aubio_tests_logged != before + 1)
+    err = 1;
+  for (i = 0; i < 42; i++)
+    freqs->data[i] = (smpl_t)(15000.02 / 41 * i);
+  err |= aubio_filterbank_set_triangle_bands(fb, freqs, 30000.);
+  if (aubio_tests_logged != before + 1)
+    err = 1;
+  aubio_log_reset();
+  if (err)
+    PRINT_ERR("%d warnings, not 1\n", aubio_tests_logged - before);
+  del_aubio_filterbank(fb);
+  del_fvec(freqs);
+  return (int)err;
 }
 
 // set_mel_coeffs and set_mel_coeffs_htk reject an empty or reversed range and
@@ -350,6 +435,10 @@ int main(void) {
   if (test_short_freqs())
     return 1;
   if (test_wrong_mel_params())
+    return 1;
+  if (test_refused_bands())
+    return 1;
+  if (test_bands_above_half_the_rate())
     return 1;
   if (test_narrow_triangles())
     return 1;

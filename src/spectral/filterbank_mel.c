@@ -28,6 +28,63 @@
 #include "spectral/filterbank_priv.h"
 #include "mathutils.h"
 
+static uint_t aubio_filterbank_check_rate(smpl_t samplerate) {
+  if (!isfinite(samplerate) || samplerate <= 0) {
+    AUBIO_ERR("filterbank: samplerate should be > 0 and finite, got %g\n",
+              (double)samplerate);
+    return AUBIO_FAIL;
+  }
+  return AUBIO_OK;
+}
+
+/* refuse what no band can be made of, before anything is changed */
+static uint_t aubio_filterbank_check_bands(const fvec_t *freqs,
+                                           smpl_t samplerate) {
+  uint_t fn;
+  if (aubio_filterbank_check_rate(samplerate)) {
+    return AUBIO_FAIL;
+  }
+  for (fn = 0; fn < freqs->length; fn++) {
+    const smpl_t freq = freqs->data[fn];
+    if (!isfinite(freq) || freq < 0) {
+      AUBIO_ERR("filterbank: freqs should be >= 0 and finite, but freqs[%d]"
+                " is %g\n",
+                fn, (double)freq);
+      return AUBIO_FAIL;
+    }
+    if (fn > 0 && freq < freqs->data[fn - 1]) {
+      AUBIO_ERR("filterbank: freqs should be sorted from low to high, but"
+                " freqs[%d] is %g, after %g\n",
+                fn, (double)freq, (double)freqs->data[fn - 1]);
+      return AUBIO_FAIL;
+    }
+  }
+  return AUBIO_OK;
+}
+
+static void aubio_filterbank_warn_of_bands(const fvec_t *freqs,
+                                           smpl_t samplerate) {
+  const smpl_t half = samplerate / 2;
+  uint_t fn, above = 0;
+  for (fn = 0; fn < freqs->length; fn++) {
+    const smpl_t freq = freqs->data[fn];
+    if (freq > half) {
+      /* half the samplerate, to mel and back, may come out a little higher */
+      above += freq > half * (smpl_t)(1 + 1e-5);
+    } else if (fn > 0 && freq == freqs->data[fn - 1]) {
+      AUBIO_WRN("filterbank_mel: set_triangle_bands received a list "
+                "with twice the frequency %f\n",
+                (double)freq);
+    }
+  }
+  if (above) {
+    AUBIO_WRN("filterbank: %d of the %d band edges are above samplerate / 2,"
+              " %g Hz: the highest is at %g Hz\n",
+              above, freqs->length, (double)half,
+              (double)freqs->data[freqs->length - 1]);
+  }
+}
+
 uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
                                            const fvec_t *freqs,
                                            smpl_t samplerate) {
@@ -44,6 +101,9 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
   smpl_t norm, height, riseInc, downInc;
 
   if (!fb || !freqs) {
+    return AUBIO_FAIL;
+  }
+  if (aubio_filterbank_check_bands(freqs, samplerate)) {
     return AUBIO_FAIL;
   }
   filters = aubio_filterbank_coeffs_to_update(fb);
@@ -69,24 +129,7 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
      computed; the remaining ones are left to zero */
   n_bands = MIN(n_bands, n_filters);
 
-  for (fn = 0; fn < freqs->length; fn++) {
-    if (freqs->data[fn] < 0) {
-      AUBIO_ERR("filterbank_mel: freqs must contain only positive values.\n");
-      return AUBIO_FAIL;
-    } else if (freqs->data[fn] > samplerate / 2) {
-      AUBIO_WRN("filterbank_mel: freqs should contain only "
-                "values < samplerate / 2.\n");
-    } else if (fn > 0 && freqs->data[fn] < freqs->data[fn - 1]) {
-      AUBIO_ERR("filterbank_mel: freqs should be a list of frequencies "
-                "sorted from low to high, but freq[%d] < freq[%d-1]\n",
-                fn, fn);
-      return AUBIO_FAIL;
-    } else if (fn > 0 && freqs->data[fn] == freqs->data[fn - 1]) {
-      AUBIO_WRN("filterbank_mel: set_triangle_bands received a list "
-                "with twice the frequency %f\n",
-                (double)freqs->data[fn]);
-    }
-  }
+  aubio_filterbank_warn_of_bands(freqs, samplerate);
 
   /* the edges of the bands: a copy, as freqs may be a row of filters, which
      are cleared below */
@@ -177,10 +220,7 @@ uint_t aubio_filterbank_set_mel_coeffs_slaney(aubio_filterbank_t *fb,
   /* buffers to compute filter frequencies */
   fvec_t *freqs;
 
-  if (isnan(samplerate) || isinf(samplerate) || samplerate <= 0) {
-    AUBIO_ERR("filterbank: set_mel_coeffs_slaney samplerate should be a"
-              " finite number > 0, got %f\n",
-              (double)samplerate);
+  if (aubio_filterbank_check_rate(samplerate)) {
     return AUBIO_FAIL;
   }
 
@@ -210,40 +250,30 @@ uint_t aubio_filterbank_set_mel_coeffs_slaney(aubio_filterbank_t *fb,
   return retval;
 }
 
+static uint_t aubio_filterbank_check_freq(const char_t *name, smpl_t freq) {
+  if (!isfinite(freq) || freq < 0) {
+    AUBIO_ERR("filterbank: %s should be >= 0 and finite, got %g\n", name,
+              (double)freq);
+    return AUBIO_FAIL;
+  }
+  return AUBIO_OK;
+}
+
 static uint_t aubio_filterbank_check_freqs(aubio_filterbank_t *fb UNUSED,
                                            smpl_t samplerate, smpl_t *freq_min,
                                            smpl_t *freq_max) {
-  if (isnan(samplerate) || isinf(samplerate) || samplerate <= 0) {
-    AUBIO_ERR("filterbank: set_mel_coeffs samplerate should be a finite"
-              " number > 0, got %f\n",
-              (double)samplerate);
+  if (aubio_filterbank_check_rate(samplerate)) {
     return AUBIO_FAIL;
   }
-  if (isnan(*freq_min) || isinf(*freq_min)) {
-    AUBIO_ERR("filterbank: set_mel_coeffs freq_min should be a finite"
-              " number, got %f\n",
-              (double)*freq_min);
+  if (aubio_filterbank_check_freq("fmin", *freq_min) ||
+      aubio_filterbank_check_freq("fmax", *freq_max)) {
     return AUBIO_FAIL;
   }
-  if (isnan(*freq_max) || isinf(*freq_max)) {
-    AUBIO_ERR("filterbank: set_mel_coeffs freq_max should be a finite"
-              " number, got %f\n",
-              (double)*freq_max);
-    return AUBIO_FAIL;
-  }
-  if (*freq_max < 0) {
-    AUBIO_ERR("filterbank: set_mel_coeffs freq_max should be > 0\n");
-    return AUBIO_FAIL;
-  } else if (*freq_max == 0) {
+  if (*freq_max == 0) {
     *freq_max = samplerate / 2;
   }
-  if (*freq_min < 0) {
-    AUBIO_ERR("filterbank: set_mel_coeffs freq_min should be > 0\n");
-    return AUBIO_FAIL;
-  }
   if (*freq_min >= *freq_max) {
-    AUBIO_ERR("filterbank: set_mel_coeffs freq_min (%f) should be lower"
-              " than freq_max (%f)\n",
+    AUBIO_ERR("filterbank: fmin (%g) should be lower than fmax (%g)\n",
               (double)*freq_min, (double)*freq_max);
     return AUBIO_FAIL;
   }

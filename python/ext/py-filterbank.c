@@ -40,6 +40,10 @@ static char Py_filterbank_set_triangle_bands_doc[] =
     "or equal to zero; the last element should be smaller or equal to\n"
     "`samplerate / 2`.\n"
     "\n"
+    "ValueError is raised, and the filters stay as they were, when a\n"
+    "frequency is NaN, infinite, below 0 or lower than the one before it,\n"
+    "and when `samplerate` isn't a finite number above 0.\n"
+    "\n"
     "Parameters\n"
     "----------\n"
     "freqs: fvec\n"
@@ -154,6 +158,7 @@ static char Py_filterbank_set_power_doc[] =
     "----------\n"
     "power : float\n"
     "    Power to raise input spectrum to before computing the filters.\n"
+    "    ValueError is raised if it is NaN or infinite.\n"
     "";
 
 static char Py_filterbank_get_power_doc[] = ""
