@@ -117,15 +117,20 @@ def resident_kb():
 {setup}
 for _ in range(50):
     {call}
-before = resident_kb()
-for _ in range({times}):
-    {call}
-print(resident_kb() - before)
+grown = []
+for _ in range(3):
+    before = resident_kb()
+    for _ in range({times}):
+        {call}
+    grown.append(resident_kb() - before)
+print(min(grown))
 """
 
 
 def grown_kb(setup: str, call: str, times: int) -> int:
-    """By how much these calls make the process grow, after 50 others."""
+    """By how much these calls make the process grow, after 50 others: the least of three
+    rounds. A leak grows in each. The system can add megabytes once, whatever is called:
+    a free-threaded Python has 12 to 16 MB of holes that huge pages would fill."""
     script = GROWTH.format(setup=setup, call=call, times=times)
     run = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
