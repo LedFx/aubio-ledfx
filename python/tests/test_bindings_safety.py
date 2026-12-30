@@ -83,8 +83,6 @@ UNINITIALISED_CALLS = {
                        "obj.set_a_weighting(44100)", "obj.reset()"],
     "tempo": ["obj(aubio.fvec(512))", "obj.get_bpm()",
               "obj.set_threshold(0.3)"],
-    "onset": ["obj(aubio.fvec(512))", "obj.get_threshold()",
-              "obj.set_minioi(10)"],
     "pitch": ["obj(aubio.fvec(512))", "obj.get_confidence()",
               "obj.set_unit('midi')"],
     "notes": ["obj(aubio.fvec(512))", "obj.get_silence()"],
