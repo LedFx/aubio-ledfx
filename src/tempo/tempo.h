@@ -480,6 +480,15 @@ uint_t aubio_tempo_get_fast_response(aubio_tempo_t *o);
 */
 uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature);
 
+/** get number of tatum per beat
+
+   \param o beat tracking object
+
+   \return the number of tatum per beat, 4 by default
+
+*/
+uint_t aubio_tempo_get_tatum_signature(const aubio_tempo_t *o);
+
 /** check whether a tatum was detected in the current frame
 
    Tatums divide the time from a beat to the next one, at the period of the

@@ -321,7 +321,8 @@ static uint_t test_refused_settings(void) {
   if (!a || !b || !in || !out)
     return 1;
   /* an infinite width is a flat prior */
-  if (aubio_tempo_set_prior(a, 100, (smpl_t)INFINITY) ||
+  if (aubio_tempo_get_tatum_signature(a) != 4 ||
+      aubio_tempo_set_prior(a, 100, (smpl_t)INFINITY) ||
       aubio_tempo_set_prior(b, 100, (smpl_t)INFINITY) ||
       aubio_tempo_set_tatum_signature(a, 8) ||
       aubio_tempo_set_tatum_signature(b, 8))
@@ -331,7 +332,7 @@ static uint_t test_refused_settings(void) {
   aubio_tempo_do(b, in, out);
   for (i = 0; i < 2; i++) {
     EXPECT_LOGGED(ret = aubio_tempo_set_tatum_signature(b, signatures[i]));
-    if (ret == 0)
+    if (ret == 0 || aubio_tempo_get_tatum_signature(b) != 8)
       err = 1;
   }
   for (i = 0; i < sizeof(priors) / sizeof(priors[0]); i++) {
