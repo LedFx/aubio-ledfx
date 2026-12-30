@@ -130,9 +130,12 @@ def grown_kb(setup: str, call: str, times: int) -> int:
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
-def test_objects_are_freed() -> None:
-    call = "aubio.onset('default', 4096, 512, 44100)"
-    assert grown_kb("", call, times=500) < 8 * 1024
+@pytest.mark.parametrize(
+    "made", ["fft(4096)", "onset('default', 4096, 512, 44100)", "pvoc(4096, 2048)"]
+)
+def test_objects_are_freed(made: str) -> None:
+    """and their arrays: the smallest are 4 MB for the 500"""
+    assert grown_kb("", f"aubio.{made}", times=500) < 2 * 1024
 
 
 # aubio logs the reason as a warning

@@ -10,7 +10,8 @@ cdef class onset:
 
     A call takes the next `hop_size` samples and returns an array of one value:
     0 if there is no onset in them, which :meth:`is_onset` tells too, or a value
-    above 0. The next call writes into the same array. :meth:`get_last` gives the
+    above 0. The next call writes into the same array. If a sample is NaN, infinite or
+    beyond 1e10, the whole hop is read as silence. :meth:`get_last` gives the
     time of the onset.
 
     `set_low_latency(1)` makes the peak picker report each onset on the

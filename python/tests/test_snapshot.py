@@ -42,8 +42,9 @@ SNAPSHOT = Path(__file__).with_name("snapshot.json")
 # --update keeps what the file says about them, so that it goes on telling what
 # changed.
 CHANGED: dict[str, tuple[str, str]] = {
+    "fft()(zeros(1024), nope=1)": ("TypeError", "unknown keywords are refused"),
     "onset()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
-    "setattr(onset, '_nope', 1)": ("returns None", "a class of the stable ABI"),
+    "pvoc()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
 }
 # what the C library says
 CHANGED |= {
@@ -57,12 +58,16 @@ CHANGED |= {
 
 # The classes that are written in Cython. Their errors name the argument as the
 # caller knows it, and nothing from the inside of aubio.
-IN_CYTHON = ("onset",)
+IN_CYTHON = ("cvec", "fft", "onset", "pvoc")
 CHANGED |= {
     f"{name}().__init__(1, nope=2)": (
         f"RuntimeError: an aubio.{name} can't be set up again: make a new one",
         "it would have no effect",
     )
+    for name in IN_CYTHON
+}
+CHANGED |= {
+    f"setattr({name}, '_nope', 1)": ("returns None", "a class of the stable ABI")
     for name in IN_CYTHON
 }
 INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
@@ -71,19 +76,6 @@ INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
 VECTOR = "must be a numpy array of {float_type}, not"
 BETTER_TEXTS = {
     "onset(method='a\\0b')": "onset() argument 'method' must not contain a null character",
-    "onset(buf_size=-1)": "onset() argument 'buf_size' must not be negative, got -1",
-    "onset(hop_size=-1)": "onset() argument 'hop_size' must not be negative, got -1",
-    "onset(samplerate=-1)": "onset() argument 'samplerate' must not be negative, got -1",
-    "onset(buf_size=-1, hop_size=-1, samplerate=-1)": (
-        "onset() argument 'buf_size' must not be negative, got -1"
-    ),
-    "onset()([1.0])": f"input of onset {VECTOR} list",
-    "onset()(None)": f"input of onset {VECTOR} None",
-    "onset()(zeros(512, other_float))": f"input of onset {VECTOR} of {{other_float}}",
-    "onset()(zeros(512, 'int32'))": f"input of onset {VECTOR} of int32",
-    "onset()(zeros(()))": "input of onset must have one dimension, not 0",
-    "onset()(zeros((1, 512)))": "input of onset must have one dimension, not 2",
-    "onset()(zeros(0))": "input of onset must not be empty",
     "onset().set_awhitening(-1)": (
         "onset.set_awhitening() argument 'enable' must not be negative, got -1"
     ),
@@ -104,6 +96,62 @@ BETTER_TEXTS = {
         "AUBIO ERROR: onset: unknown spectral descriptor type nope,"
         " using default parameters."
     ),
+    "setattr(cvec(), 'norm', zeros(3))": "cvec.norm must have length 513, not 3",
+    "setattr(cvec(), 'phas', zeros(3))": "cvec.phas must have length 513, not 3",
+    "delattr(cvec(), 'norm')": "cvec.norm can't be deleted",
+    "delattr(cvec(), 'phas')": "cvec.phas can't be deleted",
+    "fft()(zeros(3))": "input size of fft should be 1024, not 3",
+    "pvoc()(zeros(3))": "input size of pvoc should be 512, not 3",
+    "pvoc().set_window('a\\0b')": (
+        "pvoc.set_window() argument 'window_type' must not contain a null character"
+    ),
+}
+for name, sizes in {
+    "cvec": ("length",),
+    "fft": ("win_s",),
+    "onset": ("buf_size", "hop_size", "samplerate"),
+    "pvoc": ("win_s", "hop_s"),
+}.items():
+    # with all of them negative, the first one is told
+    BETTER_TEXTS |= {
+        f"{name}({given})": f"{name}() argument '{size}' must not be negative, got -1"
+        for size, given in [
+            (sizes[0], ", ".join(f"{size}=-1" for size in sizes)),
+            *((size, f"{size}=-1") for size in sizes),
+        ]
+    }
+
+
+def vector_texts(call: str, what: str, length: int) -> dict[str, str]:
+    """What call says, with "..." for an array of this length, to what is none."""
+    return {
+        call.replace("...", given): f"{what} {said}"
+        for given, said in {
+            "[1.0]": f"{VECTOR} list",
+            "None": f"{VECTOR} None",
+            f"zeros({length}, other_float)": f"{VECTOR} of {{other_float}}",
+            f"zeros({length}, 'int32')": f"{VECTOR} of int32",
+            "zeros(())": "must have one dimension, not 0",
+            f"zeros((1, {length}))": "must have one dimension, not 2",
+            "zeros(0)": "must not be empty",
+        }.items()
+    }
+
+
+BETTER_TEXTS |= vector_texts("onset()(...)", "input of onset", 512)
+BETTER_TEXTS |= vector_texts("fft()(...)", "input of fft", 1024)
+BETTER_TEXTS |= vector_texts("pvoc()(...)", "input of pvoc", 512)
+BETTER_TEXTS |= vector_texts("setattr(cvec(), 'norm', ...)", "cvec.norm", 513)
+BETTER_TEXTS |= vector_texts("setattr(cvec(), 'phas', ...)", "cvec.phas", 513)
+BETTER_TEXTS |= {
+    f"{name}().rdo({given})": f"{name}.rdo() argument 'fftgrain' {said}"
+    for name in ("fft", "pvoc")
+    for given, said in {
+        "[1.0]": "must be an aubio.cvec, not list",
+        "None": "must be an aubio.cvec, not None",
+        "zeros(513)": "must be an aubio.cvec, not numpy.ndarray",
+        "cvec(8)": "must have length 513, not 5",
+    }.items()
 }
 # aubio's own, which say a time in the unit that it came in
 TIMES = ("-1", "inf", "nan")
@@ -221,7 +269,6 @@ def signatures() -> dict[str, list[Parameter]]:
                     continue
                 form = {
                     "__init__": node.name,
-                    "__new__": node.name,
                     "__call__": f"{node.name}()",
                 }.get(method.name, f"{node.name}().{method.name}")
                 found[form] = signature(method)
@@ -670,6 +717,10 @@ def test_constructor_takes_its_arguments_in_order(name: str) -> None:
         named = dict(zip(names[count:], values[count:], strict=True))
         made = CLASSES[name](*values[:count], **named)
         assert [getattr(made, n) for n in names] == values
+    for given, value in zip(names, values, strict=True):  # the others by default
+        made = CLASSES[name](**{given: value})
+        for n in names:
+            assert getattr(made, n) == (value if n == given else getattr(default, n))
 
 
 def calls_without_init(name: str) -> Iterator[tuple[str, str]]:
@@ -691,7 +742,8 @@ def test_object_without_init_is_refused(name: str) -> None:
         assert outcome(call) == refusal
 
 
-@pytest.mark.parametrize("name", IN_CYTHON)
+# not cvec, which has no methods
+@pytest.mark.parametrize("name", sorted({*IN_CYTHON} - {"cvec"}))
 def test_object_is_complete_without_init(name: str) -> None:
     calls = list(calls_without_init(name))
     assert calls

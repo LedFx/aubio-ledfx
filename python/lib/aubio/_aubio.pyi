@@ -20,7 +20,7 @@ constants (``drums.KICK``, ``sections.DROP``, ...) for code that keeps the
 arrays. mypy's stubtest checks this file against the built module in CI.
 """
 
-from typing import Final, Self, final
+from typing import Final, final
 
 import numpy as np
 from numpy.typing import NDArray
@@ -39,7 +39,7 @@ float_type: Final[str]
 class cvec:
     """A spectrum: ``length`` magnitudes (``norm``) and phases (``phas``)."""
 
-    def __new__(cls, length: int = 1024) -> Self: ...
+    def __init__(self, length: int = 1024) -> None: ...
     @property
     def length(self) -> int: ...
     @property
