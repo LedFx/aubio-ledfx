@@ -219,8 +219,7 @@
   "with no frame after the current one. It also sets the threshold and\n"      \
   "the delay to the method's defaults for that mode and window, so call\n"     \
   "it before `set_threshold`. It is on by default for every method but\n"      \
-  "`energy` and `wphase`; `set_low_latency(0)` goes back to the default\n"     \
-  "picker.\n"
+  "`energy`; `set_low_latency(0)` goes back to the default picker.\n"
 
 #define PYAUBIO_pcen_doc                                                       \
   "pcen(n_channels=40, hop_size=512, samplerate=44100)\n"                      \

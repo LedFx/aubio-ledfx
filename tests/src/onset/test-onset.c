@@ -333,7 +333,7 @@ int test_low_latency_defaults(void) {
       {"phase", 1},       {"specdiff", 1},
       {"kl", 1},          {"mkl", 1},
       {"specflux", 1},    {"superflux", 1},
-      {"energy", 0},      {"wphase", 0},
+      {"wphase", 1},      {"energy", 0},
       {"old_default", 0},
   };
   const struct {
@@ -354,9 +354,11 @@ int test_low_latency_defaults(void) {
       {"mkl", 4096, 0.04},
       {"superflux", 2048, 0.04},
       {"superflux", 4096, 0.2},
+      {"wphase", 1024, 0.1},
+      {"wphase", 2048, 0.1},
+      {"wphase", 4096, 0.08},
       // with set_low_latency(1)
       {"energy", 1024, 0.6},
-      {"wphase", 2048, 0.6},
   };
   uint_t i;
   for (i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
@@ -502,8 +504,8 @@ int test_after_pop(void) {
   const uint_t period = 24, n_bursts = 40, pop = 20 * 24 + 9;
   // the last one also gets a block that the phase vocoder reads as silence,
   // 0.4 s before the pop: its huge level must not pass for loud music
-  const char_t *methods[] = {"default", "hfc", "complex",  "specdiff",
-                             "kl",      "mkl", "specflux", "hfc"};
+  const char_t *methods[] = {"default", "hfc",      "complex", "specdiff", "kl",
+                             "mkl",     "specflux", "wphase",  "hfc"};
   uint_t i, j, m, err = 0;
   fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
   if (!in || !out)
@@ -551,9 +553,10 @@ int test_after_pop(void) {
 // Noise bursts four times a second, that get 20 to 40 dB quieter after 6 s:
 // they are found again from 1.1 s later on, at any rate. The running maximum
 // stayed at the louder ones, and hid them for up to 16 s (LedFx/LedFx#3402).
-// With silent, only the noise floor goes on, which must not be reported.
+// With silent, only the noise floor goes on, which must not be reported. wphase
+// is left out of that: it does report some noise after a song.
 int test_after_louder_music(void) {
-  const char_t *methods[] = {"default", "hfc"};
+  const char_t *methods[] = {"default", "hfc", "wphase"};
   const struct {
     uint_t samplerate, hop_size, win_size;
   } rates[] = {{30000, 500, 1024}, {30000, 250, 1024}, {30000, 1000, 1024},
@@ -568,13 +571,17 @@ int test_after_louder_music(void) {
     for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++)
       for (d = 0; d < sizeof(drops) / sizeof(drops[0]); d++)
         for (silent = 0; silent < 2; silent++) {
-          aubio_onset_t *o = new_aubio_onset(methods[m], rates[r].win_size,
-                                             hop_size, samplerate);
+          aubio_onset_t *o;
           uint_t seed = 1, found = 0, last = 0;
+          if (silent && strcmp(methods[m], "wphase") == 0)
+            continue;
+          o = new_aubio_onset(methods[m], rates[r].win_size, hop_size,
+                              samplerate);
           if (!o)
             return 1;
           for (i = 0; i < 12 * samplerate / hop_size; i++) {
             double end = (double)((i + 1) * hop_size) / samplerate;
+            double time;
             uint_t burst;
             for (j = 0; j < hop_size; j++) {
               double t = (double)(i * hop_size + j) / samplerate;
@@ -587,9 +594,12 @@ int test_after_louder_music(void) {
             aubio_onset_do(o, in, out);
             if (out->data[0] == 0 || end < drop_at + 1.1)
               continue;
-            burst = (uint_t)(end / period);
-            if (silent || burst != last)
-              found++;
+            // the burst it belongs to starts within 50 ms of it
+            time = aubio_onset_get_last_s(o);
+            burst = (uint_t)floor(time / period + .5);
+            if (!silent && (fabs(time - burst * period) > .05 || burst == last))
+              continue;
+            found++;
             last = burst;
           }
           if (found != (silent ? 0 : 19)) {

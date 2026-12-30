@@ -71,7 +71,10 @@ struct _aubio_onset_t {
  * the thresholds that report at most 5 onsets a minute on sustained pads,
  * at 30000 Hz and hop 500. Where LedFx has no value (superflux at 1024 and
  * 2048, mkl at 4096), the earlier single threshold stays: the best of 0.02
- * to 0.3 on 12 synthetic files at window 4096, checked on MDB Drums. */
+ * to 0.3 on 12 synthetic files at window 4096, checked on MDB Drums.
+ * wphase has the best mean F (reports within -20/+80 ms) of 0.03 to 0.8 on
+ * 365 annotated clips of drums, guitar, piano, voice and full mixes, at the
+ * same settings: 0.76, 0.77 and 0.75 for the three windows. */
 #define AUBIO_ONSET_LOW_LATENCY_WINDOWS 3
 static const uint_t
     aubio_onset_low_latency_windows[AUBIO_ONSET_LOW_LATENCY_WINDOWS] = {
@@ -103,7 +106,7 @@ aubio_onset_low_latency_thresholds[] = {
   { "complex",       { 0.12, 0.08, 0.05 } },
   { "complexdomain", { 0.12, 0.08, 0.05 } },
   { "phase",         { 0.25, 0.25, 0.10 } },
-  { "wphase",        { 0.60, 0.60, 0.60 } },
+  { "wphase",        { 0.10, 0.10, 0.08 } },
   { "specdiff",      { 0.40, 0.25, 0.30 } },
   { "kl",            { 0.20, 0.10, 0.08 } },
   { "mkl",           { 0.12, 0.08, 0.04 } },
@@ -413,8 +416,13 @@ uint_t aubio_onset_set_low_latency(aubio_onset_t *o, uint_t enable) {
      * noise then sets the threshold. With a window of 1024 or more hfc still
      * reports none of it, but the others do: in brown noise complex went from
      * 12 to 66 reports a minute, mkl from 17 to 92 and specflux from 8 to 36,
-     * and phase, specdiff and kl fired in white and pink noise too. */
-    if (strcmp(o->method, "hfc") == 0 || strcmp(o->method, "default") == 0) {
+     * and phase, specdiff and kl fired in white and pink noise too.
+     * wphase does it as well, at that price: without it, 8 % of the onsets were
+     * found 1 to 2 s after a drop of 20 dB, with it 71 %, but there were 585
+     * reports a minute in the hum after a song, not 289, and 119 in tape hiss,
+     * not 41. */
+    if (strcmp(o->method, "hfc") == 0 || strcmp(o->method, "default") == 0 ||
+        strcmp(o->method, "wphase") == 0) {
       forget = (uint_t)floor(frames_per_s + .5);
       if (forget < settle + 2)
         forget = settle + 2;
@@ -552,8 +560,8 @@ uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
   /* the low-latency picker by default: with it, hfc at LedFx's settings
    * (window 1024, hop 500, 30000 Hz) went from F 0.28 to 0.68 within 50 ms
    * on 45 annotated recordings of drums, guitar, piano and voice, with
-   * half the reports away from any onset. energy and wphase gained nothing
-   * from it and keep the default picker, as does old_default */
+   * half the reports away from any onset. energy gained nothing from it and
+   * keeps the default picker, as does old_default */
   uint_t low_latency = 1;
   if (onset_mode == NULL) {
     AUBIO_ERR("onset: can not use NULL for the onset detection method\n");
@@ -584,8 +592,7 @@ uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
     o->apply_compression = 0;
     aubio_onset_set_awhitening(o, 0);
   } else if (strcmp(onset_mode, "wphase") == 0) {
-    // use defaults for now
-    low_latency = 0;
+    // use defaults
   } else if (strcmp(onset_mode, "mkl") == 0) {
     aubio_onset_set_awhitening(o, 1);
     aubio_onset_set_compression(o, (smpl_t)0.02);

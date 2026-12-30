@@ -138,7 +138,9 @@ struct _aubio_tempo_t {
  * windows of 2 to 64 hops; checked at 110 to 170 bpm. Up to windows of
  * 250 ms and hops of 30 ms, beats are within 2 ms on average, 6 ms for 95%
  * of the settings. Longer windows hold several hits, and the latency
- * depends on the music more than on the analysis. */
+ * depends on the music more than on the analysis. wphase was fitted when it
+ * still used the histogram of phase. Without it, and with the tracker of that
+ * fit, the same weights are as close. */
 typedef struct {
   const char_t *method;
   double window;
