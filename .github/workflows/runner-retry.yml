@@ -5,6 +5,10 @@
 # fails the required "CI passed" gate and would stop a tag run from
 # publishing.
 #
+# A pull request other than the release PR can pass without its macOS wheels
+# (ci/ci_passed.py). A run whose "CI passed" is green stays as it is, although
+# GitHub calls it failed: a re-run would set the check back to waiting.
+#
 # It re-runs only when every failed job is such a cancellation, apart from
 # the "CI passed" gate that fails because of them and the Coverage job that
 # only informs, so a real failure is never retried; at most five times for one
@@ -89,6 +93,12 @@ jobs:
               exit 0
             fi
           done
+          gate="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "CI passed") | .conclusion')"
+          if [ "$gate" = success ]; then
+            echo "CI passed is green in run $RUN_ID attempt $attempt; not re-running it."
+            exit 0
+          fi
           jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "\(.id)\t\(.conclusion)\t\(.name)"')"
           if [ -z "$jobs" ]; then
