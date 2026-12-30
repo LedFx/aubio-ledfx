@@ -666,22 +666,19 @@ static void keep_error(sint_t level, const char_t *message, void *data) {
   snprintf((char *)data, 256, "%s", message);
 }
 
-// a refused time is logged with the name of its setting, and the value in place
-// is kept
+// a refused time is logged as the caller gave it, with its unit and the name of
+// its setting, and the value in place is kept
 int test_refused_time_messages(void) {
   // 131072 s at 32768 Hz are exactly 2^32 samples
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -1., (smpl_t)131072.};
   const struct {
-    smpl_t time;
-    const char *why;
-  } bad[] = {{(smpl_t)NAN, "be a positive time"},
-             {(smpl_t)INFINITY, "be a positive time"},
-             {-1., "be a positive time"},
-             {(smpl_t)131072., "fit in samples"}};
-  const struct {
-    const char *name;
+    const char *name, *unit;
+    smpl_t per_s;
     uint_t (*set)(aubio_onset_t *o, smpl_t time);
-  } settings[] = {{"minioi", aubio_onset_set_minioi_s},
-                  {"delay", aubio_onset_set_delay_s}};
+  } settings[] = {{"minioi", "s", 1, aubio_onset_set_minioi_s},
+                  {"minioi", "ms", 1000, aubio_onset_set_minioi_ms},
+                  {"delay", "s", 1, aubio_onset_set_delay_s},
+                  {"delay", "ms", 1000, aubio_onset_set_delay_ms}};
   aubio_onset_t *o = new_aubio_onset("default", 1024, 512, 32768);
   uint_t i, k, ret, err = 0;
   if (!o)
@@ -690,17 +687,23 @@ int test_refused_time_messages(void) {
   aubio_onset_set_delay(o, 2345);
   for (k = 0; k < sizeof(settings) / sizeof(settings[0]); k++)
     for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
-      char message[256] = "", expected[256];
+      const char *unit = settings[k].unit;
+      smpl_t time = bad[i] * settings[k].per_s;
+      char message[256] = "", why[64], expected[256];
+      if (bad[i] > 0 && isfinite(bad[i]))
+        snprintf(why, sizeof(why), "fit in 32 bits as samples");
+      else
+        snprintf(why, sizeof(why), "be 0 %s or more and finite", unit);
       snprintf(expected, sizeof(expected),
-               "AUBIO ERROR: onset: %s should %s, got %f\n", settings[k].name,
-               bad[i].why, (double)bad[i].time);
+               "AUBIO ERROR: onset: %s should %s, got %g %s\n",
+               settings[k].name, why, (double)time, unit);
       aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
-      ret = settings[k].set(o, bad[i].time);
+      ret = settings[k].set(o, time);
       aubio_log_reset();
       if (ret == 0 || strcmp(message, expected) != 0 ||
           aubio_onset_get_minioi(o) != 1234 ||
           aubio_onset_get_delay(o) != 2345) {
-        PRINT_ERR("%s of %g: %s", settings[k].name, (double)bad[i].time,
+        PRINT_ERR("%s of %g %s: %s", settings[k].name, (double)time, unit,
                   message);
         err = 1;
       }

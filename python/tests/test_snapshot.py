@@ -89,6 +89,37 @@ BETTER_TEXTS = {
         " using default parameters."
     ),
 }
+# aubio's own, which say a time in the unit that it came in
+TIMES = ("-1", "inf", "nan")
+BETTER_TEXTS |= {
+    f"{setter}_{unit}({time})": (
+        f"AUBIO ERROR: onset: {name} should be 0 {unit} or more and finite,"
+        f" got {time} {unit}"
+    )
+    for setter, name, units in (
+        ("onset().set_minioi", "minioi", ("s", "ms")),
+        ("onset().set_delay", "delay", ("s", "ms")),
+        ("notes().set_minioi", "minioi", ("ms",)),
+    )
+    for unit in units
+    for time in TIMES
+}
+BETTER_TEXTS |= {
+    f"tempo().set_delay_{unit}({time})": (
+        "AUBIO ERROR: tempo: delay should be finite and fit in 32 bits as samples,"
+        f" got {time} {unit}"
+    )
+    for unit in ("s", "ms")
+    for time in ("inf", "nan")
+}
+BETTER_TEXTS |= {
+    f"tempo().set_phase_advance_{unit}({time})": (
+        f"AUBIO ERROR: tempo: phase advance {time} {unit} is not between 0 and"
+        f" {most} {unit}"
+    )
+    for unit, most in (("s", "0.2"), ("ms", "200"))
+    for time in TIMES
+}
 CHANGED |= {
     case: (f"ValueError: {said}", "says what is wrong with which argument")
     for case, said in BETTER_TEXTS.items()

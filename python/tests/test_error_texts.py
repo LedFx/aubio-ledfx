@@ -212,7 +212,43 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "onset.set_minioi_s(-1)",
         ValueError,
-        "AUBIO ERROR: onset: minioi should be a positive time, got -1.000000",
+        "AUBIO ERROR: onset: minioi should be 0 s or more and finite, got -1 s",
+    ),
+    (
+        "onset.set_minioi_ms(-1)",
+        ValueError,
+        "AUBIO ERROR: onset: minioi should be 0 ms or more and finite, got -1 ms",
+    ),
+    (
+        "onset.set_delay_ms(-2.5)",
+        ValueError,
+        "AUBIO ERROR: onset: delay should be 0 ms or more and finite, got -2.5 ms",
+    ),
+    (
+        "onset.set_delay_ms(1e30)",
+        ValueError,
+        "AUBIO ERROR: onset: delay should fit in 32 bits as samples, got 1e+30 ms",
+    ),
+    (
+        "aubio.notes().set_minioi_ms(-1)",
+        ValueError,
+        "AUBIO ERROR: onset: minioi should be 0 ms or more and finite, got -1 ms",
+    ),
+    (
+        "aubio.tempo().set_delay_ms(1e30)",
+        ValueError,
+        "AUBIO ERROR: tempo: delay should be finite and fit in 32 bits as samples,"
+        " got 1e+30 ms",
+    ),
+    (
+        "aubio.tempo().set_phase_advance_ms(-1)",
+        ValueError,
+        "AUBIO ERROR: tempo: phase advance -1 ms is not between 0 and 200 ms",
+    ),
+    (
+        "aubio.tempo().set_phase_advance_s(0.5)",
+        ValueError,
+        "AUBIO ERROR: tempo: phase advance 0.5 s is not between 0 and 0.2 s",
     ),
     (
         "onset.set_default_parameters('nope')",

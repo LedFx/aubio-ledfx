@@ -435,6 +435,46 @@ static uint_t test_unknown_method(void) {
   return 0;
 }
 
+static void keep_error(sint_t level, const char_t *message, void *data) {
+  (void)level;
+  snprintf((char *)data, 256, "%s", message);
+}
+
+/* the error names the time as the caller gave it, with its unit */
+static uint_t test_refused_time_messages(void) {
+  const struct {
+    uint_t (*set)(aubio_tempo_t *o, smpl_t time);
+    smpl_t time;
+    const char *message;
+  } refused[] = {
+      {aubio_tempo_set_delay_s, (smpl_t)1e30,
+       "delay should be finite and fit in 32 bits as samples, got 1e+30 s"},
+      {aubio_tempo_set_delay_ms, (smpl_t)1e30,
+       "delay should be finite and fit in 32 bits as samples, got 1e+30 ms"},
+      {aubio_tempo_set_phase_advance_s, -1.,
+       "phase advance -1 s is not between 0 and 0.2 s"},
+      {aubio_tempo_set_phase_advance_ms, -1.,
+       "phase advance -1 ms is not between 0 and 200 ms"}};
+  aubio_tempo_t *o = new_aubio_tempo("default", 1024, HOP, SR);
+  uint_t i, ret, err = 0;
+  if (!o)
+    return 1;
+  for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+    char message[256] = "", expected[256];
+    snprintf(expected, sizeof(expected), "AUBIO ERROR: tempo: %s\n",
+             refused[i].message);
+    aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
+    ret = refused[i].set(o, refused[i].time);
+    aubio_log_reset();
+    if (ret == 0 || strcmp(message, expected) != 0) {
+      PRINT_ERR("expected %s, got %s", expected, message);
+      err = 1;
+    }
+  }
+  del_aubio_tempo(o);
+  return err;
+}
+
 int main(void) {
   static const char_t *methods[2] = {"default", "beatnn"};
   static uint_t clean[NHOPS], got[NHOPS];
@@ -473,6 +513,7 @@ int main(void) {
   err |= test_fast_response_long_hop();
   err |= test_fast_response_keeps_prior();
   err |= test_delay_limits();
+  err |= test_refused_time_messages();
   err |= test_unknown_method();
   aubio_cleanup();
   return err;
