@@ -42,8 +42,7 @@
     "bugprone-narrowing-conversions": 10
   },
   "src/onset/onset.c": {
-    "bugprone-branch-clone": 2,
-    "bugprone-narrowing-conversions": 11
+    "bugprone-narrowing-conversions": 4
   },
   "src/onset/peakpicker.c": {
     "bugprone-narrowing-conversions": 11

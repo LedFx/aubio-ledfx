@@ -253,8 +253,22 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "onset.set_default_parameters('nope')",
         ValueError,
-        "AUBIO ERROR: onset: unknown spectral descriptor type nope,"
-        " using default parameters.",
+        "AUBIO ERROR: onset: 'nope' is not an onset method, should be default, hfc,"
+        " energy, complex, complexdomain, phase, wphase, specdiff, mkl, kl, specflux,"
+        " superflux or old_default",
+    ),
+    (
+        "aubio.onset('centroid')",
+        RuntimeError,
+        "AUBIO ERROR: onset: 'centroid' is not an onset method, should be default,"
+        " hfc, energy, complex, complexdomain, phase, wphase, specdiff, mkl, kl,"
+        " specflux, superflux or old_default",
+    ),
+    (
+        "aubio.pitch().set_unit('nope')",
+        ValueError,
+        "AUBIO ERROR: pitch: unknown pitch detection unit 'nope', should be Hz,"
+        " midi, cent or bin",
     ),
     (
         "onset.set_default_parameters(1)",

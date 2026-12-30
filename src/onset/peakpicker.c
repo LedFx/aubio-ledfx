@@ -325,12 +325,17 @@ uint_t aubio_peakpicker_set_low_latency(aubio_peakpicker_t *p, uint_t enable,
               pre_max, pre_avg, (double)decay);
     return AUBIO_FAIL;
   }
-  history = new_fvec(pre_avg + 1);
-  if (!history)
-    return AUBIO_FAIL;
-  if (p->history)
-    del_fvec(p->history);
-  p->history = history;
+  /* as long as the last one, it is used again: this can't fail then */
+  if (p->history && p->history->length == pre_avg + 1) {
+    fvec_zeros(p->history);
+  } else {
+    history = new_fvec(pre_avg + 1);
+    if (!history)
+      return AUBIO_FAIL;
+    if (p->history)
+      del_fvec(p->history);
+    p->history = history;
+  }
   p->pre_max = pre_max;
   p->decay = decay;
   p->running_max = 0.;
