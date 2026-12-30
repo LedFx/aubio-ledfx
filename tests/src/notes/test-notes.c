@@ -209,6 +209,133 @@ static int test_release_drop(void) {
   return err;
 }
 
+// a tune without gaps, stopped at many places, loud and faint, at once and with
+// a fade of 20 ms: the note that is on ends with the first hop of silence, once,
+// and nothing starts after it, not even the note of a sound too short for one.
+// Silence itself used to end a note only where the stop was taken for the start
+// of one
+static int test_stops(void) {
+  const uint_t buf_size = 1024, hop_size = 512, samplerate = 44100;
+  const uint_t note_len = samplerate / 4;
+  const uint_t fades[] = {50, samplerate / 50};
+  const smpl_t levels[] = {(smpl_t).3, (smpl_t).01, (smpl_t).001};
+  // the noise stays below the default silence threshold, -70 dB
+  const smpl_t floors[] = {0., (smpl_t)1.e-5};
+  uint_t stop, l, c, n, i, k, ended = 0, too_short = 0;
+  int err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(3);
+  aubio_notes_t *o = new_aubio_notes("default", buf_size, hop_size, samplerate);
+  if (!in || !out || !o)
+    return 1;
+  for (l = 0; l < sizeof(levels) / sizeof(levels[0]); l++) {
+    for (c = 0; c < 4; c++) {
+      const smpl_t noise = floors[c % 2];
+      const uint_t fade = fades[c / 2];
+      // the hop in which the sound ends, after 3 of silence
+      for (stop = 4; stop < 60; stop += stop < 14 ? 1 : 5) {
+        const uint_t end = (stop + 1) * hop_size - hop_size / 3;
+        uint_t seed = 1, started = 0;
+        smpl_t sounding = 0;
+        aubio_notes_reset(o);
+        for (n = 0; n < stop + 20; n++) {
+          for (i = 0; i < hop_size; i++) {
+            const uint_t t = n * hop_size + i;
+            smpl_t s = 0;
+            if (n >= 3 && t < end) {
+              const uint_t at = t - 3 * hop_size;
+              const double hz = 440. * pow(2., (at / note_len * 2.) / 12.);
+              const double env = t + fade < end ? 1. : (double)(end - t) / fade;
+              for (k = 1; k <= 4; k++)
+                s += (smpl_t)(env * sin(2. * M_PI * k * hz * at / samplerate) /
+                              k);
+            }
+            in->data[i] =
+                levels[l] * s + noise * (smpl_t)utils_lcg_noise(&seed);
+          }
+          aubio_notes_do(o, in, out);
+          if (out->data[2] != 0) {
+            if (out->data[2] != sounding) {
+              PRINT_ERR("stop %u, level %f: note-off %.0f while %.0f is on\n",
+                        stop, (double)levels[l], (double)out->data[2],
+                        (double)sounding);
+              err = 1;
+            }
+            sounding = 0;
+            ended += n > stop;
+          }
+          if (out->data[0] != 0) {
+            sounding = out->data[0];
+            started++;
+          }
+          if (n > stop && (sounding != 0 || out->data[0] != 0)) {
+            PRINT_ERR("stop %u, level %f, floor %g: note %.0f is on %u hops "
+                      "after the end\n",
+                      stop, (double)levels[l], (double)noise, (double)sounding,
+                      n - stop);
+            err = 1;
+            break;
+          }
+        }
+        too_short += !started;
+      }
+    }
+  }
+  // both kinds were there
+  if (!ended || !too_short) {
+    PRINT_ERR("%u notes ended in silence, %u sounds had none\n", ended,
+              too_short);
+    err = 1;
+  }
+  del_aubio_notes(o);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
+// a sound of a few hops, one or two of silence, and the sound again: a note comes
+// 4 hops after the second start at the earliest, not from the count of the first
+static int test_start_cut(void) {
+  const uint_t hop_size = 512, samplerate = 44100;
+  uint_t len, gap, n, i, notes_after = 0;
+  int err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(3);
+  aubio_notes_t *o = new_aubio_notes("default", 1024, hop_size, samplerate);
+  if (!in || !out || !o)
+    return 1;
+  for (len = 2; len < 12; len++) {
+    for (gap = 1; gap < 3; gap++) {
+      const uint_t stop = 3 + len, back = stop + gap;
+      aubio_notes_reset(o);
+      for (n = 0; n < back + 12; n++) {
+        for (i = 0; i < hop_size; i++)
+          in->data[i] =
+              n < 3 || (n >= stop && n < back)
+                  ? 0
+                  : (smpl_t)(.3 * sin(2. * M_PI * 440. * (n * hop_size + i) /
+                                      samplerate));
+        aubio_notes_do(o, in, out);
+        if (out->data[0] != 0 && n >= stop) {
+          notes_after++;
+          if (n < back + 4) {
+            PRINT_ERR("%u hops of sound, %u of silence: a note %u hops after "
+                      "the sound came back\n",
+                      len, gap, n - back);
+            err = 1;
+          }
+        }
+      }
+    }
+  }
+  if (!notes_after) {
+    PRINT_ERR("no note after the silence\n");
+    err = 1;
+  }
+  del_aubio_notes(o);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
 static void keep_message(sint_t level, const char_t *message, void *data) {
   (void)level;
   snprintf((char *)data, 256, "%s", message);
@@ -277,8 +404,9 @@ int main(void) {
     return 1;
   if (test_infinite_level())
     return 1;
-  // run all three, so that each one reports
-  if (test_refused_silence() + test_release_drop() + test_creation_message())
+  // run them all, so that each one reports
+  if (test_stops() + test_start_cut() + test_refused_silence() +
+      test_release_drop() + test_creation_message())
     return 1;
   aubio_cleanup();
   return 0;

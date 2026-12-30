@@ -224,20 +224,17 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   new_pitch = o->pitch_output->data[0];
   fvec_push(o->note_buffer, ROUND(AUBIO_DEFAULT_CENT_PRECISION * new_pitch));
 
-  /* curlevel is negatif or 1 if silence */
-  curlevel = aubio_level_detection(input, o->silence_threshold);
-  if (o->onset_output->data[0] != 0) {
-    /* test for silence */
-    if (curlevel == 1) {
-      o->isready = 0;
-      /* send note off */
-      notes->data[2] = o->curnote;
-      // that note is off now: do not send its note-off again
-      o->curnote = 0;
-    } else {
-      o->isready = 1;
-      o->last_onset_level = curlevel;
-    }
+  curlevel = aubio_db_spl(input);
+  if (curlevel < o->silence_threshold) {
+    /* the note ends with the sound, whatever its level was, and an onset whose
+     * note was still to come gives none */
+    o->isready = 0;
+    notes->data[2] = o->curnote;
+    // that note is off now: do not send its note-off again
+    o->curnote = 0;
+  } else if (o->onset_output->data[0] != 0) {
+    o->isready = 1;
+    o->last_onset_level = curlevel;
   } else {
     if (curlevel < o->last_onset_level - o->release_drop_level) {
       // send note off

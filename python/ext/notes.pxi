@@ -14,7 +14,8 @@ cdef class notes:
     :meth:`get_note_on`, :meth:`get_velocity` and :meth:`get_note_off` read
     the values of the last call. Each call returns the same array,
     overwritten by the next: copy it to keep it. A note comes 5 or 6 hops after
-    its start was detected.
+    its start was detected. Silence, a hop quieter than :meth:`set_silence` says, ends
+    the note that is on, and one still to come doesn't start.
 
     `method` is an onset method as for :class:`onset`.
 
@@ -94,8 +95,9 @@ cdef class notes:
             return output_value(self.out, 2)
 
     def set_silence(self, silence, /):
-        """Find no notes while the sound stays below this level, in dB, from -200 to 0:
-        -70 by default. Raises ValueError if it is out of this range."""
+        """Read a hop below this level, in dB, as silence: no note starts in it, and the
+        one that is on ends. From -200 to 0, -70 by default. Raises ValueError if it is
+        out of this range."""
         set_float(
             self, self.o, aubio_notes_set_silence, silence, "notes.set_silence()",
             "silence")
