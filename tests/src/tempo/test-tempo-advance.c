@@ -351,32 +351,35 @@ static int test_tatum_twice(void) {
   return err;
 }
 
-/* 12 s of clicks at 120 bpm with 64 tatums in a beat, then silence. With 4
-   tatums from 16 s on, the tatums go on at the new signature, though no beat
-   comes any more: 3 in each of 20 periods, none in the place of a beat */
+/* clicks at 120 bpm with 64 tatums in a beat, and from the third hop after each
+   beat 4: the 3 that are left of these come, though short ones were
+   counted since the beat */
 static int test_tatum_new_signature(void) {
-  uint_t n, ntatums = 0;
+  uint_t n, since = 0, ntatums = 0, beats = 0;
   int err = 0;
   fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
   aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
   if (!in || !out || !o)
     return 1;
-  err |= aubio_tempo_set_tatum_signature(o, 64) != 0;
-  for (n = 0; n + HOP <= 26 * SR; n += HOP) {
-    if (n < 12 * SR)
-      click_hop(in, n, 120.);
-    else
-      fvec_zeros(in);
-    if (n == 16 * SR)
-      err |= aubio_tempo_set_tatum_signature(o, 4) != 0;
+  for (n = 0; n + HOP <= 26 * SR; n += HOP, since++) {
+    click_hop(in, n, 120.);
     aubio_tempo_do(o, in, out);
-    if (n >= 16 * SR)
-      ntatums += aubio_tempo_was_tatum(o) == 1;
-    else
-      aubio_tempo_was_tatum(o);
+    if (out->data[0] != 0) {
+      if (n >= 16 * SR) {
+        beats++;
+        if (beats > 1 && ntatums != 3) {
+          PRINT_ERR("%d tatums after the signature changed\n", ntatums);
+          err = 1;
+        }
+      }
+      since = ntatums = 0;
+    }
+    if (since == 0 || since == 2)
+      err |= aubio_tempo_set_tatum_signature(o, since ? 4 : 64) != 0;
+    if (aubio_tempo_was_tatum(o) == 1 && since >= 2)
+      ntatums++;
   }
-  PRINT_MSG("%d tatums in the 10 s after the signature changed\n", ntatums);
-  if (ntatums < 58 || ntatums > 62)
+  if (beats < 18)
     err = 1;
   del_aubio_tempo(o);
   del_fvec(in);
