@@ -81,6 +81,7 @@ void aubio_mfcc_do(aubio_mfcc_t *mf, const cvec_t *in, fvec_t *out);
   \param mf mfcc object, as returned by new_aubio_mfcc()
   \param power Raise norm of the input spectrum norm to this power before
   computing filterbank.  Defaults to `1`.
+  \return 0 on success, non-zero if power is NaN or infinite
 
   See aubio_filterbank_set_power().
 
@@ -101,6 +102,7 @@ smpl_t aubio_mfcc_get_power(aubio_mfcc_t *mf);
 
   \param mf mfcc object, as returned by new_aubio_mfcc()
   \param scale Scaling value to apply.
+  \return 0 on success, non-zero if scale is NaN or infinite
 
   Scales the output of the filterbank after taking its logarithm and before
   computing the DCT. Defaults to `1`.

@@ -37,6 +37,14 @@ int main(void) {
   aubio_tss_set_beta(tss, 3.);
   aubio_tss_set_threshold(tss, (smpl_t).03);
 
+  // refused, and the settings above stay, or the sine below would be lost
+  EXPECT_LOGGED(assert(aubio_tss_set_alpha(tss, NAN)));
+  EXPECT_LOGGED(assert(aubio_tss_set_alpha(tss, INFINITY)));
+  EXPECT_LOGGED(assert(aubio_tss_set_beta(tss, NAN)));
+  EXPECT_LOGGED(assert(aubio_tss_set_beta(tss, -INFINITY)));
+  EXPECT_LOGGED(assert(aubio_tss_set_threshold(tss, NAN)));
+  EXPECT_LOGGED(assert(aubio_tss_set_threshold(tss, INFINITY)));
+
   /* execute stft */
   for (n = 0; n < 36; n++) {
     if (n == 20)

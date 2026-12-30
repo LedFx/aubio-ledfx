@@ -116,7 +116,10 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "aubio.onset('nope')",
         RuntimeError,
-        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
+        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'. Onset novelty"
+        " functions: energy, specdiff, hfc, complex, phase, wphase, mkl, kl, specflux,"
+        " superflux, default. Spectral shape functions: centroid, spread, skewness,"
+        " kurtosis, slope, decrease, rolloff, flatness.",
     ),
     # aubio logs this reason as a warning
     (

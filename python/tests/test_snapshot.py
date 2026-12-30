@@ -45,6 +45,35 @@ CHANGED: dict[str, tuple[str, str]] = {
     "onset()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
     "setattr(onset, '_nope', 1)": ("returns None", "a class of the stable ABI"),
 }
+# what the C library says
+UNKNOWN_DESCRIPTOR = (
+    "specdesc: unknown spectral descriptor type 'nope'. Onset novelty functions:"
+    " energy, specdiff, hfc, complex, phase, wphase, mkl, kl, specflux, superflux,"
+    " default. Spectral shape functions: centroid, spread, skewness, kurtosis, slope,"
+    " decrease, rolloff, flatness."
+)
+CHANGED |= {
+    case: (f"RuntimeError: AUBIO ERROR: {said}", "says what is wrong with which argument")
+    for case, said in {
+        "mfcc(n_filters=1)": "mfcc: n_coeffs (13) is larger than n_filters (1)",
+        "onset(method='nope')": UNKNOWN_DESCRIPTOR,
+        "specdesc(method='nope')": UNKNOWN_DESCRIPTOR,
+    }.items()
+}
+CHANGED |= {
+    f"{setter}({value})": (
+        f"ValueError: AUBIO ERROR: {what} should be finite, got {value}",
+        "it spoiled every later result",
+    )
+    for setter, what in {
+        "mfcc().set_power": "mfcc: power",
+        "mfcc().set_scale": "mfcc: scale",
+        "tss().set_threshold": "tss: threshold",
+        "tss().set_alpha": "tss: alpha",
+        "tss().set_beta": "tss: beta",
+    }.items()
+    for value in ("inf", "nan")
+}
 
 # The classes that are written in Cython. Their errors name the argument as the
 # caller knows it, and nothing from the inside of aubio.
@@ -127,6 +156,34 @@ BETTER_TEXTS |= {
     for unit, most in (("s", "0.2"), ("ms", "200"))
     for time in TIMES
 }
+# and which values it takes
+BETTER_TEXTS["pcen().set_smoothing(-1)"] = (
+    "AUBIO ERROR: pcen: smoothing should be > 0 and <= 1, got -1"
+)
+BETTER_TEXTS |= {
+    f"pcen().set_{name}({value})": (
+        f"AUBIO ERROR: pcen: {name} should be {least} 0 and finite, got {value}"
+    )
+    for name, least in {
+        "time_constant": ">",
+        "gain": ">=",
+        "bias": ">=",
+        "power": ">=",
+        "eps": ">",
+    }.items()
+    for value in ("-1", "inf", "nan")
+}
+for value in ("-1", "inf", "nan"):
+    BETTER_TEXTS |= {
+        f"chroma().set_range({given})": (
+            "AUBIO ERROR: chroma: range should be 0 < fmin < fmax <= 22050 Hz,"
+            f" got {got}"
+        )
+        for given, got in (
+            (f"{value}, 1000.0", f"{value} and 1000"),
+            (f"100.0, {value}", f"100 and {value}"),
+        )
+    }
 CHANGED |= {
     case: (f"ValueError: {said}", "says what is wrong with which argument")
     for case, said in BETTER_TEXTS.items()

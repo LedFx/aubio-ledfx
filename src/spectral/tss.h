@@ -80,6 +80,7 @@ void aubio_tss_do(aubio_tss_t *o, const cvec_t *input, cvec_t *trans,
 
   \param o tss object as returned by new_aubio_tss()
   \param thrs new threshold value, defaults to 0.25
+  \return 0 on success, non-zero if thrs is NaN or infinite
 
   A bin is transient if the magnitude of its second phase difference, in
   radians, is above its transient limit, and steady if it is below its steady
@@ -96,6 +97,7 @@ uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t thrs);
 
   \param o tss object as returned by new_aubio_tss()
   \param alpha new value for alpha parameter
+  \return 0 on success, non-zero if alpha is NaN or infinite
 
 */
 uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha);
@@ -104,6 +106,7 @@ uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha);
 
   \param o tss object as returned by new_aubio_tss()
   \param beta new value for beta parameter
+  \return 0 on success, non-zero if beta is NaN or infinite
 
 */
 uint_t aubio_tss_set_beta(aubio_tss_t *o, smpl_t beta);

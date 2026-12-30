@@ -423,8 +423,8 @@ static uint_t test_unknown_method(void) {
   o = new_aubio_tempo("abcd", 1024, 512, 44100);
   aubio_log_reset();
   if (o || m.count != 2 ||
-      strcmp(m.text[0], "AUBIO ERROR: specdesc: unknown spectral descriptor "
-                        "type 'abcd'\n") != 0 ||
+      strstr(m.text[0], "AUBIO ERROR: specdesc: unknown spectral descriptor "
+                        "type 'abcd'. ") != m.text[0] ||
       strcmp(m.text[1], "AUBIO ERROR: tempo: failed creating tempo object\n") !=
           0) {
     PRINT_ERR("unknown method: %d messages, %s%s", m.count, m.text[0],

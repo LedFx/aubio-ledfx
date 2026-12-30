@@ -152,8 +152,9 @@ void aubio_chroma_do(aubio_chroma_t *o, const cvec_t *fftgrain, fvec_t *out) {
 
 uint_t aubio_chroma_set_range(aubio_chroma_t *o, smpl_t fmin, smpl_t fmax) {
   if (!(fmin > 0) || !(fmax > fmin) || fmax > (smpl_t)o->samplerate / 2) {
-    AUBIO_ERR("chroma: range %f to %f Hz is not valid\n", (double)fmin,
-              (double)fmax);
+    AUBIO_ERR("chroma: range should be 0 < fmin < fmax <= %g Hz, got %g and"
+              " %g\n",
+              o->samplerate / 2., (double)fmin, (double)fmax);
     return AUBIO_FAIL;
   }
   o->fmin = fmin;

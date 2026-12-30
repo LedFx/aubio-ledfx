@@ -103,7 +103,14 @@ static int test_wrong_params(void) {
     spec = new_cvec(win_s);
     if (!o || !spec || !first || !again)
       return 1;
-    if (aubio_mfcc_set_power(o, 2.))
+    if (aubio_mfcc_set_power(o, 2.) || aubio_mfcc_set_scale(o, .5))
+      return 1;
+    // refused, and the settings stay
+    EXPECT_LOGGED(if (!aubio_mfcc_set_power(o, NAN)) return 1);
+    EXPECT_LOGGED(if (!aubio_mfcc_set_power(o, -INFINITY)) return 1);
+    EXPECT_LOGGED(if (!aubio_mfcc_set_scale(o, NAN)) return 1);
+    EXPECT_LOGGED(if (!aubio_mfcc_set_scale(o, INFINITY)) return 1);
+    if (aubio_mfcc_get_power(o) != 2. || aubio_mfcc_get_scale(o) != .5)
       return 1;
     cvec_norm_set_all(spec, 2.);
     aubio_mfcc_do(o, spec, first);

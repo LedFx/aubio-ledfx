@@ -43,7 +43,7 @@ struct _aubio_mfcc_t {
   smpl_t scale;
 };
 
-aubio_mfcc_t *new_aubio_mfcc(uint_t win_s, uint_t n_filters, uint_t n_coefs,
+aubio_mfcc_t *new_aubio_mfcc(uint_t win_s, uint_t n_filters, uint_t n_coeffs,
                              uint_t samplerate) {
 
   /* allocate space for mfcc object */
@@ -53,18 +53,17 @@ aubio_mfcc_t *new_aubio_mfcc(uint_t win_s, uint_t n_filters, uint_t n_coefs,
     goto failure;
   }
 
-  if ((sint_t)n_coefs <= 0) {
-    AUBIO_ERR("mfcc: n_coefs should be > 0, got %d\n", n_coefs);
+  if ((sint_t)n_coeffs <= 0) {
+    AUBIO_ERR("mfcc: n_coeffs should be > 0, got %d\n", n_coeffs);
     goto failure;
   }
   if ((sint_t)samplerate <= 0) {
     AUBIO_ERR("mfcc: samplerate should be > 0, got %d\n", samplerate);
     goto failure;
   }
-  if ((sint_t)n_filters > 0 && n_coefs > n_filters) {
-    AUBIO_ERR("mfcc: n_coefs should be <= n_filters, got %d coefs for"
-              " %d filters\n",
-              n_coefs, n_filters);
+  if ((sint_t)n_filters > 0 && n_coeffs > n_filters) {
+    AUBIO_ERR("mfcc: n_coeffs (%d) is larger than n_filters (%d)\n", n_coeffs,
+              n_filters);
     goto failure;
   }
 
@@ -141,7 +140,18 @@ void aubio_mfcc_do(aubio_mfcc_t *mf, const cvec_t *in, fvec_t *out) {
   return;
 }
 
+static uint_t aubio_mfcc_is_finite(smpl_t value, const char_t *name) {
+  if (!isfinite(value)) {
+    AUBIO_ERR("mfcc: %s should be finite, got %g\n", name, (double)value);
+    return 0;
+  }
+  return 1;
+}
+
 uint_t aubio_mfcc_set_power(aubio_mfcc_t *mf, smpl_t power) {
+  if (!aubio_mfcc_is_finite(power, "power")) {
+    return AUBIO_FAIL;
+  }
   return aubio_filterbank_set_power(mf->fb, power);
 }
 
@@ -150,6 +160,9 @@ smpl_t aubio_mfcc_get_power(aubio_mfcc_t *mf) {
 }
 
 uint_t aubio_mfcc_set_scale(aubio_mfcc_t *mf, smpl_t scale) {
+  if (!aubio_mfcc_is_finite(scale, "scale")) {
+    return AUBIO_FAIL;
+  }
   mf->scale = scale;
   return AUBIO_OK;
 }

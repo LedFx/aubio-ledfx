@@ -100,10 +100,19 @@ void aubio_tss_do(aubio_tss_t *o, const cvec_t *input, cvec_t *trans,
   }
 }
 
-uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t threshold) {
-  o->threshold = threshold;
-  o->parm = o->threshold * o->thrsfact;
+static uint_t aubio_tss_set(smpl_t *setting, smpl_t value, const char_t *name) {
+  if (!isfinite(value)) {
+    AUBIO_ERR("tss: %s should be finite, got %g\n", name, (double)value);
+    return AUBIO_FAIL;
+  }
+  *setting = value;
   return AUBIO_OK;
+}
+
+uint_t aubio_tss_set_threshold(aubio_tss_t *o, smpl_t threshold) {
+  uint_t err = aubio_tss_set(&o->threshold, threshold, "threshold");
+  o->parm = o->threshold * o->thrsfact;
+  return err;
 }
 
 aubio_tss_t *new_aubio_tss(uint_t buf_size, uint_t hop_size) {
@@ -143,11 +152,9 @@ void del_aubio_tss(aubio_tss_t *s) {
 }
 
 uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha) {
-  o->alpha = alpha;
-  return AUBIO_OK;
+  return aubio_tss_set(&o->alpha, alpha, "alpha");
 }
 
 uint_t aubio_tss_set_beta(aubio_tss_t *o, smpl_t beta) {
-  o->beta = beta;
-  return AUBIO_OK;
+  return aubio_tss_set(&o->beta, beta, "beta");
 }
