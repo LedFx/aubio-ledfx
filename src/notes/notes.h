@@ -38,7 +38,11 @@ typedef struct _aubio_notes_t aubio_notes_t;
 
   \param method onset detection function used to find the notes, as in
   new_aubio_onset() (see specdesc.h); `default` is `hfc`
-  \param buf_size buffer size for phase vocoder
+  \param buf_size buffer size for phase vocoder, in which the onsets are found.
+  The pitch is found in a window of buf_size, or twice or four times that:
+  whichever is nearest to 75 ms by ratio. A longer one would give each note
+  later. If fewer than 6 periods of the note fit in, it is found in one twice as
+  long. Of tones below about 2.4 periods, 35 Hz with 68 ms, some give no note
   \param hop_size hop size for phase vocoder
   \param samplerate sampling rate of the input signal
 
@@ -72,8 +76,15 @@ void del_aubio_notes(aubio_notes_t *o);
   \param input input signal of size [hop_size]
   \param output output notes, fvec of length 3
 
-  The notes output is a vector of length 3, with 0 for none. A note comes 5
-  or 6 blocks after its onset was detected. It contains:
+  The notes output is a vector of length 3, with 0 for none. After an onset, a
+  note comes as soon as its pitch is steady, mostly 50 to 120 ms after its
+  start. An onset without a steady pitch within 140 ms gives none, and neither
+  does one on the note that is on, unless the level has risen by 5 dB. A new
+  pitch that is steady for about 50 ms is a new note without an onset, too. The
+  way back to a note less than 3 semitones away takes about 200 ms, unless the
+  level has risen, so that a vibrato is not a string of notes. A wide one, of
+  more than half a semitone up and down, can still give notes too many.
+  The output contains:
    - 0. the midi note found
    - 1. the note velocity
    - 2. the midi note to turn off
@@ -83,9 +94,9 @@ void del_aubio_notes(aubio_notes_t *o);
   gives none. A block with a sample that is NaN, infinite or beyond 1e10 in
   magnitude is read as silence, too.
 
-  A block of fewer than hop_size samples or of more than 4 * buf_size, and an
-  output of fewer than 3 values, are refused: an error is logged, the output is
-  0 and the object is as it was before the call.
+  A block of fewer than hop_size samples or of more than the window of the pitch
+  (see new_aubio_notes()), and an output of fewer than 3 values, are refused: an
+  error is logged, the output is 0 and the object is as it was before the call.
 
 */
 void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *output);
@@ -148,9 +159,10 @@ smpl_t aubio_notes_get_release_drop(const aubio_notes_t *o);
 
 /** set note release drop level, in dB
 
-  This function sets the release_drop_level parameter, in dB. At each onset,
-  the current level in dB is measured. If the measured level drops under that
-  initial level - release_drop_level, then a note-off will be emitted.
+  This function sets the release_drop_level parameter, in dB. At each onset and
+  when a note starts, the current level in dB is measured. If the measured level
+  drops under that initial level - release_drop_level, then a note-off will be
+  emitted.
 
   Defaults to `10`, in dB.
 

@@ -312,8 +312,10 @@ static int test_stops(void) {
   return err;
 }
 
-// a sound of a few hops, one or two of silence, and the sound again: a note comes
-// 4 hops after the second start at the earliest, not from the count of the first
+// a sound of a few hops, one or two of silence, and the sound again: a note needs
+// 3 hops of the sound. After 2 or 3 hops the note of the first start was still
+// to come, and the silence ended the wait for it: then the second start has to be
+// detected too, which takes longer
 static int test_start_cut(void) {
   const uint_t hop_size = 512, samplerate = 44100;
   uint_t len, gap, n, i, notes_after = 0;
@@ -336,7 +338,7 @@ static int test_start_cut(void) {
         aubio_notes_do(o, in, out);
         if (out->data[0] != 0 && n >= stop) {
           notes_after++;
-          if (n < back + 4) {
+          if (n < back + (len < 4 ? 3 : 2)) {
             PRINT_ERR("%u hops of sound, %u of silence: a note %u hops after "
                       "the sound came back\n",
                       len, gap, n - back);
@@ -353,6 +355,113 @@ static int test_start_cut(void) {
   del_aubio_notes(o);
   del_fvec(out);
   del_fvec(in);
+  return err;
+}
+
+// the start and the end of each note that notes gives for these tones of 0.8 s,
+// one after the other without a gap or a change of level or phase, must be
+// theirs, and each must start within 0.12 s, or 0.2 s for the way back over a
+// step, which could be a vibrato. A median of 6 hops took the second
+// of 440 and 660 Hz for 220 Hz
+static int test_change_of_pitch(void) {
+  const uint_t tunes[][3] = {
+      {69, 76, 69}, {60, 62, 64}, {57, 69, 57}, {72, 71, 72}};
+  const uint_t settings[][3] = {
+      {44100, 2048, 512}, {44100, 1024, 256}, {30000, 1024, 500}};
+  uint_t s, k, n, i;
+  int err = 0;
+  for (s = 0; s < sizeof(settings) / sizeof(settings[0]); s++) {
+    const uint_t samplerate = settings[s][0], hop_size = settings[s][2];
+    const uint_t len = 8 * samplerate / 10;
+    fvec_t *in = new_fvec(hop_size), *out = new_fvec(3);
+    aubio_notes_t *o =
+        new_aubio_notes("default", settings[s][1], hop_size, samplerate);
+    if (!in || !out || !o)
+      return 1;
+    for (k = 0; k < sizeof(tunes) / sizeof(tunes[0]); k++) {
+      double phase = 0;
+      uint_t found = 0, late;
+      smpl_t sounding = 0;
+      aubio_notes_reset(o);
+      for (n = 0; n + hop_size <= 3 * len; n += hop_size) {
+        for (i = 0; i < hop_size; i++) {
+          const double midi = tunes[k][(n + i) / len];
+          phase += 2. * M_PI * 440. * pow(2., (midi - 69.) / 12.) / samplerate;
+          in->data[i] = (smpl_t)(.5 * sin(phase));
+        }
+        aubio_notes_do(o, in, out);
+        if (out->data[2] != sounding &&
+            (out->data[0] != 0 || out->data[2] != 0)) {
+          PRINT_ERR("tune %u at %u Hz: %.0f ends, not %.0f\n", k, samplerate,
+                    (double)out->data[2], (double)sounding);
+          err = 1;
+        }
+        if (out->data[0] == 0)
+          continue;
+        sounding = out->data[0];
+        late = found == 2 && tunes[k][2] == tunes[k][0] &&
+               tunes[k][0] < tunes[k][1] + 3 && tunes[k][1] < tunes[k][0] + 3;
+        if (found >= 3 || sounding != (smpl_t)tunes[k][found] ||
+            n + hop_size > found * len + (late ? 20 : 12) * samplerate / 100) {
+          PRINT_ERR("tune %u at %u Hz: note %u is %.0f, %.3f s in\n", k,
+                    samplerate, found, (double)sounding,
+                    (double)(n + hop_size) / samplerate);
+          err = 1;
+        }
+        found++;
+      }
+      if (found != 3) {
+        PRINT_ERR("tune %u at %u Hz: %u notes, not 3\n", k, samplerate, found);
+        err = 1;
+      }
+    }
+    del_aubio_notes(o);
+    del_fvec(out);
+    del_fvec(in);
+  }
+  return err;
+}
+
+// a sung tone of 3 s, with a vibrato of 5 a second, is one note, and one or two
+// more if it goes far enough: not one for each time it goes back and forth
+static int test_vibrato(void) {
+  const uint_t samplerate = 30000, buf_size = 1024, hop_size = 500;
+  const double widths[] = {.3, .5, .75, 1.}; // semitones up and down
+  const double centers[] = {60., 60.5};
+  uint_t w, c, i, k, n;
+  int err = 0;
+  for (w = 0; w < 4; w++) {
+    for (c = 0; c < 2; c++) {
+      fvec_t *in = new_fvec(hop_size), *out = new_fvec(3);
+      aubio_notes_t *o =
+          new_aubio_notes("default", buf_size, hop_size, samplerate);
+      double phase = 0;
+      uint_t found = 0;
+      if (!in || !out || !o)
+        return 1;
+      for (n = 0; n + hop_size <= 3 * samplerate; n += hop_size) {
+        for (i = 0; i < hop_size; i++) {
+          const double t = (double)(n + i) / samplerate;
+          const double midi = centers[c] + widths[w] * sin(2. * M_PI * 5. * t);
+          double x = 0;
+          phase += 2. * M_PI * 440. * pow(2., (midi - 69.) / 12.) / samplerate;
+          for (k = 1; k < 7; k++)
+            x += .3 * sin(k * phase) / k;
+          in->data[i] = (smpl_t)x;
+        }
+        aubio_notes_do(o, in, out);
+        found += out->data[0] != 0;
+      }
+      if (found < 1 || found > 3) {
+        PRINT_ERR("vibrato of %.2f around %.1f: %u notes\n", widths[w],
+                  centers[c], found);
+        err = 1;
+      }
+      del_aubio_notes(o);
+      del_fvec(out);
+      del_fvec(in);
+    }
+  }
   return err;
 }
 
@@ -417,7 +526,7 @@ int main(void) {
       if (new_aubio_notes("default", buf_size, 0, samplerate)) return 1);
   EXPECT_LOGGED(
       if (new_aubio_notes("default", buf_size, hop_size, 0)) return 1);
-  // four times this doesn't fit 32 bits
+  // eight times this doesn't fit 32 bits
   EXPECT_LOGGED(if (new_aubio_notes("default", (1u << 30) + 1024, hop_size,
                                     samplerate)) return 1);
   if (test_low_notes())
@@ -425,7 +534,7 @@ int main(void) {
   // run them all, so that each one reports
   if (test_stops() + test_start_cut() + test_broken_block(1) +
       test_broken_block(2) + test_refused_silence() + test_release_drop() +
-      test_creation_message())
+      test_change_of_pitch() + test_vibrato() + test_creation_message())
     return 1;
   aubio_cleanup();
   return 0;

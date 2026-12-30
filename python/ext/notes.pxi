@@ -13,10 +13,12 @@ cdef class notes:
 
     :meth:`get_note_on`, :meth:`get_velocity` and :meth:`get_note_off` read
     the values of the last call. Each call returns the same array,
-    overwritten by the next: copy it to keep it. A note comes 5 or 6 hops after
-    its start was detected. Silence, a hop quieter than :meth:`set_silence` says
-    or with NaN, infinity or a value beyond 1e10 in it, ends the note that is on, and
-    one still to come doesn't start.
+    overwritten by the next: copy it to keep it. A note comes as soon as its pitch
+    is steady, mostly 50 to 120 ms after its start. The same note starts again only
+    if the level has risen by 5 dB. A new pitch is a new note without an onset, too,
+    but a vibrato gives few notes too many. Silence, a hop quieter than
+    :meth:`set_silence` says or with NaN, infinity or a value beyond 1e10 in it, ends
+    the note that is on, and one still to come doesn't start.
 
     `method` is an onset method as for :class:`onset`.
 
@@ -61,7 +63,8 @@ cdef class notes:
     @property
     def buf_size(self):
         """int: Length of the window that finds the start of a note, in samples. The
-        pitch is found in one 4 times as long."""
+        pitch is found in this one or in one 2 or 4 times as long, whichever is nearest
+        to 75 ms. Low notes are found in one twice as long as that."""
         return self._buf_size
 
     @property
