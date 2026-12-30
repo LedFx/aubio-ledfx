@@ -736,48 +736,6 @@
       "severity": "error"
     },
     {
-      "column": 21,
-      "path": "python/tests/test_hztomel.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Literal['s']` is not assignable to parameter `f` with type `float` in function `aubio._aubio.hztomel`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "python/tests/test_hztomel.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `bytes` is not assignable to parameter `m` with type `float` in function `aubio._aubio.meltohz`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "python/tests/test_hztomel.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Literal['ad']` is not assignable to parameter `o` with type `Buffer | Iterable[SupportsIndex] | SupportsBytes | SupportsIndex` in function `bytes.__new__`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "python/tests/test_hztomel.py",
-      "name": "missing-argument",
-      "concise_description": "Missing argument `m` in function `aubio._aubio.meltohz`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "python/tests/test_hztomel.py",
-      "name": "bad-argument-count",
-      "concise_description": "Missing positional argument `m` in function `aubio._aubio.meltohz_htk`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "python/tests/test_hztomel.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Literal['0']` is not assignable to parameter `m` with type `float` in function `aubio._aubio.hztomel_htk`",
-      "severity": "error"
-    },
-    {
       "column": 37,
       "path": "python/tests/test_mfcc.py",
       "name": "implicit-any-parameter",

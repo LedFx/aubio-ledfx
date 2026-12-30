@@ -184,13 +184,17 @@ cdef cnp.ndarray readable(cnp.ndarray a):
     memory: strided, unaligned or with swapped bytes. Take the pointers from what this
     returns, and keep it until aubio is done. A copy lets other threads in, also into a
     critical section."""
-    cdef cnp.ndarray copy
     if not (cnp.PyArray_ISCARRAY_RO(a) and cnp.PyArray_ISNOTSWAPPED(a)):
-        copy = cnp.PyArray_EMPTY(
-            cnp.PyArray_NDIM(a), cnp.PyArray_DIMS(a), SMPL_TYPE, 0)
-        cnp.PyArray_CopyInto(copy, a)
-        a = copy
+        a = copy_as(SMPL_TYPE, a)
     return a
+
+
+cdef cnp.ndarray copy_as(int type, cnp.ndarray a):
+    """A copy with values of this type, one after the other."""
+    cdef cnp.ndarray copy = cnp.PyArray_EMPTY(
+        cnp.PyArray_NDIM(a), cnp.PyArray_DIMS(a), type, 0)
+    cnp.PyArray_CopyInto(copy, a)
+    return copy
 
 
 cdef inline void point_at(cnp.ndarray a, fvec_t *vec) noexcept:
@@ -237,6 +241,19 @@ cdef cnp.ndarray input_matrix(x, str what, fmat_t *mat):
     for i in range(mat.height):
         mat.data[i] = <smpl_t *>cnp.PyArray_GETPTR1(a, i)
     return a
+
+
+cdef object as_numbers(x, str called, str name):
+    """as_double() that takes an array of any shape too, and gives a copy of it as doubles.
+    An array with 0 dimensions is a number."""
+    cdef cnp.ndarray a
+    if not cnp.PyArray_Check(x) or cnp.PyArray_NDIM(<cnp.ndarray>x) == 0:
+        return as_double(x, called, name)
+    a = x
+    if not (cnp.PyArray_ISFLOAT(a) or cnp.PyArray_ISINTEGER(a) or cnp.PyArray_ISBOOL(a)):
+        raise TypeError(f"{argument_of(called, name)} must be a real number or an array"
+                        f" of them, not of {a.dtype}")
+    return copy_as(cnp.NPY_DOUBLE, a)
 
 
 cdef inline bint is_writable(cnp.ndarray a) noexcept:

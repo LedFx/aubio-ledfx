@@ -25,6 +25,7 @@ import aubio
 import numpy as np
 
 N = 2 ** 20
+numbers = np.ones(N, np.float32)
 MAKE = {
     "chroma": lambda: aubio.chroma(N, 44100),
     "cvec": lambda: aubio.cvec(N),
@@ -32,6 +33,7 @@ MAKE = {
     "drums": lambda: aubio.drums(N, N // 2, 44100),
     "fft": lambda: aubio.fft(N),
     "filterbank": lambda: aubio.filterbank(2, N),
+    "hztomel": lambda: aubio.hztomel(numbers),
     "mfcc": lambda: aubio.mfcc(N, 2, 2, 44100),
     "notefinder": lambda: aubio.notefinder(N, 44100),
     "notes": lambda: aubio.notes("default", N // 4, N // 8, 44100),
@@ -105,9 +107,9 @@ print(*sorted(raised))
 
 NATIVE = ("x86_64", "aarch64")
 NAMES = [
-    "chroma", "cvec", "dct", "drums", "fft", "filterbank", "mfcc",
-    "notefinder", "notes", "onset", "pitch", "pvoc", "sections", "specdesc",
-    "tempo", "tss", "window",
+    "chroma", "cvec", "dct", "drums", "fft", "filterbank", "hztomel",
+    "mfcc", "notefinder", "notes", "onset", "pitch", "pvoc", "sections",
+    "specdesc", "tempo", "tss", "window",
 ]
 
 

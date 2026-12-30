@@ -437,61 +437,101 @@ def ishift(vec, /):
 # ------------------------------------------- frequencies, notes, mels and bins
 
 
-cdef double converted(smpl_t value, conversion_t convert) except? -1:
-    """aubio warns of a value below 0."""
+# A number gives a float. A numpy array gives a new array of float_type with the same
+# shape, whose values are those that each number would give. These are no ufuncs, which
+# would give numpy.float64 for a number and an array of float64 for one of float64, and
+# would tell aubio's warnings in the middle of the work.
+
+cdef struct conversion_of_bins:
+    bin_conversion_t convert
+    smpl_t samplerate
+    smpl_t fftsize
+
+
+cdef inline smpl_t convert_one(
+        double x, conversion_t convert, const conversion_of_bins *bins) noexcept nogil:
+    """with one of the two, the other is NULL"""
+    if bins is not NULL:
+        return bins.convert(<smpl_t>x, bins.samplerate, bins.fftsize)
+    return convert(<smpl_t>x)
+
+
+cdef object converted(x, conversion_t convert, const conversion_of_bins *bins=NULL):
+    """x is what as_numbers() gave."""
+    cdef double value
+    cdef cnp.npy_intp i
+    cdef cnp.ndarray numbers, results
+    cdef const double *given
+    cdef smpl_t *result
+    if isinstance(x, float):
+        value = x
+        begin()
+        value = convert_one(value, convert, bins)
+        done(RuntimeError)
+        return value
+    numbers = x
+    results = cnp.PyArray_EMPTY(
+        cnp.PyArray_NDIM(numbers), cnp.PyArray_DIMS(numbers), SMPL_TYPE, 0)
+    given = <const double *>cnp.PyArray_DATA(numbers)
+    result = <smpl_t *>cnp.PyArray_DATA(results)
     begin()
-    value = convert(value)
+    for i in range(cnp.PyArray_SIZE(numbers)):
+        result[i] = convert_one(given[i], convert, bins)
     done(RuntimeError)
-    return value
+    return results
 
 
 def hztomel(f, htk=False):
-    """Convert a scalar from frequency to mel scale.
+    """Convert from frequency to mel scale.
 
     A frequency below 0 gives 0, with a warning.
 
     Parameters
     ----------
-    f : float
-        input frequency, in Hz
+    f : float or numpy.ndarray
+        input frequency, in Hz, or an array of them
     htk : bool
         if `True`, use Htk mel scale instead of Slaney.
 
     Returns
     -------
-    float
-        output mel
+    float or numpy.ndarray
+        output mel: for an array, a new one of :data:`float_type` with the same shape
 
     Example
     -------
 
     >>> aubio.hztomel(1000), round(aubio.hztomel(2000, htk=True), 1)
     (15.0, 1521.4)
+    >>> aubio.hztomel(np.array([[0, 200], [400, 1000]]))
+    array([[ 0.,  3.],
+           [ 6., 15.]], dtype=float32)
 
     See Also
     --------
     meltohz
     """
-    cdef smpl_t value = as_double(f, "hztomel()", "f")
-    return converted(value, aubio_hztomel_htk if htk else aubio_hztomel)
+    f = as_numbers(f, "hztomel()", "f")
+    return converted(f, aubio_hztomel_htk if htk else aubio_hztomel)
 
 
 def meltohz(m, htk=False):
-    """Convert a scalar from mel scale to frequency.
+    """Convert from mel scale to frequency.
 
     A mel below 0 gives 0, with a warning.
 
     Parameters
     ----------
-    m : float
-        input mel
+    m : float or numpy.ndarray
+        input mel, or an array of them
     htk : bool
         if `True`, use Htk mel scale instead of Slaney.
 
     Returns
     -------
-    float
-        output frequency, in Hz
+    float or numpy.ndarray
+        output frequency, in Hz: for an array, a new one of :data:`float_type` with the
+        same shape
 
     Example
     -------
@@ -503,8 +543,8 @@ def meltohz(m, htk=False):
     --------
     hztomel
     """
-    cdef smpl_t value = as_double(m, "meltohz()", "m")
-    return converted(value, aubio_meltohz_htk if htk else aubio_meltohz)
+    m = as_numbers(m, "meltohz()", "m")
+    return converted(m, aubio_meltohz_htk if htk else aubio_meltohz)
 
 
 def hztomel_htk(f, /):
@@ -514,7 +554,7 @@ def hztomel_htk(f, /):
     --------
     hztomel
     """
-    return converted(as_double(f, "hztomel_htk()", "f"), aubio_hztomel_htk)
+    return converted(as_numbers(f, "hztomel_htk()", "f"), aubio_hztomel_htk)
 
 
 def meltohz_htk(m, /):
@@ -524,16 +564,17 @@ def meltohz_htk(m, /):
     --------
     meltohz
     """
-    return converted(as_double(m, "meltohz_htk()", "m"), aubio_meltohz_htk)
+    return converted(as_numbers(m, "meltohz_htk()", "m"), aubio_meltohz_htk)
 
 
-cdef double with_bins(
-        x, samplerate, fftsize, str called, str name,
-        bin_conversion_t convert) except? -1:
-    cdef smpl_t value = as_double(x, called, name)
-    cdef smpl_t rate = as_double(samplerate, called, "samplerate")
-    cdef smpl_t size = as_double(fftsize, called, "fftsize")
-    return convert(value, rate, size)
+cdef object with_bins(
+        x, samplerate, fftsize, str called, str name, bin_conversion_t convert):
+    cdef conversion_of_bins bins
+    x = as_numbers(x, called, name)
+    bins.convert = convert
+    bins.samplerate = as_double(samplerate, called, "samplerate")
+    bins.fftsize = as_double(fftsize, called, "fftsize")
+    return converted(x, NULL, &bins)
 
 
 def bintomidi(fftbin, samplerate, fftsize, /):
@@ -542,8 +583,8 @@ def bintomidi(fftbin, samplerate, fftsize, /):
 
     Parameters
     ----------
-    fftbin : float
-        input frequency bin
+    fftbin : float or numpy.ndarray
+        input frequency bin, or an array of them
     samplerate : float
         sampling rate of the signal
     fftsize : float
@@ -551,8 +592,9 @@ def bintomidi(fftbin, samplerate, fftsize, /):
 
     Returns
     -------
-    float
+    float or numpy.ndarray
         Frequency converted to midi note, as by :py:func:`freqtomidi`.
+        For an array, a new one of :data:`float_type` with the same shape.
 
     Example
     -------
@@ -570,8 +612,8 @@ def miditobin(midi, samplerate, fftsize, /):
 
     Parameters
     ----------
-    midi : float
-        input frequency, in midi note
+    midi : float or numpy.ndarray
+        input frequency, in midi note, or an array of them
     samplerate : float
         sampling rate of the signal
     fftsize : float
@@ -579,8 +621,9 @@ def miditobin(midi, samplerate, fftsize, /):
 
     Returns
     -------
-    float
+    float or numpy.ndarray
         Frequency converted to FFT bin: 0 for a note above 140.
+        For an array, a new one of :data:`float_type` with the same shape.
 
     Examples
     --------
@@ -600,8 +643,8 @@ def bintofreq(fftbin, samplerate, fftsize, /):
 
     Parameters
     ----------
-    fftbin : float
-        input frequency bin
+    fftbin : float or numpy.ndarray
+        input frequency bin, or an array of them
     samplerate : float
         sampling rate of the signal
     fftsize : float
@@ -609,8 +652,9 @@ def bintofreq(fftbin, samplerate, fftsize, /):
 
     Returns
     -------
-    float
+    float or numpy.ndarray
         Frequency converted to Hz: 0 for a bin below 0.
+        For an array, a new one of :data:`float_type` with the same shape.
 
     Example
     -------
@@ -628,8 +672,8 @@ def freqtobin(freq, samplerate, fftsize, /):
 
     Parameters
     ----------
-    freq : float
-        input frequency, in Hz
+    freq : float or numpy.ndarray
+        input frequency, in Hz, or an array of them
     samplerate : float
         sampling rate of the signal
     fftsize : float
@@ -637,8 +681,9 @@ def freqtobin(freq, samplerate, fftsize, /):
 
     Returns
     -------
-    float
+    float or numpy.ndarray
         Frequency converted to FFT bin: 0 for a frequency below 0.
+        For an array, a new one of :data:`float_type` with the same shape.
 
     Examples
     --------

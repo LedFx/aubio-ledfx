@@ -337,14 +337,14 @@ def signature(function: ast.FunctionDef) -> list[Parameter]:
 
 
 @functools.cache
-def signatures() -> dict[str, list[Parameter]]:
+def overloads() -> dict[str, list[list[Parameter]]]:
     """Of "onset" (the constructor), "onset()" (a call), "onset().get_last" and
     "window", as the stub beside the module gives them."""
     stub = Path(aubio.__file__).with_name("_aubio.pyi").read_text(encoding="utf-8")
-    found: dict[str, list[Parameter]] = {}
+    found: dict[str, list[list[Parameter]]] = {}
     for node in ast.parse(stub).body:
         if isinstance(node, ast.FunctionDef):
-            found[node.name] = signature(node)
+            found.setdefault(node.name, []).append(signature(node))
         elif isinstance(node, ast.ClassDef):
             for method in node.body:
                 # the attributes are properties in the stub
@@ -354,8 +354,14 @@ def signatures() -> dict[str, list[Parameter]]:
                     "__init__": node.name,
                     "__call__": f"{node.name}()",
                 }.get(method.name, f"{node.name}().{method.name}")
-                found[form] = signature(method)
+                found[form] = [signature(method)]
     return found
+
+
+def signatures() -> dict[str, list[Parameter]]:
+    """The first of overloads(): for the functions that take a number or an array, the
+    one with a number."""
+    return {form: every[0] for form, every in overloads().items()}
 
 
 # ------------------------------------------------------------------ the calls
