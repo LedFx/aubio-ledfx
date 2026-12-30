@@ -1,6 +1,6 @@
 """What Cython, or a class written in it, easily does wrong without anybody
 noticing: numbers that are cut, arguments that run Python code, objects that are
-made twice, and messages of aubio that end up in another call."""
+never freed, and messages of aubio that end up in another call."""
 
 import subprocess
 import sys
@@ -49,23 +49,28 @@ def test_float_keeps_its_precision() -> None:
 class Meddler:
     """A number that does something when it is converted."""
 
-    def __init__(self, value: int, do: Callable[[], object]) -> None:
+    def __init__(self, value: float, do: Callable[[], object]) -> None:
         self.value = value
         self.do = do
 
-    def __index__(self) -> int:
+    def __float__(self) -> float:
         self.do()
         return self.value
 
-    def __float__(self) -> float:
-        return float(self.__index__())
 
-
-@pytest.mark.parametrize("name", ["minioi", "silence"])
-def test_argument_may_make_the_object_again(name: str) -> None:
+def test_argument_may_use_the_object() -> None:
+    """and what aubio says then doesn't end up in the outer call, or the reverse"""
     onset = aubio.onset()
-    getattr(onset, f"set_{name}")(Meddler(5, lambda: onset.__init__()))
-    assert getattr(onset, f"get_{name}")() == 5
+    set_threshold: Callable[..., None] = onset.set_threshold
+
+    def refused() -> None:
+        with pytest.raises(ValueError, match="silence threshold .* got nan"):
+            onset.set_silence(float("nan"))
+
+    with pytest.raises(ValueError, match="peak-picking threshold .* got inf"):
+        set_threshold(Meddler(float("inf"), refused))
+    set_threshold(Meddler(0.5, refused))
+    assert onset.get_threshold() == 0.5
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="needs memory that isn't used")
@@ -79,8 +84,8 @@ def test_huge_array_is_not_cut_to_32_bits() -> None:
 
 
 def test_copy_of_an_array_runs_no_python_code() -> None:
-    """aubio copies strided input. numpy can call this method for a copy, which
-    could make the object again while it is in use."""
+    """aubio copies strided input. numpy can call this method for a copy, in
+    the middle of the call."""
     seen: list[object] = []
 
     def finalize(self: object, obj: object) -> None:
@@ -125,9 +130,9 @@ def grown_kb(setup: str, call: str, times: int) -> int:
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
-def test_second_init_frees_the_first() -> None:
-    setup = "o = aubio.onset('default', 4096, 512, 44100)"
-    assert grown_kb(setup, "o.__init__()", times=500) < 8 * 1024
+def test_objects_are_freed() -> None:
+    call = "aubio.onset('default', 4096, 512, 44100)"
+    assert grown_kb("", call, times=500) < 8 * 1024
 
 
 # aubio logs the reason as a warning
@@ -145,48 +150,6 @@ o = aubio.onset()
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
 def test_warning_with_the_reason_is_freed() -> None:
     assert grown_kb(REFUSED, "refused()", times=20_000) < 4 * 1024
-
-
-# with no memory left for what aubio allocates, which is far more than Python
-# and numpy may still have in reserve
-FAILING_INIT = """
-import sys
-from resource import RLIMIT_AS, getpagesize, getrlimit, setrlimit
-import aubio
-
-onset = aubio.onset("default", 2 ** 22, 512, 44100)
-onset.set_threshold(0.5)
-output = onset(aubio.fvec(512))
-hard = getrlimit(RLIMIT_AS)[1]
-with open("/proc/self/statm") as statm:
-    used = int(statm.read().split()[0]) * getpagesize()
-setrlimit(RLIMIT_AS, (used + 2 ** 20, hard))
-try:
-    aubio.onset("default", 2 ** 22, 512, 44100)
-except (MemoryError, RuntimeError):
-    pass
-else:
-    sys.exit("no limit")
-try:
-    onset.__init__()
-except (MemoryError, RuntimeError):
-    pass
-else:
-    sys.exit("made, as if the first object was freed before")
-setrlimit(RLIMIT_AS, (hard, hard))
-assert onset.get_threshold() == 0.5
-assert onset(aubio.fvec(512)) is output
-"""
-
-
-@pytest.mark.skipif(sys.platform != "linux", reason="limits the memory")
-def test_second_init_failing_keeps_the_object() -> None:
-    run = subprocess.run(
-        [sys.executable, "-c", FAILING_INIT], capture_output=True, text=True, timeout=120
-    )
-    if run.stderr == "no limit\n":
-        pytest.skip("QEMU ignores the limit")
-    assert run.returncode == 0, run.stderr[-2000:]
 
 
 def test_message_of_a_refused_call_stays_there() -> None:

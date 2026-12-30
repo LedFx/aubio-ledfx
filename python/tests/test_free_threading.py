@@ -280,7 +280,6 @@ def shared_onset() -> Shared:
             obj.get_last,
             lambda: obj.set_threshold(0.3),
             lambda: obj.set_default_parameters("hfc"),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -606,7 +605,8 @@ def test_one_object_shared_by_threads(make: Callable[[], Shared]) -> None:
 
 
 class Fresh(NamedTuple):
-    """an object made without __init__: calls on it, and its __init__"""
+    """an object of a class in C, made without __init__: calls on it, and its
+    __init__"""
 
     calls: list[Callable[[], object]]
     init: Callable[[], None]
@@ -619,7 +619,6 @@ def fresh_objects() -> list[Fresh]:
     pvoc = aubio.pvoc.__new__(aubio.pvoc)
     filterbank = aubio.filterbank.__new__(aubio.filterbank)
     digital_filter = aubio.digital_filter.__new__(aubio.digital_filter)
-    onset = aubio.onset.__new__(aubio.onset)
     mfcc = aubio.mfcc.__new__(aubio.mfcc)
     tss = aubio.tss.__new__(aubio.tss)
     drums = aubio.drums.__new__(aubio.drums)
@@ -642,7 +641,6 @@ def fresh_objects() -> list[Fresh]:
             [lambda: digital_filter(hop), digital_filter.reset],
             lambda: digital_filter.__init__(),
         ),
-        Fresh([lambda: onset(hop), onset.is_onset], lambda: onset.__init__()),
         Fresh([lambda: mfcc(spectrum)], lambda: mfcc.__init__()),
         Fresh([lambda: tss(spectrum)], lambda: tss.__init__()),
         Fresh([lambda: drums(spectrum), drums.get_kick], lambda: drums.__init__()),

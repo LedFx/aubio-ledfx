@@ -107,6 +107,7 @@ print(*sorted(raised))
 RAISES = {
     "cvec": "MemoryError",
     "fft": "MemoryError",
+    "onset": "MemoryError",
     "pvoc": "MemoryError",
     "window": "MemoryError ValueError",
 }

@@ -49,6 +49,13 @@ CHANGED: dict[str, tuple[str, str]] = {
 # The classes that are written in Cython. Their errors name the argument as the
 # caller knows it, and nothing from the inside of aubio.
 IN_CYTHON = ("onset",)
+CHANGED |= {
+    f"{name}().__init__(1, nope=2)": (
+        f"RuntimeError: an aubio.{name} can't be set up again: make a new one",
+        "it would have no effect",
+    )
+    for name in IN_CYTHON
+}
 INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
 
 # So these say something else than snapshot.json too.
@@ -650,19 +657,47 @@ def test_constructor_takes_its_arguments_in_order(name: str) -> None:
     names = [parameter.name for parameter in signatures()[name]]
     method = "yin" if name == "pitch" else "energy"
     values = [method if n == "method" else 2 * getattr(default, n) for n in names]
-    made = CLASSES[name](*values)
-    assert [getattr(made, n) for n in names] == values
+    for count in range(len(names) + 1):  # so many by position, the others by name
+        named = dict(zip(names[count:], values[count:], strict=True))
+        made = CLASSES[name](*values[:count], **named)
+        assert [getattr(made, n) for n in names] == values
 
 
-@pytest.mark.parametrize("name", sorted(set(CLASSES) - {"cvec"}))
+def calls_without_init(name: str) -> Iterator[tuple[str, str]]:
+    """Every method of an object made with __new__ only, and of any other."""
+    for form in signatures():
+        if form.startswith(f"{name}()"):
+            fits = ", ".join(fitting(form, p) for p in signatures()[form])
+            method = form.replace(f"{name}()", f"{name}.__new__({name})", 1)
+            yield f"{method}({fits})", f"{form}({fits})"
+
+
+# those in C, but for cvec
+@pytest.mark.parametrize("name", sorted(set(CLASSES) - {"cvec", *IN_CYTHON}))
 def test_object_without_init_is_refused(name: str) -> None:
-    forms = [form for form in signatures() if form.startswith(f"{name}()")]
-    assert forms
-    for form in forms:
-        fits = [fitting(form, p) for p in signatures()[form]]
-        method = form.replace(f"{name}()", f"{name}.__new__({name})", 1)
+    calls = list(calls_without_init(name))
+    assert calls
+    for call, _ in calls:
         refusal = f"RuntimeError: aubio.{name} object is not initialised"
-        assert outcome(f"{method}({', '.join(fits)})") == refusal
+        assert outcome(call) == refusal
+
+
+@pytest.mark.parametrize("name", IN_CYTHON)
+def test_object_is_complete_without_init(name: str) -> None:
+    calls = list(calls_without_init(name))
+    assert calls
+    for call, usual in calls:
+        assert outcome(call) == outcome(usual)
+        assert outcome(call).startswith("returns ")
+
+
+@pytest.mark.parametrize("name", IN_CYTHON)
+def test_object_is_set_up_once(name: str) -> None:
+    bare = eval(f"{name}.__new__({name})", dict(NAMES))
+    bare.__init__()
+    for made in (CLASSES[name](), bare):
+        with pytest.raises(RuntimeError, match="can't be set up again: make a new one"):
+            made.__init__()
 
 
 @each_class
