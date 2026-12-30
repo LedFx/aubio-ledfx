@@ -70,6 +70,11 @@ cdef class tss:
         set_float(
             self, self.o, aubio_tss_set_threshold, thrs, "tss.set_threshold()", "thrs")
 
+    def get_threshold(self):
+        """How far the phase of a bin may stray, see :meth:`set_threshold`."""
+        with cython.critical_section(self):
+            return aubio_tss_get_threshold(self.o)
+
     def set_alpha(self, alpha, /):
         """Set `alpha`: 3 by default. For a bin that was transient on the frame before,
         the limit above which it is transient is multiplied by `alpha + beta`, or by
@@ -77,7 +82,17 @@ cdef class tss:
         limit below which it is steady. Raises ValueError if it is not finite."""
         set_float(self, self.o, aubio_tss_set_alpha, alpha, "tss.set_alpha()", "alpha")
 
+    def get_alpha(self):
+        """`alpha`, see :meth:`set_alpha`."""
+        with cython.critical_section(self):
+            return aubio_tss_get_alpha(self.o)
+
     def set_beta(self, beta, /):
         """Set `beta`, which goes with `alpha` (see :meth:`set_alpha`): 4 by default.
         Raises ValueError if it is not finite."""
         set_float(self, self.o, aubio_tss_set_beta, beta, "tss.set_beta()", "beta")
+
+    def get_beta(self):
+        """`beta`, see :meth:`set_alpha`."""
+        with cython.critical_section(self):
+            return aubio_tss_get_beta(self.o)

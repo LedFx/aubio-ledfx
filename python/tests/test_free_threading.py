@@ -421,6 +421,7 @@ def shared_tss() -> Shared:
             lambda: replace_arrays(transient),
             lambda: replace_arrays(steady),
             lambda: obj.set_threshold(0.5),
+            obj.get_threshold,
         ],
         check,
     )
@@ -439,6 +440,7 @@ def shared_pcen() -> Shared:
             lambda: obj(copied),
             obj.get_gain,
             lambda: obj.set_gain(0.9),
+            obj.reset,
         ],
         check,
     )

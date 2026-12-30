@@ -65,6 +65,7 @@ cdef extern from "aubio.h" nogil:
     aubio_pcen_t *new_aubio_pcen(uint_t n_channels, uint_t hop_size, uint_t samplerate)
     void del_aubio_pcen(aubio_pcen_t *)
     void aubio_pcen_do(aubio_pcen_t *, const fvec_t *energies, fvec_t *out)
+    void aubio_pcen_reset(aubio_pcen_t *)
     uint_t aubio_pcen_set_time_constant(aubio_pcen_t *, smpl_t time_constant)
     smpl_t aubio_pcen_get_time_constant(const aubio_pcen_t *)
     uint_t aubio_pcen_set_smoothing(aubio_pcen_t *, smpl_t b)
@@ -94,8 +95,11 @@ cdef extern from "aubio.h" nogil:
     void aubio_tss_do(
         aubio_tss_t *, const cvec_t *spectrum, cvec_t *transient, cvec_t *steady)
     uint_t aubio_tss_set_threshold(aubio_tss_t *, smpl_t thrs)
+    smpl_t aubio_tss_get_threshold(const aubio_tss_t *)
     uint_t aubio_tss_set_alpha(aubio_tss_t *, smpl_t alpha)
+    smpl_t aubio_tss_get_alpha(const aubio_tss_t *)
     uint_t aubio_tss_set_beta(aubio_tss_t *, smpl_t beta)
+    smpl_t aubio_tss_get_beta(const aubio_tss_t *)
 
     ctypedef struct aubio_onset_t
     aubio_onset_t *new_aubio_onset(

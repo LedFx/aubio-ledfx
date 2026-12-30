@@ -158,3 +158,9 @@ uint_t aubio_tss_set_alpha(aubio_tss_t *o, smpl_t alpha) {
 uint_t aubio_tss_set_beta(aubio_tss_t *o, smpl_t beta) {
   return aubio_tss_set(&o->beta, beta, "beta");
 }
+
+smpl_t aubio_tss_get_threshold(const aubio_tss_t *o) { return o->threshold; }
+
+smpl_t aubio_tss_get_alpha(const aubio_tss_t *o) { return o->alpha; }
+
+smpl_t aubio_tss_get_beta(const aubio_tss_t *o) { return o->beta; }

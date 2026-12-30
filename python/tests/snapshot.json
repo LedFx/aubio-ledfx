@@ -196,7 +196,8 @@
         "get_gain": 0.98,
         "get_power": 0.5,
         "get_smoothing": 0.0286068,
-        "get_time_constant": 0.4
+        "get_time_constant": 0.4,
+        "reset": null
       },
       "other_methods": [
         "set_bias", "set_eps", "set_gain", "set_power", "set_smoothing",
@@ -315,7 +316,7 @@
     "tss": {
       "attributes": {"buf_size": 1024, "hop_size": 512},
       "constants": {},
-      "methods": {},
+      "methods": {"get_alpha": 3.0, "get_beta": 4.0, "get_threshold": 0.25},
       "other_methods": ["set_alpha", "set_beta", "set_threshold"]
     }
   },
