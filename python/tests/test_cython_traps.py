@@ -242,7 +242,8 @@ def test_warning_as_error_is_the_reason() -> None:
 
 def test_each_thread_gets_its_own_messages() -> None:
     count = 8
-    barrier = threading.Barrier(count)
+    # with a timeout: a thread that fails before it would hang the others
+    barrier = threading.Barrier(count, timeout=60)
 
     def work(number: int) -> None:
         onset = aubio.onset()
