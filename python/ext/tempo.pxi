@@ -121,7 +121,8 @@ cdef class tempo:
         """Set the level below which a hop is silence, in dB: -90 by default. Raises
         ValueError if it is not finite.
 
-        A silence of up to a beat changes nothing. In a longer one, and before the first
+        A hop with NaN, infinity or a value beyond 1e10 in it is silence, too. A silence
+        of up to a beat changes nothing. In a longer one, and before the first
         sound, until a hop is louder again:
 
         - there are no beats, and get_last() and get_last_tatum() keep the last one,
@@ -134,7 +135,7 @@ cdef class tempo:
         With the sound, all of them come back at once and settle on the new music. The
         count of the bar goes on from the last beat, so the downbeat can be wrong until
         the music since has shown another one: set_bar_length() starts the bar again, and
-        a new object all of it."""
+        reset() all of it."""
         set_float(
             self, self.o, aubio_tempo_set_silence, silence, "tempo.set_silence()",
             "silence")

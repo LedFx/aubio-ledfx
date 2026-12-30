@@ -831,7 +831,9 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
    * NaN for 6 s */
   o->dfframe->data[winlen - step + (uint_t)o->blockpos] =
       isfinite(thresholded->data[0]) ? thresholded->data[0] : 0;
-  if (aubio_silence_detection(input, o->silence) == 1) {
+  /* a block with a value that no sound has is silence */
+  if (!aubio_pvoc_is_valid(input->data, input->length) ||
+      aubio_silence_detection(input, o->silence) == 1) {
     if (o->silent_hops < UINT_MAX)
       o->silent_hops++;
   } else {

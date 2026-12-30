@@ -171,8 +171,42 @@ static int test_short_sound(const char_t *method) {
   return err;
 }
 
+/* a hop with a value that no sound has is silence as well, and wakes nothing */
+static int test_broken_hop(void) {
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -(smpl_t)INFINITY,
+                        (smpl_t)1e30};
+  uint_t n, seed = 1;
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo("default", WIN, HOP, SR);
+  if (!in || !out || !o)
+    return 1;
+  for (n = START; n < BACK; n += HOP) {
+    const uint_t hop = (n - STOP) / HOP;
+    make_hop(in, n, 0, &seed);
+    /* the first one 0.75 s after the last click, when the beats have stopped */
+    if (n > STOP && hop % 45 == 0)
+      in->data[7] = bad[hop / 45 - 1];
+    aubio_tempo_do(o, in, out);
+    if (n >= STOP + SR &&
+        (out->data[0] != 0 || aubio_tempo_get_phase(o) != 0 ||
+         aubio_tempo_get_pulse(o) != 0 || aubio_tempo_get_confidence(o) != 0 ||
+         aubio_tempo_get_bpm(o) == 0)) {
+      PRINT_ERR("hop %u of the silence: beat %f, phase %f, bpm %f\n", hop,
+                (double)out->data[0], (double)aubio_tempo_get_phase(o),
+                (double)aubio_tempo_get_bpm(o));
+      err = 1;
+    }
+  }
+  del_aubio_tempo(o);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
 int main(void) {
   int err = 0;
+  err |= test_broken_hop();
   err |= test_short_sound("default");
   err |= test_short_sound("beatnn");
   err |= test_silence("default", 1, 0, 1);

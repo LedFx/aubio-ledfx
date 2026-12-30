@@ -14,8 +14,9 @@ cdef class notes:
     :meth:`get_note_on`, :meth:`get_velocity` and :meth:`get_note_off` read
     the values of the last call. Each call returns the same array,
     overwritten by the next: copy it to keep it. A note comes 5 or 6 hops after
-    its start was detected. Silence, a hop quieter than :meth:`set_silence` says, ends
-    the note that is on, and one still to come doesn't start.
+    its start was detected. Silence, a hop quieter than :meth:`set_silence` says
+    or with NaN, infinity or a value beyond 1e10 in it, ends the note that is on, and
+    one still to come doesn't start.
 
     `method` is an onset method as for :class:`onset`.
 

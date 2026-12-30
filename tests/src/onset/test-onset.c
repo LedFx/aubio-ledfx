@@ -23,6 +23,40 @@ int test_last_before_the_start(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
                  smpl_t *hops_late);
 
+// a block with a value that no sound has is silence at the start, too: it was
+// an onset there
+static int test_broken_start(void) {
+  const smpl_t bad[] = {(smpl_t)NAN, (smpl_t)INFINITY, -(smpl_t)INFINITY,
+                        (smpl_t)1e30};
+  const uint_t hop_size = 512;
+  uint_t b, at, i, err = 0;
+  // a longer block is taken as well
+  fvec_t *in = new_fvec(2 * hop_size), *out = new_fvec(1);
+  aubio_onset_t *o = new_aubio_onset("default", 1024, hop_size, 44100);
+  if (!in || !out || !o)
+    return 1;
+  for (b = 0; b < sizeof(bad) / sizeof(bad[0]); b++) {
+    for (at = 0; at < 4; at++) {
+      aubio_onset_reset(o);
+      for (i = 0; i < 20; i++) {
+        fvec_zeros(in);
+        if (i == at)
+          in->data[b % 2 ? 7 : hop_size + 7] = bad[b];
+        aubio_onset_do(o, in, out);
+        if (out->data[0] != 0) {
+          PRINT_ERR("an onset in block %u, with %f in block %u of silence\n", i,
+                    (double)bad[b], at);
+          err = 1;
+        }
+      }
+    }
+  }
+  del_aubio_onset(o);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
 int main(void) {
   PRINT_MSG("running the built-in tests\n");
   return test_wrong_params();
@@ -145,6 +179,8 @@ int test_wrong_params(void) {
   if (test_low_latency())
     return 1;
   if (test_digital_silence())
+    return 1;
+  if (test_broken_start())
     return 1;
   if (test_quiet_start())
     return 1;
