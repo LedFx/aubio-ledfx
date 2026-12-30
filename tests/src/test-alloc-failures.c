@@ -39,6 +39,7 @@ static uint_t fail_from = 0; /* the first one to fail, 0 for none */
 static uint_t fail_to = 0;   /* the last one to fail */
 static sint_t live = 0;      /* allocated and not freed yet */
 static uint_t errors = 0;    /* logged so far */
+static uint_t messages = 0;  /* the same, with the warnings */
 static uint_t in_reset = 0;  /* allocations that a reset made: there are none */
 
 static int fails(void) {
@@ -546,7 +547,7 @@ static int run_case(const case_t *c, uint_t first, uint_t last) {
 
 /* returns the number of faults found */
 static int check_case(const case_t *c) {
-  uint_t n, all, told;
+  uint_t n, all, told, told_all;
   sint_t before = live;
   double whole, unset = 0.;
   int faults = 0;
@@ -568,11 +569,18 @@ static int check_case(const case_t *c) {
       int made;
       double expected;
       told = errors;
+      told_all = messages;
       made = run_case(c, n, all ? UINT_MAX : n);
       expected = made == 2 ? unset : whole;
       if (!made && errors != told) {
         PRINT_ERR("%s: logged an error after allocation %d failed: only for"
                   " what the caller can mend\n",
+                  c->name, n);
+        faults++;
+      }
+      if (made == 2 && messages != told_all) {
+        PRINT_ERR("%s: the setter warned and then failed, at allocation %d:"
+                  " the warning isn't the reason\n",
                   c->name, n);
         faults++;
       }
@@ -624,6 +632,7 @@ static void count_errors(sint_t level, const char_t *message, void *data) {
   (void)message;
   (void)data;
   errors += level == AUBIO_LOG_ERR;
+  messages++;
 }
 
 int main(void) {

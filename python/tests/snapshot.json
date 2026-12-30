@@ -1217,11 +1217,11 @@
       "digital_filter(3).set_biquad(0.5, 0.5, 0.5, 0.5, inf)",
       "digital_filter(3).set_biquad(0.5, 0.5, 0.5, 0.5, -1)"
     ],
-    "returns None; 1 x UserWarning: AUBIO WARNING: too many filters, 40 allocated but 1 requested; 2 x UserWarning: AUBIO WARNING: filterbank_mel: set_triangle_bands received a list with twice the frequency 0.000000": ["filterbank().set_triangle_bands(zeros(3), 44100)"],
-    "returns None; 41 x UserWarning: AUBIO WARNING: filterbank_mel: set_triangle_bands received a list with twice the frequency 0.000000": [
+    "returns None; 1 x UserWarning: AUBIO WARNING: filterbank: 41 of the 42 band edges are the same as the one before, the first at 0 Hz": [
       "filterbank().set_triangle_bands(readonly(zeros(42)), 44100)",
       "filterbank().set_triangle_bands(zeros(84)[::2], 44100)"
     ],
+    "returns None; 1 x UserWarning: AUBIO WARNING: too many filters, 40 allocated but 1 requested; 1 x UserWarning: AUBIO WARNING: filterbank: 2 of the 3 band edges are the same as the one before, the first at 0 Hz": ["filterbank().set_triangle_bands(zeros(3), 44100)"],
     "returns None; 42 x UserWarning: AUBIO WARNING: filterbank_mel: freqs should contain only values < samplerate / 2.": ["filterbank().set_triangle_bands(ramp(42), -1)"],
     "returns chroma": ["chroma(samplerate=1)"],
     "returns cvec": [
