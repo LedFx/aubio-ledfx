@@ -22,7 +22,7 @@ steps {
   // The C style (.clang-format). .clang-format-ignore names the third-party and
   // generated files.
   ["clang-format"] {
-    glob = List("src/**/*.[ch]", "python/ext/**/*.[ch]", "tests/**/*.[ch]")
+    glob = List("src/**/*.[ch]", "tests/**/*.[ch]")
     check = new Command { argv = clang_format + List("--dry-run", "--Werror", "{{files}}") }
     fix = new Command { argv = clang_format + List("-i", "{{files}}") }
   }

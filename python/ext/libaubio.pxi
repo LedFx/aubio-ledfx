@@ -31,6 +31,24 @@ cdef extern from "aubio.h" nogil:
     aubio_log_function_t aubio_log_set_level_function(
         int level, aubio_log_function_t function, void *data)
 
+    uint_t fvec_set_window(fvec_t *window, const char *window_type)
+    smpl_t aubio_unwrap2pi(smpl_t phase)
+    smpl_t aubio_bintomidi(smpl_t bin, smpl_t samplerate, smpl_t fftsize)
+    smpl_t aubio_miditobin(smpl_t midi, smpl_t samplerate, smpl_t fftsize)
+    smpl_t aubio_bintofreq(smpl_t bin, smpl_t samplerate, smpl_t fftsize)
+    smpl_t aubio_freqtobin(smpl_t freq, smpl_t samplerate, smpl_t fftsize)
+    smpl_t aubio_hztomel(smpl_t freq)
+    smpl_t aubio_meltohz(smpl_t mel)
+    smpl_t aubio_hztomel_htk(smpl_t freq)
+    smpl_t aubio_meltohz_htk(smpl_t mel)
+    smpl_t aubio_freqtomidi(smpl_t freq)
+    smpl_t aubio_miditofreq(smpl_t midi)
+    smpl_t aubio_zero_crossing_rate(fvec_t *v)
+    smpl_t aubio_level_lin(const fvec_t *v)
+    smpl_t aubio_db_spl(const fvec_t *v)
+    uint_t aubio_silence_detection(const fvec_t *v, smpl_t threshold)
+    smpl_t aubio_level_detection(const fvec_t *v, smpl_t threshold)
+
     ctypedef struct aubio_fft_t
     aubio_fft_t *new_aubio_fft(uint_t size)
     void del_aubio_fft(aubio_fft_t *)
@@ -345,7 +363,9 @@ cdef extern from "aubio.h" nogil:
 cdef extern from "spectral/filterbank_priv.h" nogil:
     const fmat_t *aubio_filterbank_peek_coeffs(const aubio_filterbank_t *)
 
-# the functions, which are still in C
-cdef extern from "legacy.h":
-    int PyAubio_AddLegacy(object module) except -1
-    void PyAubio_LegacyLog(int level, const char *message, void *data) noexcept nogil
+# aubio.h includes it only for those who define AUBIO_UNSTABLE
+cdef extern from "mathutils.h" nogil:
+    void fvec_shift(fvec_t *v)
+    void fvec_ishift(fvec_t *v)
+    smpl_t fvec_alpha_norm(fvec_t *v, smpl_t p)
+    void fvec_min_removal(fvec_t *v)

@@ -68,7 +68,7 @@ class aubio_fvec_wrong_values(TestCase):
         self.assertRaises(ValueError, fvec, a)
 
 class aubio_wrong_fvec_input(TestCase):
-    """ uses min_removal to test PyAubio_IsValidVector """
+    """ uses min_removal to test the check of an array """
 
     def test_no_input(self):
         self.assertRaises(TypeError, min_removal)

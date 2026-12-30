@@ -86,6 +86,10 @@ def test_huge_array_is_not_cut_to_32_bits() -> None:
         aubio.digital_filter()(huge)
     with pytest.raises(ValueError, match=f"argument 'freqs' {any_length}$"):
         aubio.filterbank().set_triangle_bands(huge, 44100)
+    for function in (aubio.level_lin, aubio.min_removal):
+        name = f"{function.__name__}\\(\\)"
+        with pytest.raises(ValueError, match=f"^{name} argument '.*' {any_length}$"):
+            function(huge)
 
 
 def test_copy_of_an_array_runs_no_python_code() -> None:

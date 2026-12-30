@@ -83,7 +83,7 @@ CHANGED |= {
     f"sections()({given})": ("TypeError", "says what came")
     for given in ("zeros(512), None", "zeros(512), onset()", "[1.0], None")
 }
-# what no error of a class may show
+# what no error may show
 INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
 
 # So these say something else than snapshot.json too, and those of better_texts().
@@ -123,9 +123,11 @@ WINDOWS = (
 )
 PRIOR = "AUBIO ERROR: tempo: the prior"
 PRIORS = f"{PRIOR} should be from 41.1 to 2583.9 bpm with this hop size and samplerate"
+CHANGED |= {
+    call: ("TypeError", "both arguments are needed")
+    for call in ("window()", "window('hanning')")
+}
 BETTER_TEXTS |= {
-    "window()": "AUBIO ERROR: window: size should be at least 1, got 0",
-    "window('hanning')": "AUBIO ERROR: window: size should be at least 1, got 0",
     "window('nope', 2)": WINDOWS,
     "pvoc().set_window('nope')": WINDOWS,
     "notefinder().set_frontend('nope')": (
@@ -595,7 +597,8 @@ class Place(NamedTuple):
 
 
 def places(name: str) -> Iterator[Place]:
-    """Every argument of a class and of its methods, with others that fit."""
+    """Every argument of a function, or of a class and its methods, with others that
+    fit."""
     for form, parameters in signatures().items():
         if form.partition("()")[0] != name:
             continue
@@ -603,7 +606,7 @@ def places(name: str) -> Iterator[Place]:
         for i, parameter in enumerate(parameters):
             before, after = ", ".join([*fits[:i], ""]), ", ".join(["", *fits[i + 1 :]])
             told = f"{form.replace('()', '')}() argument '{parameter.name}'"
-            if form == name:
+            if form in CLASSES:
                 before, after = f"{parameter.name}=", ""
             elif form == f"{name}()":
                 told = f"{parameter.name if i else 'input'} of {name}"
@@ -616,23 +619,37 @@ NOT_COUNTS = (
     "tempo.set_delay() argument 'delay'",
     "sections.get_probability() argument 'section'",
 )
-# arrays that can have another length than the one that fits
+# arrays that can have another length than the one that fits, as those of the functions
 ANY_LENGTH = (
     "input of digital_filter",
     "filterbank.set_triangle_bands() argument 'freqs'",
 )
+# functions that write into their argument
+IN_PLACE = ("ishift", "min_removal", "shift")
 
 
 def better_texts() -> Iterator[tuple[str, str]]:
-    """The cases of refusals() for every argument of the classes."""
-    for name in CLASSES:
+    """The cases of refusals() for every argument of the classes and functions."""
+    for name in [*CLASSES, *FUNCTIONS]:
         for place in places(name):
             if place.told in NOT_COUNTS:
                 continue
+            any_length = place.told in ANY_LENGTH or name in FUNCTIONS
             for value, said in refusals(place.parameter, place.fits).items():
-                if value == "zeros(3)" and place.told in ANY_LENGTH:
+                if value == "zeros(3)" and any_length:
                     continue
                 yield f"{place.before}{value}{place.after}", f"{place.told} {said}"
+    for name in IN_PLACE:
+        yield (
+            f"{name}(readonly(zeros(512)))",
+            f"{name}() argument 'vec' is read-only, but aubio writes its result into it",
+        )
+        yield (
+            f"{name}(zeros(1024)[::2])",
+            f"{name}() argument 'vec' must be C-contiguous, aligned and in native byte"
+            " order, as aubio writes its result into it",
+        )
+    for name in CLASSES:
         # with all of them negative, the first one is told
         sizes = [p.name for p in signatures()[name] if p.kind == "int"]
         given = ", ".join(f"{size}=-1" for size in sizes)
@@ -869,7 +886,7 @@ def test_refusals(case: str) -> None:
         assert outcome(case) == outcomes()[case]
 
 
-@each_class
+@pytest.mark.parametrize("name", [*CLASSES, *FUNCTIONS])
 def test_errors_name_what_the_caller_wrote(name: str) -> None:
     for case in cases():
         if not re.match(rf"(setattr\(|delattr\()?{name}\b", case):
@@ -897,7 +914,7 @@ WRONG_TYPES = {
 }
 
 
-@each_class
+@pytest.mark.parametrize("name", [*CLASSES, *FUNCTIONS])
 def test_type_errors_name_the_argument(name: str) -> None:
     for place in places(name):
         for value in WRONG_TYPES.get(place.parameter.kind, ()):

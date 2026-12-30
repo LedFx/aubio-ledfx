@@ -57,8 +57,7 @@ cdef void keep_message(int level, const char *message, void *data) noexcept nogi
     cdef char *text
     cdef size_t length
     if not logged.recording:
-        PyAubio_LegacyLog(level, message, data)
-        return
+        return  # nobody would tell it
     if level == AUBIO_LOG_ERR:
         text = logged.error
         logged.failed = True

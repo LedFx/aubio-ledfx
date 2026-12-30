@@ -41,8 +41,7 @@ Without mise, use the `uv` commands in
 ```
 src/                 the C library; aubio.h includes all public headers
   spectral/pffft/    third-party code, as is spectral/ooura_fft8g.c: leave it as it is
-python/ext/          the Python module: _aubio.pyx and its .pxi files in Cython, and the
-                     functions, which are still in C
+python/ext/          the Python module, in Cython: _aubio.pyx and its .pxi files
 python/lib/aubio/    the Python package and its type stubs (.pyi)
 tests/               C tests and fuzzers
 python/tests/        Python tests
@@ -72,8 +71,7 @@ doc/                 the manual (Sphinx) and the C reference's settings (Doxygen
 
 ## The Python module
 
-- The classes are in Cython, the functions still in C. New bindings are in Cython:
-  `onset.pxi` is the pattern, and
+- It is in Cython. `onset.pxi` is the pattern for a class, and
   [Writing the Python module](CONTRIBUTING.md#writing-the-python-module) has the
   rules.
 - A new or changed function also needs its type in

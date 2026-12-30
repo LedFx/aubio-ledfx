@@ -120,6 +120,26 @@ def sections() -> Callable[[np.ndarray], np.ndarray]:
     return lambda hop: made(hop, aubio.tempo("default", SIZE, SIZE, 44100))
 
 
+def copied(function: Callable[[np.ndarray], np.ndarray]) -> Callable[..., np.ndarray]:
+    """one that writes into its argument, and returns a view of it"""
+
+    def call(array: np.ndarray) -> np.ndarray:
+        return function(array).copy()
+
+    return call
+
+
+def with_level(
+    function: Callable[[np.ndarray, float], object], level: float
+) -> Callable[..., object]:
+    """a function that takes a number too"""
+
+    def call(array: np.ndarray) -> object:
+        return function(array, level)
+
+    return call
+
+
 def starred(method: Callable[..., object]) -> Callable[..., object]:
     """a method that takes more than one argument, as one that takes a tuple"""
 
@@ -137,9 +157,11 @@ class Case(NamedTuple):
 
 
 CASES = {
+    "alpha_norm": Case(lambda: with_level(aubio.alpha_norm, 2), [samples, swapped]),
     "chroma()": Case(lambda: aubio.chroma(SIZE), [spectrum]),
     "cvec().norm": Case(lambda: partial(setattr, spectrum(), "norm"), [bins]),
     "cvec().phas": Case(lambda: partial(setattr, spectrum(), "phas"), [bins]),
+    "db_spl": Case(lambda: aubio.db_spl, [samples, swapped]),
     "dct()": Case(lambda: aubio.dct(SIZE), [samples, swapped]),
     "dct().rdo": Case(lambda: aubio.dct(SIZE).rdo, [samples, swapped]),
     "digital_filter()": Case(digital_filter, [samples, swapped]),
@@ -160,7 +182,13 @@ CASES = {
     "filterbank().set_triangle_bands": Case(
         lambda: set_triangle_bands, [frequencies, swapped_frequencies]
     ),
+    "ishift": Case(lambda: copied(aubio.ishift), [samples]),
+    "level_detection": Case(
+        lambda: with_level(aubio.level_detection, -10), [samples, swapped]
+    ),
+    "level_lin": Case(lambda: aubio.level_lin, [samples, swapped]),
     "mfcc()": Case(lambda: aubio.mfcc(SIZE), [spectrum]),
+    "min_removal": Case(lambda: copied(aubio.min_removal), [samples]),
     "notefinder()": Case(lambda: aubio.notefinder(SIZE, 44100), [spectrum]),
     "notefinder().do_activations": Case(
         lambda: starred(aubio.notefinder(SIZE, 44100).do_activations),
@@ -180,11 +208,16 @@ CASES = {
     "pvoc().rdo": Case(lambda: aubio.pvoc(SIZE, SIZE).rdo, [spectrum]),
     "sections()": Case(sections, [samples, swapped]),
     "sections().do_features": Case(lambda: aubio.sections().do_features, [features]),
+    "shift": Case(lambda: copied(aubio.shift), [samples]),
+    "silence_detection": Case(
+        lambda: with_level(aubio.silence_detection, 10), [samples, swapped]
+    ),
     "specdesc()": Case(lambda: aubio.specdesc("energy", SIZE), [spectrum]),
     "tempo()": Case(
         lambda: aubio.tempo("default", SIZE, SIZE, 44100), [samples, swapped]
     ),
     "tss()": Case(lambda: aubio.tss(SIZE, SIZE), [spectrum]),
+    "zero_crossing_rate": Case(lambda: aubio.zero_crossing_rate, [samples, swapped]),
 }
 
 
@@ -200,7 +233,7 @@ def arrays(value: object) -> list[np.ndarray]:
 
 def values(result: object) -> list[np.ndarray]:
     """a copy of what a call gave"""
-    if isinstance(result, float):
+    if isinstance(result, float | int):
         return [np.array(result)]
     return [array.copy() for array in arrays(result)]
 
@@ -272,12 +305,11 @@ def try_every_collection(name: str) -> None:
 
 
 def test_cases_are_complete() -> None:
-    """Every method that takes an array has one."""
+    """Every method and function that takes an array has one."""
     takes_an_array = {
         form
         for form, parameters in signatures().items()
-        if "()" in form  # not the functions
-        and any(p.kind in ("cvec", "_FMat", "_FVec") for p in parameters)
+        if any(p.kind in ("cvec", "_FMat", "_FVec") for p in parameters)
     }
     assert takes_an_array == {*CASES} - {"cvec().norm", "cvec().phas"}
 

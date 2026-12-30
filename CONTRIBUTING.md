@@ -49,7 +49,7 @@ uv run --no-sync meson test -C builddir_tests
 
 # Lint, the C style and types
 uv run --frozen --only-group dev ruff check --fix
-git ls-files -z 'src/*.[ch]' 'python/ext/*.[ch]' 'tests/*.[ch]' | xargs -0 uv run --frozen --only-group dev clang-format -i
+git ls-files -z 'src/*.[ch]' 'tests/*.[ch]' | xargs -0 uv run --frozen --only-group dev clang-format -i
 uv run --isolated --locked --python 3.12 --only-group typing python tools/pyrefly_check.py --error-stale-baseline
 
 # clang-tidy on the C library (Linux only; mise run check leaves it out)
@@ -181,7 +181,8 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
   run `git config blame.ignoreRevsFile .git-blame-ignore-revs` (GitHub does it
   by itself).
 - **Warnings:** `meson.build` sets which are on (`strict_c_args` and
-  `numeric_c_args`; the tests and the Python module get only some). CI fails on
+  `numeric_c_args`; the tests get only some, and the Python module none, as
+  Cython writes its C). CI fails on
   a new one with GCC; add `-Dwerror=true` to `meson setup` to get the same.
   Mend one without changing the numbers: a double literal makes `smpl_t` math
   run in double, so writing it as a `float` changes results. A cast is the last
@@ -209,10 +210,10 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
 
 ## Writing the Python module
 
-`python/ext/_aubio.pyx` makes the module and includes the `.pxi` files. Their
-classes are in [Cython](https://cython.org). Only functions are still in C, such as
-`window()`: the C files go when they have moved too. `onset.pxi` shows how a class
-looks. A new `.pxi` goes into `python/meson.build` too. The rules:
+The module is written in [Cython](https://cython.org): `python/ext/_aubio.pyx` makes
+it and includes the `.pxi` files. `onset.pxi` shows how a class looks, and
+`functions.pxi` has the functions. A new `.pxi` goes into `python/meson.build` too.
+The rules:
 
 - **Write it once:** `shared.pxi` has what every class does, `convert.pxi` the arguments
   and arrays, `messages.pxi` what aubio logs. What a second class needs goes there too.
@@ -226,9 +227,10 @@ looks. A new `.pxi` goes into `python/meson.build` too. The rules:
   takes `None`, and its errors don't say which argument is wrong. If a method takes
   several, convert all with `as_int()` before `not_negative()` refuses one. Write `/`
   after the arguments of a method: they can't be given by name.
-- **Setters and getters:** many of aubio's functions have the same type, so the
+- **Swapped functions:** many of aubio's functions have the same type, so the
   compiler doesn't see when a method calls the wrong one. `test_snapshot.py` finds it
-  for `set_x()` and `get_x()`; other pairs need a test that tells them apart.
+  for `set_x()` and `get_x()`; all others need a test that tells them apart, as those
+  in `test_functions.py`.
 - **Setters** go through `set_count()`, `set_float()`, `set_floats()` or `set_text()`. A
   class that uses one of these, or of the functions of the next point, goes into the
   list `object_t`.
@@ -262,6 +264,7 @@ looks. A new `.pxi` goes into `python/meson.build` too. The rules:
   `made()` or `refused()`, with nothing else in between. Those come after the critical
   section, as they give aubio's warnings and errors. When a setter fails, the reason
   that aubio logged is the text of the error, also if it logged it as a warning.
+  What aubio logs in any other call is lost.
 - **Docstrings:** every class, method and attribute has one. That of a class starts
   with its signature and says what a call takes and returns: Python doesn't show a
   docstring of `__call__`. Cython adds the signatures of the methods.

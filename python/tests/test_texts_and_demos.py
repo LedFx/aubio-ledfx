@@ -40,23 +40,43 @@ def test_note2freq_ends_of_the_range():
     assert aubio.note2freq("G9") == pytest.approx(12543.854, rel=1e-6)
 
 
-# what those of dct and fvec print depends on the FFT and on the machine
+# what those of dct, fvec and note2freq print depends on the FFT, the machine and the
+# precision, and window has a test of its own
 EXAMPLES = {
     f"{name}.{method}" if method else name: text
-    for name, cls in vars(aubio).items()
-    if isinstance(cls, type) and name not in ("dct", "fvec")
-    for method, member in {"": cls, **vars(cls)}.items()
+    for name, public in vars(aubio).items()
+    if callable(public) and name not in ("dct", "fvec", "note2freq", "window")
+    for method, member in {
+        "": public,
+        **(vars(public) if isinstance(public, type) else {}),
+    }.items()
     if callable(member) and ">>>" in (text := member.__doc__ or "")
 }
 
 
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_docstring_examples(name: str):
-    text = EXAMPLES[name].replace("float32", aubio.float_type)
+    text = EXAMPLES[name]
+    if aubio.float_type == "float64":  # numpy's own, which it leaves out
+        text = text.replace(", dtype=float32", "").replace("float32", "float64")
     test = doctest.DocTestParser().get_doctest(
         text, {"aubio": aubio, "np": np}, name, None, 0
     )
     assert doctest.DocTestRunner().run(test).failed == 0
+
+
+def test_window_formulas_of_the_docstring() -> None:
+    examples = doctest.DocTestParser().get_examples(aubio.window.__doc__ or "")
+    first = next(i for i, x in enumerate(examples) if x.source.startswith("n = 1024"))
+    names: dict[str, np.ndarray] = {}
+    for example in examples[first:]:
+        exec(example.source, {"aubio": aubio, "np": np}, names)
+    kinds = names.keys() - {"n", "x"}
+    assert len(kinds) == 11
+    for kind in kinds:
+        np.testing.assert_allclose(
+            aubio.window(kind, 1024), names[kind], atol=1e-6, err_msg=kind
+        )
 
 
 def test_notes_first_note_ends_nothing():
