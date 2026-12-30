@@ -158,6 +158,16 @@ uint_t aubio_pitch_set_tolerance(aubio_pitch_t *o, smpl_t tol);
 */
 smpl_t aubio_pitch_get_tolerance(aubio_pitch_t *o);
 
+/** forget the input so far, to start on another sound
+
+  \param o pitch detection object as returned by new_aubio_pitch()
+
+  Then the object gives what a new one with the same settings gives. The unit,
+  the tolerance and the silence threshold stay. No memory is allocated.
+
+*/
+void aubio_pitch_reset(aubio_pitch_t *o);
+
 /** deletion of the pitch detection object
 
   \param o pitch detection object as returned by new_aubio_pitch()

@@ -315,6 +315,41 @@ void del_aubio_pitch(aubio_pitch_t *p) {
   AUBIO_FREE(p);
 }
 
+void aubio_pitch_reset(aubio_pitch_t *p) {
+  if (p->buf)
+    fvec_zeros(p->buf);
+  if (p->pv)
+    aubio_pvoc_reset(p->pv);
+  switch (p->type) {
+  case aubio_pitcht_yin:
+    aubio_pitchyin_reset(p->p_object);
+    break;
+  case aubio_pitcht_mcomb:
+    aubio_pitchmcomb_reset(p->p_object);
+    break;
+  case aubio_pitcht_schmitt:
+    aubio_pitchschmitt_reset(p->p_object);
+    break;
+  case aubio_pitcht_fcomb:
+    aubio_pitchfcomb_reset(p->p_object);
+    break;
+  case aubio_pitcht_yinfft:
+    aubio_pitchyinfft_reset(p->p_object);
+    break;
+  case aubio_pitcht_yinfast:
+    aubio_pitchyinfast_reset(p->p_object);
+    break;
+  case aubio_pitcht_specacf:
+    aubio_pitchspecacf_reset(p->p_object);
+    break;
+  case aubio_pitcht_pyinfft:
+    aubio_pitchpyinfft_reset(p->p_object);
+    break;
+  default:
+    break;
+  }
+}
+
 static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
   uint_t overlap_size = p->buf->length - ibuf->length;
   uint_t j;

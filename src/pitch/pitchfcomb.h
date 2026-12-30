@@ -67,6 +67,16 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
 */
 aubio_pitchfcomb_t *new_aubio_pitchfcomb(uint_t buf_size, uint_t hop_size);
 
+/** forget the input so far
+
+  \param p pitch detection object as returned by new_aubio_pitchfcomb
+
+  Then the object gives what a new one with the same settings gives. The
+  settings stay, and no memory is allocated.
+
+*/
+void aubio_pitchfcomb_reset(aubio_pitchfcomb_t *p);
+
 /** deletion of the pitch detection object
 
   \param p pitch detection object as returned by new_aubio_pitchfcomb

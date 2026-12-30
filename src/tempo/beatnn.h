@@ -75,6 +75,9 @@ smpl_t aubio_beatnn_get_downbeat(const aubio_beatnn_t *o);
 /** how many hops before the end of the last hop the activation refers to */
 smpl_t aubio_beatnn_get_latency(const aubio_beatnn_t *o);
 
+/** forget the input so far: then the network gives what a new one gives */
+void aubio_beatnn_reset(aubio_beatnn_t *o);
+
 /** delete a beat activation network */
 void del_aubio_beatnn(aubio_beatnn_t *o);
 

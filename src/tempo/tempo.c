@@ -1142,11 +1142,8 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
     goto beach;
   }
 
-  o->blockpos = 0;
   o->threshold = (smpl_t)0.3;
   o->silence = -90.;
-  o->total_frames = 0;
-  o->last_beat = 0;
   o->delay = 0;
   o->hop_size = hop_size;
   o->fftgrain = new_cvec(buf_size);
@@ -1202,7 +1199,6 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
     o->phalpha = (smpl_t)exp(-(double)hop_size / samplerate);
     o->kick_latency =
         (smpl_t)(AUBIO_TEMPO_PHASE_KICK_LATENCY * samplerate / hop_size);
-    o->kick_lag = 0.;
     o->kick_lag_alpha =
         exp(-(double)hop_size / (AUBIO_TEMPO_PHASE_KICK_LAG_TIME * samplerate));
     o->phdecay =
@@ -1234,8 +1230,6 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
       !o->of || !o->bt || !o->onset)
     goto failed;
   o->reads_phase = aubio_specdesc_reads_phase(o->od);
-  o->silent_hops = 0;
-  o->last_tatum = 0;
   o->tatum_signature = 4;
   {
     uint_t b, nbins = buf_size / 2 + 1;
@@ -1244,18 +1238,9 @@ aubio_tempo_t *new_aubio_tempo(const char_t *tempo_mode, uint_t buf_size,
           floor(aubio_tempo_bar_edges[b] * buf_size / samplerate + .5),
           (double)nbins);
     }
-    for (b = 0; b < AUBIO_TEMPO_BAR_BANDS; b++) {
-      o->barsum[b] = 0.;
-      o->barprev[b] = 0.;
-    }
-    o->barhops = 0;
-    o->barprev_ok = 0;
-    for (b = 0; b < AUBIO_TEMPO_BAR_MAX; b++)
-      o->baracc[b] = 0.;
     o->barlen = 4;
-    o->nbeats = 0;
-    o->bar_beat = 0;
   }
+  aubio_tempo_reset(o);
   return o;
 
 failed:
@@ -1334,6 +1319,68 @@ uint_t aubio_tempo_set_tatum_signature(aubio_tempo_t *o, uint_t signature) {
   } else {
     o->tatum_signature = signature;
     return AUBIO_OK;
+  }
+}
+
+void aubio_tempo_reset(aubio_tempo_t *o) {
+  uint_t i;
+  aubio_specdesc_reset(o->od);
+  aubio_pvoc_reset(o->pv);
+  aubio_peakpicker_reset(o->pp);
+  aubio_beattracking_reset(o->bt);
+  if (o->nn)
+    aubio_beatnn_reset(o->nn);
+  fvec_zeros(o->of);
+  fvec_zeros(o->dfframe);
+  fvec_zeros(o->out);
+  fvec_zeros(o->onset);
+  o->blockpos = 0;
+  /* the time, the beats and the tatums */
+  o->total_frames = 0;
+  o->last_beat = 0;
+  o->last_out = 0;
+  o->last_tatum = 0;
+  o->tatum_beat = 0;
+  o->tatum = 0;
+  o->was_beat = 0;
+  o->silent_hops = 0;
+  /* the phase */
+  fvec_zeros(o->phdf);
+  o->phpos = 0;
+  o->phmean = 0;
+  o->kick_lag = 0;
+  for (i = 0; i < AUBIO_TEMPO_PHASE_BANDS; i++) {
+    fvec_zeros(o->phbdf[i]);
+    o->phbmean[i] = 0;
+    o->phflux[i] = 0;
+  }
+  fvec_zeros(o->phmag);
+  o->phpeak = 0;
+  o->phase = 0;
+  o->pulse = 0;
+  o->anchor = 0;
+  o->anchor_period = 0;
+  o->held = 0;
+  o->out_phase = 0;
+  o->out_pulse = 0;
+  /* the bar */
+  for (i = 0; i < AUBIO_TEMPO_BAR_BANDS; i++) {
+    o->barsum[i] = 0;
+    o->barprev[i] = 0;
+  }
+  o->barhops = 0;
+  o->barprev_ok = 0;
+  for (i = 0; i < AUBIO_TEMPO_BAR_MAX; i++)
+    o->baracc[i] = 0;
+  o->nbeats = 0;
+  o->bar_counted = 0;
+  o->bar_back = 0;
+  o->bar_beat = 0;
+  /* "beatnn" */
+  o->fluxmean = 0;
+  for (i = 0; i <= AUBIO_TEMPO_NN_DELAY_MAX; i++) {
+    o->nnhist[i] = 0;
+    o->fluxhist[i] = 0;
   }
 }
 

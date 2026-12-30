@@ -147,6 +147,16 @@ uint_t aubio_pvoc_get_hop(aubio_pvoc_t *pv);
  */
 uint_t aubio_pvoc_set_window(aubio_pvoc_t *pv, const char_t *window_type);
 
+/** forget the input so far, of aubio_pvoc_do() and of aubio_pvoc_rdo()
+
+  \param pv phase vocoder object as returned by new_aubio_pvoc
+
+  Then the object gives what a new one with the same window gives. No memory is
+  allocated.
+
+*/
+void aubio_pvoc_reset(aubio_pvoc_t *pv);
+
 #ifdef __cplusplus
 }
 #endif

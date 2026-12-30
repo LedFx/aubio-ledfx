@@ -332,6 +332,12 @@ static uint_t aubio_pitchpyinfft_alloc_lag(aubio_pitchpyinfft_t *o,
   return AUBIO_OK;
 }
 
+void aubio_pitchpyinfft_reset(aubio_pitchpyinfft_t *o) {
+  /* the first frame writes all else that the next ones read */
+  o->frames = 0;
+  o->confidence = 0;
+}
+
 uint_t aubio_pitchpyinfft_set_lag(aubio_pitchpyinfft_t *o, uint_t lag) {
   if (lag > PYIN_MAX_LAG) {
     AUBIO_ERR("pitchpyinfft: lag %d is above %d\n", lag, PYIN_MAX_LAG);

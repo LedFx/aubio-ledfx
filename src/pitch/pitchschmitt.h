@@ -66,6 +66,16 @@ void aubio_pitchschmitt_do(aubio_pitchschmitt_t *p, const fvec_t *samples_in,
 */
 aubio_pitchschmitt_t *new_aubio_pitchschmitt(uint_t buf_size);
 
+/** forget the input so far
+
+  \param p pitch detection object as returned by new_aubio_pitchschmitt
+
+  Then the object gives what a new one with the same settings gives. The
+  settings stay, and no memory is allocated.
+
+*/
+void aubio_pitchschmitt_reset(aubio_pitchschmitt_t *p);
+
 /** deletion of the pitch detection object
 
   \param p pitch detection object as returned by new_aubio_pitchschmitt

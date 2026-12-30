@@ -38,6 +38,7 @@ static uint_t calls = 0;     /* allocations so far */
 static uint_t fail_from = 0; /* the first one to fail, 0 for none */
 static uint_t fail_to = 0;   /* the last one to fail */
 static sint_t live = 0;      /* allocated and not freed yet */
+static uint_t in_reset = 0;  /* allocations that a reset made: there are none */
 
 static int fails(void) {
   calls++;
@@ -194,6 +195,13 @@ static void add(const fvec_t *v) {
     }                                                                          \
   } while (0)
 
+#define RESET(call)                                                            \
+  do {                                                                         \
+    uint_t before_ = calls;                                                    \
+    call;                                                                      \
+    in_reset += calls - before_;                                               \
+  } while (0)
+
 /* try_NAME makes an object o, uses it, deletes it, and returns 1, or returns
  * 0 if there was no memory for the object */
 #define TRY(name, type, create, use, delete)                                   \
@@ -265,8 +273,8 @@ TRY(dct_plain, aubio_dct_t, new_aubio_dct(13),
     RUN(2, 13, aubio_dct_rdo(o, noise(13), &out)), del_aubio_dct)
 TRY(pvoc, aubio_pvoc_t, new_aubio_pvoc(WIN, HOP),
     RUN(4, HOP, aubio_pvoc_do(o, noise(HOP), &grain2);
-        aubio_pvoc_rdo(o, &grain2, &out)),
-    del_aubio_pvoc)
+        aubio_pvoc_rdo(o, &grain2, &out));
+    RESET(aubio_pvoc_reset(o)), del_aubio_pvoc)
 TRY(filterbank, aubio_filterbank_t, new_aubio_filterbank(20, WIN),
     aubio_filterbank_set_power(o, 2.);
     fmat_ones(aubio_filterbank_get_coeffs(o));
@@ -312,8 +320,8 @@ TRY_SET(specdesc_set_samplerate, aubio_specdesc_t,
 
 TRY(pitch, aubio_pitch_t, new_aubio_pitch(mode, WIN, HOP, RATE),
     RUN(4, 1, aubio_pitch_do(o, noise(HOP), &out);
-        sum += aubio_pitch_get_confidence(o)),
-    del_aubio_pitch)
+        sum += aubio_pitch_get_confidence(o));
+    RESET(aubio_pitch_reset(o)), del_aubio_pitch)
 #define PITCH(name, create, length)                                            \
   TRY(name, aubio_##name##_t, create,                                          \
       RUN(3, 2, aubio_##name##_do(o, noise(length), &out)), del_aubio_##name)
@@ -339,8 +347,8 @@ TRY(peakpicker, aubio_peakpicker_t, new_aubio_peakpicker(),
     del_aubio_peakpicker)
 TRY(onset, aubio_onset_t, new_aubio_onset(mode, WIN, HOP, RATE),
     RUN(9, 1, aubio_onset_do(o, noise(HOP), &out);
-        sum += aubio_onset_get_descriptor(o)),
-    del_aubio_onset)
+        sum += aubio_onset_get_descriptor(o));
+    RESET(aubio_onset_reset(o)), del_aubio_onset)
 TRY_SET(onset_set_low_latency, aubio_onset_t,
         new_aubio_onset("energy", WIN, HOP, RATE),
         aubio_onset_set_low_latency(o, 1),
@@ -362,8 +370,8 @@ TRY(drums, aubio_drums_t, new_aubio_drums(WIN, HOP, RATE),
 /* more hops than one step of the beat tracker */
 TRY(tempo, aubio_tempo_t, new_aubio_tempo(mode, WIN, HOP, RATE),
     RUN(199, 1, aubio_tempo_do(o, noise(HOP), &out);
-        sum += aubio_tempo_get_bpm(o) + aubio_tempo_get_confidence(o)),
-    del_aubio_tempo)
+        sum += aubio_tempo_get_bpm(o) + aubio_tempo_get_confidence(o));
+    RESET(aubio_tempo_reset(o)), del_aubio_tempo)
 TRY_SET(tempo_set_fast_response, aubio_tempo_t,
         new_aubio_tempo("default", WIN, HOP, RATE),
         aubio_tempo_set_fast_response(o, 0),
@@ -382,8 +390,8 @@ TRY(sections, aubio_sections_t, new_aubio_sections(WIN, HOP, RATE),
     del_aubio_sections)
 
 TRY(notes, aubio_notes_t, new_aubio_notes(mode, WIN, HOP, RATE),
-    RUN(20, 3, make_input(3); aubio_notes_do(o, noise(HOP), &out)),
-    del_aubio_notes)
+    RUN(20, 3, make_input(3); aubio_notes_do(o, noise(HOP), &out));
+    RESET(aubio_notes_reset(o)), del_aubio_notes)
 TRY(notefinder, aubio_notefinder_t, new_aubio_notefinder(WIN, RATE),
     RUN(3, 12, aubio_notefinder_do(o, &grain, &out)), del_aubio_notefinder)
 /* at this rate the bands take many bins, more or fewer with the tuning */
@@ -543,6 +551,10 @@ static int check_case(const case_t *c) {
   int faults = 0;
   if (run_case(c, 0, 0) != 1 || live != before) {
     PRINT_ERR("%s: failed with enough memory\n", c->name);
+    return 1;
+  }
+  if (in_reset) {
+    PRINT_ERR("%s: %d allocations in its reset\n", c->name, in_reset);
     return 1;
   }
   whole = sum;

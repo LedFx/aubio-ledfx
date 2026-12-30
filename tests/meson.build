@@ -17,6 +17,7 @@ test_sources = files(
   'src/test-mathutils.c',
   'src/test-mathutils-window.c',
   'src/test-refused-settings.c',
+  'src/test-reset.c',
   'src/test-vecutils.c',
   # Shared network layers
   'src/nn/test-nn.c',

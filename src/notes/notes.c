@@ -91,8 +91,6 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
 
   o->samplerate = samplerate;
 
-  o->isready = 0;
-
   o->onset = new_aubio_onset(onset_method, o->onset_buf_size, o->hop_size,
                              o->samplerate);
   if (o->onset == NULL) {
@@ -120,20 +118,28 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
       !o->note_buffer2)
     goto fail;
 
-  o->curnote = 0.; // no note is on
-  o->newnote = 0.;
-
   aubio_notes_set_silence(o, AUBIO_DEFAULT_NOTES_SILENCE);
   aubio_notes_set_minioi_ms(o, AUBIO_DEFAULT_NOTES_MINIOI_MS);
 
-  o->last_onset_level = AUBIO_DEFAULT_NOTES_SILENCE;
   o->release_drop_level = AUBIO_DEFAULT_NOTES_RELEASE_DROP;
 
+  aubio_notes_reset(o);
   return o;
 
 fail:
   del_aubio_notes(o);
   return NULL;
+}
+
+void aubio_notes_reset(aubio_notes_t *o) {
+  aubio_onset_reset(o->onset);
+  aubio_pitch_reset(o->pitch);
+  /* note_buffer is filled anew before it is read */
+  o->isready = 0;
+  o->curnote = 0; /* no note is on */
+  o->newnote = 0;
+  /* of a new object, whatever the silence threshold is */
+  o->last_onset_level = AUBIO_DEFAULT_NOTES_SILENCE;
 }
 
 uint_t aubio_notes_set_silence(aubio_notes_t *o, smpl_t silence) {

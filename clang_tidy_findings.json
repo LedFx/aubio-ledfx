@@ -32,8 +32,7 @@
     "bugprone-narrowing-conversions": 32
   },
   "src/notes/notes.c": {
-    "bugprone-macro-parentheses": 1,
-    "bugprone-narrowing-conversions": 2
+    "bugprone-macro-parentheses": 1
   },
   "src/notes/notes.h": {
     "bugprone-reserved-identifier": 1

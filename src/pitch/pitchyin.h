@@ -55,6 +55,16 @@ typedef struct _aubio_pitchyin_t aubio_pitchyin_t;
 */
 aubio_pitchyin_t *new_aubio_pitchyin(uint_t buf_size);
 
+/** forget the input so far
+
+  \param o pitch detection object as returned by new_aubio_pitchyin()
+
+  Then the object gives what a new one with the same settings gives. The
+  settings stay, and no memory is allocated.
+
+*/
+void aubio_pitchyin_reset(aubio_pitchyin_t *o);
+
 /** deletion of the pitch detection object
 
   \param o pitch detection object as returned by new_aubio_pitchyin()

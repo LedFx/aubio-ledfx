@@ -260,6 +260,11 @@ void del_aubio_pitchyinfft(aubio_pitchyinfft_t *p) {
   AUBIO_FREE(p);
 }
 
+void aubio_pitchyinfft_reset(aubio_pitchyinfft_t *p) {
+  /* only for the confidence, 1 before the first sound */
+  fvec_zeros(p->core.yin);
+}
+
 smpl_t aubio_pitchyinfft_get_confidence(aubio_pitchyinfft_t *o) {
   return 1 - o->core.yin->data[o->peak_pos];
 }

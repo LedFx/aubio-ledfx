@@ -560,6 +560,20 @@ uint_t aubio_specdesc_reads_phase(const aubio_specdesc_t *o) {
   }
 }
 
+void aubio_specdesc_reset(aubio_specdesc_t *o) {
+  /* what the method does not use is NULL. The rest is written anew at each
+   * frame */
+  if (o->oldmag)
+    fvec_zeros(o->oldmag);
+  if (o->theta1)
+    fvec_zeros(o->theta1);
+  if (o->theta2)
+    fvec_zeros(o->theta2);
+  o->peak = 0;
+  /* so past is written before it is read again */
+  o->n_past = 0;
+}
+
 void del_aubio_specdesc(aubio_specdesc_t *o) {
   if (!o)
     return;

@@ -548,6 +548,11 @@ beach:
 }
 
 void aubio_onset_reset(aubio_onset_t *o) {
+  aubio_pvoc_reset(o->pv);
+  aubio_specdesc_reset(o->od);
+  aubio_peakpicker_reset(o->pp);
+  aubio_spectral_whitening_reset(o->spectral_whitening);
+  fvec_zeros(o->desc);
   o->last_onset = 0;
   o->total_frames = 0;
   /* the window starts full of zeros: count the input before the start as

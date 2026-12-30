@@ -77,6 +77,16 @@ void aubio_pitchspecacf_do(aubio_pitchspecacf_t *o, const fvec_t *samples_in,
 
 */
 aubio_pitchspecacf_t *new_aubio_pitchspecacf(uint_t buf_size);
+/** forget the input so far
+
+  \param o pitch detection object as returned by new_aubio_pitchspecacf()
+
+  Then the object gives what a new one with the same settings gives. The
+  settings stay, and no memory is allocated.
+
+*/
+void aubio_pitchspecacf_reset(aubio_pitchspecacf_t *o);
+
 /** deletion of the pitch detection object
 
   \param o pitch detection object as returned by new_aubio_pitchspecacf()

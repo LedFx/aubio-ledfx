@@ -111,6 +111,11 @@ static void aubio_beatnn_init_state(aubio_beatnn_t *o) {
   o->beat = o->downbeat = 0.;
 }
 
+void aubio_beatnn_reset(aubio_beatnn_t *o) {
+  aubio_pvoc_reset(o->pv);
+  aubio_beatnn_init_state(o);
+}
+
 void aubio_beatnn_do(aubio_beatnn_t *o, const fvec_t *input) {
   uint_t i, l;
   float x[NIN], y[BEATNN_C], out[2];
