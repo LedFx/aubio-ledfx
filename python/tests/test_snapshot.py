@@ -47,13 +47,37 @@ CHANGED: dict[str, tuple[str, str]] = {
     "pvoc()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
 }
 # what the C library says
+UNKNOWN_DESCRIPTOR = (
+    "specdesc: unknown spectral descriptor type 'nope'. Onset novelty functions:"
+    " energy, specdiff, hfc, complex, phase, wphase, mkl, kl, specflux, superflux,"
+    " default. Spectral shape functions: centroid, spread, skewness, kurtosis, slope,"
+    " decrease, rolloff, flatness."
+)
 CHANGED |= {
     case: (f"RuntimeError: AUBIO ERROR: {said}", "says what is wrong with which argument")
     for case, said in {
         "fft(win_s=1)": "fft: got size 1, but can not be < 2",
         "fft(win_s=True)": "fft: got size 1, but can not be < 2",
+        "mfcc(n_filters=1)": "mfcc: n_coeffs (13) is larger than n_filters (1)",
         "pvoc(win_s=1)": "pvoc: got win_s 1, but can not be < 2",
+        "onset(method='nope')": UNKNOWN_DESCRIPTOR,
+        "specdesc(method='nope')": UNKNOWN_DESCRIPTOR,
     }.items()
+}
+CHANGED |= {
+    f"{setter}({value})": (
+        f"ValueError: AUBIO ERROR: {what} should be finite, got {value}",
+        "it spoiled every later result",
+    )
+    for setter, what in {
+        "filterbank().set_power": "filterbank: power",
+        "mfcc().set_power": "mfcc: power",
+        "mfcc().set_scale": "mfcc: scale",
+        "tss().set_threshold": "tss: threshold",
+        "tss().set_alpha": "tss: alpha",
+        "tss().set_beta": "tss: beta",
+    }.items()
+    for value in ("inf", "nan")
 }
 
 # The classes that are written in Cython. Their errors name the argument as the
@@ -186,6 +210,34 @@ BETTER_TEXTS |= {
     for unit, most in (("s", "0.2"), ("ms", "200"))
     for time in TIMES
 }
+# and which values it takes
+BETTER_TEXTS["pcen().set_smoothing(-1)"] = (
+    "AUBIO ERROR: pcen: smoothing should be > 0 and <= 1, got -1"
+)
+BETTER_TEXTS |= {
+    f"pcen().set_{name}({value})": (
+        f"AUBIO ERROR: pcen: {name} should be {least} 0 and finite, got {value}"
+    )
+    for name, least in {
+        "time_constant": ">",
+        "gain": ">=",
+        "bias": ">=",
+        "power": ">=",
+        "eps": ">",
+    }.items()
+    for value in ("-1", "inf", "nan")
+}
+for value in ("-1", "inf", "nan"):
+    BETTER_TEXTS |= {
+        f"chroma().set_range({given})": (
+            "AUBIO ERROR: chroma: range should be 0 < fmin < fmax <= 22050 Hz,"
+            f" got {got}"
+        )
+        for given, got in (
+            (f"{value}, 1000.0", f"{value} and 1000"),
+            (f"100.0, {value}", f"100 and {value}"),
+        )
+    }
 BETTER_TEXTS |= {
     f"{call})": f"AUBIO ERROR: filterbank: {said}, got {value}"
     for value in TIMES
@@ -214,14 +266,6 @@ CHANGED["mfcc(samplerate=1)"] = (
     " are above samplerate / 2, 0.5 Hz: the highest is at 6853.84 Hz",
     "one warning for all of them",
 )
-CHANGED |= {
-    f"{name}().set_power({value})": (
-        f"ValueError: AUBIO ERROR: filterbank: power should be finite, got {value}",
-        "it spoiled every later result",
-    )
-    for name in ("filterbank", "mfcc")
-    for value in ("inf", "nan")
-}
 CHANGED |= {
     "digital_filter(3).set_biquad({}, {}, {}, {}, {})".format(*given): (
         "ValueError: AUBIO ERROR: biquad: the coefficients should be finite,"

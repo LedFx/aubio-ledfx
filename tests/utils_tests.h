@@ -64,7 +64,7 @@ static inline void aubio_tests_capture_log(void) {
 #define EXPECT_LOGGED(stmt) EXPECT_LOGGED_UNLESS(stmt, 0)
 
 // a log function that keeps the last message in data, a char[KEPT_LOG_SIZE]
-#define KEPT_LOG_SIZE 256
+#define KEPT_LOG_SIZE 512
 static inline void aubio_tests_keep_log(sint_t level, const char_t *message,
                                         void *data) {
   (void)level;
