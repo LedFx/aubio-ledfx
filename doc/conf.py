@@ -42,9 +42,9 @@ intersphinx_mapping = {}
 if not tags.has('offline'):  # noqa: F821 (Sphinx defines tags)
     intersphinx_mapping['numpy'] = ('https://numpy.org/doc/stable/', None)
 
-# The methods in Cython have signatures without types. The type stubs have them, and
-# CI compares them with the module (stubtest).
-_stub_methods = {}
+# The methods and functions in Cython have signatures without types. The type stubs have
+# them, and CI compares them with the module (stubtest).
+_stubs = {}
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                        'python', 'lib', 'aubio', '_aubio.pyi'),
           encoding='utf-8') as _file:
@@ -52,18 +52,21 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
         if isinstance(_class, ast.ClassDef):
             for _method in _class.body:
                 if isinstance(_method, ast.FunctionDef):
-                    _stub_methods[_class.name, _method.name] = _method
+                    _stubs['method', _class.name, _method.name] = _method
+        elif isinstance(_class, ast.FunctionDef):
+            _stubs['function', 'aubio', _class.name] = _class
 
 
 def _signature_from_stub(app, what, name, obj, options, signature, returns):
-    key = tuple(name.split('.')[-2:])
-    method = _stub_methods.get(key) if what == 'method' else None
+    method = _stubs.get((what, *name.split('.')[-2:]))
     in_cython = getattr(obj, '__text_signature__', None) is not None
     if method is None or signature not in (None, '', '()') and not in_cython:
         return None
-    args = [arg.arg.rstrip('_') + ': ' + ast.unparse(arg.annotation)
-            for arg in method.args.posonlyargs + method.args.args
-            if arg.arg != 'self']
+    every = method.args.posonlyargs + method.args.args
+    defaults = [' = ' + ast.unparse(default) for default in method.args.defaults]
+    defaults = [''] * (len(every) - len(defaults)) + defaults
+    args = [arg.arg.rstrip('_') + ': ' + ast.unparse(arg.annotation) + default
+            for arg, default in zip(every, defaults) if arg.arg != 'self']
     result = '(' + ', '.join(args) + ')', ast.unparse(method.returns)
     # the stubs' own names for arrays of float_type, of one and two dimensions
     return tuple(part.replace('_FVec', 'fvec').replace('_FMat', 'numpy.ndarray')

@@ -18,74 +18,34 @@ else
   error('NumPy is required for building Python bindings. Please install numpy: pip install numpy')
 endif
 
-# ext/_aubio.pyx makes the module, in Cython. It adds the functions, which are
-# still in C: these files.
-pyaubio_sources = files(
-  'ext/aubiomodule.c',
-  'ext/aubioproxy.c',
-  'ext/py-musicutils.c',
-  'ext/ufuncs.c',
-)
-
-pyaubio_inc = include_directories('ext', '../src')
-
-# Determine if we should build using installed libaubio or embed it
-# For now, we'll link against the libaubio we just built
-pyaubio_c_args = [
-  '-DHAVE_CONFIG_H',
-  '-DUSE_LOCAL_AUBIO',
-  '-DAUBIO_VERSION=' + aubio_version,
-]
-# the public headers pick smpl_t: the bindings must agree with the library
-pyaubio_c_args += aubio_public_c_args
-
-# strict_c_args (meson.build) but for -Wwrite-strings, as CPython's API takes
-# char ** for the names of arguments, and for those that the headers of numpy
-# and CPython cause. Not numeric_c_args: Python's floats are double.
-foreach arg : strict_c_args
-  if arg not in ['-Wwrite-strings', '-Wcast-qual', '-Wundef',
-      '-Wstrict-prototypes', '-Wold-style-definition']
-    pyaubio_c_args += [arg]
-  endif
-endforeach
-
-# Python.h defines _POSIX_C_SOURCE itself (200809L up to 3.14, 202405L from
-# 3.15) and every extension source includes it first, through aubio-types.h.
-# The project-wide define (meson.build) would redefine it in every file, so the
-# extension leaves the value to Python.h.
-if host_system != 'windows'
-  pyaubio_c_args += ['-U_POSIX_C_SOURCE']
-endif
-
-# MSVC reads sources and writes string literals in the system code page
-# unless told otherwise, which mangles the non-ASCII note names (♯, ♭) and
-# paths the bindings pass around (upstream 6595ed6a, gh-293/316/371/385).
-if cc.get_id() == 'msvc'
-  pyaubio_c_args += ['/utf-8']
-endif
-
-# The Cython part. A library of its own, for its own C arguments: none of
-# strict_c_args, as Cython writes the C, and Python's stable ABI, which the C
-# files above don't keep to. Free-threaded Python has none that this can use.
+# ext/_aubio.pyx makes the module, in Cython. Its C gets none of strict_c_args
+# (meson.build), as Cython writes it.
 add_languages('cython', native: false)
 if meson.get_compiler('cython').version().version_compare('<3.3')
   error('The Python bindings need Cython 3.3 or later: pip install "cython>=3.3"')
 endif
-cython_c_args = aubio_public_c_args + [
+# the public headers pick smpl_t: the bindings must agree with the library
+pyaubio_c_args = aubio_public_c_args + [
+  '-DAUBIO_VERSION=' + aubio_version,
   '-DNPY_NO_DEPRECATED_API=NPY_1_7_API_VERSION',
   '-DCYTHON_USE_TYPE_SPECS=1',
 ]
+# Python.h defines _POSIX_C_SOURCE itself (200809L up to 3.14, 202405L from
+# 3.15) and Cython's code includes it first. The project-wide define
+# (meson.build) would redefine it, so the extension leaves the value to Python.h.
 if host_system != 'windows'
-  cython_c_args += ['-U_POSIX_C_SOURCE'] # as above
+  pyaubio_c_args += ['-U_POSIX_C_SOURCE']
 endif
 # Cython takes smpl_t for a double (ext/libaubio.pxi)
-cython_c_args += cc.get_supported_arguments('-Wno-float-conversion')
+pyaubio_c_args += cc.get_supported_arguments('-Wno-float-conversion')
+# The code keeps to Python's stable ABI. Free-threaded Python has none that this
+# can use.
 if py.get_variable('Py_GIL_DISABLED', 0) != 1
-  cython_c_args += ['-DPy_LIMITED_API=0x030B0000']
+  pyaubio_c_args += ['-DPy_LIMITED_API=0x030B0000']
 endif
 # Copies in the build directory, where Cython runs: a traceback then says
 # python/onset.pxi, and not how to get from there to here.
-pyaubio_cython_sources = []
+pyaubio_sources = []
 foreach name : [
   '_aubio.pyx',
   'chroma.pxi',
@@ -96,6 +56,7 @@ foreach name : [
   'drums.pxi',
   'fft.pxi',
   'filterbank.pxi',
+  'functions.pxi',
   'libaubio.pxi',
   'messages.pxi',
   'mfcc.pxi',
@@ -111,20 +72,12 @@ foreach name : [
   'tempo.pxi',
   'tss.pxi',
 ]
-  pyaubio_cython_sources += fs.copyfile('ext' / name, name)
+  pyaubio_sources += fs.copyfile('ext' / name, name)
 endforeach
-pyaubio_cython = static_library('aubio_cython',
-  pyaubio_cython_sources,
-  include_directories: [pyaubio_inc, numpy_inc, config_inc],
-  dependencies: py.dependency(),
-  cython_args: ['--module-name', 'aubio'], # see _aubio.pyx
-  c_args: cython_c_args,
-  pic: true,
-)
 
 # For the stable ABI, Python's headers tell MSVC to link python3.lib, which isn't
-# where the linker looks. The C files link the library of this Python version,
-# which has all that is in it.
+# where the linker looks. The library of this Python version, which meson links, has
+# all that is in it.
 pyaubio_link_args = []
 if cc.get_argument_syntax() == 'msvc'
   pyaubio_link_args += ['/NODEFAULTLIB:python3.lib']
@@ -140,11 +93,11 @@ pyaubio_deps += dependencies
 
 py.extension_module('_aubio',
   pyaubio_sources,
-  include_directories: [pyaubio_inc, numpy_inc, config_inc],
+  include_directories: [include_directories('../src'), numpy_inc, config_inc],
   dependencies: pyaubio_deps,
+  cython_args: ['--module-name', 'aubio'], # see _aubio.pyx
   c_args: pyaubio_c_args,
   link_with: pyaubio_link_with,
-  link_whole: pyaubio_cython,
   link_args: pyaubio_link_args,
   install: true,
   # Meson tags an extension module 'runtime', like the shared libaubio; this

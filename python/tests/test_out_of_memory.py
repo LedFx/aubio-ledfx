@@ -122,7 +122,4 @@ def test_out_of_memory_raises(name: str) -> None:
         pytest.skip("the memory can't be limited here")
     assert run.returncode != 77, "RLIMIT_AS isn't enforced here"
     assert run.returncode == 0, run.stderr
-    # window() is a function in C, and raises ValueError where aubio gave no reason
-    expected = {"MemoryError", "ValueError"} if name == "window" else {"MemoryError"}
-    raised = {*run.stdout.split()}
-    assert raised and raised <= expected
+    assert run.stdout.split() == ["MemoryError"]

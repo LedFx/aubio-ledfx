@@ -1,8 +1,6 @@
 # cython: language_level=3, freethreading_compatible=True, auto_pickle=False, binding=False, always_allow_keywords=False, embedsignature=True, embedsignature.format=clinic, autotestdict=False
 """Python module for the aubio library"""
 
-import sys
-
 cimport cython
 
 # GCC before version 10 refuses &(*(PyTypeObject *)p), as numpy's headers write
@@ -35,9 +33,19 @@ cdef extern from *:
     """
 
 
+cdef extern from *:
+    """
+    /* meson.build gives AUBIO_VERSION without quotes: Windows would lose them */
+    #define QUOTED(x) #x
+    #define QUOTED_VALUE(x) QUOTED(x)
+    """
+    const char *VERSION "QUOTED_VALUE(AUBIO_VERSION)"
+
+
 def _load_numpy():
     try:
         cnp._import_array()
+        cnp._import_umath()
     except Exception as e:
         raise ImportError(f"numpy's C API didn't load: {e}") from None
 
@@ -67,6 +75,7 @@ include "filterbank.pxi"
 include "digital_filter.pxi"
 include "drums.pxi"
 include "notefinder.pxi"
+include "functions.pxi"
 
-PyAubio_AddLegacy(sys.modules[__name__])
-del sys
+float_type = SMPL_NAME.decode()
+__version__ = VERSION.decode()

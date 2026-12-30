@@ -698,7 +698,7 @@
       "shift()", "shift(vec=zeros(512))", "ishift()", "ishift(vec=zeros(512))",
       "hztomel()", "hztomel('x', True)", "hztomel(None, True)", "meltohz()",
       "meltohz('x', True)", "meltohz(None, True)", "hztomel_htk()", "hztomel_htk('x')",
-      "hztomel_htk(None)", "hztomel_htk(m=0.5)", "meltohz_htk()", "meltohz_htk('x')",
+      "hztomel_htk(None)", "hztomel_htk(f=0.5)", "meltohz_htk()", "meltohz_htk('x')",
       "meltohz_htk(None)", "meltohz_htk(m=0.5)", "bintomidi()",
       "bintomidi('x', 44100, 1024.0)", "bintomidi(None, 44100, 1024.0)",
       "bintomidi(0.5, 'x', 1024.0)", "bintomidi(0.5, None, 1024.0)",

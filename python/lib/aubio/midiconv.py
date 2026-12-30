@@ -144,7 +144,8 @@ def freq2note(freq):
     Parameters
     ----------
     freq : float [0, 12910]
-        input frequency, in Hz
+        input frequency, in Hz. Below 2 Hz it gives `C-1`, the lowest note, as
+        `freqtomidi` returns 0 for it
 
     Returns
     -------

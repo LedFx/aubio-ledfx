@@ -22,13 +22,11 @@ Note name conversion
 Frequency conversion
 ....................
 
-.. python/ext/ufuncs.c
+.. python/ext/functions.pxi has the rest
 
 .. autofunction:: freqtomidi
 
 .. autofunction:: miditofreq
-
-.. python/ext/py-musicutils.h
 
 .. autofunction:: meltohz
 
@@ -38,8 +36,6 @@ Frequency conversion
 
 .. autofunction:: hztomel_htk
 
-.. python/ext/aubiomodule.c
-
 .. autofunction:: bintomidi
 .. autofunction:: miditobin
 .. autofunction:: bintofreq
@@ -48,14 +44,10 @@ Frequency conversion
 Windowing
 .........
 
-.. python/ext/py-musicutils.h
-
 .. autofunction:: window
 
 Audio level detection
 .....................
-
-.. python/ext/py-musicutils.h
 
 .. autofunction:: level_lin
 .. autofunction:: db_spl
@@ -65,17 +57,11 @@ Audio level detection
 Vector utilities
 ................
 
-.. python/ext/aubiomodule.c
-
 .. autofunction:: alpha_norm
 .. autofunction:: zero_crossing_rate
 .. autofunction:: min_removal
 
-.. python/ext/py-musicutils.h
-
 .. autofunction:: shift
 .. autofunction:: ishift
-
-.. python/ext/ufuncs.c
 
 .. autofunction:: unwrap2pi

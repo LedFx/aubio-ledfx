@@ -208,13 +208,19 @@ cdef cnp.ndarray input_vector(x, str what, uint_t length, fvec_t *vec):
     return a
 
 
+cdef inline int check_any_length(cnp.ndarray a, str what) except -1:
+    """aubio counts in 32 bits."""
+    if <unsigned long long>cnp.PyArray_SIZE(a) > UINT_MAX:
+        raise ValueError(f"{what} must have length {UINT_MAX} or less,"
+                         f" not {cnp.PyArray_SIZE(a)}")
+    return 0
+
+
 cdef cnp.ndarray input_of_any_length(x, str what):
     """readable() for an argument whose length is up to the caller. Then point_at() what
     this returns."""
     cdef cnp.ndarray a = readable(an_array(x, what, 1))
-    if <unsigned long long>cnp.PyArray_SIZE(a) > UINT_MAX:
-        raise ValueError(f"{what} must have length {UINT_MAX} or less,"
-                         f" not {cnp.PyArray_SIZE(a)}")
+    check_any_length(a, what)
     return a
 
 

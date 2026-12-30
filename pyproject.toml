@@ -193,13 +193,12 @@ docs = { requires-python = ">=3.14" }
 # What CI and people report coverage with. gcovr runs from the repository root
 # and doesn't create the coverage/ directory itself.
 [tool.gcovr]
-# The library and the Python bindings, without the bundled FFTs: most of their
-# code is for sizes and processors this build doesn't use, so they would hide
-# the gaps in our own.
-filter = ["src/", "python/ext/"]
-# Nor the Cython files: gcovr counts the C that Cython makes of a line as lines
-# of that file, most of which no test can reach.
-exclude = ['src/spectral/ooura_fft8g\.c', "src/spectral/pffft/", 'python/ext/.*\.p(yx|xi)']
+# Not the Python bindings: gcovr counts the C that Cython makes of a line as
+# lines of that file, most of which no test can reach.
+filter = ["src/"]
+# Nor the bundled FFTs: most of their code is for sizes and processors this
+# build doesn't use, so they would hide the gaps in our own.
+exclude = ['src/spectral/ooura_fft8g\.c', "src/spectral/pffft/"]
 # gcovr stops at a line that ran more than 2^32 times ("suspicious hits"),
 # taking it for a gcov bug. The inner loop of nn.c really runs that often in
 # the tests. 0 turns the check off.
