@@ -302,7 +302,7 @@ smpl_t aubio_tempo_get_phase_advance_s(aubio_tempo_t *o);
 */
 smpl_t aubio_tempo_get_phase_advance_ms(aubio_tempo_t *o);
 
-/** get where the last beat is in the bar
+/** get where the beat is in the bar
 
   The bar is tracked beat by beat: at each beat the mean level of 9 bands
   (20 Hz to 15 kHz) over the beat just ended is compared with the beat
@@ -317,8 +317,10 @@ smpl_t aubio_tempo_get_phase_advance_ms(aubio_tempo_t *o);
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
-  \return the position of the last beat in the bar, from 0 (the downbeat)
-  to aubio_tempo_get_bar_length() - 1
+  \return the position in the bar of the beat that the phase is in, from 0 (the
+  downbeat) to aubio_tempo_get_bar_length() - 1. This is the last beat. But the
+  phase is estimated anew on each hop, and can step back over a beat that has
+  just come: then it is the one before, until the phase passes that beat again
 
 */
 uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o);
@@ -328,7 +330,8 @@ uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o);
   \param o tempo detection object as returned by new_aubio_tempo()
 
   \return aubio_tempo_get_bar_beat() plus the beat phase,
-  aubio_tempo_get_phase(): from 0 at a downbeat to the bar length (excluded)
+  aubio_tempo_get_phase(): from 0 at a downbeat to the bar length (excluded).
+  When the phase steps back over the last beat, so does this
 
 */
 smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o);
