@@ -187,7 +187,7 @@ def test_refused_reset_changes_nothing() -> None:
     out.resize(2, refcheck=False)
     with pytest.raises(ValueError, match="resized"):
         tempo.reset()
-    with pytest.raises(ValueError, match="before the first block"):  # not before the first call
+    with pytest.raises(ValueError, match="before the first block"):
         tempo.set_fast_response(0)
     out.resize(1, refcheck=False)
     tempo.reset()

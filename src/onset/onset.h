@@ -32,6 +32,16 @@
   inter-onset interval can be adjusted during the execution of the
   aubio_onset_do routine using the corresponding functions.
 
+  Some methods measure each sound against the loudest of the last seconds or
+  minutes, and miss onsets of a quiet song that follows a much louder one:
+  `specdiff`, `kl`, `complex`, `mkl`, `specflux` and, from about 30 dB, `phase`.
+  In the first 20 s of songs 20 dB below the one before, `specdiff` found a third
+  of the onsets that it finds from a new start, `kl` half and the next three
+  three quarters, and it took 3 s to 13 s until the first one. Call
+  aubio_onset_reset() between the songs for that. `default`, `hfc`, `energy`,
+  `wphase`, `superflux` and `old_default` found the first onset, after a pause
+  of 2 s, as early as from a new start.
+
   \example onset/test-onset.c
 
 */
@@ -421,7 +431,8 @@ uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
   \param o onset detection object as returned by new_aubio_onset()
 
   Then the object gives what a new one with the same settings gives, and counts
-  the time from 0 again. All settings stay. No memory is allocated.
+  the time from 0 again. All settings stay. No memory is allocated. With some
+  methods a quiet song after a loud one needs this, see onset.h.
 
   Before version 1.2 this set only the time and the last onset to 0: the
   spectrum and the peak picker went on from the sound before.

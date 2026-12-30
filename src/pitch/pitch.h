@@ -130,6 +130,11 @@ typedef struct _aubio_pitch_t aubio_pitch_t;
   error is logged, \p out is 0 (no pitch) and \p o is as it was before the
   call, so the confidence stays that of the last block that was accepted.
 
+  A block with a sample that is NaN, infinite or beyond 1e10 in magnitude (with
+  `mcomb`, one of its first hop_size samples) is read as silence, as in
+  aubio_pvoc_do(): \p out is 0, and the block counts as zeros in the window of
+  the next ones.
+
 */
 void aubio_pitch_do(aubio_pitch_t *o, const fvec_t *in, fvec_t *out);
 

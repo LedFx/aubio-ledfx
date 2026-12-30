@@ -24,6 +24,7 @@
 #include "mathutils.h"
 #include "musicutils.h"
 #include "spectral/phasevoc.h"
+#include "spectral/spectral_priv.h"
 #include "pitch/pitchmcomb.h"
 #include "pitch/pitchyin.h"
 #include "pitch/pitchfcomb.h"
@@ -86,6 +87,8 @@ struct _aubio_pitch_t {
   /** pointer to the current confidence callback */
   aubio_pitch_get_conf_t conf_cb;
   smpl_t silence; /**< silence threshold */
+  /** 0 if the last block was read as silence, see aubio_pvoc_is_valid() */
+  uint_t valid;
 };
 
 /* callback functions for pitch detection */
@@ -360,7 +363,7 @@ static void aubio_pitch_slideblock(aubio_pitch_t *p, const fvec_t *ibuf) {
     p->buf->data[j] = p->buf->data[j + ibuf->length];
   }
   for (j = 0; j < ibuf->length; j++) {
-    p->buf->data[j + overlap_size] = ibuf->data[j];
+    p->buf->data[j + overlap_size] = p->valid ? ibuf->data[j] : 0;
   }
 }
 
@@ -491,8 +494,13 @@ void aubio_pitch_do(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
     obuf->data[0] = 0;
     return;
   }
+  /* a broken value spoils the methods' sums and spectra for as long as it is in
+   * their window. mcomb's phase vocoder makes the same check, of the hop it
+   * reads */
+  p->valid = aubio_pvoc_is_valid(ibuf->data, p->pv ? aubio_pvoc_get_hop(p->pv)
+                                                   : ibuf->length);
   p->detect_cb(p, ibuf, obuf);
-  if (aubio_silence_detection(ibuf, p->silence) == 1) {
+  if (!p->valid || aubio_silence_detection(ibuf, p->silence) == 1) {
     obuf->data[0] = 0.;
   }
   obuf->data[0] = p->conv_cb(obuf->data[0], p->samplerate, p->bufsize);

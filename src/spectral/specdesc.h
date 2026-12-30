@@ -245,6 +245,10 @@ aubio_specdesc_t *new_aubio_specdesc(const char_t *method, uint_t buf_size);
   Then the object gives what a new one with the same settings gives. The
   settings stay, and no memory is allocated.
 
+  `phase`, `wphase` and `specdiff` leave out the bins under a thousandth of the
+  recent peak, which falls by half in about 700 frames. After a much louder sound
+  a quiet one gives less, or 0, until then: call this between two songs.
+
 */
 void aubio_specdesc_reset(aubio_specdesc_t *o);
 

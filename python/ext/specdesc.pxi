@@ -26,6 +26,10 @@ cdef class specdesc:
       mel bands need the sampling rate, set with :meth:`set_samplerate`
       (44100 by default).
 
+    `phase`, `wphase` and `specdiff` leave out the bins under a thousandth of the
+    recent peak, which falls by half in about 700 frames: after a much louder sound a
+    quiet one gives less, or 0, until then.
+
     Spectral shape functions:
 
     - `centroid`: spectral centroid (barycenter of the norm vector), as a number of

@@ -118,12 +118,16 @@ cdef class notefinder:
 
     def get_spectrum(self):
         """The NBANDS bands of the last call, C1 first, 24 an octave: 1 for the loudest, 0
-        for 80 dB below it or less."""
+        for 80 dB below it or less. The loudest band of a faint noise reads 1 too:
+        get_level() tells silence."""
         return filled_by(
             self, self.o, aubio_notefinder_get_spectrum, AUBIO_NOTEFINDER_NBANDS)
 
     def get_folded(self):
-        """The folded octave of the last call, BPO values from C, divided by the largest."""
+        """The folded octave of the last call, BPO values from C, divided by the largest.
+        All 0 when the level is under get_silence(). With a strong smoothing (0.9 and
+        more) the sound before a pause still weighs when sound returns: reset() ends
+        that."""
         return filled_by(
             self, self.o, aubio_notefinder_get_folded, AUBIO_NOTEFINDER_BPO)
 
@@ -275,7 +279,8 @@ cdef class notefinder:
 
     def set_silence(self, silence, /):
         """Set the level, as get_level() gives it, under which a spectrum finds nothing: from
-        -150 to 0 dB. The default is that of the front end, see :meth:`set_frontend`."""
+        -150 to 0 dB. The folded octave is 0 then. The default is that of the front end,
+        see :meth:`set_frontend`."""
         set_float(
             self, self.o, aubio_notefinder_set_silence, silence,
             "notefinder.set_silence()", "silence")

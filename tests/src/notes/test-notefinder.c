@@ -138,6 +138,161 @@ static int check_recovery(const char_t *frontend, smpl_t bad) {
   return err;
 }
 
+static uint_t count_folded(const aubio_notefinder_t *o, fvec_t *folded) {
+  uint_t j, count = 0;
+  aubio_notefinder_get_folded(o, folded);
+  for (j = 0; j < folded->length; j++)
+    count += folded->data[j] != 0;
+  return count;
+}
+
+// a chord, silence, noise under the silence level, and another chord: the
+// folded octave is 0 as soon as the level is under it. Only what is shown is
+// 0: when sound returns, the front end goes on like that of a note finder with
+// the lowest silence level, for which the noise is sound
+static int check_folded_in_silence(const char_t *frontend, smpl_t smoothing) {
+  const int before[3] = {57, 61, 64}, after[4] = {50, 53, 57, 60};
+  aubio_notefinder_t *o = new_aubio_notefinder(WIN, SR);
+  aubio_notefinder_t *low = new_aubio_notefinder(WIN, SR);
+  aubio_pvoc_t *pv = new_aubio_pvoc(WIN, HOP);
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(12), *acts = new_fvec(12),
+         *folded = new_fvec(AUBIO_NOTEFINDER_BPO),
+         *expected = new_fvec(AUBIO_NOTEFINDER_BPO);
+  cvec_t *spec = new_cvec(WIN);
+  uint_t h, j, silent = 0, hiss = 0, err = 0;
+  if (!o || !low || !pv || !in || !out || !acts || !folded || !expected ||
+      !spec)
+    return 1;
+  if (aubio_notefinder_set_frontend(o, frontend) ||
+      aubio_notefinder_set_frontend(low, frontend) ||
+      aubio_notefinder_set_smoothing(o, smoothing) ||
+      aubio_notefinder_set_smoothing(low, smoothing) ||
+      aubio_notefinder_set_silence(low, -150))
+    return 1;
+  for (h = 0; h < 160 && !err; h++) {
+    if (h < 60)
+      chord(in, h * HOP, before, 3, (smpl_t)1e-3);
+    else if (h < 80)
+      fvec_zeros(in);
+    else if (h < 100)
+      chord(in, h * HOP, before, 0, (smpl_t)3e-5);
+    else
+      chord(in, h * HOP, after, 4, (smpl_t)1e-3);
+    aubio_pvoc_do(pv, in, spec);
+    aubio_notefinder_do(o, spec, out);
+    aubio_notefinder_do(low, spec, out);
+    if (aubio_notefinder_get_level(o) < aubio_notefinder_get_silence(o)) {
+      silent++;
+      hiss += count_folded(low, expected) > 0;
+      if (count_folded(o, folded)) {
+        PRINT_ERR("%s, smoothing %.2f: a folded octave in silence, hop %u\n",
+                  frontend, smoothing, h);
+        err = 1;
+      }
+    } else if (!count_folded(o, folded)) {
+      PRINT_ERR("%s, smoothing %.2f: no folded octave, hop %u\n", frontend,
+                smoothing, h);
+      err = 1;
+    }
+    if (h >= 100 && !err) {
+      aubio_notefinder_get_folded(low, expected);
+      for (j = 0; j < folded->length; j++)
+        err |= folded->data[j] != expected->data[j];
+      aubio_notefinder_get_activations(o, out);
+      aubio_notefinder_get_activations(low, acts);
+      for (j = 0; j < out->length; j++)
+        err |= out->data[j] != acts->data[j];
+      if (err)
+        PRINT_ERR("%s, smoothing %.2f: the silence changed the front end, hop"
+                  " %u\n",
+                  frontend, smoothing, h);
+    }
+  }
+  // the window lets the first chord into 9 of the silent hops
+  if (!err && (silent < 25 || hiss < 5)) {
+    PRINT_ERR("%s: %u silent hops, %u of them with noise\n", frontend, silent,
+              hiss);
+    err = 1;
+  }
+  del_aubio_notefinder(o);
+  del_aubio_notefinder(low);
+  del_aubio_pvoc(pv);
+  del_fvec(in);
+  del_fvec(out);
+  del_fvec(acts);
+  del_fvec(folded);
+  del_fvec(expected);
+  del_cvec(spec);
+  return err;
+}
+
+// a sound in the range, then one above it: what the smoothing keeps of the
+// first gets to 0, and doesn't stay at full scale as the smallest float
+static int check_folded_fades(smpl_t smoothing) {
+  aubio_notefinder_t *o = new_aubio_notefinder(WIN, SR);
+  cvec_t *spec = new_cvec(WIN);
+  fvec_t *out = new_fvec(12), *folded = new_fvec(AUBIO_NOTEFINDER_BPO);
+  uint_t h;
+  int err = 0;
+  if (!o || !spec || !out || !folded ||
+      aubio_notefinder_set_frontend(o, "dsp") ||
+      aubio_notefinder_set_range(o, 100, 400) ||
+      aubio_notefinder_set_smoothing(o, smoothing))
+    return 1;
+  spec->norm[220 * WIN / SR] = 100;
+  aubio_notefinder_do(o, spec, out);
+  if (!count_folded(o, folded))
+    err = 1;
+  cvec_norm_zeros(spec);
+  spec->norm[1500 * WIN / SR] = 100;
+  for (h = 0; h < 11000; h++)
+    aubio_notefinder_do(o, spec, out);
+  if (aubio_notefinder_get_level(o) < aubio_notefinder_get_silence(o) ||
+      count_folded(o, folded))
+    err = 1;
+  if (err)
+    PRINT_ERR("smoothing %.2f: a sound out of the range, at %f dB, has a"
+              " folded octave\n",
+              smoothing, aubio_notefinder_get_level(o));
+  del_aubio_notefinder(o);
+  del_cvec(spec);
+  del_fvec(out);
+  del_fvec(folded);
+  return err;
+}
+
+// a level that is the setting itself isn't silence
+static int check_silence_level(const char_t *frontend) {
+  aubio_notefinder_t *o = new_aubio_notefinder(WIN, SR);
+  cvec_t *spec = new_cvec(WIN);
+  fvec_t *out = new_fvec(12), *folded = new_fvec(AUBIO_NOTEFINDER_BPO);
+  smpl_t level;
+  int err = 0;
+  if (!o || !spec || !out || !folded ||
+      aubio_notefinder_set_frontend(o, frontend))
+    return 1;
+  cvec_norm_set_all(spec, (smpl_t)1e-3);
+  aubio_notefinder_do(o, spec, out);
+  level = aubio_notefinder_get_level(o);
+  if (aubio_notefinder_set_silence(o, level))
+    return 1;
+  aubio_notefinder_do(o, spec, out);
+  if (!count_folded(o, folded))
+    err = 1;
+  if (aubio_notefinder_set_silence(o, level + (smpl_t).01))
+    return 1;
+  aubio_notefinder_do(o, spec, out);
+  if (count_folded(o, folded))
+    err = 1;
+  if (err)
+    PRINT_ERR("%s: silence at the wrong side of %f dB\n", frontend, level);
+  del_aubio_notefinder(o);
+  del_cvec(spec);
+  del_fvec(out);
+  del_fvec(folded);
+  return err;
+}
+
 // given activations decide the classes, whatever the spectrum
 static int check_activations(void) {
   aubio_notefinder_t *o = new_aubio_notefinder(WIN, SR);
@@ -278,6 +433,14 @@ int main(void) {
     err |= check_recovery("dsp", bad[i]);
     err |= check_recovery("nn", bad[i]);
   }
+  for (i = 0; i < 4; i++) {
+    const smpl_t smoothing[4] = {0, .5, (smpl_t).9, (smpl_t).99};
+    err |= check_folded_in_silence("dsp", smoothing[i]);
+    err |= check_folded_in_silence("nn", smoothing[i]);
+    err |= check_folded_fades(smoothing[i]);
+  }
+  err |= check_silence_level("dsp");
+  err |= check_silence_level("nn");
   err |= check_activations();
   err |= check_range_above_bands();
   err |= check_parameters();
