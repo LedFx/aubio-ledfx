@@ -7,6 +7,8 @@
 static int test_low_latency(void);
 static int test_spike_recovery(void);
 static int test_louder_before(void);
+static int test_masking(void);
+static int test_mean_before(void);
 
 int main(void) {
   uint_t win_s = 1024;          // window size
@@ -23,7 +25,103 @@ int main(void) {
   del_aubio_peakpicker(o);
   del_fvec(out);
   del_fvec(in);
-  return test_low_latency() || test_spike_recovery() || test_louder_before();
+  return test_low_latency() || test_spike_recovery() || test_louder_before() ||
+         test_masking() || test_mean_before();
+}
+
+// The frames that the low-latency picker reports of the peaks at `frames`,
+// with these heights, in an input of n frames that is 0 elsewhere: a bit each
+static uint_t found_peaks(aubio_peakpicker_t *p, const uint_t *frames,
+                          const double *heights, uint_t n_peaks, uint_t n) {
+  fvec_t *in = new_fvec(1), *out = new_fvec(1);
+  uint_t i, j, found = 0;
+  for (i = 0; i < n; i++) {
+    in->data[0] = 0;
+    for (j = 0; j < n_peaks; j++)
+      if (frames[j] == i)
+        in->data[0] = (smpl_t)heights[j];
+    aubio_peakpicker_do(p, in, out);
+    for (j = 0; j < n_peaks; j++)
+      if (out->data[0] > 0 && frames[j] == i)
+        found |= 1U << j;
+  }
+  del_fvec(in);
+  del_fvec(out);
+  return found;
+}
+
+// After a peak of 10, one of 3 is hidden 4 frames later and found 24 frames
+// later: the threshold is higher by what the first stood out, 8.6, which has
+// fallen to 3.5 and then to 0.04 by a factor of .8 a frame.
+static int test_masking(void) {
+  const uint_t frames[] = {20, 24, 44};
+  const double heights[] = {10., 3., 3.};
+  const smpl_t decays[] = {0., (smpl_t).8};
+  const uint_t expected[] = {7, 5};
+  uint_t c, k, err = 0;
+  for (c = 0; c < 2; c++) {
+    aubio_peakpicker_t *p = new_aubio_peakpicker();
+    if (!p)
+      return 1;
+    aubio_peakpicker_set_threshold(p, (smpl_t).1);
+    if (aubio_peakpicker_set_masking(p, decays[c]) ||
+        aubio_peakpicker_set_low_latency(p, 1, 2, 6, (smpl_t).999))
+      return 1;
+    // refused, and the decay stays
+    EXPECT_LOGGED(if (!aubio_peakpicker_set_masking(p, 1.)) return 1);
+    EXPECT_LOGGED(if (!aubio_peakpicker_set_masking(p, -1.)) return 1);
+    // the second time, after a peak of 10 on the last frame and a reset: then
+    // nothing hides the first peak
+    for (k = 0; k < 2; k++) {
+      const uint_t last = 49;
+      const double ten = 10.;
+      uint_t found = found_peaks(p, frames, heights, 3, 50);
+      if (found != expected[c]) {
+        PRINT_ERR("masking %f: found peaks %x, expected %x\n",
+                  (double)decays[c], found, expected[c]);
+        err = 1;
+      }
+      found_peaks(p, &last, &ten, 1, 50);
+      aubio_peakpicker_reset(p);
+      {
+        const uint_t first = 0;
+        const double three = 3.;
+        if (found_peaks(p, &first, &three, 1, 1) != 1) {
+          PRINT_ERR("masking %f: a reset left the last onset\n",
+                    (double)decays[c]);
+          err = 1;
+        }
+      }
+      aubio_peakpicker_reset(p);
+    }
+    del_aubio_peakpicker(p);
+  }
+  return err;
+}
+
+// A lone peak of 1 stands out by 1 from the frames before it, and by 2/3 from
+// a mean that holds it too
+static int test_mean_before(void) {
+  const uint_t frame = 10;
+  const double height = 1.;
+  // 0 is the mean that holds the peak. 100 is more than there are: it takes 2
+  const uint_t before[] = {0, 1, 2, 100};
+  uint_t c, err = 0;
+  for (c = 0; c < 4; c++) {
+    aubio_peakpicker_t *p = new_aubio_peakpicker();
+    if (!p)
+      return 1;
+    aubio_peakpicker_set_threshold(p, (smpl_t).8);
+    aubio_peakpicker_set_mean_before(p, before[c]);
+    if (aubio_peakpicker_set_low_latency(p, 1, 2, 2, (smpl_t).999))
+      return 1;
+    if (found_peaks(p, &frame, &height, 1, 20) != (before[c] > 0)) {
+      PRINT_ERR("mean of %d frames before: wrong peaks\n", before[c]);
+      err = 1;
+    }
+    del_aubio_peakpicker(p);
+  }
+  return err;
 }
 
 // A peak of 1 every 8 frames, each below a third of a peak of 10 at frame 40

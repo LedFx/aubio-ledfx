@@ -157,8 +157,8 @@ class aubio_onset_low_latency(TestCase):
     def test_threshold_by_window(self):
         # each method has a threshold for windows of 1024, 2048 and 4096;
         # other windows use the nearest one
-        cases = [('hfc', 1024, .15), ('hfc', 2048, .1), ('hfc', 4096, .12),
-                 ('hfc', 256, .15), ('hfc', 512, .15), ('hfc', 8192, .12),
+        cases = [('hfc', 1024, .15), ('hfc', 2048, .1), ('hfc', 4096, .07),
+                 ('hfc', 256, .15), ('hfc', 512, .15), ('hfc', 8192, .07),
                  ('specflux', 1024, .3), ('complex', 2048, .08),
                  ('superflux', 2048, .04), ('superflux', 4096, .2),
                  ('wphase', 1024, .1), ('wphase', 2048, .1), ('wphase', 4096, .08),
@@ -294,6 +294,48 @@ class aubio_onset_digital_silence(TestCase):
             if i % 8 == 0:
                 x[:50] = 1e-5
             assert_equal(o(x)[0], 0)
+
+
+class aubio_onset_close_together(TestCase):
+    """What the peak picker takes for one onset and what for two"""
+
+    def reports(self, x: np.ndarray, method: str, buf_size: int,
+                hop_size: int, samplerate: int) -> list[float]:
+        o = onset(method, buf_size, hop_size, samplerate)
+        x = x.astype(float_type)
+        return [i * hop_size / samplerate
+                for i in range(len(x) // hop_size)
+                if o(x[i * hop_size:(i + 1) * hop_size])[0]]
+
+    def test_weaker_hit_after_a_hit(self):
+        # each hit 80 ms after one three times as loud: the mean of the last
+        # 100 ms held the first and hid the second
+        for samplerate, hop_size in ((44100, 512), (30000, 500)):
+            rng = np.random.default_rng(0)
+            x = np.zeros(samplerate * 4)
+            starts = []
+            for beat in np.arange(.5, 3.6, .5):
+                for t, level in ((beat, .5), (beat + .08, .175)):
+                    n = len(x) - int(t * samplerate)
+                    decay = np.exp(-np.arange(n) / samplerate / .02)
+                    x[-n:] += level * decay * rng.standard_normal(n)
+                    starts.append(t)
+            found = self.reports(x, 'hfc', 1024, hop_size, samplerate)
+            assert_equal(len(found), len(starts))
+            assert max(abs(f - s) for f, s in zip(found, starts)) < .05
+
+    def test_beating_chord_once(self):
+        # two of the three tones beat, 13 times a second: with a long window,
+        # complex reported four of the five chords twice
+        samplerate = 30000
+        t = np.arange(samplerate * 6) / samplerate
+        x = np.zeros(len(t))
+        for start in np.arange(.5, 5, 1.):
+            u = t[t >= start] - start
+            chord = sum(np.sin(2 * np.pi * f * u) for f in (220, 233, 440))
+            x[t >= start] += .2 * np.exp(-u / .25) * chord
+        found = self.reports(x, 'complex', 4096, 500, samplerate)
+        assert_equal(np.floor(found), np.arange(5))
 
 
 if __name__ == '__main__':

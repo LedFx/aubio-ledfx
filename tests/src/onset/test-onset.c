@@ -403,11 +403,11 @@ int test_low_latency_defaults(void) {
   } thr[] = {
       {"hfc", 1024, 0.15},
       {"hfc", 2048, 0.1},
-      {"hfc", 4096, 0.12},
+      {"hfc", 4096, 0.07},
       // windows outside the table use the nearest one
       {"hfc", 256, 0.15},
       {"hfc", 512, 0.15},
-      {"hfc", 8192, 0.12},
+      {"hfc", 8192, 0.07},
       {"default", 1024, 0.15},
       {"specflux", 1024, 0.3},
       {"complex", 4096, 0.05},

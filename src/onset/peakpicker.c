@@ -63,6 +63,13 @@ struct _aubio_peakpicker_t {
   smpl_t running_max;
   /** factor applied to the running maximum at each frame */
   smpl_t decay;
+  /** what the last onset still adds to the threshold, and the factor applied
+   * to it at each frame [0, nothing] */
+  smpl_t masking;
+  smpl_t masking_decay;
+  /** the mean is that of so many frames before the current one [0, of the
+   * whole history] */
+  uint_t mean_before;
 
   /** a lone spike: frames without a value near the running maximum
    * before it is forgotten [0, never], frames after a peak that still
@@ -96,13 +103,21 @@ struct _aubio_peakpicker_t {
  *
  *  - at least each of the pre_max frames before it, and
  *  - above the mean of itself and the pre_avg frames before it by
- *    threshold times a running maximum of the input,
+ *    threshold times a running maximum of the input, and by what the last
+ *    onset still masks,
  *
- * and above 0. The running maximum follows any rise at once and decays by
+ * and above 0. With p->mean_before the mean is of the frames before it only:
+ * the frame itself takes a part of its rise away again, the more the shorter
+ * the mean. The running maximum follows any rise at once and decays by
  * p->decay per frame; it plays the part of onset_detect(normalize=True),
  * which divides by the maximum of the whole signal. The output is 1 on an
  * onset: the onset is placed at the end of the current frame. The minimum
- * interval between onsets (librosa's wait) is left to aubio_onset_t. */
+ * interval between onsets (librosa's wait) is left to aubio_onset_t.
+ *
+ * Masking: right after an onset, the threshold is higher by as much as that
+ * onset stood out, and this decays by p->masking_decay per frame. The tail of a
+ * hit and the beating of a chord otherwise report it twice, and the window of
+ * the descriptor holds a hit for longer than the minimum interval. */
 /* A lone spike. The running maximum stands for how strong the onsets of this
  * music are, and with a half-life of 5 s it stays there through its quieter
  * bars. A pop or a bump of the microphone sets it just as well, and used to
@@ -238,14 +253,25 @@ static void aubio_peakpicker_do_low_latency(aubio_peakpicker_t *p,
   p->running_max = MAX(x, p->running_max * p->decay);
   aubio_peakpicker_forget_spike(p, x, input_level);
   aubio_peakpicker_forget_louder_music(p, input_level);
-  mean = fvec_mean(history);
+  if (p->mean_before) {
+    const uint_t n = MIN(p->mean_before, history->length - 1);
+    mean = 0;
+    for (j = history->length - 1 - n; j < history->length - 1; j++)
+      mean += history->data[j];
+    mean /= (smpl_t)n;
+  } else {
+    mean = fvec_mean(history);
+  }
   for (j = history->length - 1 - p->pre_max; j < history->length - 1; j++) {
     if (history->data[j] > x)
       is_max = 0;
   }
-  level = mean + p->threshold * p->running_max;
+  p->masking *= p->masking_decay;
+  level = mean + p->threshold * p->running_max + p->masking;
   p->thresholded->data[0] = x - level;
   out->data[0] = (is_max && x >= level && x > 0) ? 1. : 0.;
+  if (out->data[0] > 0)
+    p->masking = MAX(p->masking, x - mean);
 }
 
 /** modified version for real time, moving mean adaptive threshold this method
@@ -339,6 +365,7 @@ uint_t aubio_peakpicker_set_low_latency(aubio_peakpicker_t *p, uint_t enable,
   p->pre_max = pre_max;
   p->decay = decay;
   p->running_max = 0.;
+  p->masking = 0;
   p->low_latency = 1;
   return AUBIO_OK;
 }
@@ -391,6 +418,22 @@ uint_t aubio_peakpicker_set_spike_recovery(aubio_peakpicker_t *p, uint_t hold,
   return AUBIO_OK;
 }
 
+uint_t aubio_peakpicker_set_masking(aubio_peakpicker_t *p, smpl_t decay) {
+  if (!(decay >= 0) || !(decay < 1)) {
+    AUBIO_ERR("peakpicker: masking needs a decay of 0 or more and below 1, got "
+              "%f\n",
+              (double)decay);
+    return AUBIO_FAIL;
+  }
+  p->masking_decay = decay;
+  p->masking = 0;
+  return AUBIO_OK;
+}
+
+void aubio_peakpicker_set_mean_before(aubio_peakpicker_t *p, uint_t frames) {
+  p->mean_before = frames;
+}
+
 uint_t aubio_peakpicker_get_low_latency(const aubio_peakpicker_t *p) {
   return p->low_latency;
 }
@@ -405,6 +448,7 @@ void aubio_peakpicker_reset(aubio_peakpicker_t *p) {
   if (p->history)
     fvec_zeros(p->history);
   p->running_max = 0;
+  p->masking = 0;
   if (p->recent)
     fvec_zeros(p->recent);
   if (p->levels)
