@@ -234,6 +234,9 @@ const char_t *aubio_notefinder_get_frontend(const aubio_notefinder_t *o);
   \param fmax highest frequency, above \p fmin, at most 4200 Hz and the
   Nyquist frequency
 
+  A range with no band in it folds one: the first above it, or the last band
+  (4067 Hz at the default tuning) if there is none above.
+
   \return 0 on success, non-zero if the range is not valid
 
 */
