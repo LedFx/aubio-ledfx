@@ -54,6 +54,12 @@ include "shared.pxi"
 include "cvec.pxi"
 include "fft.pxi"
 include "pvoc.pxi"
+include "dct.pxi"
+include "mfcc.pxi"
+include "specdesc.pxi"
+include "pcen.pxi"
+include "chroma.pxi"
+include "tss.pxi"
 include "onset.pxi"
 
 PyAubio_AddLegacy(sys.modules[__name__])

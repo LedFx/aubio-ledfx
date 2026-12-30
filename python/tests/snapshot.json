@@ -320,30 +320,14 @@
     }
   },
   "undocumented": {
-    "chroma": [
-      "get_fmax", "get_fmin", "get_tuning", "set_range", "set_tuning", "buf_size",
-      "samplerate"
-    ],
-    "dct": ["rdo", "size"],
-    "mfcc": [
-      "get_power", "get_scale", "set_mel_coeffs", "set_mel_coeffs_htk",
-      "set_mel_coeffs_slaney", "set_power", "set_scale", "buf_size", "n_coeffs",
-      "n_filters", "samplerate"
-    ],
     "notes": [
       "get_minioi_ms", "get_release_drop", "get_silence", "set_minioi_ms",
       "set_release_drop", "set_silence", "buf_size", "hop_size", "method", "samplerate"
-    ],
-    "pcen": [
-      "get_bias", "get_eps", "get_gain", "get_power", "get_smoothing",
-      "get_time_constant", "set_bias", "set_eps", "set_gain", "set_power",
-      "set_smoothing", "set_time_constant", "hop_size", "n_channels", "samplerate"
     ],
     "pitch": [
       "get_confidence", "get_silence", "get_tolerance", "set_silence", "set_tolerance",
       "set_unit", "buf_size", "hop_size", "method", "samplerate"
     ],
-    "specdesc": ["get_samplerate", "set_samplerate", "buf_size", "method"],
     "tempo": [
       "get_activation", "get_bar_beat", "get_bar_confidence", "get_bar_length",
       "get_bar_position", "get_bpm", "get_confidence", "get_delay", "get_delay_ms",
@@ -355,8 +339,7 @@
       "set_phase_advance_ms", "set_phase_advance_s", "set_prior", "set_silence",
       "set_tatum_signature", "set_threshold", "buf_size", "hop_size", "method",
       "samplerate"
-    ],
-    "tss": ["set_alpha", "set_beta", "set_threshold", "buf_size", "hop_size"]
+    ]
   },
   "calls": {
     "AttributeError": [

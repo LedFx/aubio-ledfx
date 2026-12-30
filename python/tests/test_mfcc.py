@@ -1,9 +1,9 @@
 #! /usr/bin/env python
 
 import pytest
-from numpy import random, count_nonzero
-from numpy.testing import TestCase
-from aubio import mfcc, cvec, float_type
+from numpy import log10, random, count_nonzero
+from numpy.testing import TestCase, assert_allclose
+from aubio import dct, filterbank, mfcc, cvec, float_type
 
 buf_size = 2048
 n_filters = 40
@@ -158,3 +158,23 @@ class aubio_mfcc_fb_params(TestCase):
         m(cvec(buf_size))
         assert m.get_power() == 1
         assert m.get_scale() == 1
+
+
+@pytest.mark.parametrize(
+    "setter, args",
+    [
+        ("set_mel_coeffs", (100.0, 9000.0)),
+        ("set_mel_coeffs_htk", (100.0, 9000.0)),
+        ("set_mel_coeffs_slaney", ()),
+    ],
+)
+def test_bands_are_those_of_filterbank(setter: str, args: tuple[float, ...]) -> None:
+    m = mfcc(buf_size, n_filters, n_coeffs, samplerate)
+    bank = filterbank(n_filters, buf_size)
+    getattr(m, setter)(*args)
+    getattr(bank, setter)(samplerate, *args)
+    spectrum = cvec(buf_size)
+    noise = random.default_rng(0).random(spectrum.length)
+    spectrum.norm = (0.1 + noise).astype(float_type)
+    expected = dct(n_filters)(log10(bank(spectrum)))[:n_coeffs]
+    assert_allclose(m(spectrum), expected, rtol=1e-4, atol=1e-5)

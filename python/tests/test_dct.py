@@ -74,7 +74,7 @@ class aubio_dct(TestCase):
             for length in (1, size - 1, size + 1, 4 * size):
                 for transform in (a_dct, a_dct.rdo):
                     with self.subTest(size=size, length=length):
-                        with self.assertRaises(RuntimeError):
+                        with self.assertRaises(ValueError):
                             transform(np.ones(length, dtype=aubio.float_type))
                         # the refused call wrote nothing into the outputs
                         assert_equal(outputs[0], expected[0])

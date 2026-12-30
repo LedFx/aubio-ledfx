@@ -20,7 +20,7 @@ else
 endif
 
 # Generate Python extension wrapper sources
-# This generates gen-*.c files for each aubio object (dct, mfcc, notes, etc.)
+# This generates gen-*.c files for each aubio object (notes, pitch, tempo)
 # and aubio-generated.c/.h that ties them all together
 gen_external_script = files('lib/gen_external.py')
 # gen_external.py imports gen_code.py: a change to either regenerates
@@ -30,15 +30,9 @@ gen_wrapper_sources = custom_target('generate_python_wrappers',
   output: [
     'aubio-generated.c',
     'aubio-generated.h',
-    'gen-chroma.c',
-    'gen-dct.c',
-    'gen-mfcc.c',
     'gen-notes.c',
-    'gen-pcen.c',
     'gen-pitch.c',
-    'gen-specdesc.c',
     'gen-tempo.c',
-    'gen-tss.c',
   ],
   # smpl_t arguments are parsed as float or double to match the library
   command: [
@@ -132,14 +126,20 @@ endif
 pyaubio_cython_sources = []
 foreach name : [
   '_aubio.pyx',
+  'chroma.pxi',
   'convert.pxi',
   'cvec.pxi',
+  'dct.pxi',
   'fft.pxi',
   'libaubio.pxi',
   'messages.pxi',
+  'mfcc.pxi',
   'onset.pxi',
+  'pcen.pxi',
   'pvoc.pxi',
   'shared.pxi',
+  'specdesc.pxi',
+  'tss.pxi',
 ]
   pyaubio_cython_sources += fs.copyfile('ext' / name, name)
 endforeach

@@ -85,8 +85,9 @@ cdef class pvoc:
     def __call__(self, *args, **kwargs):
         cdef fvec_t samples
         cdef cvec_t bins
+        x = only_argument(args, kwargs, "pvoc", "input")
         with cython.critical_section(self):
-            array = input_samples(args, kwargs, "pvoc", self._hop_s, &samples)
+            array = input_vector(x, "input of pvoc", self._hop_s, &samples)
             arrays = output_cvec(self.spectrum, &bins)
             begin()
             aubio_pvoc_do(self.o, &samples, &bins)

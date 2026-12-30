@@ -79,7 +79,7 @@ def test_huge_array_is_not_cut_to_32_bits() -> None:
         huge = np.zeros(2**32 + 512, aubio.float_type)
     except (MemoryError, ValueError):
         pytest.skip("not enough address space")
-    with pytest.raises(ValueError, match="should be 512, not 4294967808"):
+    with pytest.raises(ValueError, match="must have length 512, not 4294967808"):
         aubio.onset()(huge)
 
 
@@ -131,7 +131,18 @@ def grown_kb(setup: str, call: str, times: int) -> int:
 
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
 @pytest.mark.parametrize(
-    "made", ["fft(4096)", "onset('default', 4096, 512, 44100)", "pvoc(4096, 2048)"]
+    "made",
+    [
+        "chroma(4096)",
+        "dct(4096)",
+        "fft(4096)",
+        "mfcc(16, 2048, 2048)",
+        "onset('default', 4096, 512, 44100)",
+        "pcen(4096)",
+        "pvoc(4096, 2048)",
+        "specdesc('complex', 4096)",
+        "tss(4096)",
+    ],
 )
 def test_objects_are_freed(made: str) -> None:
     """and their arrays: the smallest are 4 MB for the 500"""
@@ -153,6 +164,64 @@ o = aubio.onset()
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
 def test_warning_with_the_reason_is_freed() -> None:
     assert grown_kb(REFUSED, "refused()", times=20_000) < 4 * 1024
+
+
+# set_mel_coeffs_slaney() takes 42 frequencies up to 6854 Hz. An mfcc with 20 filters and
+# for 8000 Hz works too: aubio warns that 20 aren't enough, and of those above 4000 Hz.
+
+
+def test_warning_may_use_the_object() -> None:
+    """The warnings of a call that succeeds run Python code: it calls the same object,
+    and gets a refusal of its own, which doesn't end up in the outer call."""
+    mfcc = aubio.mfcc(samplerate=8000, n_filters=20)
+    set_slaney: Callable[[], None] = mfcc.set_mel_coeffs_slaney
+    seen: list[str] = []
+
+    def show(message: Warning | str, *rest: object, **more: object) -> None:
+        mfcc(aubio.cvec())
+        with pytest.raises(ValueError, match="scale should be finite"):
+            mfcc.set_scale(float("nan"))
+        seen.append(str(message))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("always")
+        warnings.showwarning = show
+        set_slaney()
+    assert len(seen) == 2
+    assert "not enough filters" in seen[0] and "samplerate / 2" in seen[1]
+
+
+# warnings that end their call with an exception, one of them no Exception
+INTERRUPTED = """
+import warnings
+
+def interrupted():
+    for call in (mfcc.set_mel_coeffs_slaney, lambda: aubio.mfcc(16, samplerate=8000)):
+        try:
+            call()
+        except (UserWarning, ValueError, KeyboardInterrupt):
+            pass
+        else:
+            raise SystemExit("no exception")
+
+def interrupt(*args, **kwargs):
+    raise KeyboardInterrupt
+
+warnings.simplefilter("ignore")
+mfcc = aubio.mfcc(16, 20, samplerate=8000)
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
+@pytest.mark.parametrize(
+    "how",
+    [
+        "warnings.simplefilter('error')",
+        "warnings.simplefilter('always'); warnings.showwarning = interrupt",
+    ],
+)
+def test_warnings_are_freed_when_one_raises(how: str) -> None:
+    assert grown_kb(INTERRUPTED + how, "interrupted()", times=2_000) < 4 * 1024
 
 
 def test_message_of_a_refused_call_stays_there() -> None:

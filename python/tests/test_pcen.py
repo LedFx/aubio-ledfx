@@ -165,13 +165,3 @@ def test_on_filterbank_output():
     for k in range(40):
         y = p(fb(pv(x[k * hop:(k + 1) * hop])))
     assert y.shape == (24,) and np.isfinite(y).all()
-
-
-def test_uninitialised_object_raises():
-    p = aubio.pcen.__new__(aubio.pcen)
-    with pytest.raises(RuntimeError, match="not initialised"):
-        p(np.ones(24, dtype=FLOAT))
-    with pytest.raises(RuntimeError, match="not initialised"):
-        p.get_gain()
-    with pytest.raises(RuntimeError, match="not initialised"):
-        p.set_gain(0.5)

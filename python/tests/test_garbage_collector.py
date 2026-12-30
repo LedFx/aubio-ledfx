@@ -57,15 +57,22 @@ class Case(NamedTuple):
 
 
 CASES = {
+    "chroma()": Case(lambda: aubio.chroma(SIZE), [spectrum]),
     "cvec().norm": Case(lambda: partial(setattr, spectrum(), "norm"), [bins]),
     "cvec().phas": Case(lambda: partial(setattr, spectrum(), "phas"), [bins]),
+    "dct()": Case(lambda: aubio.dct(SIZE), [samples, swapped]),
+    "dct().rdo": Case(lambda: aubio.dct(SIZE).rdo, [samples, swapped]),
     "fft()": Case(lambda: aubio.fft(SIZE), [samples, swapped]),
     "fft().rdo": Case(lambda: aubio.fft(SIZE).rdo, [spectrum]),
+    "mfcc()": Case(lambda: aubio.mfcc(SIZE), [spectrum]),
     "onset()": Case(
         lambda: aubio.onset("energy", SIZE, SIZE, 44100), [samples, swapped]
     ),
+    "pcen()": Case(lambda: aubio.pcen(SIZE), [samples, swapped]),
     "pvoc()": Case(lambda: aubio.pvoc(SIZE, SIZE), [samples, swapped]),
     "pvoc().rdo": Case(lambda: aubio.pvoc(SIZE, SIZE).rdo, [spectrum]),
+    "specdesc()": Case(lambda: aubio.specdesc("energy", SIZE), [spectrum]),
+    "tss()": Case(lambda: aubio.tss(SIZE, SIZE), [spectrum]),
 }
 
 

@@ -26,7 +26,9 @@ NAMES: dict[str, object] = {
     "nan": float("nan"),
     "pickle": pickle,
     "cvec": aubio.cvec(),
+    "dct": aubio.dct(),
     "fft": aubio.fft(),
+    "mfcc": aubio.mfcc(),
     "onset": aubio.onset(),
     "pvoc": aubio.pvoc(),
     "hop": aubio.fvec(512),
@@ -177,7 +179,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "input of onset must have one dimension, not 2",
     ),
     ("onset(hop[:0])", ValueError, "input of onset must not be empty"),
-    ("onset(hop[:100])", ValueError, "input size of onset should be 512, not 100"),
+    ("onset(hop[:100])", ValueError, "input of onset must have length 512, not 100"),
     # methods
     (
         "onset.set_silence()",
@@ -373,7 +375,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     ("aubio.fft(-1)", ValueError, "fft() argument 'win_s' must not be negative, got -1"),
     ("fft()", TypeError, "calling an aubio.fft object takes one argument, input (0 given)"),
     ("fft(cvec)", ValueError, f"input of fft {VECTOR}, not aubio.cvec"),
-    ("fft(hop)", ValueError, "input size of fft should be 1024, not 512"),
+    ("fft(hop)", ValueError, "input of fft must have length 1024, not 512"),
     ("fft.rdo()", TypeError, "fft.rdo() takes exactly one argument (0 given)"),
     (
         "fft.rdo(hop)",
@@ -384,6 +386,36 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "fft.rdo(aubio.cvec(8))",
         ValueError,
         "fft.rdo() argument 'fftgrain' must have length 513, not 5",
+    ),
+    # dct
+    ("dct(hop)", ValueError, "input of dct must have length 1024, not 512"),
+    (
+        "dct.rdo(hop)",
+        ValueError,
+        "dct.rdo() argument 'input' must have length 1024, not 512",
+    ),
+    # mfcc
+    (
+        "aubio.mfcc(1024, 20, 30)",
+        RuntimeError,
+        "AUBIO ERROR: mfcc: n_coeffs (30) is larger than n_filters (20)",
+    ),
+    ("mfcc(hop)", ValueError, "input of mfcc must be an aubio.cvec, not numpy.ndarray"),
+    ("mfcc(aubio.cvec(8))", ValueError, "input of mfcc must have length 513, not 5"),
+    (
+        "mfcc.set_mel_coeffs(100)",
+        TypeError,
+        "set_mel_coeffs() takes exactly 2 positional arguments (1 given)",
+    ),
+    (
+        "mfcc.set_mel_coeffs(100, fmax=1000)",
+        TypeError,
+        "set_mel_coeffs() got an unexpected keyword argument 'fmax'",
+    ),
+    (
+        "mfcc.set_mel_coeffs(100, 'x')",
+        TypeError,
+        "mfcc.set_mel_coeffs() argument 'fmax' must be a real number, not str",
     ),
     # pvoc
     (
@@ -411,7 +443,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         TypeError,
         "calling an aubio.pvoc object takes no keyword arguments, got 'nope'",
     ),
-    ("pvoc(hop[:3])", ValueError, "input size of pvoc should be 512, not 3"),
+    ("pvoc(hop[:3])", ValueError, "input of pvoc must have length 512, not 3"),
     (
         "pvoc.rdo(None)",
         ValueError,
@@ -463,14 +495,15 @@ def told(call: Callable[..., object], argument: object) -> str:
 
 
 def test_changed_argument() -> None:
-    fft = aubio.fft(8)
-    spectrum = aubio.cvec(8)
-    spectrum.norm.resize(4, refcheck=False)
+    # Accelerate, the FFT of the wheels for macOS, takes no size below 16
+    fft = aubio.fft(16)
+    spectrum = aubio.cvec(16)
+    spectrum.norm.resize(8, refcheck=False)
     assert told(fft.rdo, spectrum) == (
-        "fft.rdo() argument 'fftgrain' was resized: its norm has length 4,"
-        " but should have length 5"
+        "fft.rdo() argument 'fftgrain' was resized: its norm has length 8,"
+        " but should have length 9"
     )
-    spectrum = aubio.cvec(8)
+    spectrum = aubio.cvec(16)
     # setattr: the numpy stubs call dtype read-only
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
@@ -482,14 +515,14 @@ def test_changed_argument() -> None:
 
 
 def test_changed_output() -> None:
-    fft = aubio.fft(8)
-    samples, spectrum = aubio.fvec(8), aubio.cvec(8)
+    fft = aubio.fft(16)
+    samples, spectrum = aubio.fvec(16), aubio.cvec(16)
     out = fft(samples)
-    out.phas.resize(6, refcheck=False)
+    out.phas.resize(10, refcheck=False)
     assert told(fft, samples) == (
-        "output cvec was resized: its phas has length 6, but should have length 5"
+        "output cvec was resized: its phas has length 10, but should have length 9"
     )
-    out.phas.resize(5, refcheck=False)
+    out.phas.resize(9, refcheck=False)
     out.norm.flags.writeable = False
     assert told(fft, samples) == (
         "norm of output cvec is read-only, but aubio writes its result into it"
