@@ -494,9 +494,16 @@ uint_t aubio_tempo_get_tatum_signature(const aubio_tempo_t *o);
    Tatums divide the time from a beat to the next one, at the period of the
    tempo, and each is reported at the end of the hop that it falls in: only the
    latest one when several fall in one hop. One may come later when the tempo
-   changes between two beats. None comes before the first beat. Call this after
-   each aubio_tempo_do(); calling it again in the same hop gives the same
-   answer.
+   changes between two beats. None comes before the first beat.
+
+   They stop with the beats: none is reported once the input has been below the
+   silence threshold for longer than a beat period, nor without a beat phase,
+   where aubio_tempo_get_phase() gives 0. After a beat that was left out, or
+   without a phase, the next tatum comes after the next beat. Until then
+   aubio_tempo_get_last_tatum() gives the last one that was reported.
+
+   Call this after each aubio_tempo_do(); calling it again in the same hop gives
+   the same answer.
 
    \param o beat tracking object
 

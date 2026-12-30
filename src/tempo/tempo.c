@@ -77,7 +77,7 @@ struct _aubio_tempo_t {
   sint_t delay;           /** delay to remove to last beat, in samples */
   smpl_t latency;         /** analysis latency taken back, in frames */
   uint64_t last_tatum;    /** time of latest detected tatum, in samples */
-  uint64_t tatum_beat;    /** the beat they are counted from, 0: none yet */
+  uint64_t tatum_beat;    /** the beat they are counted from, 0: none */
   uint_t tatum;           /** this hop: 2 a beat, 1 a tatum, 0 neither */
   uint_t tatum_signature; /** number of tatum between each beats */
   uint_t was_beat;        /** the last call reported a beat; 0 if refused */
@@ -613,17 +613,21 @@ static void aubio_tempo_update_phase(aubio_tempo_t *o) {
  * decided between the beat and the off-beat, and 0.5.0 decided differently
  * from 0.4.12 (#128). The phase weighs the raw detection function over 6 s,
  * and the kick wins there. A phase that steps back over the wrap and forward
- * again within half a period counts once. */
+ * again within half a period counts once. dropped is whether there was a beat,
+ * but in silence. */
 static smpl_t aubio_tempo_phase_beat(aubio_tempo_t *o, smpl_t prev, smpl_t ph,
-                                     uint64_t *last) {
+                                     uint64_t *last, uint_t *dropped) {
   smpl_t pos;
   uint64_t at;
+  *dropped = 0;
   /* a phase of 0 is no phase */
   if (prev <= 0 || ph <= 0 || (double)(ph - prev) >= -.5)
     return 0;
   pos = (1 - prev) / (ph + 1 - prev);
-  if (aubio_tempo_beat_is_silent(o, pos))
+  if (aubio_tempo_beat_is_silent(o, pos)) {
+    *dropped = 1;
     return 0;
+  }
   at = o->total_frames + (uint64_t)ROUND(pos * (smpl_t)o->hop_size);
   if (at > *last &&
       (smpl_t)(at - *last) < aubio_beattracking_get_period(o->bt) / 2)
@@ -763,7 +767,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   uint_t i;
   uint_t winlen = o->winlen;
   uint_t step = o->step;
-  uint_t counted;
+  uint_t counted, dropped;
   fvec_t *thresholded;
   smpl_t prev_phase = o->phase, prev_out = o->out_phase, pos;
   o->was_beat = 0;
@@ -816,7 +820,8 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   aubio_tempo_update_phase(o);
   aubio_tempo_advance_phase(o);
   /* the tracker's beats, which the bar is counted on */
-  pos = aubio_tempo_phase_beat(o, prev_phase, o->phase, &o->last_beat);
+  pos =
+      aubio_tempo_phase_beat(o, prev_phase, o->phase, &o->last_beat, &dropped);
   counted = pos != 0;
   /* the bar has counted the beat that the phase is back before, also when it
    * comes to it more than half a period later, and it is reported again */
@@ -827,12 +832,16 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   aubio_tempo_bar_step_back(o, prev_phase, counted);
   /* the beats reported, where the advanced phase wraps */
   if (o->advance > 0) {
-    pos = aubio_tempo_phase_beat(o, prev_out, o->out_phase, &o->last_out);
+    pos = aubio_tempo_phase_beat(o, prev_out, o->out_phase, &o->last_out,
+                                 &dropped);
   } else {
     o->last_out = o->last_beat;
   }
   if (pos != 0)
     o->tatum_beat = o->last_tatum = o->last_out;
+  else if (dropped || o->out_phase <= 0)
+    /* the beats have stopped, and the tatums wait for the next one */
+    o->tatum_beat = 0;
   o->was_beat = pos != 0;
   o->tatum = o->was_beat ? 2 : 0;
   tempo->data[0] = pos;
@@ -1283,7 +1292,7 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o) {
   /* already answered for this hop */
   if (o->tatum != 0)
     return o->tatum;
-  /* none before the first beat */
+  /* none before the first beat, or after the beats have stopped */
   if (!(period > 0) || o->tatum_signature < 2 || o->tatum_beat == 0)
     return 0;
   /* each tatum is counted from the beat, so that no lateness adds up: the
@@ -1295,6 +1304,12 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o) {
     n -= 1;
   /* at most 2^63 samples, so that it converts after any skip */
   since = MIN(n * tatum, 9223372036854775808.);
+  /* in silence, as aubio_tempo_beat_is_silent(): how long it is from the start
+   * of the first silent hop to the tatum */
+  if (o->silent_hops > 0 && since - (double)(o->total_frames - o->tatum_beat) +
+                                    (double)o->silent_hops * o->hop_size >
+                                (double)period)
+    return 0;
   /* reported already? By its time and not by its number, as the period and
    * the signature may have changed since */
   if (since - (double)(o->last_tatum - o->tatum_beat) > tatum / 2) {
