@@ -4,6 +4,20 @@
 import sys
 
 cimport cython
+
+# GCC before version 10 refuses &(*(PyTypeObject *)p), as numpy's headers write
+# their types, while Python's stable ABI leaves that struct incomplete. This has
+# to come before those headers. Nothing uses what is in the struct.
+cdef extern from *:
+    """
+    #if defined(Py_LIMITED_API) && defined(__GNUC__) && !defined(__clang__) &&     \
+        __GNUC__ < 10
+    struct _typeobject {
+      char not_known;
+    };
+    #endif
+    """
+
 cimport numpy as cnp
 from cpython.object cimport PyObject
 from libc.stdlib cimport free, malloc
