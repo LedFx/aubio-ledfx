@@ -84,6 +84,10 @@ CASES = {
     "digital_filter": Case(
         lambda: aubio.digital_filter(7), {"set_a_weighting": (SAMPLERATE,)}
     ),
+    "drums": Case(
+        lambda: aubio.drums(*AUDIO),
+        {"set_threshold": (0.5,), "set_kick_threshold": (0.2,)},
+    ),
     "notefinder": Case(
         lambda: aubio.notefinder(WINDOW, SAMPLERATE),
         {"set_range": (100, 2000), "set_threshold": (0.3,), "set_silence": (-60,)},
@@ -118,6 +122,10 @@ def results(of: object, samples: Array) -> list[object]:
             spectrum = of(hop)
             found.append([spectrum.norm.tolist(), spectrum.phas.tolist()])
             given = of.rdo(spectrum)
+        elif isinstance(of, aubio.drums):
+            spectrum = pvoc(hop)
+            found.append(of(spectrum).tolist())
+            given = of.do_kick(spectrum, hop)
         elif isinstance(of, aubio.notefinder):
             given = of(pvoc(hop))
         else:
@@ -158,9 +166,8 @@ def test_quiet_song_after_a_loud_one() -> None:
 
 
 def test_every_class_with_a_reset_is_here() -> None:
-    """but for drums, whose getters still give the last hop after it"""
     with_reset = {n for n, of in vars(aubio).items() if hasattr(of, "reset")}
-    assert with_reset - {"drums"} == {name.split()[0] for name in CASES}
+    assert with_reset == {name.split()[0] for name in CASES}
 
 
 def test_the_array_of_the_last_call() -> None:
