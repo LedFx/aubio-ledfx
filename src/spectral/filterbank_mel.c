@@ -65,17 +65,24 @@ static uint_t aubio_filterbank_check_bands(const fvec_t *freqs,
 static void aubio_filterbank_warn_of_bands(const fvec_t *freqs,
                                            smpl_t samplerate) {
   const smpl_t half = samplerate / 2;
-  uint_t fn, above = 0;
+  uint_t fn, above = 0, equal = 0;
+  smpl_t first_equal = 0;
   for (fn = 0; fn < freqs->length; fn++) {
     const smpl_t freq = freqs->data[fn];
     if (freq > half) {
       /* half the samplerate, to mel and back, may come out a little higher */
       above += freq > half * (smpl_t)(1 + 1e-5);
     } else if (fn > 0 && freq == freqs->data[fn - 1]) {
-      AUBIO_WRN("filterbank_mel: set_triangle_bands received a list "
-                "with twice the frequency %f\n",
-                (double)freq);
+      if (!equal) {
+        first_equal = freq;
+      }
+      equal++;
     }
+  }
+  if (equal) {
+    AUBIO_WRN("filterbank: %d of the %d band edges are the same as the one"
+              " before, the first at %g Hz\n",
+              equal, freqs->length, (double)first_equal);
   }
   if (above) {
     AUBIO_WRN("filterbank: %d of the %d band edges are above samplerate / 2,"
@@ -96,6 +103,7 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
   uint_t fn;      /* filter counter */
   uint_t bin;     /* bin counter */
   uint_t n_bands; /* number of triangles freqs defines */
+  uint_t n_edges; /* number of frequencies that are used */
 
   smpl_t lower, center, upper, freq;
   smpl_t norm, height, riseInc, downInc;
@@ -111,10 +119,26 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
   win_s = filters->length;
 
   /* freqs define the bands of triangular overlapping windows: n frequencies
-     give n - 2 triangles. throw a warning if filterbank object fb is too
-     short, or if freqs is too short to fill all of its filters. */
+     give n - 2 triangles. Only the filters freqs has a lower, center and upper
+     frequency for are computed; the remaining ones are left to zero */
   n_bands = (freqs->length >= 2) ? freqs->length - 2 : 0;
+  n_edges = MIN(n_bands, n_filters) + 2;
 
+  /* before the warnings: without memory, one of them would be taken for the
+     reason */
+  /* the edges of the bands: a copy, as freqs may be a row of filters, which
+     are cleared below */
+  edges = new_fvec(n_edges);
+  /* lookup table of each bin frequency in hz */
+  fft_freqs = new_fvec(win_s);
+  if (!edges || !fft_freqs) {
+    del_fvec(edges);
+    del_fvec(fft_freqs);
+    return AUBIO_FAIL;
+  }
+
+  /* throw a warning if filterbank object fb is too
+     short, or if freqs is too short to fill all of its filters. */
   if (n_bands > n_filters) {
     AUBIO_WRN("not enough filters, %d allocated but %d requested\n", n_filters,
               n_bands);
@@ -125,24 +149,9 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
               n_bands);
   }
 
-  /* only the filters freqs has a lower, center and upper frequency for are
-     computed; the remaining ones are left to zero */
-  n_bands = MIN(n_bands, n_filters);
-
   aubio_filterbank_warn_of_bands(freqs, samplerate);
 
-  /* the edges of the bands: a copy, as freqs may be a row of filters, which
-     are cleared below */
-  edges = new_fvec(n_bands + 2);
-  /* lookup table of each bin frequency in hz */
-  fft_freqs = new_fvec(win_s);
-  if (!edges || !fft_freqs) {
-    del_fvec(edges);
-    del_fvec(fft_freqs);
-    return AUBIO_FAIL;
-  }
-
-  for (fn = 0; fn < n_bands + 2 && fn < freqs->length; fn++) {
+  for (fn = 0; fn < n_edges && fn < freqs->length; fn++) {
     edges->data[fn] = freqs->data[fn];
   }
 
@@ -166,7 +175,7 @@ uint_t aubio_filterbank_set_triangle_bands(aubio_filterbank_t *fb,
      past the upper edge, up to several times the height of the triangle.
      The rising and falling values are computed as they were, so wider bands
      keep their exact coefficients. */
-  for (fn = 0; fn < n_bands; fn++) {
+  for (fn = 0; fn < n_edges - 2; fn++) {
     lower = edges->data[fn];
     center = edges->data[fn + 1];
     upper = edges->data[fn + 2];

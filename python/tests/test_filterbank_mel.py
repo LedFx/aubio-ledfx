@@ -124,8 +124,12 @@ class aubio_filterbank_mel_test_case(TestCase):
         samplerate = 22050
         freq_list = [0, 100, 1000, 4000, 4000, 4000, 10000]
         f = filterbank(len(freq_list)-2, 1024)
-        with pytest.warns(UserWarning):
+        with pytest.warns(UserWarning) as given:
             f.set_triangle_bands(fvec(freq_list), samplerate)
+        # one for all of them
+        assert [str(warning.message) for warning in given] == [
+            "AUBIO WARNING: filterbank: 2 of the 7 band edges are the same as the"
+            " one before, the first at 4000 Hz"]
 
     def test_triangle_freqs_with_triple(self):
         """make sure set_triangle_bands works with 3 duplicate freqs"""
