@@ -372,8 +372,12 @@ smpl_t aubio_onset_get_threshold(const aubio_onset_t *o);
   peak. In low-latency mode, after librosa.util.peak_pick with post_max =
   post_avg = 1, a frame is an onset when it tops the frames of the last
   30 ms and the mean of the last 100 ms by the threshold times a running
-  maximum of the function, which halves in 5 s. The onset is reported on
-  the frame of the peak itself. A lone spike, 10 dB louder than the sound
+  maximum of the function, which halves in 5 s. With `hfc` the mean is that of
+  the 50 ms before the frame, so that an onset hides less of the next one.
+  The onset is reported on the frame of the peak itself. With `hfc` and
+  `complex`, the threshold is then higher by as much as the onset stood out,
+  falling to a third in half a window, so that the tail of a sound is not
+  reported again; a weaker hit in that half window can be missed. A lone spike, 10 dB louder than the sound
   before and after it, is dropped from the running maximum after half a
   second, so that a pop does not hide the onsets after it (not with
   superflux). With `hfc`, the default method, and `wphase`, louder music is

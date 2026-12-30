@@ -74,7 +74,8 @@ struct _aubio_onset_t {
  * to 0.3 on 12 synthetic files at window 4096, checked on MDB Drums.
  * wphase has the best mean F (reports within -20/+80 ms) of 0.03 to 0.8 on
  * 365 annotated clips of drums, guitar, piano, voice and full mixes, at the
- * same settings: 0.76, 0.77 and 0.75 for the three windows. */
+ * same settings: 0.76, 0.77 and 0.75 for the three windows. With masking, hfc
+ * goes lower at 4096, to 0.07: as many false reports a minute as at 2048. */
 #define AUBIO_ONSET_LOW_LATENCY_WINDOWS 3
 static const uint_t
     aubio_onset_low_latency_windows[AUBIO_ONSET_LOW_LATENCY_WINDOWS] = {
@@ -101,7 +102,7 @@ typedef struct {
 static const aubio_onset_low_latency_threshold_t
 aubio_onset_low_latency_thresholds[] = {
   /* window:            1024  2048  4096 */
-  { "default",       { 0.15, 0.10, 0.12 } }, /* hfc, also any other */
+  { "default",       { 0.15, 0.10, 0.07 } }, /* hfc, also any other */
   { "energy",        { 0.60, 0.60, 0.60 } },
   { "complex",       { 0.12, 0.08, 0.05 } },
   { "complexdomain", { 0.12, 0.08, 0.05 } },
@@ -401,23 +402,45 @@ smpl_t aubio_onset_get_delay_ms(const aubio_onset_t *o) {
  * non-zero and changes nothing if there is no memory for them */
 static uint_t aubio_onset_set_picker_mode(aubio_onset_t *o, uint_t enable) {
   /* librosa.onset.onset_detect's windows: the peak must top the frames of
-   * the last 30 ms, and the mean is taken over the last 100 ms */
+   * the last 30 ms, and the mean is taken over the last 100 ms. Over 100 ms an
+   * onset raises the threshold for the next: hfc takes the 50 ms before the
+   * peak, which raises F by 0.02 at the same threshold. The others would report
+   * the noise after a song more often. */
   double frames_per_s = (double)o->samplerate / (double)o->hop_size;
+  uint_t is_hfc =
+      strcmp(o->method, "hfc") == 0 || strcmp(o->method, "default") == 0;
   uint_t pre_max = (uint_t)floor(0.03 * frames_per_s + .5);
   uint_t pre_avg = (uint_t)floor(0.1 * frames_per_s + .5);
+  /* the history is as long for hfc: with one length for all methods, a change
+   * of method needs memory for the recovery only, which is set first, so it
+   * can't fail half way */
+  uint_t before = is_hfc ? (uint_t)floor(0.05 * frames_per_s + .5) : 0;
   /* the running maximum halves in 5 s */
   smpl_t decay = (smpl_t)pow(0.5, 1. / (5. * frames_per_s));
+  smpl_t masking = 0;
   uint_t hold = 0, settle = 0, gap = 0, forget = 0;
   if (pre_max < 1)
     pre_max = 1;
   if (pre_avg < pre_max)
     pre_avg = pre_max;
+  if (is_hfc && before < pre_max)
+    before = pre_max;
   if (enable && strcmp(o->method, "superflux") != 0) {
     /* a lone spike is forgotten after half a second. superflux is left as
      * it is: in dB, a pop raises it less, and forgetting added 0.9 false
      * reports a minute to music without pops, and 13 % more right after a
      * jump from quiet to loud. */
     settle = o->buf_size / o->hop_size + 1;
+    /* a hit stays in the window for buf_size samples, and its tail or a beat
+     * of two tones can peak again in them. What an onset adds to the threshold
+     * falls to 1/e in half a window, at least by a little for a window of 2^26
+     * and a hop of 1. A weaker hit in that time can be missed. The other methods
+     * gain nothing: wphase only with a lower threshold at 4096, which reports
+     * white noise after a song 7 times as often. */
+    if (is_hfc || strcmp(o->method, "complex") == 0 ||
+        strcmp(o->method, "complexdomain") == 0)
+      masking = (smpl_t)MIN(
+          exp(-2. * (double)o->hop_size / (double)o->buf_size), .999999);
     hold = (uint_t)floor(0.5 * frames_per_s + .5);
     gap = (uint_t)floor(0.2 * frames_per_s + .5);
     if (hold < settle + 2)
@@ -426,15 +449,14 @@ static uint_t aubio_onset_set_picker_mode(aubio_onset_t *o, uint_t enable) {
      * minute on strummed guitar, and with 1.5 s 31 % of the onsets are found
      * 1 to 2 s after a drop, not 55 %. After a song that ends in noise, the
      * noise then sets the threshold. With a window of 1024 or more hfc still
-     * reports none of it, but the others do: in brown noise complex went from
+     * reports next to none of it, but the others do: in brown noise complex went from
      * 12 to 66 reports a minute, mkl from 17 to 92 and specflux from 8 to 36,
      * and phase, specdiff and kl fired in white and pink noise too.
      * wphase does it as well, at that price: without it, 8 % of the onsets were
      * found 1 to 2 s after a drop of 20 dB, with it 71 %, but there were 585
      * reports a minute in the hum after a song, not 289, and 119 in tape hiss,
      * not 41. */
-    if (strcmp(o->method, "hfc") == 0 || strcmp(o->method, "default") == 0 ||
-        strcmp(o->method, "wphase") == 0) {
+    if (is_hfc || strcmp(o->method, "wphase") == 0) {
       forget = (uint_t)floor(frames_per_s + .5);
       if (forget < settle + 2)
         forget = settle + 2;
@@ -443,10 +465,12 @@ static uint_t aubio_onset_set_picker_mode(aubio_onset_t *o, uint_t enable) {
   /* the recovery first. The mode after it fails only if it was never on: then
    * the picker doesn't look at the recovery */
   if (aubio_peakpicker_set_spike_recovery(o->pp, hold, settle, gap, forget) ||
+      aubio_peakpicker_set_masking(o->pp, masking) ||
       aubio_peakpicker_set_low_latency(o->pp, enable, pre_max, pre_avg,
                                        decay)) {
     return AUBIO_FAIL;
   }
+  aubio_peakpicker_set_mean_before(o->pp, before);
   o->low_latency = enable;
   return AUBIO_OK;
 }

@@ -23,8 +23,10 @@ cdef class onset:
     hop of its peak instead of two hops later, after librosa's peak_pick
     with no frame after the current one. It also sets the threshold and
     the delay to the method's defaults for that mode and window, so call
-    it before `set_threshold`. It is on by default for every method but
-    `energy`; `set_low_latency(0)` goes back to the default picker.
+    it before `set_threshold`. With `hfc` and `complex`, a weaker hit within
+    half a window of another can be missed: it is taken for the tail of the
+    first. The mode is on by default for every method but `energy`;
+    `set_low_latency(0)` goes back to the default picker.
     """
     cdef aubio_onset_t *o  # the same from __cinit__ to __dealloc__
     cdef bint _init_ran

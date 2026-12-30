@@ -59,6 +59,33 @@ uint_t aubio_peakpicker_set_spike_recovery(aubio_peakpicker_t *p, uint_t hold,
                                            uint_t settle, uint_t gap,
                                            uint_t forget);
 
+/** let an onset hide weaker ones right after it from the low-latency picker
+
+  \param p peak picker
+  \param decay after an onset, the threshold is higher by as much as the onset
+  stood out from the frames before it, times this factor at each frame: 0 or
+  more and below 1, 0 for nothing
+
+  \return 0 if successful, non-zero otherwise, and then nothing has changed
+
+  Off until this is called. It only acts in low-latency mode, and may be set
+  before it.
+
+*/
+uint_t aubio_peakpicker_set_masking(aubio_peakpicker_t *p, smpl_t decay);
+
+/** leave the current frame out of the moving mean of the low-latency picker
+
+  \param p peak picker
+  \param frames how many frames before the current one to take the mean of, at
+  most the pre_avg of the mode, or 0 for the mean of those pre_avg frames and
+  the current one
+
+  Off until this is called. It may be set before the low-latency mode.
+
+*/
+void aubio_peakpicker_set_mean_before(aubio_peakpicker_t *p, uint_t frames);
+
 /** aubio_peakpicker_do, with the power of the input this frame is from */
 void aubio_peakpicker_do_level(aubio_peakpicker_t *p, fvec_t *in, smpl_t level,
                                fvec_t *out);

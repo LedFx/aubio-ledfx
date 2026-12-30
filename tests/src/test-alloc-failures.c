@@ -365,6 +365,13 @@ TRY_SET(onset_set_default_parameters, aubio_onset_t,
             sum += fabs(aubio_onset_get_thresholded_descriptor(o)) +
                    aubio_onset_get_compression(o) + aubio_onset_get_delay(o)),
         del_aubio_onset)
+/* the mode is on before and after, with other settings of the picker */
+TRY_SET(onset_from_hfc_to_phase, aubio_onset_t,
+        new_aubio_onset("hfc", WIN, HOP, RATE),
+        aubio_onset_set_default_parameters(o, "phase"),
+        RUN(9, 1, aubio_onset_do(o, noise(HOP), &out);
+            sum += fabs(aubio_onset_get_thresholded_descriptor(o))),
+        del_aubio_onset)
 TRY(drums, aubio_drums_t, new_aubio_drums(WIN, HOP, RATE),
     RUN(9, AUBIO_DRUMS_KICK_NOUT,
         aubio_drums_do_kick(o, &grain, noise(HOP), &out)),
@@ -527,6 +534,7 @@ static const case_t cases[] = {
     CASE(notefinder),
     CASE(onset_set_low_latency),
     CASE(onset_set_default_parameters),
+    CASE(onset_from_hfc_to_phase),
     CASE(tempo_set_fast_response),
     CASE(notefinder_set_tuning),
 };
