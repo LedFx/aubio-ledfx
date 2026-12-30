@@ -136,6 +136,14 @@ pyaubio_cython = static_library('aubio_cython',
   pic: true,
 )
 
+# For the stable ABI, Python's headers tell MSVC to link python3.lib, which isn't
+# where the linker looks. The C files link the library of this Python version,
+# which has all that is in it.
+pyaubio_link_args = []
+if cc.get_argument_syntax() == 'msvc'
+  pyaubio_link_args += ['/NODEFAULTLIB:python3.lib']
+endif
+
 # Build Python extension module
 # For portable wheels, always link against the static library
 # This bundles all aubio code into the Python extension
@@ -151,6 +159,7 @@ py.extension_module('_aubio',
   c_args: pyaubio_c_args,
   link_with: pyaubio_link_with,
   link_whole: pyaubio_cython,
+  link_args: pyaubio_link_args,
   install: true,
   # Meson tags an extension module 'runtime', like the shared libaubio; this
   # tag lets the wheel install the Python package alone (pyproject.toml
