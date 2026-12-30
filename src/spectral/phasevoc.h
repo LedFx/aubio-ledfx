@@ -48,10 +48,25 @@ typedef struct _aubio_pvoc_t aubio_pvoc_t;
   \param hop_s step size between two consecutive analysis
 
   \p hop_s is from 1 to \p win_s, and \p win_s is at least 2 and a size
-  new_aubio_fft() accepts. aubio_pvoc_do() followed by aubio_pvoc_rdo() gives
-  back the input, delayed by win_s - hop_s samples, when \p win_s is 2, 4 or 8
-  times \p hop_s and the window is the default one. With other ratios it does
-  not.
+  new_aubio_fft() accepts.
+
+  aubio_pvoc_do() followed by aubio_pvoc_rdo() gives back the input, delayed by
+  win_s - hop_s samples. It comes back unchanged, but for rounding, when \p win_s
+  is a whole number of times \p hop_s, at least 2, and the window is the default
+  one. With other ratios the gain is 1 on average, but goes up and down within
+  each hop, by at most:
+
+  win_s / hop_s | up and down by
+  ------------- | --------------
+  4 or more     | 0.2 %
+  3 to 4        | 1 %
+  2.5 to 3      | 9 %
+  1.5 to 2.5    | 34 %
+  1.25 to 1.5   | 70 %
+  1 to 1.25     | 100 %
+
+  Without any overlap, each block fades in from silence to twice its level, and
+  out again.
 
 */
 aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s);
@@ -87,7 +102,9 @@ void aubio_pvoc_do(aubio_pvoc_t *pv, const fvec_t *in, cvec_t *fftgrain);
   This function takes an input spectral frame fftgrain of size
   [win_s / 2 + 1] bins and computes its inverse Fourier transform. Overlap-add
   synthesis is then computed using the previously synthetised frames, and the
-  output stored in out.
+  output stored in out, at the level of the input that the frames were made from
+  (see new_aubio_pvoc()). If another object made them, it needs the same sizes
+  and the same window.
 
   \param pv phase vocoder object as returned by new_aubio_pvoc
   \param fftgrain input spectral frame
@@ -117,7 +134,13 @@ uint_t aubio_pvoc_get_hop(aubio_pvoc_t *pv);
 /** set window type
 
   \param pv phase vocoder to set the window type
-  \param window_type a string representing a window
+  \param window_type a string representing a window, as in fvec_set_window()
+
+  aubio_pvoc_rdo() adapts its gain to the window, so that it is 1 on average with
+  any window. How much it goes up and down within a hop also depends on the
+  window: with "hamming", as with the default one, not at all when win_s is a
+  whole number of times hop_s, at least 2; with "blackman_harris" by 40 % at 2
+  hops and 6 % at 4.
 
   \return 0 if successful, non-zero otherwise
 

@@ -50,6 +50,33 @@ static void aubio_pvoc_swapbuffers(aubio_pvoc_t *pv, const fvec_t *new);
 /** do additive synthesis from 'old' and 'cur' */
 static void aubio_pvoc_addsynth(aubio_pvoc_t *pv, fvec_t *synthnew);
 
+/* 1 if rdo weights its grains with the window too: above 50 % overlap. At 50 %
+ * the default window sums to a constant without it */
+static uint_t aubio_pvoc_weights_synthesis(const aubio_pvoc_t *pv) {
+  return pv->hop_s * 2 < pv->win_s;
+}
+
+/* The gain of rdo. A sample of the input is in a grain every hop_s samples, each
+ * time weighted by another value of the window, or by its square. So it comes
+ * back times the sum of these, which is sum / hop_s on average over a hop, where
+ * sum is that of the window or its squares. */
+static void aubio_pvoc_set_scale(aubio_pvoc_t *pv, const char_t *window) {
+  const uint_t squared = aubio_pvoc_weights_synthesis(pv);
+  double sum = 0.;
+  if (strcmp(window, "hanningz") == 0 || strcmp(window, "hanning") == 0 ||
+      strcmp(window, "default") == 0) {
+    /* exact, as the values of the window are rounded */
+    sum = squared ? 3. * pv->win_s / 8. : pv->win_s / 2.;
+  } else {
+    uint_t i;
+    for (i = 0; i < pv->win_s; i++) {
+      const double w = (double)pv->w->data[i];
+      sum += squared ? w * w : w;
+    }
+  }
+  pv->scale = sum > 0 ? (smpl_t)(pv->hop_s / sum) : 0;
+}
+
 /* slide, window and shift the analysis frame, ready for the fft */
 static void aubio_pvoc_frame(aubio_pvoc_t *pv, const fvec_t *datanew) {
   /* slide  */
@@ -104,8 +131,7 @@ void aubio_pvoc_rdo(aubio_pvoc_t *pv, cvec_t *fftgrain, fvec_t *synthnew) {
   /* unshift */
   fvec_ishift(pv->synth);
   /* windowing */
-  // if overlap = 50%, do not apply window (identity)
-  if (pv->hop_s * 2 < pv->win_s) {
+  if (aubio_pvoc_weights_synthesis(pv)) {
     fvec_weight(pv->synth, pv->w);
   }
   /* additive synthesis */
@@ -171,16 +197,7 @@ aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s) {
   pv->end_datasize = pv->end * sizeof(smpl_t);
   pv->hop_datasize = pv->hop_s * sizeof(smpl_t);
 
-  // for reconstruction, by overlap: 75%, 87.5%, 50% or any other
-  if (win_s == hop_s * 4) {
-    pv->scale = (smpl_t)(2. / 3.);
-  } else if (win_s == hop_s * 8) {
-    pv->scale = (smpl_t)(1. / 3.);
-  } else if (win_s == hop_s * 2) {
-    pv->scale = 1.;
-  } else {
-    pv->scale = .5;
-  }
+  aubio_pvoc_set_scale(pv, "hanningz");
 
   return pv;
 
@@ -190,7 +207,10 @@ beach:
 }
 
 uint_t aubio_pvoc_set_window(aubio_pvoc_t *pv, const char_t *window) {
-  return fvec_set_window(pv->w, window);
+  if (fvec_set_window(pv->w, window))
+    return AUBIO_FAIL;
+  aubio_pvoc_set_scale(pv, window);
+  return AUBIO_OK;
 }
 
 void del_aubio_pvoc(aubio_pvoc_t *pv) {
