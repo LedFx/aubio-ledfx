@@ -215,6 +215,25 @@ def test_ufunc_writes_into_its_input(name: str, dtype: str) -> None:
     np.testing.assert_array_equal(values[1:], expected[:-1])
 
 
+# --------------------------------------------------------------- integers of numpy
+
+
+@pytest.mark.parametrize("dtype", ["i1", "u1", "i8", "u8"])
+def test_integers_of_numpy(dtype: str) -> None:
+    number = np.dtype(dtype).type(60)
+    assert aubio.midi2note(number) == "C4"
+    assert aubio.fvec(number).shape == (60,)
+
+
+def test_time_is_no_integer() -> None:
+    """numpy's timedelta64 is a subclass of its integers"""
+    midi2note: Callable[..., object] = aubio.midi2note
+    fvec: Callable[..., object] = aubio.fvec
+    for call in midi2note, fvec:
+        with pytest.raises(TypeError):
+            call(np.timedelta64(60, "s"))
+
+
 # -------------------------------------------------------------------------- messages
 
 
