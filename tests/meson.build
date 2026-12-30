@@ -67,6 +67,7 @@ test_sources = files(
   'src/tempo/test-tempo-human.c',
   'src/tempo/test-tempo-invalid.c',
   'src/tempo/test-tempo-range.c',
+  'src/tempo/test-tempo-silence.c',
   'src/tempo/test-tempo-tatum.c',
   'src/tempo/test-sections.c',
   'src/tempo/test-sections-provisional.c',

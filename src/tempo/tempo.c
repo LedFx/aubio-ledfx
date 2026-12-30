@@ -83,6 +83,9 @@ struct _aubio_tempo_t {
   uint_t was_beat;        /** the last call reported a beat; 0 if refused */
   uint_t reads_phase;     /** the descriptor reads fftgrain->phas */
   uint_t silent_hops;     /** hops in a row below the silence threshold */
+  uint_t resting;         /** 1 while silence has stopped the beats */
+  smpl_t rest_period;     /** the period before it did, in samples */
+  uint_t rest_bar_beat;   /** and the last beat's place in the bar */
   uint_t fast_response;   /** see aubio_tempo_set_fast_response */
   fvec_t *phdf;           /** detection function for the phase, by age */
   fvec_t *phwin;          /** half-Hann weighting of phdf, by age */
@@ -198,6 +201,19 @@ static uint_t aubio_tempo_beat_is_silent(aubio_tempo_t *o, smpl_t beat) {
   silent =
       ((smpl_t)(o->silent_hops - 1) + beat - FLOOR(beat)) * (smpl_t)o->hop_size;
   return silent > aubio_beattracking_get_period(o->bt);
+}
+
+/* In silence the phase and the tempo go on inside: the last 6 s of the detection
+ * function still hold the music, and with "beatnn", or with noise below the
+ * threshold, it is never 0. The getters report none of it from the hop at whose
+ * end a beat would be dropped, until the silence ends. Only they do: the state
+ * goes on, so that the beats that come after the silence don't depend on this.
+ * A tempo that is found in the silence can be so slow that a beat isn't dropped
+ * after all: with that beat the getters are back, until one would be dropped. */
+static uint_t aubio_tempo_is_resting(const aubio_tempo_t *o) {
+  return !o->was_beat && o->silent_hops > 0 &&
+         (o->resting || (smpl_t)o->silent_hops * (smpl_t)o->hop_size >
+                            aubio_beattracking_get_period(o->bt));
 }
 
 /* The beat phase, every hop. It is the phase of one DFT bin, at the beat
@@ -777,6 +793,11 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
     tempo->data[0] = 0;
     return;
   }
+  if (!o->resting) {
+    /* what was reported last, for a rest that begins in this hop */
+    o->rest_period = aubio_beattracking_get_period(o->bt);
+    o->rest_bar_beat = aubio_tempo_get_bar_beat(o);
+  }
   if (o->reads_phase) {
     aubio_pvoc_do(o->pv, input, o->fftgrain);
   } else {
@@ -844,6 +865,7 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
     o->tatum_beat = 0;
   o->was_beat = pos != 0;
   o->tatum = o->was_beat ? 2 : 0;
+  o->resting = aubio_tempo_is_resting(o);
   tempo->data[0] = pos;
   o->total_frames += o->hop_size;
   return;
@@ -858,6 +880,8 @@ smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *o) {
 }
 
 uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o) {
+  if (o->resting)
+    return o->rest_bar_beat;
   if (o->advance > 0 && o->phase > 0)
     return (uint_t)FLOOR(aubio_tempo_get_bar_position(o));
   return (o->bar_beat + o->barlen - o->bar_back) % o->barlen;
@@ -867,6 +891,8 @@ smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o) {
   double pos, period;
   /* the beat that the phase is in */
   const uint_t beat = (o->bar_beat + o->barlen - o->bar_back) % o->barlen;
+  if (o->resting)
+    return (smpl_t)o->rest_bar_beat;
   /* the tracker's bar, at the advanced phase */
   if (o->advance > 0 && o->phase > 0) {
     period = (double)aubio_beattracking_get_period(o->bt);
@@ -907,6 +933,7 @@ uint_t aubio_tempo_set_bar_length(aubio_tempo_t *o, uint_t beats) {
   for (k = 0; k < AUBIO_TEMPO_BAR_MAX; k++)
     o->baracc[k] = 0.;
   o->bar_beat = 0;
+  o->rest_bar_beat = 0;
   o->bar_counted = 0;
   o->bar_back = 0;
   o->nbeats = 0;
@@ -1065,9 +1092,13 @@ static uint_t aubio_tempo_new_tracker(aubio_tempo_t *o, uint_t fast) {
   return AUBIO_OK;
 }
 
-smpl_t aubio_tempo_get_phase(aubio_tempo_t *o) { return o->out_phase; }
+smpl_t aubio_tempo_get_phase(aubio_tempo_t *o) {
+  return o->resting ? 0 : o->out_phase;
+}
 
-smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o) { return o->out_pulse; }
+smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o) {
+  return o->resting ? 0 : o->out_pulse;
+}
 
 /* advance is a time of which a second has per_s, called unit in the error */
 static uint_t aubio_tempo_set_phase_advance_time(aubio_tempo_t *o,
@@ -1258,15 +1289,16 @@ beach:
 }
 
 smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o) {
-  return aubio_beattracking_get_bpm(o->bt);
+  smpl_t period_s = aubio_tempo_get_period_s(o);
+  return period_s != 0 ? 60 / period_s : 0;
 }
 
 smpl_t aubio_tempo_get_period(aubio_tempo_t *o) {
-  return aubio_beattracking_get_period(o->bt);
+  return o->resting ? o->rest_period : aubio_beattracking_get_period(o->bt);
 }
 
 smpl_t aubio_tempo_get_period_s(aubio_tempo_t *o) {
-  return aubio_beattracking_get_period_s(o->bt);
+  return aubio_tempo_get_period(o) / (smpl_t)o->samplerate;
 }
 
 uint_t aubio_tempo_set_prior(aubio_tempo_t *o, smpl_t centre_bpm,
@@ -1283,12 +1315,12 @@ smpl_t aubio_tempo_get_prior_width(aubio_tempo_t *o) {
 }
 
 smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o) {
-  return aubio_beattracking_get_confidence(o->bt);
+  return o->resting ? 0 : aubio_beattracking_get_confidence(o->bt);
 }
 
 uint_t aubio_tempo_was_tatum(aubio_tempo_t *o) {
   double tatum, n, since;
-  smpl_t period = aubio_tempo_get_period(o);
+  smpl_t period = aubio_beattracking_get_period(o->bt);
   /* already answered for this hop */
   if (o->tatum != 0)
     return o->tatum;
@@ -1361,6 +1393,9 @@ void aubio_tempo_reset(aubio_tempo_t *o) {
   o->tatum = 0;
   o->was_beat = 0;
   o->silent_hops = 0;
+  o->resting = 0;
+  o->rest_period = 0;
+  o->rest_bar_beat = 0;
   /* the phase */
   fvec_zeros(o->phdf);
   o->phpos = 0;

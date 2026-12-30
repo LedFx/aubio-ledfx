@@ -136,6 +136,26 @@ smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
 
 /** set tempo detection silence threshold
 
+  A block quieter than the threshold is silence. A silence of up to a beat
+  period changes nothing. In a longer one, and before the first sound, until a
+  block is louder than the threshold again:
+
+  - aubio_tempo_do() gives no beats and aubio_tempo_was_tatum() no tatums;
+    aubio_tempo_get_last() and aubio_tempo_get_last_tatum() keep the last ones;
+  - aubio_tempo_get_phase(), aubio_tempo_get_pulse() and
+    aubio_tempo_get_confidence() are 0;
+  - aubio_tempo_get_bpm(), aubio_tempo_get_period() and
+    aubio_tempo_get_period_s() keep the last tempo, 0 if there was none;
+  - aubio_tempo_get_bar_beat() and aubio_tempo_get_bar_confidence() stay, and
+    aubio_tempo_get_bar_position() is the bar beat, as the phase is 0.
+
+  With the sound, all of them come back at once, from what the analysis of the
+  last 6 s holds, and settle on the new music as they do after any change of
+  music. The bar isn't looked for anew: its count goes on from the last beat, so
+  the downbeat can be wrong until the music since has shown another one.
+  aubio_tempo_set_bar_length() starts the bar again, and aubio_tempo_reset() all
+  of it.
+
   \param o beat tracking object
   \param silence new silence threshold, in dB (default -90)
 
@@ -180,7 +200,7 @@ smpl_t aubio_tempo_get_threshold(aubio_tempo_t *o);
   \param bt beat tracking object
 
   Returns the currently observed period, in samples, or 0 before the first
-  estimate.
+  estimate. In silence it stays, see aubio_tempo_set_silence().
 
 */
 smpl_t aubio_tempo_get_period(aubio_tempo_t *bt);
@@ -190,7 +210,7 @@ smpl_t aubio_tempo_get_period(aubio_tempo_t *bt);
   \param bt beat tracking object
 
   Returns the currently observed period, in seconds, or 0 before the first
-  estimate.
+  estimate. In silence it stays, see aubio_tempo_set_silence().
 
 */
 smpl_t aubio_tempo_get_period_s(aubio_tempo_t *bt);
@@ -200,7 +220,7 @@ smpl_t aubio_tempo_get_period_s(aubio_tempo_t *bt);
   \param o beat tracking object
 
   \return the currently observed tempo, in bpm, or `0` before the first
-  estimate
+  estimate. In silence it stays, see aubio_tempo_set_silence()
 
 */
 smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
@@ -233,8 +253,7 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
   \param o tempo detection object as returned by new_aubio_tempo()
 
   \return the beat phase, from 0 to 1 (excluded); 0 while no tempo has been
-  found, or after about 6 s of digital silence (with "beatnn" and
-  some other methods it can go on)
+  found, and in silence, see aubio_tempo_set_silence()
 
 */
 smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
@@ -245,8 +264,7 @@ smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
 
   \return max (cos (2 pi phase), 0) for the phase of aubio_tempo_get_phase():
   1 on the beat, falling to 0 a quarter of a beat either side of it; 0 while
-  no tempo has been found, or after about 6 s of digital silence (with "beatnn"
-  and some other methods it can go on)
+  no tempo has been found, and in silence, see aubio_tempo_set_silence()
 
 */
 smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o);
@@ -336,7 +354,8 @@ uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o);
 
   \return aubio_tempo_get_bar_beat() plus the beat phase,
   aubio_tempo_get_phase(): from 0 at a downbeat to the bar length (excluded).
-  When the phase steps back over the last beat, so does this
+  When the phase steps back over the last beat, so does this. In silence it
+  stays on the last beat, see aubio_tempo_set_silence()
 
 */
 smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o);
@@ -375,7 +394,8 @@ uint_t aubio_tempo_get_bar_length(aubio_tempo_t *o);
 
   \return confidence with which the tempo has been observed, from 0 to 1, the
   higher the more confidence: `0` until the tracker has locked on a consistent
-  period, even while aubio_tempo_get_bpm() already gives a tempo
+  period, even while aubio_tempo_get_bpm() already gives a tempo, and in
+  silence, see aubio_tempo_set_silence()
 
 */
 smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
