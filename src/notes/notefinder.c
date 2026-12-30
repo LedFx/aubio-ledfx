@@ -775,8 +775,9 @@ smpl_t aubio_notefinder_get_tuning(const aubio_notefinder_t *o) {
 
 #define NF_PARAM(name, lo, hi, lo_open)                                        \
   uint_t aubio_notefinder_set_##name(aubio_notefinder_t *o, smpl_t v) {        \
-    if (!(lo_open ? (double)v > (lo) : (double)v >= (lo)) ||                   \
-        !((double)v <= (hi))) {                                                \
+    /* as smpl_t: the float nearest 0.99 is above the double 0.99 */           \
+    if (!(lo_open ? v > (smpl_t)(lo) : v >= (smpl_t)(lo)) ||                   \
+        !(v <= (smpl_t)(hi))) {                                                \
       AUBIO_ERR("notefinder: " #name " %f is out of range\n", (double)v);      \
       return AUBIO_FAIL;                                                       \
     }                                                                          \

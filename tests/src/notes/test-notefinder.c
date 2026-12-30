@@ -232,6 +232,17 @@ static int check_parameters(void) {
       aubio_notefinder_set_range(o, 80., 20000.) == 0 ||
       aubio_notefinder_set_tuning(o, 100.) == 0)
     err = 1;
+  // the limits themselves are allowed, also those that smpl_t rounds up
+  if (aubio_notefinder_set_smoothing(o, (smpl_t)0.99) != 0 ||
+      aubio_notefinder_set_jump(o, (smpl_t)0.1) != 0 ||
+      aubio_notefinder_set_jump(o, 3.) != 0 ||
+      aubio_notefinder_set_exponent(o, .25) != 0 ||
+      aubio_notefinder_set_silence(o, -150.) != 0) {
+    PRINT_ERR("notefinder: a documented limit was refused\n");
+    err = 1;
+  }
+  EXPECT_LOGGED(if (aubio_notefinder_set_smoothing(o, (smpl_t).9901) == 0) err =
+                    1);
   if (aubio_notefinder_set_range(o, 80., 1000.) != 0 ||
       aubio_notefinder_get_fmin(o) != 80. ||
       aubio_notefinder_get_fmax(o) != 1000.)

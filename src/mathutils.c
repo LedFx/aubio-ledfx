@@ -354,6 +354,13 @@ smpl_t fvec_alpha_norm(fvec_t *o, smpl_t alpha) {
 void fvec_alpha_normalise(fvec_t *o, smpl_t alpha) {
   uint_t j;
   smpl_t norm = fvec_alpha_norm(o, alpha);
+  if (norm == 0) {
+    /* zeros stay zeros. The norm of very small values is 0 as well */
+    for (j = 0; j < o->length && o->data[j] == 0; j++)
+      ;
+    if (j == o->length)
+      return;
+  }
   for (j = 0; j < o->length; j++) {
     o->data[j] /= norm;
   }

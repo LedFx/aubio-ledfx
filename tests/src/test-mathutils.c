@@ -415,7 +415,25 @@ int test_is_power_of_two(void) {
   return 0;
 }
 
+static int test_alpha_normalise(void) {
+  fvec_t *v = new_fvec(4);
+  uint_t i;
+  // zeros stay zeros: they were divided by their norm, 0
+  fvec_alpha_normalise(v, 2.);
+  for (i = 0; i < v->length; i++)
+    assert(v->data[i] == 0.);
+  // the norm is a mean: sqrt((9 + 9 + 9 + 9) / 4)
+  fvec_set_all(v, -3.);
+  v->data[0] = 3.;
+  fvec_alpha_normalise(v, 2.);
+  for (i = 0; i < v->length; i++)
+    assert(fabs(v->data[i] - (i ? -1. : 1.)) < 1e-6);
+  del_fvec(v);
+  return 0;
+}
+
 int main(void) {
+  test_alpha_normalise();
   test_max_elem();
   test_clamp();
   test_is_power_of_two();
