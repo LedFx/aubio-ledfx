@@ -28,6 +28,12 @@ Frequency conversion
 
 .. autofunction:: miditofreq
 
+.. autofunction:: mel_frequencies
+
+The first argument of the conversions from here to :func:`freqtobin` is a number or a
+numpy array. An array gives a new one with the same shape, but one with 0 dimensions
+counts as a number. The mask of a masked array is ignored.
+
 .. autofunction:: meltohz
 
 .. autofunction:: hztomel

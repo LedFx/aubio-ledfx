@@ -18,5 +18,5 @@ class fvec(np.ndarray[Any, np.dtype[np.float32]]):
     numpy.typing.NDArray[numpy.float32]."""
 
     def __new__(  # type: ignore[misc]
-        cls, input_arg: int | ArrayLike = 1024
+        cls, input_arg: int | np.integer | ArrayLike = 1024
     ) -> NDArray[np.float32]: ...

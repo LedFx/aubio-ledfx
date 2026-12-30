@@ -58,10 +58,16 @@ cdef void keep_message(int level, const char *message, void *data) noexcept nogi
     cdef size_t length
     if not logged.recording:
         return  # nobody would tell it
+    # without the newline at its end
+    length = min(strcspn(message, b"\n"), <size_t>MESSAGE_SIZE - 1)
     if level == AUBIO_LOG_ERR:
         text = logged.error
         logged.failed = True
     else:
+        # logged.last is only there if logged.first is
+        if (logged.first is not NULL and strlen(logged.last.text) == length
+                and memcmp(logged.last.text, message, length) == 0):
+            return  # the same again, as for the next value of an array
         warning = <kept_warning *>malloc(sizeof(kept_warning))
         if warning is NULL:
             return  # the warning is lost
@@ -72,8 +78,6 @@ cdef void keep_message(int level, const char *message, void *data) noexcept nogi
             logged.last.next = warning
         logged.last = warning
         text = warning.text
-    # without the newline at its end
-    length = min(strcspn(message, b"\n"), <size_t>MESSAGE_SIZE - 1)
     memcpy(text, message, length)
     text[length] = 0
 
