@@ -632,11 +632,13 @@ ANY_LENGTH = (
 )
 # functions that write into their argument
 IN_PLACE = ("ishift", "min_removal", "shift")
+# newer than the texts in snapshot.json that are told apart here: it has theirs as they are
+NEW = ("mel_frequencies",)
 
 
 def better_texts() -> Iterator[tuple[str, str]]:
     """The cases of refusals() for every argument of the classes and functions."""
-    for name in [*CLASSES, *FUNCTIONS]:
+    for name in [*CLASSES, *sorted(set(FUNCTIONS) - set(NEW))]:
         for place in places(name):
             if place.told in NOT_COUNTS:
                 continue

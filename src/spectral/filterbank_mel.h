@@ -166,7 +166,8 @@ uint_t aubio_filterbank_set_mel_coeffs_htk(aubio_filterbank_t *fb,
   the two functions make from the same `fmin` and `fmax`, as long as they are up
   to `samplerate / 2`: filter `i` begins at `freqs[i]`, has its peak at
   `freqs[i + 1]` and ends at `freqs[i + 2]`. The first and the last value can
-  differ from `fmin` and `fmax` by rounding.
+  differ from `fmin` and `fmax` by rounding, so the last one can be a little
+  above `samplerate / 2`, where the two functions cut it.
 
 */
 uint_t aubio_mel_frequencies(fvec_t *freqs, smpl_t fmin, smpl_t fmax,

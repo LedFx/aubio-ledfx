@@ -111,6 +111,14 @@ cdef inline uint_t not_negative(int value, str called, str name) except? 0:
     return <uint_t>value
 
 
+cdef uint_t as_length(x, str called, str name) except 0:
+    """as_count() for how many values to give"""
+    cdef uint_t length = as_count(x, called, name)
+    if length == 0:
+        raise ValueError(f"{argument_of(called, name)} must be at least 1, got 0")
+    return length
+
+
 cdef bytes as_text(x, str called, str name):
     """x as PyArg_Parse's "s" takes it: only a str, without null characters."""
     cdef Py_ssize_t length

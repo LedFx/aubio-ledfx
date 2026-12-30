@@ -361,6 +361,67 @@ def test_negative_values_warn_once(name: str) -> None:
             TAKE_ARRAYS[name](values)
 
 
+# -------------------------------------------------------------------- mel_frequencies
+
+
+@pytest.mark.parametrize("use_htk", [False, True])
+def test_mel_frequencies(use_htk: bool) -> None:
+    freqs = aubio.mel_frequencies(50, 20, 15000, htk=use_htk)
+    assert freqs.dtype == FLOAT and freqs.shape == (50,)
+    to_mel, from_mel = (htk, from_htk) if use_htk else (slaney, from_slaney)
+    mels = np.linspace(to_mel(20), to_mel(15000), 50)
+    np.testing.assert_allclose(freqs, [from_mel(mel) for mel in mels], rtol=3e-6)
+    np.testing.assert_array_equal(
+        aubio.mel_frequencies(n=50, fmin=20, fmax=15000, htk=use_htk), freqs
+    )
+    assert aubio.mel_frequencies(1, 440, 880, use_htk) == pytest.approx([440])
+
+
+@pytest.mark.parametrize("fmax, tolerance", [(15000, 0), (22050, 2e-7)])
+@pytest.mark.parametrize("use_htk", [False, True])
+def test_mel_frequencies_are_those_of_the_filterbank(
+    use_htk: bool, fmax: float, tolerance: float
+) -> None:
+    """The last one can be above half the sampling rate, where the filterbank cuts it."""
+    by_name, by_edges = aubio.filterbank(40, 4096), aubio.filterbank(40, 4096)
+    if use_htk:
+        by_name.set_mel_coeffs_htk(44100, 100, fmax)
+    else:
+        by_name.set_mel_coeffs(44100, 100, fmax)
+    freqs = aubio.mel_frequencies(42, 100, fmax, use_htk)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        by_edges.set_triangle_bands(freqs, 44100)
+    np.testing.assert_allclose(
+        by_edges.get_coeffs(), by_name.get_coeffs(), rtol=0, atol=tolerance
+    )
+
+
+@pytest.mark.parametrize(
+    ("n", "fmin", "fmax", "text"),
+    [
+        (0, 0, 1, "mel_frequencies() argument 'n' must be at least 1, got 0"),
+        (-1, 0, 1, "mel_frequencies() argument 'n' must not be negative, got -1"),
+        (
+            3,
+            math.nan,
+            1,
+            "AUBIO ERROR: mel_frequencies: fmin should be >= 0 and finite, got nan",
+        ),
+        (
+            3,
+            5,
+            5,
+            "AUBIO ERROR: mel_frequencies: fmin (5) should be lower than fmax (5)",
+        ),
+    ],
+)
+def test_mel_frequencies_refuses(n: int, fmin: float, fmax: float, text: str) -> None:
+    with pytest.raises(ValueError) as told:
+        aubio.mel_frequencies(n, fmin, fmax)
+    assert str(told.value) == text
+
+
 # --------------------------------------------------------------- integers of numpy
 
 

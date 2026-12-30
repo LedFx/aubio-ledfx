@@ -107,9 +107,7 @@ def window(window_type, size, /):
     cdef fvec_t values
     cdef bytes encoded = as_text(window_type, "window()", "window_type")
     cdef const char *kind = encoded
-    cdef uint_t length = as_count(size, "window()", "size")
-    if length == 0:
-        raise ValueError("window() argument 'size' must be at least 1, got 0")
+    cdef uint_t length = as_length(size, "window()", "size")
     cdef cnp.ndarray array = new_vector(length)
     point_at(array, &values)
     begin()
@@ -509,7 +507,7 @@ def hztomel(f, htk=False):
 
     See Also
     --------
-    meltohz
+    meltohz, mel_frequencies
     """
     f = as_numbers(f, "hztomel()", "f")
     return converted(f, aubio_hztomel_htk if htk else aubio_hztomel)
@@ -541,7 +539,7 @@ def meltohz(m, htk=False):
 
     See Also
     --------
-    hztomel
+    hztomel, mel_frequencies
     """
     m = as_numbers(m, "meltohz()", "m")
     return converted(m, aubio_meltohz_htk if htk else aubio_meltohz)
@@ -565,6 +563,63 @@ def meltohz_htk(m, /):
     meltohz
     """
     return converted(as_numbers(m, "meltohz_htk()", "m"), aubio_meltohz_htk)
+
+
+def mel_frequencies(n, fmin, fmax, htk=False):
+    """Frequencies evenly spaced on the mel scale, as `librosa.mel_frequencies` gives
+    them.
+
+    With `n_filters + 2` of them, these are the edges and centres of the bands that
+    :meth:`filterbank.set_mel_coeffs` makes from the same `fmin` and `fmax`, and with
+    `htk` those of :meth:`filterbank.set_mel_coeffs_htk`: filter `i` begins at
+    `freqs[i]`, has its peak at `freqs[i + 1]` and ends at `freqs[i + 2]`. That holds
+    for frequencies up to half the sampling rate: those methods cut what is above it.
+
+    Raises ValueError if `n` is 0 or less, if `fmin` or `fmax` is below 0 or not finite,
+    or if `fmin` isn't below `fmax`. An `fmax` of 0 has no meaning of its own here.
+
+    Parameters
+    ----------
+    n : int
+        how many. With one, it is `fmin`
+    fmin : float
+        the first frequency, in Hz
+    fmax : float
+        the last frequency, in Hz
+    htk : bool
+        if `True`, use Htk mel scale instead of Slaney.
+
+    Returns
+    -------
+    fvec
+        the frequencies, in Hz. The first and the last one can differ from `fmin` and
+        `fmax` by rounding, so the last one can be a little above `fmax`.
+
+    Example
+    -------
+
+    The centres of 4 mel bands:
+
+    >>> aubio.mel_frequencies(4 + 2, 0, 1000)[1:-1].round(1)
+    array([200., 400., 600., 800.], dtype=float32)
+
+    See Also
+    --------
+    hztomel, meltohz
+    """
+    cdef uint_t err
+    cdef fvec_t freqs
+    cdef str called = "mel_frequencies()"
+    cdef uint_t count = as_length(n, called, "n")
+    cdef smpl_t first = as_float(fmin, called, "fmin")
+    cdef smpl_t last = as_float(fmax, called, "fmax")
+    cdef bint use_htk = htk
+    cdef cnp.ndarray array = new_vector(count)
+    point_at(array, &freqs)
+    begin()
+    err = aubio_mel_frequencies(&freqs, first, last, use_htk)
+    refused(err, called)
+    return array
 
 
 cdef object with_bins(

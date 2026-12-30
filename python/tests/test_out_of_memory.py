@@ -34,6 +34,7 @@ MAKE = {
     "fft": lambda: aubio.fft(N),
     "filterbank": lambda: aubio.filterbank(2, N),
     "hztomel": lambda: aubio.hztomel(numbers),
+    "mel_frequencies": lambda: aubio.mel_frequencies(N, 0, 1000),
     "mfcc": lambda: aubio.mfcc(N, 2, 2, 44100),
     "notefinder": lambda: aubio.notefinder(N, 44100),
     "notes": lambda: aubio.notes("default", N // 4, N // 8, 44100),
@@ -108,8 +109,8 @@ print(*sorted(raised))
 NATIVE = ("x86_64", "aarch64")
 NAMES = [
     "chroma", "cvec", "dct", "drums", "fft", "filterbank", "hztomel",
-    "mfcc", "notefinder", "notes", "onset", "pitch", "pvoc", "sections",
-    "specdesc", "tempo", "tss", "window",
+    "mel_frequencies", "mfcc", "notefinder", "notes", "onset", "pitch", "pvoc",
+    "sections", "specdesc", "tempo", "tss", "window",
 ]
 
 
