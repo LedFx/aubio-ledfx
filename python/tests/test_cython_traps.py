@@ -7,6 +7,7 @@ import sys
 import threading
 import warnings
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import TextIO
 
 import numpy as np
@@ -240,23 +241,17 @@ def test_warning_as_error_is_the_reason() -> None:
 
 
 def test_each_thread_gets_its_own_messages() -> None:
-    wrong: list[str] = []
+    count = 8
+    barrier = threading.Barrier(count)
 
     def work(number: int) -> None:
         onset = aubio.onset()
+        barrier.wait()
         for _ in range(200):
-            try:
+            with pytest.raises(ValueError, match=f"got -{number}[.]0"):
                 onset.set_minioi_s(-number)
-            except ValueError as error:
-                if f"got -{number}.0" not in str(error):
-                    wrong.append(str(error))
-            else:
-                wrong.append("not refused")
             onset.set_minioi_s(number)
 
-    threads = [threading.Thread(target=work, args=(i,)) for i in range(1, 9)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert wrong == []
+    with ThreadPoolExecutor(count) as pool:
+        # list: it raises what a thread raised
+        list(pool.map(work, range(1, count + 1)))
