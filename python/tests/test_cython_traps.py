@@ -81,6 +81,11 @@ def test_huge_array_is_not_cut_to_32_bits() -> None:
         pytest.skip("not enough address space")
     with pytest.raises(ValueError, match="must have length 512, not 4294967808"):
         aubio.onset()(huge)
+    any_length = "must have length 4294967295 or less, not 4294967808"
+    with pytest.raises(ValueError, match=f"^input of digital_filter {any_length}$"):
+        aubio.digital_filter()(huge)
+    with pytest.raises(ValueError, match=f"argument 'freqs' {any_length}$"):
+        aubio.filterbank().set_triangle_bands(huge, 44100)
 
 
 def test_copy_of_an_array_runs_no_python_code() -> None:
@@ -112,15 +117,20 @@ def resident_kb():
 {setup}
 for _ in range(50):
     {call}
-before = resident_kb()
-for _ in range({times}):
-    {call}
-print(resident_kb() - before)
+grown = []
+for _ in range(3):
+    before = resident_kb()
+    for _ in range({times}):
+        {call}
+    grown.append(resident_kb() - before)
+print(min(grown))
 """
 
 
 def grown_kb(setup: str, call: str, times: int) -> int:
-    """By how much these calls make the process grow, after 50 others."""
+    """By how much these calls make the process grow, after 50 others: the least of three
+    rounds. A leak grows in each. The system can add megabytes once, whatever is called:
+    a free-threaded Python has 12 to 16 MB of holes that huge pages would fill."""
     script = GROWTH.format(setup=setup, call=call, times=times)
     run = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
@@ -135,8 +145,13 @@ def grown_kb(setup: str, call: str, times: int) -> int:
     [
         "chroma(4096)",
         "dct(4096)",
+        "digital_filter(512)",
+        "drums(4096, 512, 44100)",
         "fft(4096)",
+        # the pointers to its rows are 8 MB, and the values of a call 4
+        "filterbank(2048, 16)",
         "mfcc(16, 2048, 2048)",
+        "notefinder(4096, 44100)",
         "notes('default', 1024, 512, 44100)",
         "onset('default', 4096, 512, 44100)",
         "pcen(4096)",

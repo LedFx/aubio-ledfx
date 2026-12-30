@@ -40,12 +40,22 @@ def test_note2freq_ends_of_the_range():
     assert aubio.note2freq("G9") == pytest.approx(12543.854, rel=1e-6)
 
 
-@pytest.mark.parametrize("cls", [aubio.notes, aubio.tss])
-def test_docstring_examples(cls: type):
+# what those of dct and fvec print depends on the FFT and on the machine
+EXAMPLES = {
+    f"{name}.{method}" if method else name: text
+    for name, cls in vars(aubio).items()
+    if isinstance(cls, type) and name not in ("dct", "fvec")
+    for method, member in {"": cls, **vars(cls)}.items()
+    if callable(member) and ">>>" in (text := member.__doc__ or "")
+}
+
+
+@pytest.mark.parametrize("name", EXAMPLES)
+def test_docstring_examples(name: str):
+    text = EXAMPLES[name].replace("float32", aubio.float_type)
     test = doctest.DocTestParser().get_doctest(
-        cls.__doc__ or "", {"aubio": aubio, "np": np}, cls.__name__, None, 0
+        text, {"aubio": aubio, "np": np}, name, None, 0
     )
-    assert test.examples
     assert doctest.DocTestRunner().run(test).failed == 0
 
 

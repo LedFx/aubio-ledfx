@@ -7,7 +7,6 @@ import subprocess
 import sys
 import sysconfig
 import threading
-import time
 import warnings
 from collections.abc import Callable
 from typing import NamedTuple, TextIO
@@ -381,10 +380,10 @@ def shared_filterbank() -> Shared:
             lambda: obj.set_coeffs(coeffs),
             lambda: obj.set_coeffs(coeffs[:, ::-1]),
             lambda: obj.set_triangle_bands(freqs, SR),
+            lambda: obj.set_triangle_bands(freqs.repeat(2)[::2], SR),
             lambda: obj.set_mel_coeffs_slaney(SR),
             lambda: obj.set_power(2),
             obj.get_norm,
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -482,7 +481,6 @@ def shared_digital_filter() -> Shared:
             lambda: obj(copied),
             obj.reset,
             lambda: obj.set_biquad(1, 0, 0, 0, 0),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -508,7 +506,6 @@ def shared_drums() -> Shared:
             lambda: obj.kick_probability(features),
             lambda: obj.set_threshold(1),
             obj.reset,
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -526,6 +523,7 @@ def shared_notefinder() -> Shared:
         [
             lambda: obj(spectrum),
             lambda: obj.do_activations(spectrum, activations),
+            lambda: obj.do_activations(spectrum, activations.repeat(2)[::2]),
             lambda: replace_arrays(spectrum),
             obj.get_positions,
             obj.get_spectrum,
@@ -533,7 +531,6 @@ def shared_notefinder() -> Shared:
             lambda: obj.set_range(100, 1000),
             lambda: obj.set_blur(0.5),
             obj.reset,
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -599,73 +596,10 @@ def test_one_object_shared_by_threads(make: Callable[[], Shared]) -> None:
     shared.check()
 
 
-class Fresh(NamedTuple):
-    """an object of a class in C, made without __init__: calls on it, and its
-    __init__"""
-
-    calls: list[Callable[[], object]]
-    init: Callable[[], None]
-
-
-def fresh_objects() -> list[Fresh]:
-    hop, spectrum = noise(HOP), a_spectrum()
-    filterbank = aubio.filterbank.__new__(aubio.filterbank)
-    digital_filter = aubio.digital_filter.__new__(aubio.digital_filter)
-    drums = aubio.drums.__new__(aubio.drums)
-    notefinder = aubio.notefinder.__new__(aubio.notefinder)
-    return [
-        Fresh(
-            [lambda: filterbank(spectrum), filterbank.get_coeffs],
-            lambda: filterbank.__init__(),
-        ),
-        Fresh(
-            [lambda: digital_filter(hop), digital_filter.reset],
-            lambda: digital_filter.__init__(),
-        ),
-        Fresh([lambda: drums(spectrum), drums.get_kick], lambda: drums.__init__()),
-        Fresh(
-            [lambda: notefinder(spectrum), notefinder.get_count],
-            lambda: notefinder.__init__(),
-        ),
-    ]
-
-
-def test_new_without_init_from_another_thread() -> None:
-    for _ in range(20):
-        for fresh in fresh_objects():
-            done = threading.Event()
-
-            def work(index: int) -> None:
-                if index == 0:
-                    try:
-                        fresh.init()
-                    finally:
-                        done.set()
-                    return
-                # one more round after __init__ has returned
-                last = False
-                while not last:
-                    # without this, one core spends its time in this loop
-                    time.sleep(0)
-                    last = done.is_set()
-                    for call in fresh.calls:
-                        try:
-                            call()
-                        except RuntimeError as error:
-                            assert "not initialised" in str(error)
-                            assert not last
-
-            in_threads(work, 2)
-
-
 # more triangles than the 28 these define: aubio warns, and computes them
 FEW_BANDS = np.linspace(0, 8000, 30).astype(FLOAT)
 
 
-@pytest.mark.skipif(
-    not sysconfig.get_config_var("Py_GIL_DISABLED"),
-    reason="with the GIL, the warning comes while aubio is still working",
-)
 def test_warning_comes_after_the_call() -> None:
     expected_bank = aubio.filterbank(40, WIN)
     with warnings.catch_warnings():
@@ -713,6 +647,8 @@ def test_coeffs_are_copied_while_no_other_call_writes_them() -> None:
     filterbank = aubio.filterbank(40, 4096)
     shape = (filterbank.n_filters, filterbank.win_s // 2 + 1)
     matrices = [np.full(shape, k, dtype=FLOAT) for k in range(4)]
+    # aubio has to copy these first, which lets the other threads in
+    matrices += [matrix.repeat(2, axis=1)[:, ::2] for matrix in matrices]
 
     def work(index: int) -> None:
         for turn in range(100):

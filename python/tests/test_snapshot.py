@@ -79,39 +79,11 @@ CHANGED |= {
     for value in ("inf", "nan")
 }
 
-# The classes that are written in Cython. Their errors name the argument as the
-# caller knows it, and nothing from the inside of aubio.
-IN_CYTHON = (
-    "chroma",
-    "cvec",
-    "dct",
-    "fft",
-    "mfcc",
-    "notes",
-    "onset",
-    "pcen",
-    "pitch",
-    "pvoc",
-    "sections",
-    "specdesc",
-    "tempo",
-    "tss",
-)
-CHANGED |= {
-    f"{name}().__init__(1, nope=2)": (
-        f"RuntimeError: an aubio.{name} can't be set up again: make a new one",
-        "it would have no effect",
-    )
-    for name in IN_CYTHON
-}
-CHANGED |= {
-    f"setattr({name}, '_nope', 1)": ("returns None", "a class of the stable ABI")
-    for name in IN_CYTHON
-}
 CHANGED |= {
     f"sections()({given})": ("TypeError", "says what came")
     for given in ("zeros(512), None", "zeros(512), onset()", "[1.0], None")
 }
+# what no error of a class may show
 INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
 
 # So these say something else than snapshot.json too, and those of better_texts().
@@ -570,7 +542,7 @@ def cases() -> list[str]:
 
 
 def refusals(parameter: Parameter, fits: str) -> dict[str, str]:
-    """What a class in Cython says to the odd arguments that Python lets through."""
+    """What a class says to the odd arguments that Python lets through."""
     if parameter.kind == "int":
         return {"-1": "must not be negative, got -1"}
     if parameter.kind == "str":
@@ -595,6 +567,19 @@ def refusals(parameter: Parameter, fits: str) -> dict[str, str]:
             "zeros(0)": "must not be empty",
             "zeros(3)": f"must have length {length}, not 3",
         }
+    if parameter.kind == "_FMat":
+        array = "must be a numpy array of {float_type}, not"
+        return {
+            "[1.0]": f"{array} list",
+            "None": f"{array} None",
+            "zeros((40, 513), other_float)": f"{array} of {{other_float}}",
+            "zeros((40, 513), 'int32')": f"{array} of int32",
+            "zeros(())": "must have two dimensions, not 0",
+            "zeros(513)": "must have two dimensions, not 1",
+            "zeros((0, 513))": "must not be empty",
+            "zeros((40, 0))": "must not be empty",
+            "zeros((3, 3))": "must have shape (40, 513), not (3, 3)",
+        }
     return {}
 
 
@@ -610,7 +595,7 @@ class Place(NamedTuple):
 
 
 def places(name: str) -> Iterator[Place]:
-    """Every argument of a class in Cython and of its methods, with others that fit."""
+    """Every argument of a class and of its methods, with others that fit."""
     for form, parameters in signatures().items():
         if form.partition("()")[0] != name:
             continue
@@ -622,7 +607,8 @@ def places(name: str) -> Iterator[Place]:
                 before, after = f"{parameter.name}=", ""
             elif form == f"{name}()":
                 told = f"{parameter.name if i else 'input'} of {name}"
-            yield Place(parameter, fits[i], told, f"{form}({before}", f"{after})")
+            called = OBJECTS.get(form, form)
+            yield Place(parameter, fits[i], told, f"{called}({before}", f"{after})")
 
 
 # -1 is a number like any other for the first, and has its own text in the second
@@ -630,15 +616,22 @@ NOT_COUNTS = (
     "tempo.set_delay() argument 'delay'",
     "sections.get_probability() argument 'section'",
 )
+# arrays that can have another length than the one that fits
+ANY_LENGTH = (
+    "input of digital_filter",
+    "filterbank.set_triangle_bands() argument 'freqs'",
+)
 
 
 def better_texts() -> Iterator[tuple[str, str]]:
-    """The cases of refusals() for every argument of the classes in Cython."""
-    for name in IN_CYTHON:
+    """The cases of refusals() for every argument of the classes."""
+    for name in CLASSES:
         for place in places(name):
             if place.told in NOT_COUNTS:
                 continue
             for value, said in refusals(place.parameter, place.fits).items():
+                if value == "zeros(3)" and place.told in ANY_LENGTH:
+                    continue
                 yield f"{place.before}{value}{place.after}", f"{place.told} {said}"
         # with all of them negative, the first one is told
         sizes = [p.name for p in signatures()[name] if p.kind == "int"]
@@ -653,6 +646,14 @@ BETTER_TEXTS |= {
     for part in ("norm", "phas")
     for value, said in refusals(Parameter(part, "_FVec"), "zeros(513)").items()
 }
+# with both of them wrong, the first one is told
+BETTER_TEXTS |= {
+    f"{method}([1.0], None)": f"{told}() argument 'spectrum' must be an aubio.cvec, not list"
+    for method, told in (
+        ("drums().do_kick", "drums.do_kick"),
+        ("notefinder().do_activations", "notefinder.do_activations"),
+    )
+}
 CHANGED |= {
     case: (f"ValueError: {said}", "says what is wrong with which argument")
     for case, said in BETTER_TEXTS.items()
@@ -662,8 +663,19 @@ CHANGED |= {
         "TypeError",
         "unknown keywords are refused",
     )
-    for name in IN_CYTHON
+    for name in CLASSES
     if (parameters := signatures().get(f"{name}()"))
+}
+CHANGED |= {
+    f"{name}().__init__(1, nope=2)": (
+        f"RuntimeError: an aubio.{name} can't be set up again: make a new one",
+        "it would have no effect",
+    )
+    for name in CLASSES
+}
+CHANGED |= {
+    f"setattr({name}, '_nope', 1)": ("returns None", "a class of the stable ABI")
+    for name in CLASSES
 }
 
 
@@ -857,7 +869,7 @@ def test_refusals(case: str) -> None:
         assert outcome(case) == outcomes()[case]
 
 
-@pytest.mark.parametrize("name", IN_CYTHON)
+@each_class
 def test_errors_name_what_the_caller_wrote(name: str) -> None:
     for case in cases():
         if not re.match(rf"(setattr\(|delattr\()?{name}\b", case):
@@ -869,10 +881,10 @@ def test_errors_name_what_the_caller_wrote(name: str) -> None:
             except Exception as error:
                 told = str(error)
                 assert not INSIDE.search(told), case
-                # Cython's own for a method with two arguments, set_range() takes
+                # Cython's own for a method with several arguments, set_range() takes
                 # exactly 2 positional arguments (0 given), leaves the class out
-                method = case.partition("().")[2].partition("(")[0]
-                known = ("AUBIO ERROR: ", f"{method}() ")
+                method = re.search(r"\)\.(\w+)\(", case)
+                known = ("AUBIO ERROR: ", f"{method[1]}() " if method else "() ")
                 assert name in told or told.startswith(known), case
 
 
@@ -885,7 +897,7 @@ WRONG_TYPES = {
 }
 
 
-@pytest.mark.parametrize("name", IN_CYTHON)
+@each_class
 def test_type_errors_name_the_argument(name: str) -> None:
     for place in places(name):
         for value in WRONG_TYPES.get(place.parameter.kind, ()):
@@ -935,42 +947,76 @@ def test_constructor_takes_its_arguments_in_order(name: str) -> None:
             assert getattr(made, n) == (value if n == given else getattr(default, n))
 
 
-def calls_without_init(name: str) -> Iterator[tuple[str, str]]:
-    """Every method of an object made with __new__ only, and of any other."""
+@each_class
+def test_object_is_complete_without_init(name: str) -> None:
+    """made with __new__ only"""
+    made = eval(f"{name}.__new__({name})", dict(NAMES))
+    for attribute in attributes(name):
+        found = described(getattr(made, attribute))
+        assert found == described(getattr(CLASSES[name](), attribute))
     for form in signatures():
         if form.startswith(f"{name}()"):
             fits = ", ".join(fitting(form, p) for p in signatures()[form])
-            method = form.replace(f"{name}()", f"{name}.__new__({name})", 1)
-            yield f"{method}({fits})", f"{form}({fits})"
+            bare = form.replace(f"{name}()", f"{name}.__new__({name})", 1)
+            assert outcome(f"{bare}({fits})") == outcome(f"{form}({fits})")
+            assert not outcome(f"{bare}({fits})").startswith("RuntimeError")
 
 
-# those in C, but for cvec
-@pytest.mark.parametrize("name", sorted(set(CLASSES) - {"cvec", *IN_CYTHON}))
-def test_object_without_init_is_refused(name: str) -> None:
-    calls = list(calls_without_init(name))
-    assert calls
-    for call, _ in calls:
-        refusal = f"RuntimeError: aubio.{name} object is not initialised"
-        assert outcome(call) == refusal
-
-
-# not cvec, which has no methods
-@pytest.mark.parametrize("name", sorted({*IN_CYTHON} - {"cvec"}))
-def test_object_is_complete_without_init(name: str) -> None:
-    calls = list(calls_without_init(name))
-    assert calls
-    for call, usual in calls:
-        assert outcome(call) == outcome(usual)
-        assert not outcome(call).startswith("RuntimeError")
-
-
-@pytest.mark.parametrize("name", IN_CYTHON)
+@each_class
 def test_object_is_set_up_once(name: str) -> None:
     bare = eval(f"{name}.__new__({name})", dict(NAMES))
     bare.__init__()
     for made in (CLASSES[name](), bare):
         with pytest.raises(RuntimeError, match="can't be set up again: make a new one"):
             made.__init__()
+
+
+# settings that change others too
+TOGETHER = {
+    ("onset", "low_latency"): {"threshold", "delay"},
+    ("tempo", "delay"): {"last_tatum"},
+    ("tempo", "phase_advance"): {"last", "last_tatum"},
+    ("pcen", "time_constant"): {"smoothing"},
+    ("pcen", "smoothing"): {"time_constant"},
+}
+
+
+def settings(made: object, name: str) -> dict[str, Value]:
+    return {
+        method.removeprefix("get_"): described(getattr(made, method)())
+        for method in methods(name)
+        if method.startswith("get_") and takes_nothing(name, method)
+    }
+
+
+@each_class
+def test_a_setter_changes_its_own_setting(name: str) -> None:
+    """Many functions of the C library have the same types: the compiler can't tell when
+    a method calls the wrong one."""
+    default = settings(CLASSES[name](), name)
+    for setting, value in default.items():
+        parameters = signatures().get(f"{name}().set_{setting}", [])
+        if [p.kind for p in parameters] not in (["int"], ["float"]):
+            continue
+        assert isinstance(value, float | int)
+        number = int if parameters[0].kind == "int" else float
+        changed = {setting}
+        for given in (value / 2, value * 1.05, value - 1, value + 1, 0.05):
+            made = CLASSES[name]()
+            try:
+                getattr(made, f"set_{setting}")(number(given))
+            except ValueError:
+                continue
+            now = settings(made, name)
+            if now[setting] != value:
+                changed = {other for other in now if now[other] != default[other]}
+                break
+        else:
+            pytest.fail(f"no other value for {setting}")
+        # the same one in samples, s and ms
+        plain = {re.sub("_m?s$", "", other) for other in changed}
+        setting = re.sub("_m?s$", "", setting)
+        assert plain == {setting} | TOGETHER.get((name, setting), set())
 
 
 @each_class

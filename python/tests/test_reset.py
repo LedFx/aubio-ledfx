@@ -81,6 +81,17 @@ CASES = {
         lambda: aubio.sections(*AUDIO),
         {"set_silence": (-60,), "set_provisional": (1,)},
     ),
+    "digital_filter": Case(
+        lambda: aubio.digital_filter(7), {"set_a_weighting": (SAMPLERATE,)}
+    ),
+    "notefinder": Case(
+        lambda: aubio.notefinder(WINDOW, SAMPLERATE),
+        {"set_range": (100, 2000), "set_threshold": (0.3,), "set_silence": (-60,)},
+    ),
+    "notefinder dsp": Case(
+        lambda: aubio.notefinder(WINDOW, SAMPLERATE),
+        {"set_frontend": ("dsp",), "set_smoothing": (0.9,), "set_contrast": (1.5,)},
+    ),
 }
 
 
@@ -98,6 +109,7 @@ def results(of: object, samples: Array) -> list[object]:
     """what each hop gives"""
     found: list[object] = [values(of)]
     beats = aubio.tempo("default", *AUDIO)
+    pvoc = aubio.pvoc(WINDOW, HOP)
     for hop in samples.reshape(-1, HOP):
         if isinstance(of, aubio.sections):
             beats(hop)
@@ -106,6 +118,8 @@ def results(of: object, samples: Array) -> list[object]:
             spectrum = of(hop)
             found.append([spectrum.norm.tolist(), spectrum.phas.tolist()])
             given = of.rdo(spectrum)
+        elif isinstance(of, aubio.notefinder):
+            given = of(pvoc(hop))
         else:
             assert callable(of)
             given = of(np.abs(hop) if isinstance(of, aubio.pcen) else hop)
@@ -144,10 +158,9 @@ def test_quiet_song_after_a_loud_one() -> None:
 
 
 def test_every_class_with_a_reset_is_here() -> None:
-    """but for those in C, which have tests of their own"""
+    """but for drums, whose getters still give the last hop after it"""
     with_reset = {n for n, of in vars(aubio).items() if hasattr(of, "reset")}
-    in_c = {"digital_filter", "drums", "notefinder"}
-    assert with_reset - in_c == {name.split()[0] for name in CASES}
+    assert with_reset - {"drums"} == {name.split()[0] for name in CASES}
 
 
 def test_the_array_of_the_last_call() -> None:
@@ -174,7 +187,7 @@ def test_refused_reset_changes_nothing() -> None:
     out.resize(2, refcheck=False)
     with pytest.raises(ValueError, match="resized"):
         tempo.reset()
-    with pytest.raises(ValueError, match="before the first block"):  # not before the first call
+    with pytest.raises(ValueError, match="before the first block"):
         tempo.set_fast_response(0)
     out.resize(1, refcheck=False)
     tempo.reset()
