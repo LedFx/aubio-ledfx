@@ -499,11 +499,8 @@ int PyAubio_AddLegacy(PyObject *module) {
     PyTypeObject *type;
     const PyAubio_TypeConstant *constants; // the indexes of its outputs
   } types[] = {
-      {"cvec", &Py_cvecType, NULL},
       {"digital_filter", &Py_filterType, NULL},
       {"filterbank", &Py_filterbankType, NULL},
-      {"fft", &Py_fftType, NULL},
-      {"pvoc", &Py_pvocType, NULL},
       {"drums", &Py_drumsType, Py_drums_constants},
       {"notefinder", &Py_notefinderType, Py_notefinder_constants},
       {"sections", &Py_sectionsType, Py_sections_constants},

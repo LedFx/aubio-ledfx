@@ -157,9 +157,10 @@ cdef cnp.ndarray a_vector(x, str what):
 
 
 cdef cnp.ndarray readable(cnp.ndarray a, fvec_t *vec):
-    """a, which a_vector() has checked, or a copy if aubio can't read it as it lies in memory: strided, unaligned or
-    with swapped bytes. vec points into what this returns: keep it until aubio is done.
-    A copy lets other threads in, also into a critical section."""
+    """a, which a_vector() has checked, or a copy if aubio can't read it as it lies in
+    memory: strided, unaligned or with swapped bytes. vec points into what this returns:
+    keep it until aubio is done. A copy lets other threads in, also into a critical
+    section."""
     cdef cnp.ndarray copy
     if not (cnp.PyArray_ISCARRAY_RO(a) and cnp.PyArray_ISNOTSWAPPED(a)):
         copy = cnp.PyArray_EMPTY(1, cnp.PyArray_DIMS(a), SMPL_TYPE, 0)
@@ -170,17 +171,25 @@ cdef cnp.ndarray readable(cnp.ndarray a, fvec_t *vec):
     return a
 
 
+cdef inline bint is_writable(cnp.ndarray a) noexcept:
+    """Whether aubio can write into a as it lies in memory."""
+    return cnp.PyArray_ISCARRAY(a) and cnp.PyArray_ISNOTSWAPPED(a)
+
+
+cdef int not_writable(cnp.ndarray a, str what) except -1:
+    """Say why aubio can't."""
+    if not cnp.PyArray_ISWRITEABLE(a):
+        raise ValueError(f"{what} is read-only, but aubio writes its result into it")
+    raise ValueError(f"{what} must be C-contiguous, aligned and in native byte order,"
+                     " as aubio writes its result into it")
+
+
 cdef cnp.ndarray writable_vector(x, str what, fvec_t *vec):
     """x, for aubio to write into: never a copy. Runs no Python code, unless it
     raises."""
     cdef cnp.ndarray a = a_vector(x, what)
-    if not (cnp.PyArray_ISCARRAY(a) and cnp.PyArray_ISNOTSWAPPED(a)):
-        if not cnp.PyArray_ISWRITEABLE(a):
-            raise ValueError(f"{what} is read-only, but aubio writes its result"
-                             " into it (pass a writeable copy)")
-        raise ValueError(f"{what} should be C-contiguous, aligned and in native byte"
-                         " order, since aubio writes its result into it (use"
-                         " numpy.ascontiguousarray)")
+    if not is_writable(a):
+        not_writable(a, what)
     vec.length = <uint_t>cnp.PyArray_SIZE(a)
     vec.data = <smpl_t *>cnp.PyArray_DATA(a)
     return a

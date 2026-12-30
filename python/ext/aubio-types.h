@@ -3,6 +3,7 @@
 
 #include "aubio-docstrings.h"
 #include "aubio-generated.h"
+#include "legacy.h"
 
 #define NPY_NO_DEPRECATED_API NPY_1_7_API_VERSION
 
@@ -59,8 +60,6 @@
 #ifndef Py_TYPE
 #define Py_TYPE(ob) (((PyObject *)(ob))->ob_type)
 #endif
-
-extern PyTypeObject Py_cvecType;
 
 // An object made with X.__new__(X) and never passed to __init__ holds no
 // aubio object: its methods must raise instead of dereferencing NULL.
@@ -203,7 +202,7 @@ extern int PyAubio_EndCall(PyAubio_Call *call, int failed);
 #endif
 
 PyObject *new_py_fvec(uint_t length);
-PyObject *new_py_cvec(uint_t length);
+PyObject *new_py_cvec(uint_t length); // in cvec.pxi
 PyObject *new_py_fmat(uint_t height, uint_t length);
 
 // defined in aubioproxy.c
@@ -219,14 +218,8 @@ extern int PyAubio_OutputToCFvec(PyObject *array, uint_t length, fvec_t *out);
 extern int PyAubio_ArrayToCFvecIn(PyObject *input, fvec_t *out,
                                   PyObject **owner);
 
-// The two arrays of a cvec, held while aubio uses its data: cvec.norm = ...
-// on another thread can replace them during a call.
-typedef struct {
-  PyObject *norm;
-  PyObject *phas;
-} PyAubio_CvecArrays;
-
-// points *out into the cvec input; release *arrays once aubio is done
+// points *out into the cvec input; release *arrays once aubio is done. In
+// cvec.pxi
 extern int PyAubio_PyCvecToCCvec(PyObject *input, cvec_t *out,
                                  PyAubio_CvecArrays *arrays);
 
@@ -303,10 +296,6 @@ extern void PyAubio_RaiseNumpyImportError(void);
 extern PyTypeObject Py_filterType;
 
 extern PyTypeObject Py_filterbankType;
-
-extern PyTypeObject Py_fftType;
-
-extern PyTypeObject Py_pvocType;
 
 extern PyTypeObject Py_drumsType;
 extern PyTypeObject Py_notefinderType;

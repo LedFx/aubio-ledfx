@@ -63,6 +63,14 @@ static inline void aubio_tests_capture_log(void) {
 
 #define EXPECT_LOGGED(stmt) EXPECT_LOGGED_UNLESS(stmt, 0)
 
+// a log function that keeps the last message in data, a char[KEPT_LOG_SIZE]
+#define KEPT_LOG_SIZE 256
+static inline void aubio_tests_keep_log(sint_t level, const char_t *message,
+                                        void *data) {
+  (void)level;
+  snprintf((char *)data, KEPT_LOG_SIZE, "%s", message);
+}
+
 // the noise of the parity fixtures' signals (scripts/nn/fixture.py, Lcg): a
 // 32-bit linear congruential generator, from -1 to 1
 static inline double utils_lcg_noise(uint_t *seed) {
