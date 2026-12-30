@@ -397,7 +397,9 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "pvoc.set_window('nope')",
         ValueError,
-        "AUBIO ERROR: unknown window type `nope`.",
+        "AUBIO ERROR: window: unknown window type 'nope', should be default, ones,"
+        " rectangle, hamming, hanning, hanningz, blackman, blackman_harris, gaussian,"
+        " welch or parzen",
     ),
 ]
 
