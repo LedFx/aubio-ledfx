@@ -8,6 +8,7 @@ int test_refused_bands(void);
 int test_bands_above_half_the_rate(void);
 int test_narrow_triangles(void);
 int test_htk_edges(void);
+int test_mel_frequencies(void);
 int test_freqs_from_coeffs(void);
 
 // count the rows of coeffs, from row first on, that are not all zeros
@@ -334,6 +335,82 @@ int test_narrow_triangles(void) {
   return 0;
 }
 
+// aubio_mel_frequencies gives the edges that set_mel_coeffs and
+// set_mel_coeffs_htk make their bands from, evenly spaced in mel
+int test_mel_frequencies(void) {
+  const smpl_t bad[] = {-1., (smpl_t)NAN, (smpl_t)INFINITY};
+  const struct {
+    uint_t n;
+    smpl_t fmin, fmax;
+  } cases[] = {
+      {3, 0., 1000.}, {42, 0., 11025.}, {26, 20., 15000.}, {130, 350., 15000.}};
+  uint_t c, htk, i, j;
+  fvec_t *one = new_fvec(1);
+  if (!one)
+    return 1;
+  for (c = 0; c < 4; c++) {
+    for (htk = 0; htk < 2; htk++) {
+      const uint_t n = cases[c].n;
+      const double low = htk ? 1127. * log1p((double)cases[c].fmin / 700.)
+                             : (double)aubio_hztomel(cases[c].fmin);
+      const double high = htk ? 1127. * log1p((double)cases[c].fmax / 700.)
+                              : (double)aubio_hztomel(cases[c].fmax);
+      fvec_t *freqs = new_fvec(n);
+      aubio_filterbank_t *a = new_aubio_filterbank(n - 2, 2048);
+      aubio_filterbank_t *b = new_aubio_filterbank(n - 2, 2048);
+      const fmat_t *x, *y;
+      if (!freqs || !a || !b ||
+          aubio_mel_frequencies(freqs, cases[c].fmin, cases[c].fmax, htk) ||
+          aubio_filterbank_set_triangle_bands(a, freqs, 44100.))
+        return 1;
+      if (htk ? aubio_filterbank_set_mel_coeffs_htk(b, 44100., cases[c].fmin,
+                                                    cases[c].fmax)
+              : aubio_filterbank_set_mel_coeffs(b, 44100., cases[c].fmin,
+                                                cases[c].fmax))
+        return 1;
+      x = aubio_filterbank_get_coeffs(a);
+      y = aubio_filterbank_get_coeffs(b);
+      for (i = 0; i < x->height; i++) {
+        for (j = 0; j < x->length; j++) {
+          if (x->data[i][j] != y->data[i][j]) {
+            PRINT_ERR("band %d of %d isn't at the mel frequencies\n", i, n - 2);
+            return 1;
+          }
+        }
+      }
+      for (i = 0; i < n; i++) {
+        const double mel = low + (high - low) * i / (n - 1);
+        const double hz = htk ? 700. * expm1(mel / 1127.)
+                              : (double)aubio_meltohz((smpl_t)mel);
+        if (fabs(freqs->data[i] - hz) > 2e-6 * hz + 1e-6) {
+          PRINT_ERR("mel frequency %d of %d is %g, not %g\n", i, n,
+                    freqs->data[i], hz);
+          return 1;
+        }
+      }
+      del_aubio_filterbank(a);
+      del_aubio_filterbank(b);
+      del_fvec(freqs);
+    }
+  }
+  // a single one is the lowest
+  if (aubio_mel_frequencies(one, 500., 1000., 0) ||
+      fabs(one->data[0] - 500.) > 1e-3)
+    return 1;
+  // refused, and the vector stays as it was
+  one->data[0] = 7.;
+  for (i = 0; i < 3; i++) {
+    EXPECT_LOGGED(if (!aubio_mel_frequencies(one, bad[i], 1000., 0)) return 1);
+    EXPECT_LOGGED(if (!aubio_mel_frequencies(one, 0., bad[i], 1)) return 1);
+  }
+  EXPECT_LOGGED(if (!aubio_mel_frequencies(one, 1000., 1000., 0)) return 1);
+  EXPECT_LOGGED(if (!aubio_mel_frequencies(one, 0., 0., 1)) return 1);
+  if (one->data[0] != 7.)
+    return 1;
+  del_fvec(one);
+  return 0;
+}
+
 // set_mel_coeffs_htk against band edges computed in double precision: 128
 // bands at 44.1 kHz have a first band with no bin on its rising edge, and
 // the edges of the others were about 1e-5 (relative) off the htk mel scale
@@ -443,6 +520,8 @@ int main(void) {
   if (test_narrow_triangles())
     return 1;
   if (test_htk_edges())
+    return 1;
+  if (test_mel_frequencies())
     return 1;
   if (test_freqs_from_coeffs())
     return 1;
