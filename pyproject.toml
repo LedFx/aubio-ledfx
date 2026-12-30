@@ -5,7 +5,9 @@
 # 1.x does not import under numpy 2. Any numpy 2.x works: a source build on
 # an older compiler can pin an older one with a build constraint (numpy 2.5.1
 # and later need GCC 10.3).
-requires = ["meson-python", "numpy>=2.0"]
+#
+# Cython writes the C of the Python module (python/ext/_aubio.pyx).
+requires = ["cython>=3.3", "meson-python", "numpy>=2.0"]
 build-backend = "mesonpy"
 
 [project]
@@ -155,6 +157,7 @@ dev = ["clang-format==23.1.8", "ruff==0.17.7"]
 # which is why mypy is here: stubtest ships with mypy, and nothing else runs
 # mypy. pyrefly is pinned to LedFx's version (LedFx uv.lock).
 typing = [
+    "cython>=3.3",
     "meson>=1.9.0",
     "meson-python",
     "mypy==2.5.0",
@@ -181,7 +184,7 @@ c-tests = ["meson>=1.9.0", "ninja"]
 # of CI's source distribution (build.yml). People who build from source get the
 # open requirements of [build-system]. The armv7l wheels take only numpy from
 # elsewhere (ci/armv7l-constraints.txt).
-build-tools = ["meson>=1.9.0", "meson-python", "ninja", "numpy>=2.0"]
+build-tools = ["cython>=3.3", "meson>=1.9.0", "meson-python", "ninja", "numpy>=2.0"]
 
 # Without this, uv.lock also has the older Sphinx and docutils that Python 3.11
 # and 3.12 would get, which nothing here uses.
@@ -195,7 +198,9 @@ docs = { requires-python = ">=3.14" }
 # code is for sizes and processors this build doesn't use, so they would hide
 # the gaps in our own.
 filter = ["src/", "python/ext/"]
-exclude = ['src/spectral/ooura_fft8g\.c', "src/spectral/pffft/"]
+# Nor the Cython files: gcovr counts the C that Cython makes of a line as lines
+# of that file, most of which no test can reach.
+exclude = ['src/spectral/ooura_fft8g\.c', "src/spectral/pffft/", 'python/ext/.*\.p(yx|xi)']
 # gcovr stops at a line that ran more than 2^32 times ("suspicious hits"),
 # taking it for a gcov bug. The inner loop of nn.c really runs that often in
 # the tests. 0 turns the check off.

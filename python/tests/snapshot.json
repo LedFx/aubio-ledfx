@@ -332,15 +332,6 @@
       "get_minioi_ms", "get_release_drop", "get_silence", "set_minioi_ms",
       "set_release_drop", "set_silence", "buf_size", "hop_size", "method", "samplerate"
     ],
-    "onset": [
-      "get_awhitening", "get_compression", "get_delay", "get_delay_ms", "get_delay_s",
-      "get_descriptor", "get_last", "get_last_ms", "get_last_s", "get_low_latency",
-      "get_minioi", "get_minioi_ms", "get_minioi_s", "get_silence", "get_threshold",
-      "get_thresholded_descriptor", "set_awhitening", "set_compression",
-      "set_default_parameters", "set_delay", "set_delay_ms", "set_delay_s",
-      "set_low_latency", "set_minioi", "set_minioi_ms", "set_minioi_s", "set_silence",
-      "set_threshold", "buf_size", "hop_size", "method", "samplerate"
-    ],
     "pcen": [
       "get_bias", "get_eps", "get_gain", "get_power", "get_smoothing",
       "get_time_constant", "set_bias", "set_eps", "set_gain", "set_power",

@@ -71,7 +71,7 @@ Installing from source
 
 You need git, a C compiler and the Python headers (on Debian and Ubuntu, ``git``,
 ``build-essential`` and ``python3-dev``). pip downloads the other build tools,
-meson, ninja and numpy, into a temporary environment.
+meson, ninja, Cython and numpy, into a temporary environment.
 
 From the git repository:
 

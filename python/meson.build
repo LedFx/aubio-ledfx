@@ -34,7 +34,6 @@ gen_wrapper_sources = custom_target('generate_python_wrappers',
     'gen-dct.c',
     'gen-mfcc.c',
     'gen-notes.c',
-    'gen-onset.c',
     'gen-pcen.c',
     'gen-pitch.c',
     'gen-specdesc.c',
@@ -53,7 +52,8 @@ gen_wrapper_sources = custom_target('generate_python_wrappers',
   env: {'CC': ' '.join(cc.cmd_array())},
 )
 
-# Python extension sources (only hand-written files)
+# The module is being rewritten in Cython, class by class. ext/_aubio.pyx makes
+# it and adds what is still in C, from here and from the generated files.
 pyaubio_sources = files(
   'ext/aubiomodule.c',
   'ext/aubioproxy.c',
@@ -111,6 +111,31 @@ if cc.get_id() == 'msvc'
   pyaubio_c_args += ['/utf-8']
 endif
 
+# The Cython part. A library of its own, for its own C arguments: none of
+# strict_c_args, as Cython writes the C, and Python's stable ABI, which the C
+# files above don't keep to. Free-threaded Python has none that this can use.
+add_languages('cython', native: false)
+cython_c_args = aubio_public_c_args + [
+  '-DNPY_NO_DEPRECATED_API=NPY_1_7_API_VERSION',
+  '-DCYTHON_USE_TYPE_SPECS=1',
+]
+if host_system != 'windows'
+  cython_c_args += ['-U_POSIX_C_SOURCE'] # as above
+endif
+# Cython takes smpl_t for a double (ext/libaubio.pxi)
+cython_c_args += cc.get_supported_arguments('-Wno-float-conversion')
+if py.get_variable('Py_GIL_DISABLED', 0) != 1
+  cython_c_args += ['-DPy_LIMITED_API=0x030B0000']
+endif
+pyaubio_cython = static_library('aubio_cython',
+  'ext/_aubio.pyx',
+  include_directories: [include_directories('ext', '../src'), numpy_inc, config_inc],
+  dependencies: py.dependency(),
+  cython_args: ['--module-name', 'aubio._aubio'],
+  c_args: cython_c_args,
+  pic: true,
+)
+
 # Build Python extension module
 # For portable wheels, always link against the static library
 # This bundles all aubio code into the Python extension
@@ -125,6 +150,7 @@ py.extension_module('_aubio',
   dependencies: pyaubio_deps,
   c_args: pyaubio_c_args,
   link_with: pyaubio_link_with,
+  link_whole: pyaubio_cython,
   install: true,
   # Meson tags an extension module 'runtime', like the shared libaubio; this
   # tag lets the wheel install the Python package alone (pyproject.toml

@@ -1,13 +1,12 @@
 #define PY_AUBIO_MODULE_MAIN
 #include "aubio-types.h"
+#include "legacy.h"
 #include "py-musicutils.h"
 
 // this dummy macro is used to convince windows that a string passed as -D flag
 // is just that, a string, and not a double.
 #define REDEFINESTRING(x) #x
 #define DEFINEDSTRING(x) REDEFINESTRING(x)
-
-static char aubio_module_doc[] = "Python module for the aubio library";
 
 static char Py_alpha_norm_doc[] =
     ""
@@ -400,21 +399,6 @@ static PyMethodDef aubio_methods[] = {
     {NULL, NULL, 0, NULL} /* Sentinel */
 };
 
-#if PY_MAJOR_VERSION >= 3
-// Python3 module definition
-static struct PyModuleDef moduledef = {
-    PyModuleDef_HEAD_INIT,
-    "_aubio",         /* m_name */
-    aubio_module_doc, /* m_doc */
-    -1,               /* m_size */
-    aubio_methods,    /* m_methods */
-    NULL,             /* m_reload */
-    NULL,             /* m_traverse */
-    NULL,             /* m_clear */
-    NULL,             /* m_free */
-};
-#endif
-
 #ifdef Py_GIL_DISABLED
 #ifdef _MSC_VER
 #define PYAUBIO_THREAD_LOCAL __declspec(thread)
@@ -481,8 +465,7 @@ int PyAubio_EndCall(PyAubio_Call *call, int failed) {
 }
 #endif
 
-static void aubio_log_function(int level, const char *message,
-                               void *Py_UNUSED(data)) {
+void PyAubio_LegacyLog(int level, const char *message, void *Py_UNUSED(data)) {
   // drop the trailing \n; message is const, so trim a copy of it
   // (512: the size of aubio_log's own buffer, so nothing is lost)
   char text[512];
@@ -510,88 +493,52 @@ static void aubio_log_function(int level, const char *message,
   }
 }
 
-static PyObject *initaubio(void) {
-  PyObject *m = NULL;
+int PyAubio_AddLegacy(PyObject *module) {
+  static const struct {
+    const char *name;
+    PyTypeObject *type;
+    const PyAubio_TypeConstant *constants; // the indexes of its outputs
+  } types[] = {
+      {"cvec", &Py_cvecType, NULL},
+      {"digital_filter", &Py_filterType, NULL},
+      {"filterbank", &Py_filterbankType, NULL},
+      {"fft", &Py_fftType, NULL},
+      {"pvoc", &Py_pvocType, NULL},
+      {"drums", &Py_drumsType, Py_drums_constants},
+      {"notefinder", &Py_notefinderType, Py_notefinder_constants},
+      {"sections", &Py_sectionsType, Py_sections_constants},
+  };
+  size_t i;
 
-  // fvec is defined in __init__.py
-  if ((PyType_Ready(&Py_cvecType) < 0) || (PyType_Ready(&Py_filterType) < 0) ||
-      (PyType_Ready(&Py_filterbankType) < 0) ||
-      (PyType_Ready(&Py_fftType) < 0) || (PyType_Ready(&Py_pvocType) < 0) ||
-      (PyType_Ready(&Py_drumsType) < 0) ||
-      (PyType_Ready(&Py_notefinderType) < 0) ||
-      (PyType_Ready(&Py_sectionsType) < 0)
-      // generated objects
-      || (generated_types_ready() < 0)
-      // the index constants of the multi-value outputs
-      || (PyAubio_AddTypeConstants(&Py_drumsType, Py_drums_constants) < 0) ||
-      (PyAubio_AddTypeConstants(&Py_notefinderType, Py_notefinder_constants) <
-       0) ||
-      (PyAubio_AddTypeConstants(&Py_sectionsType, Py_sections_constants) < 0)) {
-    return m;
-  }
-
-#if PY_MAJOR_VERSION >= 3
-  m = PyModule_Create(&moduledef);
-#else
-  m = Py_InitModule3("_aubio", aubio_methods, aubio_module_doc);
-#endif
-
-  if (m == NULL) {
-    return m;
-  }
-
-#ifdef Py_GIL_DISABLED
-  // aubio has no shared state but FFTW's planner, which has a lock, and the log
-  // functions, set below once. The objects are locked: see aubio-types.h.
-  PyUnstable_Module_SetGIL(m, Py_MOD_GIL_NOT_USED);
-#endif
-
+  // for the C files, which don't share the table that Cython's code imports
   if (_import_array() < 0) {
     PyAubio_RaiseNumpyImportError();
-    Py_DECREF(m);
-    return NULL;
+    return -1;
   }
 
-  Py_INCREF(&Py_cvecType);
-  PyModule_AddObject(m, "cvec", (PyObject *)&Py_cvecType);
-  Py_INCREF(&Py_filterType);
-  PyModule_AddObject(m, "digital_filter", (PyObject *)&Py_filterType);
-  Py_INCREF(&Py_filterbankType);
-  PyModule_AddObject(m, "filterbank", (PyObject *)&Py_filterbankType);
-  Py_INCREF(&Py_fftType);
-  PyModule_AddObject(m, "fft", (PyObject *)&Py_fftType);
-  Py_INCREF(&Py_pvocType);
-  PyModule_AddObject(m, "pvoc", (PyObject *)&Py_pvocType);
-  Py_INCREF(&Py_drumsType);
-  PyModule_AddObject(m, "drums", (PyObject *)&Py_drumsType);
-  Py_INCREF(&Py_notefinderType);
-  PyModule_AddObject(m, "notefinder", (PyObject *)&Py_notefinderType);
-  Py_INCREF(&Py_sectionsType);
-  PyModule_AddObject(m, "sections", (PyObject *)&Py_sectionsType);
-
-  PyModule_AddStringConstant(m, "float_type", AUBIO_NPY_SMPL_STR);
-  PyModule_AddStringConstant(m, "__version__", DEFINEDSTRING(AUBIO_VERSION));
-
-  // add generated objects
-  add_generated_objects(m);
-
-  // add ufunc
-  if (add_ufuncs(m) < 0) {
-    Py_DECREF(m);
-    return NULL;
+  // fvec is defined in __init__.py
+  for (i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+    if (PyType_Ready(types[i].type) < 0 ||
+        (types[i].constants != NULL &&
+         PyAubio_AddTypeConstants(types[i].type, types[i].constants) < 0) ||
+        PyModule_AddObjectRef(module, types[i].name,
+                              (PyObject *)types[i].type) < 0) {
+      return -1;
+    }
   }
 
-  aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_log_function, NULL);
-  aubio_log_set_level_function(AUBIO_LOG_WRN, aubio_log_function, NULL);
-  return m;
+  // generated objects
+  if (generated_types_ready() < 0) {
+    return -1;
+  }
+  add_generated_objects(module);
+
+  if (PyModule_AddFunctions(module, aubio_methods) < 0 ||
+      PyModule_AddStringConstant(module, "float_type", AUBIO_NPY_SMPL_STR) <
+          0 ||
+      PyModule_AddStringConstant(module, "__version__",
+                                 DEFINEDSTRING(AUBIO_VERSION)) < 0) {
+    return -1;
+  }
+  return add_ufuncs(module);
 }
-
-#if PY_MAJOR_VERSION >= 3
-// Python3 init
-// PyMODINIT_FUNC does not declare it
-PyMODINIT_FUNC PyInit__aubio(void);
-PyMODINIT_FUNC PyInit__aubio(void) { return initaubio(); }
-#else
-// Python 2 init
-PyMODINIT_FUNC init_aubio(void) { initaubio(); }
-#endif
