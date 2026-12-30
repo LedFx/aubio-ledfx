@@ -495,14 +495,15 @@ def told(call: Callable[..., object], argument: object) -> str:
 
 
 def test_changed_argument() -> None:
-    fft = aubio.fft(8)
-    spectrum = aubio.cvec(8)
-    spectrum.norm.resize(4, refcheck=False)
+    # Accelerate, the FFT of the wheels for macOS, takes no size below 16
+    fft = aubio.fft(16)
+    spectrum = aubio.cvec(16)
+    spectrum.norm.resize(8, refcheck=False)
     assert told(fft.rdo, spectrum) == (
-        "fft.rdo() argument 'fftgrain' was resized: its norm has length 4,"
-        " but should have length 5"
+        "fft.rdo() argument 'fftgrain' was resized: its norm has length 8,"
+        " but should have length 9"
     )
-    spectrum = aubio.cvec(8)
+    spectrum = aubio.cvec(16)
     # setattr: the numpy stubs call dtype read-only
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
@@ -514,14 +515,14 @@ def test_changed_argument() -> None:
 
 
 def test_changed_output() -> None:
-    fft = aubio.fft(8)
-    samples, spectrum = aubio.fvec(8), aubio.cvec(8)
+    fft = aubio.fft(16)
+    samples, spectrum = aubio.fvec(16), aubio.cvec(16)
     out = fft(samples)
-    out.phas.resize(6, refcheck=False)
+    out.phas.resize(10, refcheck=False)
     assert told(fft, samples) == (
-        "output cvec was resized: its phas has length 6, but should have length 5"
+        "output cvec was resized: its phas has length 10, but should have length 9"
     )
-    out.phas.resize(5, refcheck=False)
+    out.phas.resize(9, refcheck=False)
     out.norm.flags.writeable = False
     assert told(fft, samples) == (
         "norm of output cvec is read-only, but aubio writes its result into it"
