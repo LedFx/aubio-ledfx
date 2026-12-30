@@ -235,7 +235,7 @@ class aubio_onset_after_pop(TestCase):
             for drop in (20, 30, 40):
                 x = self.bursts(0)
                 x[:9 * 12000] *= 10 ** (drop / 20.)
-                assert_equal(len(self.found(method, x)), 12, (method, drop))
+                assert len(self.found(method, x)) == 12, (method, drop)
 
 
 class aubio_onset_digital_silence(TestCase):
