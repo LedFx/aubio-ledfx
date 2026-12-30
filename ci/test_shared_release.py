@@ -9,6 +9,7 @@ import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from ci_passed import Wheel, wheel_job
 from plan_scope import TOOLS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,10 +89,16 @@ def test_planned_jobs_follow_the_plan() -> None:
     planned = {"lint", "c-tests", "sanitizers", "clang-tidy", "typing", "docs"}
     planned |= {"python-double", "build-sdist", "build-wheels"}
     assert set(gating) == planned
-    # The gate holds each result against the answer under the job's own name.
+    # The gate (ci/ci_passed.py) holds each result against the answer under the
+    # job's own name, and knows the wheels of each platform by their jobs' names.
     assert "NEEDS: ${{ toJSON(needs) }}" in gate and "if: always()" in gate
-    assert 'if $plan[.key] == "false" then "skipped" else "success" end' in gate
-    assert "! grep -q '^BAD'" in gate
+    assert gate.rstrip().endswith('\n          python3 ci/ci_passed.py "$jobs"')
+    wheel: Wheel = {
+        "platform": "",
+        "runner": "${{ matrix.runner }}",
+        "arch": "${{ matrix.arch }}",
+    }
+    assert f"name: {wheel_job(wheel)}\n" in job("build-wheels")
     # Coverage only informs, so nothing may wait for it.
     assert "coverage" not in gate
     for name in [*gating, "coverage"]:
