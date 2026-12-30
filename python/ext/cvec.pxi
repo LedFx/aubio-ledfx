@@ -84,7 +84,7 @@ cdef class cvec:
 cdef cnp.ndarray new_part(cvec self, x, str what):
     """x, for a cvec to keep: aubio reads and writes it for as long as it does. A copy
     if aubio couldn't: strided, unaligned, with swapped bytes or read-only."""
-    cdef cnp.ndarray a = a_vector(x, what)
+    cdef cnp.ndarray a = an_array(x, what, 1)
     check_length(a, what, self._length)
     return cnp.PyArray_FROMANY(
         a, SMPL_TYPE, 1, 1, cnp.NPY_ARRAY_CARRAY | cnp.NPY_ARRAY_NOTSWAPPED)

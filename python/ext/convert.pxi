@@ -74,7 +74,7 @@ cdef int out_of_range(long long value, int overflow, str what) except -1:
     raise OverflowError(f"{what} must be at least {INT_MIN}, got {given}")
 
 
-cdef inline double as_float(x, str called, str name) except? -1:
+cdef inline double as_double(x, str called, str name) except? -1:
     cdef double value = 0
     try:
         value = PyFloat_AsDouble(x)
@@ -86,6 +86,12 @@ cdef inline double as_float(x, str called, str name) except? -1:
             raise  # that of its own __float__
         raise OverflowError(f"{argument_of(called, name)} is out of the range of a float"
                             ) from None
+    return value
+
+
+cdef inline double as_float(x, str called, str name) except? -1:
+    """as_double() for what aubio takes as a smpl_t."""
+    cdef double value = as_double(x, called, name)
     # aubio would get infinity, and say so
     if isfinite(value) and not isfinite(<smpl_t>value):
         raise ValueError(f"{argument_of(called, name)} is out of the range of"
@@ -127,32 +133,33 @@ cdef inline cnp.ndarray new_vector(cnp.npy_intp n):
     return cnp.PyArray_ZEROS(1, &n, SMPL_TYPE, 0)
 
 
-cdef inline bint is_vector(x) noexcept:
-    """Whether x is an array of smpl_t with one dimension and some values."""
+cdef inline bint is_array(x, int dimensions) noexcept:
+    """Whether x is an array of smpl_t with so many dimensions, and some values."""
     if not cnp.PyArray_Check(x):
         return False
     a = <cnp.ndarray>x
-    return (cnp.PyArray_NDIM(a) == 1 and cnp.PyArray_TYPE(a) == SMPL_TYPE
+    return (cnp.PyArray_NDIM(a) == dimensions and cnp.PyArray_TYPE(a) == SMPL_TYPE
             and cnp.PyArray_SIZE(a) > 0)
 
 
-cdef int wrong_vector(x, str what) except -1:
+cdef int wrong_array(x, str what, int dimensions) except -1:
     """Say why x is none."""
     if not cnp.PyArray_Check(x):
         raise ValueError(f"{what} must be a numpy array of {SMPL_NAME.decode()},"
                          f" not {type_name(x)}")
     a = <cnp.ndarray>x
-    if cnp.PyArray_NDIM(a) != 1:
-        raise ValueError(f"{what} must have one dimension, not {cnp.PyArray_NDIM(a)}")
+    if cnp.PyArray_NDIM(a) != dimensions:
+        wanted = "one dimension" if dimensions == 1 else "two dimensions"
+        raise ValueError(f"{what} must have {wanted}, not {cnp.PyArray_NDIM(a)}")
     if cnp.PyArray_TYPE(a) != SMPL_TYPE:
         raise ValueError(f"{what} must be a numpy array of {SMPL_NAME.decode()},"
                          f" not of {a.dtype}")
     raise ValueError(f"{what} must not be empty")
 
 
-cdef cnp.ndarray a_vector(x, str what):
-    if not is_vector(x):
-        wrong_vector(x, what)
+cdef inline cnp.ndarray an_array(x, str what, int dimensions):
+    if not is_array(x, dimensions):
+        wrong_array(x, what, dimensions)
     return <cnp.ndarray>x
 
 
@@ -164,27 +171,32 @@ cdef inline int check_length(cnp.ndarray a, str what, uint_t length) except -1:
     return 0
 
 
-cdef cnp.ndarray readable(cnp.ndarray a, fvec_t *vec):
-    """a, which a_vector() has checked, or a copy if aubio can't read it as it lies in
-    memory: strided, unaligned or with swapped bytes. vec points into what this returns:
-    keep it until aubio is done. A copy lets other threads in, also into a critical
-    section."""
+cdef cnp.ndarray readable(cnp.ndarray a):
+    """a, which an_array() has checked, or a copy if aubio can't read it as it lies in
+    memory: strided, unaligned or with swapped bytes. Take the pointers from what this
+    returns, and keep it until aubio is done. A copy lets other threads in, also into a
+    critical section."""
     cdef cnp.ndarray copy
     if not (cnp.PyArray_ISCARRAY_RO(a) and cnp.PyArray_ISNOTSWAPPED(a)):
-        copy = cnp.PyArray_EMPTY(1, cnp.PyArray_DIMS(a), SMPL_TYPE, 0)
+        copy = cnp.PyArray_EMPTY(
+            cnp.PyArray_NDIM(a), cnp.PyArray_DIMS(a), SMPL_TYPE, 0)
         cnp.PyArray_CopyInto(copy, a)
         a = copy
+    return a
+
+
+cdef inline void point_at(cnp.ndarray a, fvec_t *vec) noexcept:
     vec.length = <uint_t>cnp.PyArray_SIZE(a)
     vec.data = <smpl_t *>cnp.PyArray_DATA(a)
-    return a
 
 
 cdef cnp.ndarray input_vector(x, str what, uint_t length, fvec_t *vec):
     """readable() for an argument of this length: keep what this returns until aubio is
     done."""
-    cdef cnp.ndarray a = readable(a_vector(x, what), vec)
+    cdef cnp.ndarray a = readable(an_array(x, what, 1))
     # after the copy, during which others can resize x
     check_length(a, what, length)
+    point_at(a, vec)
     return a
 
 
@@ -204,11 +216,10 @@ cdef int not_writable(cnp.ndarray a, str what) except -1:
 cdef cnp.ndarray writable_vector(x, str what, fvec_t *vec):
     """x, for aubio to write into: never a copy. Runs no Python code, unless it
     raises."""
-    cdef cnp.ndarray a = a_vector(x, what)
+    cdef cnp.ndarray a = an_array(x, what, 1)
     if not is_writable(a):
         not_writable(a, what)
-    vec.length = <uint_t>cnp.PyArray_SIZE(a)
-    vec.data = <smpl_t *>cnp.PyArray_DATA(a)
+    point_at(a, vec)
     return a
 
 

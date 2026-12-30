@@ -230,7 +230,7 @@ last class has moved. `onset.pxi` shows how a class looks. A new `.pxi` goes int
   class that uses one of these, or one of the two below, goes into the list `object_t`.
 - **Calls** that take one array and return one go through `from_samples()` or
   `from_spectrum()`, as in `dct.pxi` and `mfcc.pxi`.
-- **Arrays** in any other call go through `input_vector()`, or `a_vector()` and then
+- **Arrays** in any other call go through `input_vector()`, or `an_array()` and then
   `readable()`. These can return a copy: keep it in a variable until aubio is done.
 - **Errors** say which argument is wrong, what is allowed and what came, with the names
   that the caller wrote: `onset() argument 'buf_size' must be an integer, not float`,

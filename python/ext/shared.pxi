@@ -201,3 +201,15 @@ cdef cnp.ndarray from_spectrum(
         compute(o, &bins, &results)
     done(RuntimeError)
     return out
+
+
+cdef cnp.ndarray filled_by(
+        self, object_t *o,
+        void (*getter)(const object_t *, fvec_t *) noexcept nogil, uint_t length):
+    """A getter that gives a new array."""
+    cdef fvec_t values
+    cdef cnp.ndarray array = new_vector(length)
+    point_at(array, &values)
+    with cython.critical_section(self):
+        getter(o, &values)
+    return array
