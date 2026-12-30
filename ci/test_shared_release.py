@@ -212,6 +212,16 @@ def test_pyproject_keeps_native_portable_matrix() -> None:
     assert not (ROOT / ".github/release-policy.json").exists()
 
 
+def test_the_abi3_wheel_is_for_the_oldest_python_supported() -> None:
+    # Else pip would build from source on the Pythons that it leaves out.
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    oldest = config["project"]["requires-python"].removeprefix(">=")
+    module = (ROOT / "python/meson.build").read_text()
+    assert re.findall(r"^  limited_api: .*'(3\.\d+)',$", module, re.MULTILINE) == [oldest]
+    assert config["tool"]["cibuildwheel"]["build"][0] == f"cp{oldest.replace('.', '')}-*"
+    assert config["tool"]["meson-python"]["limited-api"] is True
+
+
 def test_workflows_install_nothing_beside_the_lock_file() -> None:
     # A package asked for by its name comes in whatever version is new that day.
     by_name = re.compile(
@@ -251,6 +261,10 @@ def test_the_wheels_and_the_sdist_are_built_with_locked_tools() -> None:
         f"{export} | uv pip install -r -",
         f"{export} --no-emit-package numpy --no-hashes | pip install -r /dev/stdin"
         " && sh {project}/ci/armv7l-numpy.sh",
+    ]
+    # Where the abi3 wheel is only tested, before-build doesn't run.
+    assert [table["before-test"] for table in tables if "before-test" in table] == [
+        "sh {project}/ci/armv7l-numpy.sh"
     ]
     frontends = [table["build-frontend"] for table in tables if "build-frontend" in table]
     assert frontends == [

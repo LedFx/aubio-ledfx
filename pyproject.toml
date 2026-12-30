@@ -54,18 +54,23 @@ Documentation = "https://ledfx.github.io/aubio-ledfx/"
 Upstream = "https://github.com/aubio/aubio"
 
 [tool.cibuildwheel]
-# CPython 3.11-3.15 (3.15 from its release candidates: the ABI is final at
-# rc1, so these wheels work on 3.15.0). The free-threaded builds (cp314t,
-# cp315t) get wheels of their own: the extension uses no stable ABI. 3.13t is
-# not built: free-threading was experimental there, and cibuildwheel no longer
-# builds it.
+# One wheel for all CPythons from 3.11 on (cp311-abi3): it keeps to Python's
+# stable ABI. cibuildwheel builds it on 3.11 and tests it on each of the others
+# here. The free-threaded builds (cp314t, cp315t) get wheels of their own:
+# Cython has no stable ABI for them. 3.13t is not built: free-threading was
+# experimental there, and cibuildwheel no longer builds it.
 build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp314t-*", "cp315-*", "cp315t-*"]
 # The build tools come from uv.lock (the group build-tools), with their hashes,
 # so that a new version only comes in through a pull request.
 before-build = "uv export -q --frozen --only-group build-tools | uv pip install -r -"
 # Skip 32-bit x86 and musllinux wheels. 32-bit Arm (armv7l) is built: see the
-# override below for why it has no CPython 3.15 or 3.15t wheel.
+# override below for why nothing is built or tested there on CPython 3.15 and
+# 3.15t.
 skip = ["*-win32", "*-manylinux_i686", "*-musllinux*", "cp315-manylinux_armv7l", "cp315t-manylinux_armv7l"]
+
+# Looks for anything in the abi3 wheel that isn't in the stable ABI of 3.11. This
+# is cibuildwheel's default, in the version that it pins.
+audit-command = "abi3audit --strict --report {abi3_wheel}"
 
 # Test the wheels - ensure they're portable by verifying imports work
 test-requires = ["pytest", "pytest-xdist", "numpy>=1.26.4"]
@@ -96,8 +101,11 @@ environment-pass = ["RUNNER_ARCH"]
 # (/project is the checkout in the container). The wheel built
 # against it loads under any later numpy 2.x (numpy's ABI is forward
 # compatible). No numpy release both supports CPython 3.15 (2.5.2 and later)
-# and builds with GCC 9, hence no cp315 or cp315t armv7l wheel; LedFx supports
-# up to 3.14.
+# and builds with GCC 9, hence no cp315t armv7l wheel, and the abi3 wheel isn't
+# tested on 3.15 here; LedFx supports up to 3.14.
+#
+# before-test compiles numpy for the Pythons that only test the abi3 wheel:
+# before-build runs only where a wheel is built.
 #
 # pip and not uv makes the environments here: ci/armv7l-numpy.sh leaves numpy in
 # pip's cache. The export has no hashes: pip takes no constraints file next to
@@ -106,6 +114,7 @@ environment-pass = ["RUNNER_ARCH"]
 select = "*-manylinux_armv7l"
 environment = { PIP_CONSTRAINT = "/project/ci/armv7l-constraints.txt" }
 before-build = "uv export -q --frozen --only-group build-tools --no-emit-package numpy --no-hashes | pip install -r /dev/stdin && sh {project}/ci/armv7l-numpy.sh"
+before-test = "sh {project}/ci/armv7l-numpy.sh"
 build-frontend = { name = "pip", args = ["--no-build-isolation"] }
 build-verbosity = 1
 
@@ -127,6 +136,10 @@ cache-keys = [
     { file = "python/ext/*" },
     { file = "python/lib/aubio/*" },
 ]
+
+[tool.meson-python]
+# Tags the wheel for Python's stable ABI (limited_api in python/meson.build).
+limited-api = true
 
 [tool.meson-python.args]
 # The wheel installs only the Python package: the extension module, which links

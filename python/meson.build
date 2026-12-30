@@ -38,11 +38,6 @@ if host_system != 'windows'
 endif
 # Cython takes smpl_t for a double (ext/libaubio.pxi)
 pyaubio_c_args += cc.get_supported_arguments('-Wno-float-conversion')
-# The code keeps to Python's stable ABI. Free-threaded Python has none that this
-# can use.
-if py.get_variable('Py_GIL_DISABLED', 0) != 1
-  pyaubio_c_args += ['-DPy_LIMITED_API=0x030B0000']
-endif
 # Copies in the build directory, where Cython runs: a traceback then says
 # python/onset.pxi, and not how to get from there to here.
 pyaubio_sources = []
@@ -75,14 +70,6 @@ foreach name : [
   pyaubio_sources += fs.copyfile('ext' / name, name)
 endforeach
 
-# For the stable ABI, Python's headers tell MSVC to link python3.lib, which isn't
-# where the linker looks. The library of this Python version, which meson links, has
-# all that is in it.
-pyaubio_link_args = []
-if cc.get_argument_syntax() == 'msvc'
-  pyaubio_link_args += ['/NODEFAULTLIB:python3.lib']
-endif
-
 # Build Python extension module
 # For portable wheels, always link against the static library
 # This bundles all aubio code into the Python extension
@@ -98,7 +85,11 @@ py.extension_module('_aubio',
   cython_args: ['--module-name', 'aubio'], # see _aubio.pyx
   c_args: pyaubio_c_args,
   link_with: pyaubio_link_with,
-  link_args: pyaubio_link_args,
+  # The stable ABI of this version: the module built on any Python from here on
+  # loads on all later ones. Free-threaded Python has none that Cython can use:
+  # as a subproject, and in an old build folder, the option that meson.build sets
+  # for it has no effect.
+  limited_api: py.get_variable('Py_GIL_DISABLED', 0) == 1 ? '' : '3.11',
   install: true,
   # Meson tags an extension module 'runtime', like the shared libaubio; this
   # tag lets the wheel install the Python package alone (pyproject.toml

@@ -7,7 +7,7 @@ aubio-ledfx
 >
 > **Why this fork exists:**
 > - The original aubio project is no longer actively maintained and released
-> - We need pre-built wheels on PyPI for current Pythons (3.11 to 3.15)
+> - We need pre-built wheels on PyPI for current Pythons (3.11 and later)
 > - We require the latest fixes and improvements from the main branch of aubio
 > - LedFx depends on aubio and needs a reliable, up-to-date release
 >

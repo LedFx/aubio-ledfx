@@ -6,7 +6,7 @@
   "forkProcessing": "enabled",
   "packageRules": [
     {
-      "description": "Wheels are built for exactly these CPython versions (pyproject.toml [tool.cibuildwheel]); a new cibuildwheel major can change the default build set and manylinux images, so a person checks the wheel matrix.",
+      "description": "Wheels are built for and tested on exactly these CPython versions (pyproject.toml [tool.cibuildwheel]); a new cibuildwheel major can change the default build set and manylinux images, so a person checks the wheel matrix.",
       "matchPackageNames": [
         "pypa/cibuildwheel"
       ],

@@ -41,5 +41,6 @@ if [ -n "$machine" ]; then
     echo "::warning::zig can't be had or doesn't run: compiling numpy with the image's GCC, which takes hours under QEMU"
   fi
 fi
-# pip keeps the wheel in its cache, from which the test environment installs it.
+# pip keeps the wheel in its cache: where this runs before the build and again
+# before the tests, only the first run compiles.
 pip install "numpy>=2.0"

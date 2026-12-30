@@ -19,9 +19,8 @@ It needs Python 3.11 or later and depends on numpy only.
 Wheels
 ------
 
-`PyPI <https://pypi.org/project/aubio-ledfx/>`_ has wheels for CPython 3.11 to
-3.15 and for free-threaded 3.14t and 3.15t, so no compiler is needed on these
-platforms:
+`PyPI <https://pypi.org/project/aubio-ledfx/>`_ has wheels, so no compiler is
+needed on these platforms:
 
 .. list-table::
    :header-rows: 1
@@ -34,7 +33,7 @@ platforms:
      - glibc 2.27 or later
    * - Linux (glibc)
      - ARMv7 (32-bit)
-     - glibc 2.31 or later; no wheel for CPython 3.15 and 3.15t
+     - glibc 2.31 or later; no wheel for free-threaded 3.15t
    * - macOS
      - Intel
      - macOS 10.15 or later
@@ -44,6 +43,13 @@ platforms:
    * - Windows
      - AMD64
      -
+
+Each platform has one wheel for CPython 3.11 and every later version, also for
+those that come out after it: its name has ``cp311-abi3`` in it, for `Python's
+stable ABI <https://docs.python.org/3/c-api/stable.html>`_. It is tested on 3.11
+to 3.15 (on ARMv7, to 3.14). Free-threaded Python needs a wheel for each version:
+there are some for 3.14t and 3.15t. Up to aubio-ledfx 1.1 every version of
+Python had a wheel of its own.
 
 Elsewhere, for example on musl Linux such as Alpine, pip builds the module from
 the source package.
@@ -89,6 +95,15 @@ From a checkout:
 
 On Windows, add ``-Csetup-args=--vsenv`` to build with MSVC, as the wheels are.
 Without it, meson can pick another compiler that it finds, such as GCC.
+
+A wheel that you build this way works on the Python that built it and on all later
+ones: built on 3.12, its name has ``cp312-abi3`` in it. On free-threaded Python the
+build notices that, and makes a wheel for that one version. To get one for a
+single version on ordinary Python too, turn the stable ABI off:
+
+.. code-block:: console
+
+    $ pip install -Csetup-args=-Dpython.allow_limited_api=false .
 
 .. _py-doubleprecision:
 
