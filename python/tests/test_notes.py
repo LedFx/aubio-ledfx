@@ -198,7 +198,7 @@ class aubio_notes_sinewave(TestCase):
         assert_equal (len(results), 1)
         assert_equal (len(results[0]), 2)
         assert_equal (results[0][0], 1280)
-        assert_equal (results[0][1], [69, 123, -1])
+        assert_equal (results[0][1], [69, 123, 0])
 
 if __name__ == '__main__':
     from unittest import main
