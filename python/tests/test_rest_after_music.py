@@ -120,7 +120,9 @@ class Case:
                 return before is None or np.array_equal(value, before)
             if (name, key) in SMALL:
                 share, after, _ = SMALL[name, key]
-                return seconds < after or float(value.max()) <= share * peak
+                # with a share of 0, any value below 0 is right
+                largest = np.abs(value).max() if share else value.max()
+                return seconds < after or float(largest) <= share * peak
         if np.abs(value).max() <= .01 * peak:
             return True
         same = bool(np.all(np.abs(value - new) <= .01 * max(peak, np.abs(new).max())))
@@ -307,6 +309,7 @@ def test_rest_after_music(case: Case) -> None:
         for hop in hops((piece * env).astype(aubio.float_type)):
             out = step(hop) | case.read(o)
             for key, value in out.items():
+                assert np.isfinite(value).all(), (stop, key, value[:4])
                 peak[key] = max(peak.get(key, 0.), float(np.abs(value).max()))
         at = end % (len(music) - 200 * HOP)
         kind = stop % 2 if stop < len(lengths) - 1 else stop - len(lengths) + 1
@@ -318,6 +321,7 @@ def test_rest_after_music(case: Case) -> None:
                 out = out if i == first - 1 else {}
             else:
                 for key, value in out.items():
+                    assert np.isfinite(value).all(), (stop, i, key, value[:4])
                     rest = new[kind][i][key]
                     if not case.at_rest(key, value, before.get(key), rest, peak[key], i * HOP / SR):
                         faults.setdefault(key, f"stop {stop}, {['zeros', 'faint noise'][kind]}, {i * HOP / SR:.2f} s: "
