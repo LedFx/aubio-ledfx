@@ -156,6 +156,14 @@ cdef cnp.ndarray a_vector(x, str what):
     return <cnp.ndarray>x
 
 
+cdef inline int check_length(cnp.ndarray a, str what, uint_t length) except -1:
+    # not vec.length, which wraps around for a huge array
+    cdef cnp.npy_intp size = cnp.PyArray_SIZE(a)
+    if size != <cnp.npy_intp>length:
+        raise ValueError(f"{what} must have length {length}, not {size}")
+    return 0
+
+
 cdef cnp.ndarray readable(cnp.ndarray a, fvec_t *vec):
     """a, which a_vector() has checked, or a copy if aubio can't read it as it lies in
     memory: strided, unaligned or with swapped bytes. vec points into what this returns:
@@ -168,6 +176,15 @@ cdef cnp.ndarray readable(cnp.ndarray a, fvec_t *vec):
         a = copy
     vec.length = <uint_t>cnp.PyArray_SIZE(a)
     vec.data = <smpl_t *>cnp.PyArray_DATA(a)
+    return a
+
+
+cdef cnp.ndarray input_vector(x, str what, uint_t length, fvec_t *vec):
+    """readable() for an argument of this length: keep what this returns until aubio is
+    done."""
+    cdef cnp.ndarray a = readable(a_vector(x, what), vec)
+    # after the copy, during which others can resize x
+    check_length(a, what, length)
     return a
 
 

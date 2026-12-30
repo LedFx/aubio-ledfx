@@ -105,10 +105,15 @@ print(*sorted(raised))
 
 # most say that they failed, as they do for a parameter they can't use
 RAISES = {
+    "chroma": "MemoryError",
     "cvec": "MemoryError",
+    "dct": "MemoryError",
     "fft": "MemoryError",
+    "mfcc": "MemoryError",
     "onset": "MemoryError",
     "pvoc": "MemoryError",
+    "specdesc": "MemoryError",
+    "tss": "MemoryError",
     "window": "MemoryError ValueError",
 }
 NATIVE = ("x86_64", "aarch64")

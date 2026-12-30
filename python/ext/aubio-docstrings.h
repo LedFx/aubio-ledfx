@@ -107,75 +107,6 @@
   ">>> s(x, t).shape\n"                                                        \
   "(8,)\n"
 
-#define PYAUBIO_chroma_doc                                                     \
-  "chroma(buf_size=1024, samplerate=44100)\n"                                  \
-  "\n"                                                                         \
-  "Fold a magnitude spectrum onto the 12 pitch classes.\n"                     \
-  "\n"                                                                         \
-  "`chroma` creates a callable which takes a :class:`cvec` of\n"               \
-  "`buf_size` // 2 + 1 bins and returns 12 values, C first, divided by\n"      \
-  "the largest so the strongest pitch class reads 1 (0 in silence).\n"         \
-  "Each bin between `fmin` and `fmax` (80 Hz to 1 kHz by default, see\n"       \
-  ":meth:`set_range`) adds its power to its two nearest pitch classes,\n"      \
-  "with A4 at 440 Hz (:meth:`set_tuning`). Use a window of 4096 or more.\n"    \
-  "\n"                                                                         \
-  "Examples\n"                                                                 \
-  "--------\n"                                                                 \
-  ">>> c = aubio.chroma(4096, 30000)\n"                                        \
-  ">>> c(aubio.cvec(4096)).shape\n"                                            \
-  "(12,)\n"
-
-#define PYAUBIO_dct_doc                                                        \
-  "dct(size=1024)\n"                                                           \
-  "\n"                                                                         \
-  "Compute Discrete Cosine Transforms of type II.\n"                           \
-  "\n"                                                                         \
-  "Parameters\n"                                                               \
-  "----------\n"                                                               \
-  "size : int\n"                                                               \
-  "    size of the DCT to compute\n"                                           \
-  "\n"                                                                         \
-  "Example\n"                                                                  \
-  "-------\n"                                                                  \
-  ">>> d = aubio.dct(16)\n"                                                    \
-  ">>> d.size\n"                                                               \
-  "16\n"                                                                       \
-  ">>> x = aubio.fvec(np.ones(d.size))\n"                                      \
-  ">>> d(x)\n"                                                                 \
-  "array([4., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.],\n"  \
-  "      dtype=float32)\n"                                                     \
-  ">>> d.rdo(d(x))\n"                                                          \
-  "array([1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1.],\n"  \
-  "      dtype=float32)\n"                                                     \
-  "\n"                                                                         \
-  "References\n"                                                               \
-  "----------\n"                                                               \
-  "`DCT-II in Discrete Cosine Transform\n"                                     \
-  "<https://en.wikipedia.org/wiki/Discrete_cosine_transform#DCT-II>`_\n"       \
-  "on Wikipedia.\n"
-
-#define PYAUBIO_mfcc_doc                                                       \
-  "mfcc(buf_size=1024, n_filters=40, n_coeffs=13, samplerate=44100)\n"         \
-  "\n"                                                                         \
-  "Compute Mel Frequency Cepstrum Coefficients (MFCC).\n"                      \
-  "\n"                                                                         \
-  "`mfcc` creates a callable which takes a `cvec` as input.\n"                 \
-  "\n"                                                                         \
-  "If `n_filters = 40`, the filterbank will be initialized with\n"             \
-  ":meth:`filterbank.set_mel_coeffs_slaney`. Otherwise, if `n_filters`\n"      \
-  "is greater than `0`, it will be initialized with\n"                         \
-  ":meth:`filterbank.set_mel_coeffs` using `fmin = 0`,\n"                      \
-  "`fmax = samplerate / 2`.\n"                                                 \
-  "\n"                                                                         \
-  "Example\n"                                                                  \
-  "-------\n"                                                                  \
-  ">>> buf_size = 2048; n_filters = 128; n_coeffs = 13; samplerate = 44100\n"  \
-  ">>> mf = aubio.mfcc(buf_size, n_filters, n_coeffs, samplerate)\n"           \
-  ">>> fftgrain = aubio.cvec(buf_size)\n"                                      \
-  ">>> mf(fftgrain).shape\n"                                                   \
-  "(13,)\n"                                                                    \
-  ""
-
 #define PYAUBIO_notes_doc                                                      \
   "notes(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n" \
   "\n"                                                                         \
@@ -206,58 +137,6 @@
   "...         print(float(note_on))\n"                                        \
   "69.0\n"
 
-#define PYAUBIO_pcen_doc                                                       \
-  "pcen(n_channels=40, hop_size=512, samplerate=44100)\n"                      \
-  "\n"                                                                         \
-  "Per-channel energy normalization (PCEN) of filterbank outputs.\n"           \
-  "\n"                                                                         \
-  "`pcen` creates a callable which takes an `fvec` of `n_channels`\n"          \
-  "non-negative values, typically the output of a :class:`filterbank`,\n"      \
-  "and returns the normalized frame. Each channel is divided by its own\n"     \
-  "smoothed level raised to `gain`, then compressed::\n"                       \
-  "\n"                                                                         \
-  "    M = (1 - b) * M + b * E\n"                                              \
-  "    P = (E / (eps + M) ** gain + bias) ** power - bias ** power\n"          \
-  "\n"                                                                         \
-  "This is ``librosa.pcen`` run one frame at a time, with no added\n"          \
-  "latency. The smoother starts from the first frame (`M = E`), so a\n"        \
-  "steady input gives a steady output from the start; librosa matches\n"       \
-  "with `zi=(1 - b) * S[:, :1]`. :meth:`reset` is not exposed: create a\n"     \
-  "new object to start again.\n"                                               \
-  "\n"                                                                         \
-  "The defaults (gain 0.98, bias 2, power 0.5, time constant 0.4 s,\n"         \
-  "eps 1e-6) are librosa's, which expect raw audio values in\n"                \
-  "[-2**31, 2**31[: scale a filterbank of samples in [-1, 1[ by 2**31.\n"      \
-  "\n"                                                                         \
-  "Parameters\n"                                                               \
-  "----------\n"                                                               \
-  "n_channels : int\n"                                                         \
-  "    number of values in each frame\n"                                       \
-  "hop_size : int\n"                                                           \
-  "    samples between two frames\n"                                           \
-  "samplerate : int\n"                                                         \
-  "    sampling rate of the audio\n"                                           \
-  "\n"                                                                         \
-  "Notes\n"                                                                    \
-  "-----\n"                                                                    \
-  "Methods `set_time_constant`, `set_smoothing` (librosa's `b`),\n"            \
-  "`set_gain`, `set_bias`, `set_power`, `set_eps` and the matching\n"          \
-  "`get_*` methods change and read each parameter.\n"                          \
-  "\n"                                                                         \
-  "Example\n"                                                                  \
-  "-------\n"                                                                  \
-  ">>> fb = aubio.filterbank(24, 2048)\n"                                      \
-  ">>> fb.set_mel_coeffs(44100, 20, 16000)\n"                                  \
-  ">>> p = aubio.pcen(24, 512, 44100)\n"                                       \
-  ">>> p(fb(aubio.cvec(2048))).shape\n"                                        \
-  "(24,)\n"                                                                    \
-  "\n"                                                                         \
-  "References\n"                                                               \
-  "----------\n"                                                               \
-  "V. Lostanlen et al., `Per-channel energy normalization: why and how\n"      \
-  "<https://doi.org/10.1109/LSP.2018.2878620>`_, IEEE Signal Processing\n"     \
-  "Letters, 26(1), 2019.\n"
-
 #define PYAUBIO_pitch_doc                                                      \
   "pitch(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n" \
   "\n"                                                                         \
@@ -273,66 +152,6 @@
   ":meth:`get_confidence` returns the probability that it is voiced. It\n"     \
   "ignores the tolerance.\n"
 
-#define PYAUBIO_specdesc_doc                                                   \
-  "specdesc(method=\"default\", buf_size=1024)\n"                              \
-  "\n"                                                                         \
-  "Spectral description functions. Creates a callable that takes a\n"          \
-  ":class:`cvec` as input, typically created by :class:`pvoc` for\n"           \
-  "overlap and windowing, and returns an array of one value.\n"                \
-  "\n"                                                                         \
-  "`method` can be any of the values listed below. If `default` is used\n"     \
-  "the `hfc` function will be selected.\n"                                     \
-  "\n"                                                                         \
-  "Onset novelty functions:\n"                                                 \
-  "\n"                                                                         \
-  "- `energy`: local energy,\n"                                                \
-  "- `hfc`: high frequency content,\n"                                         \
-  "- `complex`: complex domain,\n"                                             \
-  "- `phase`: phase-based method,\n"                                           \
-  "- `wphase`: weighted phase deviation,\n"                                    \
-  "- `specdiff`: spectral difference,\n"                                       \
-  "- `kl`: Kullback-Leibler,\n"                                                \
-  "- `mkl`: modified Kullback-Leibler,\n"                                      \
-  "- `specflux`: spectral flux,\n"                                             \
-  "- `superflux`: log-mel flux with a maximum filter (SuperFlux); its\n"       \
-  "  mel bands need the sampling rate, set with `set_samplerate`\n"            \
-  "  (44100 by default).\n"                                                    \
-  "\n"                                                                         \
-  "Spectral shape functions:\n"                                                \
-  "\n"                                                                         \
-  "- `centroid`: spectral centroid (barycenter of the norm vector),\n"         \
-  "- `spread`: variance around centroid,\n"                                    \
-  "- `skewness`: third order moment,\n"                                        \
-  "- `kurtosis`: a measure of the flatness of the spectrum,\n"                 \
-  "- `slope`: decreasing rate of the amplitude,\n"                             \
-  "- `decrease`: perceptual based measurement of the decreasing rate,\n"       \
-  "- `rolloff`: 95th energy percentile,\n"                                     \
-  "- `flatness`: geometric over arithmetic mean of the power spectrum,\n"      \
-  "  0 for a single tone, 1 for a flat spectrum (about 0.56 for one frame\n"   \
-  "  of white noise).\n"                                                       \
-  "\n"                                                                         \
-  "Parameters\n"                                                               \
-  "----------\n"                                                               \
-  "method : str\n"                                                             \
-  "    Onset novelty or spectral shape function.\n"                            \
-  "buf_size : int\n"                                                           \
-  "    Length of the input frame.\n"                                           \
-  "\n"                                                                         \
-  "Example\n"                                                                  \
-  "-------\n"                                                                  \
-  ">>> win_s = 1024; hop_s = win_s // 2\n"                                     \
-  ">>> pv = aubio.pvoc(win_s, hop_s)\n"                                        \
-  ">>> sd = aubio.specdesc(\"mkl\", win_s)\n"                                  \
-  ">>> sd(pv(aubio.fvec(hop_s))).shape\n"                                      \
-  "(1,)\n"                                                                     \
-  "\n"                                                                         \
-  "References\n"                                                               \
-  "----------\n"                                                               \
-  "`Detailed description "                                                     \
-  "<https://ledfx.github.io/aubio-ledfx/api/specdesc_8h.html#details>`_ in\n"  \
-  "`aubio API documentation <https://ledfx.github.io/aubio-ledfx/api/>`_.\n"   \
-  ""
-
 #define PYAUBIO_tempo_doc                                                      \
   "tempo(method=\"default\", buf_size=1024, hop_size=512, samplerate=44100)\n" \
   "\n"                                                                         \
@@ -343,25 +162,3 @@
   "`beatnn`, a small causal network that outputs the probability of a\n"       \
   "beat at every hop (:meth:`get_activation`), mixed with the spectral\n"      \
   "flux. `beatnn` was trained at 30000 Hz with a hop of 500.\n"
-
-#define PYAUBIO_tss_doc                                                        \
-  "tss(buf_size=1024, hop_size=512)\n"                                         \
-  "\n"                                                                         \
-  "Transient/Steady-state separation.\n"                                       \
-  "\n"                                                                         \
-  "`tss` creates a callable which takes a :class:`cvec` of\n"                  \
-  "`buf_size` // 2 + 1 bins and returns a tuple of two cvecs of the same\n"    \
-  "length: the transient part and the steady-state part, in that order.\n"     \
-  "Where a bin goes depends on how far its phase strays from an even\n"        \
-  "advance, and on where the bin went on the frame before. It can be copied\n" \
-  "into both parts or into neither (then it is 0), so the two don't add up\n"  \
-  "to the input. Each call returns the same two cvecs, overwritten by the\n"   \
-  "next: copy their `norm` and `phas` to keep them.\n"                         \
-  "\n"                                                                         \
-  "Examples\n"                                                                 \
-  "--------\n"                                                                 \
-  ">>> pv = aubio.pvoc(1024, 512)\n"                                           \
-  ">>> t = aubio.tss(1024, 512)\n"                                             \
-  ">>> transient, steady = t(pv(aubio.fvec(512)))\n"                           \
-  ">>> transient.length, steady.length\n"                                      \
-  "(513, 513)\n"

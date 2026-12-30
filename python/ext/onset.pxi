@@ -67,15 +67,9 @@ cdef class onset:
         return self._samplerate
 
     def __call__(self, *args, **kwargs):
-        cdef fvec_t samples, value
-        with cython.critical_section(self):
-            # keeps the samples alive: they can be a copy
-            array = input_samples(args, kwargs, "onset", self._hop_size, &samples)
-            output_vector(self.out, 1, &value)
-            begin()
-            aubio_onset_do(self.o, &samples, &value)
-        done(RuntimeError)
-        return self.out
+        return from_samples(
+            self, self.o, aubio_onset_do, only_argument(args, kwargs, "onset", "input"),
+            "input of onset", self._hop_size, self.out, 1)
 
     def is_onset(self):
         """Whether the last call found an onset in its hop: its output[0] is not
@@ -105,9 +99,9 @@ cdef class onset:
 
     def set_awhitening(self, enable, /):
         """Switch adaptive whitening of the spectrum off (0) or on (any other value)."""
-        onset_set_count(
-            self, aubio_onset_set_awhitening, enable,
-            "onset.set_awhitening()", "enable")
+        set_count(
+            self, self.o, aubio_onset_set_awhitening, enable, "onset.set_awhitening()",
+            "enable")
 
     def get_awhitening(self):
         """1 if adaptive whitening is on, 0 if not."""
@@ -118,8 +112,8 @@ cdef class onset:
         """Compress the spectrum by this logarithmic factor, 0 for not at all.
         Factors above 2^64 count as 2^64. Raises ValueError if it is negative or
         not finite."""
-        onset_set_float(
-            self, aubio_onset_set_compression, lambda_,
+        set_float(
+            self, self.o, aubio_onset_set_compression, lambda_,
             "onset.set_compression()", "lambda_")
 
     def get_compression(self):
@@ -130,8 +124,9 @@ cdef class onset:
     def set_silence(self, silence, /):
         """Report no onsets while the sound stays below this level, in dB. Raises
         ValueError if it is not finite."""
-        onset_set_float(
-            self, aubio_onset_set_silence, silence, "onset.set_silence()", "silence")
+        set_float(
+            self, self.o, aubio_onset_set_silence, silence, "onset.set_silence()",
+            "silence")
 
     def get_silence(self):
         """The silence threshold, in dB."""
@@ -151,9 +146,9 @@ cdef class onset:
     def set_threshold(self, threshold, /):
         """Set the peak picker's threshold: a higher one gives fewer onsets.
         Raises ValueError if it is not finite."""
-        onset_set_float(
-            self, aubio_onset_set_threshold, threshold,
-            "onset.set_threshold()", "threshold")
+        set_float(
+            self, self.o, aubio_onset_set_threshold, threshold, "onset.set_threshold()",
+            "threshold")
 
     def get_threshold(self):
         """The peak picker's threshold."""
@@ -162,20 +157,23 @@ cdef class onset:
 
     def set_minioi(self, minioi, /):
         """Set the minimum time between two onsets, in samples."""
-        onset_set_count(
-            self, aubio_onset_set_minioi, minioi, "onset.set_minioi()", "minioi")
+        set_count(
+            self, self.o, aubio_onset_set_minioi, minioi, "onset.set_minioi()",
+            "minioi")
 
     def set_minioi_s(self, minioi, /):
         """Set the minimum time between two onsets, in seconds. Raises ValueError if it is
         negative, not finite or, in samples, over 32 bits."""
-        onset_set_float(
-            self, aubio_onset_set_minioi_s, minioi, "onset.set_minioi_s()", "minioi")
+        set_float(
+            self, self.o, aubio_onset_set_minioi_s, minioi, "onset.set_minioi_s()",
+            "minioi")
 
     def set_minioi_ms(self, minioi, /):
         """Set the minimum time between two onsets, in milliseconds. Raises
         ValueError if it is negative, not finite or, in samples, over 32 bits."""
-        onset_set_float(
-            self, aubio_onset_set_minioi_ms, minioi, "onset.set_minioi_ms()", "minioi")
+        set_float(
+            self, self.o, aubio_onset_set_minioi_ms, minioi, "onset.set_minioi_ms()",
+            "minioi")
 
     def get_minioi(self):
         """The minimum time between two onsets, in samples."""
@@ -195,20 +193,22 @@ cdef class onset:
     def set_delay(self, delay, /):
         """Set how much is taken off the time of each onset, in samples, for the
         time that it takes to find one."""
-        onset_set_count(
-            self, aubio_onset_set_delay, delay, "onset.set_delay()", "delay")
+        set_count(
+            self, self.o, aubio_onset_set_delay, delay, "onset.set_delay()", "delay")
 
     def set_delay_s(self, delay, /):
         """Set how much is taken off the time of each onset, in seconds. Raises
         ValueError if it is negative, not finite or, in samples, over 32 bits."""
-        onset_set_float(
-            self, aubio_onset_set_delay_s, delay, "onset.set_delay_s()", "delay")
+        set_float(
+            self, self.o, aubio_onset_set_delay_s, delay, "onset.set_delay_s()",
+            "delay")
 
     def set_delay_ms(self, delay, /):
         """Set how much is taken off the time of each onset, in milliseconds. Raises
         ValueError if it is negative, not finite or, in samples, over 32 bits."""
-        onset_set_float(
-            self, aubio_onset_set_delay_ms, delay, "onset.set_delay_ms()", "delay")
+        set_float(
+            self, self.o, aubio_onset_set_delay_ms, delay, "onset.set_delay_ms()",
+            "delay")
 
     def get_delay(self):
         """What is taken off the time of each onset, in samples."""
@@ -230,8 +230,8 @@ cdef class onset:
 
         A change also sets the threshold and the delay to the defaults of the
         method, so call this before set_threshold() and set_delay()."""
-        onset_set_count(
-            self, aubio_onset_set_low_latency, enable,
+        set_count(
+            self, self.o, aubio_onset_set_low_latency, enable,
             "onset.set_low_latency()", "enable")
 
     def get_low_latency(self):
@@ -251,25 +251,3 @@ cdef class onset:
             begin()
             err = aubio_onset_set_default_parameters(self.o, text)
         refused(err, "onset.set_default_parameters()")
-
-
-cdef int onset_set_count(
-        onset self, uint_t (*setter)(aubio_onset_t *, uint_t) noexcept nogil,
-        x, str called, str name) except -1:
-    cdef uint_t err
-    cdef uint_t value = as_count(x, called, name)
-    with cython.critical_section(self):
-        begin()
-        err = setter(self.o, value)
-    return refused(err, called)
-
-
-cdef int onset_set_float(
-        onset self, uint_t (*setter)(aubio_onset_t *, smpl_t) noexcept nogil,
-        x, str called, str name) except -1:
-    cdef uint_t err
-    cdef smpl_t value = as_float(x, called, name)
-    with cython.critical_section(self):
-        begin()
-        err = setter(self.o, value)
-    return refused(err, called)

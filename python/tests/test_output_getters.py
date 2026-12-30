@@ -85,7 +85,6 @@ def test_notes_getters():
     (aubio.tempo, "is_beat"),
     (aubio.pitch, "get_pitch"),
     (aubio.notes, "get_note_on"),
-    (aubio.specdesc, "get_descriptor"),
 ])
 def test_getters_need_an_initialised_object(cls, getter):
     with pytest.raises(RuntimeError):

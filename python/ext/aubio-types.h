@@ -202,7 +202,6 @@ extern int PyAubio_EndCall(PyAubio_Call *call, int failed);
 #endif
 
 PyObject *new_py_fvec(uint_t length);
-PyObject *new_py_cvec(uint_t length); // in cvec.pxi
 PyObject *new_py_fmat(uint_t height, uint_t length);
 
 // defined in aubioproxy.c
@@ -221,11 +220,6 @@ extern int PyAubio_ArrayToCFvecIn(PyObject *input, fvec_t *out,
 // points *out into the cvec input; release *arrays once aubio is done. In
 // cvec.pxi
 extern int PyAubio_PyCvecToCCvec(PyObject *input, cvec_t *out,
-                                 PyAubio_CvecArrays *arrays);
-
-// the same for a cvec an object keeps and aubio writes into: also refused if
-// norm or phas is read-only or longer than its length
-extern int PyAubio_OutputToCCvec(PyObject *cvec, cvec_t *out,
                                  PyAubio_CvecArrays *arrays);
 
 static inline void PyAubio_ReleaseCvec(PyAubio_CvecArrays *arrays) {

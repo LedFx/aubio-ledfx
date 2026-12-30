@@ -338,7 +338,6 @@ def shared_mfcc() -> Shared:
             obj.get_power,
             lambda: obj.set_scale(1),
             obj.set_mel_coeffs_slaney,
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -357,7 +356,6 @@ def shared_specdesc() -> Shared:
             lambda: replace_arrays(spectrum),
             obj.get_descriptor,
             lambda: obj.set_samplerate(SR),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -402,7 +400,6 @@ def shared_dct() -> Shared:
             lambda: obj(copied),
             lambda: obj.rdo(x),
             lambda: obj.rdo(copied),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -424,7 +421,6 @@ def shared_tss() -> Shared:
             lambda: replace_arrays(transient),
             lambda: replace_arrays(steady),
             lambda: obj.set_threshold(0.5),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -443,7 +439,6 @@ def shared_pcen() -> Shared:
             lambda: obj(copied),
             obj.get_gain,
             lambda: obj.set_gain(0.9),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -462,7 +457,6 @@ def shared_chroma() -> Shared:
             lambda: replace_arrays(spectrum),
             obj.get_tuning,
             lambda: obj.set_tuning(442),
-            lambda: obj.__init__(),
         ],
         check,
     )
@@ -615,8 +609,6 @@ def fresh_objects() -> list[Fresh]:
     tempo = aubio.tempo()
     filterbank = aubio.filterbank.__new__(aubio.filterbank)
     digital_filter = aubio.digital_filter.__new__(aubio.digital_filter)
-    mfcc = aubio.mfcc.__new__(aubio.mfcc)
-    tss = aubio.tss.__new__(aubio.tss)
     drums = aubio.drums.__new__(aubio.drums)
     notefinder = aubio.notefinder.__new__(aubio.notefinder)
     sections = aubio.sections.__new__(aubio.sections)
@@ -629,8 +621,6 @@ def fresh_objects() -> list[Fresh]:
             [lambda: digital_filter(hop), digital_filter.reset],
             lambda: digital_filter.__init__(),
         ),
-        Fresh([lambda: mfcc(spectrum)], lambda: mfcc.__init__()),
-        Fresh([lambda: tss(spectrum)], lambda: tss.__init__()),
         Fresh([lambda: drums(spectrum), drums.get_kick], lambda: drums.__init__()),
         Fresh(
             [lambda: notefinder(spectrum), notefinder.get_count],

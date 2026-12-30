@@ -72,18 +72,88 @@ cdef inline object only_argument(tuple args, dict kwargs, str name, str argument
     return args[0]
 
 
-cdef cnp.ndarray input_samples(
-        tuple args, dict kwargs, str name, uint_t size, fvec_t *vec):
-    """readable() for the argument of a call of an object that takes this many
-    samples: keep what this returns until aubio is done."""
-    cdef cnp.ndarray a
-    x = only_argument(args, kwargs, name, "input")
-    if not is_vector(x):
-        wrong_vector(x, f"input of {name}")
-    a = readable(<cnp.ndarray>x, vec)
-    # after the copy, during which others can resize x. Not vec.length, which wraps
-    # around for a huge array
-    if cnp.PyArray_SIZE(a) != <cnp.npy_intp>size:
-        raise ValueError(f"input size of {name} should be {size},"
-                         f" not {cnp.PyArray_SIZE(a)}")
-    return a
+# The setters and calls of most classes. aubio's functions each take the object of
+# their own class: Cython writes each function below for every type that calls it, so
+# the C compiler checks that the types fit. A class passes itself, for its lock, and
+# self.o.
+
+ctypedef fused object_t:
+    aubio_chroma_t
+    aubio_dct_t
+    aubio_fft_t
+    aubio_mfcc_t
+    aubio_onset_t
+    aubio_pcen_t
+    aubio_specdesc_t
+    aubio_tss_t
+
+
+cdef int set_count(
+        self, object_t *o, uint_t (*setter)(object_t *, uint_t) noexcept nogil,
+        x, str called, str name) except -1:
+    """A setter that takes a number that can't be negative."""
+    cdef uint_t err
+    cdef uint_t value = as_count(x, called, name)
+    with cython.critical_section(self):
+        begin()
+        err = setter(o, value)
+    return refused(err, called)
+
+
+cdef int set_float(
+        self, object_t *o, uint_t (*setter)(object_t *, smpl_t) noexcept nogil,
+        x, str called, str name) except -1:
+    """A setter that takes a real number."""
+    cdef uint_t err
+    cdef smpl_t value = as_float(x, called, name)
+    with cython.critical_section(self):
+        begin()
+        err = setter(o, value)
+    return refused(err, called)
+
+
+cdef int set_floats(
+        self, object_t *o,
+        uint_t (*setter)(object_t *, smpl_t, smpl_t) noexcept nogil,
+        x, y, str called, str x_name, str y_name) except -1:
+    """A setter that takes two."""
+    cdef uint_t err
+    cdef smpl_t first = as_float(x, called, x_name)
+    cdef smpl_t second = as_float(y, called, y_name)
+    with cython.critical_section(self):
+        begin()
+        err = setter(o, first, second)
+    return refused(err, called)
+
+
+cdef cnp.ndarray from_samples(
+        self, object_t *o,
+        void (*compute)(object_t *, const fvec_t *, fvec_t *) noexcept nogil,
+        x, str what, uint_t length, cnp.ndarray out, uint_t out_length):
+    """A call that takes an array of this length, and gives out, the one that self keeps
+    for its results."""
+    cdef fvec_t samples, results
+    with cython.critical_section(self):
+        # keeps the samples alive: they can be a copy
+        array = input_vector(x, what, length, &samples)
+        output_vector(out, out_length, &results)
+        begin()
+        compute(o, &samples, &results)
+    done(RuntimeError)
+    return out
+
+
+cdef cnp.ndarray from_spectrum(
+        self, object_t *o,
+        void (*compute)(object_t *, const cvec_t *, fvec_t *) noexcept nogil,
+        x, str what, uint_t win_s, cnp.ndarray out, uint_t out_length):
+    """The same for a call that takes the cvec of a window of win_s samples."""
+    cdef cvec_t bins
+    cdef fvec_t results
+    with cython.critical_section(self):
+        arrays = input_cvec(x, what, win_s // 2 + 1, &bins)
+        output_vector(out, out_length, &results)
+        begin()
+        compute(o, &bins, &results)
+    done(RuntimeError)
+    return out

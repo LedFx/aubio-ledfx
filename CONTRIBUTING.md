@@ -219,14 +219,17 @@ shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The ru
   takes `None`, and its errors don't say which argument is wrong. If a method takes
   several, convert all with `as_int()` before `not_negative()` refuses one. Write `/`
   after the argument of a method that has only one: it can't be given by name.
-- **Setters** go through a function of the class, such as `onset_set_float()`.
-- **Arrays** go through `input_samples()`, or `a_vector()` and then `readable()`. These
-  can return a copy: keep it in a variable until aubio is done.
+- **Setters** go through `set_count()`, `set_float()` or `set_floats()`. A class that
+  uses one of these, or one of the two below, goes into the list `object_t`.
+- **Calls** that take one array and return one go through `from_samples()` or
+  `from_spectrum()`, as in `dct.pxi` and `mfcc.pxi`.
+- **Arrays** in any other call go through `input_vector()`, or `a_vector()` and then
+  `readable()`. These can return a copy: keep it in a variable until aubio is done.
 - **Errors** say which argument is wrong, what is allowed and what came, with the names
   that the caller wrote: `onset() argument 'buf_size' must be an integer, not float`,
   never `__cinit__()` or `aubio_onset_set_silence`. So `__cinit__` and `__call__` take
-  `*args, **kwargs` and read them with `constructor_arguments()` and `input_samples()`
-  or `only_argument()`. Errors that aubio itself logged are given as they are. Each kind
+  `*args, **kwargs` and read them with `constructor_arguments()` and
+  `only_argument()`. Errors that aubio itself logged are given as they are. Each kind
   of error has a row in `python/tests/test_error_texts.py`.
 - **Python code runs where you don't expect it:** when an argument is converted,
   a warning given or an object released. It can call any method of the same object.
@@ -238,7 +241,7 @@ shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The ru
   method that takes an array.
 - **A `cvec`** as an argument goes through `input_cvec()`, one that the object keeps
   for its results through `output_cvec()`. Keep the arrays that they return in a
-  variable until aubio is done. `fft.pxi` does both.
+  variable until aubio is done. `tss.pxi` does both.
 - **Threads:** call aubio with `self.o`, and read what it writes, only in
   `with cython.critical_section(self):`.
 - **Messages:** a call into aubio that can log stands between `begin()` and `done()`,

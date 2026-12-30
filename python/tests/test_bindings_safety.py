@@ -83,8 +83,6 @@ UNINITIALISED_CALLS = {
     "pitch": ["obj(aubio.fvec(512))", "obj.get_confidence()",
               "obj.set_unit('midi')"],
     "notes": ["obj(aubio.fvec(512))", "obj.get_silence()"],
-    "specdesc": ["obj(aubio.cvec(1024))"],
-    "mfcc": ["obj(aubio.cvec(1024))"],
 }
 
 UNINITIALISED_SCRIPT = """
@@ -526,8 +524,7 @@ def test_spoiled_cvec_input_is_refused(name: str, part: str, how: str):
     method = getattr(obj, "rdo" if name.endswith(".rdo") else "__call__")
     spec = spectrum(0)
     spoil(getattr(spec, part), how)
-    # the classes in Cython give the name of the argument
-    with pytest.raises(ValueError, match="cvec|fftgrain"):
+    with pytest.raises(ValueError, match=f"its {part} "):
         method(spec)
 
 

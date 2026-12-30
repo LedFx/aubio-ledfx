@@ -85,9 +85,7 @@ cdef cnp.ndarray new_part(cvec self, x, str what):
     """x, for a cvec to keep: aubio reads and writes it for as long as it does. A copy
     if aubio couldn't: strided, unaligned, with swapped bytes or read-only."""
     cdef cnp.ndarray a = a_vector(x, what)
-    if cnp.PyArray_SIZE(a) != <cnp.npy_intp>self._length:
-        raise ValueError(f"{what} must have length {self._length},"
-                         f" not {cnp.PyArray_SIZE(a)}")
+    check_length(a, what, self._length)
     return cnp.PyArray_FROMANY(
         a, SMPL_TYPE, 1, 1, cnp.NPY_ARRAY_CARRAY | cnp.NPY_ARRAY_NOTSWAPPED)
 
@@ -154,12 +152,7 @@ cdef tuple output_cvec(cvec c, cvec_t *out):
     return cvec_arrays(c, "output cvec", True, out)
 
 
-# For the classes that are still in C (aubio-types.h). These two go with the last of
-# them.
-
-cdef public object new_py_cvec(uint_t length):
-    return cvec.__new__(cvec, length)
-
+# For the classes that are still in C (aubio-types.h). It goes with the last of them.
 
 cdef public int PyAubio_PyCvecToCCvec(
         object x, cvec_t *out, PyAubio_CvecArrays *arrays) except 0:

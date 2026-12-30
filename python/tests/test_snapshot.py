@@ -41,11 +41,7 @@ SNAPSHOT = Path(__file__).with_name("snapshot.json")
 # Calls that give something else than snapshot.json says: what now, and why.
 # --update keeps what the file says about them, so that it goes on telling what
 # changed.
-CHANGED: dict[str, tuple[str, str]] = {
-    "fft()(zeros(1024), nope=1)": ("TypeError", "unknown keywords are refused"),
-    "onset()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
-    "pvoc()(zeros(512), nope=1)": ("TypeError", "unknown keywords are refused"),
-}
+CHANGED: dict[str, tuple[str, str]] = {}
 # what the C library says
 UNKNOWN_DESCRIPTOR = (
     "specdesc: unknown spectral descriptor type 'nope'. Onset novelty functions:"
@@ -85,7 +81,18 @@ CHANGED |= {
 
 # The classes that are written in Cython. Their errors name the argument as the
 # caller knows it, and nothing from the inside of aubio.
-IN_CYTHON = ("cvec", "fft", "onset", "pvoc")
+IN_CYTHON = (
+    "chroma",
+    "cvec",
+    "dct",
+    "fft",
+    "mfcc",
+    "onset",
+    "pcen",
+    "pvoc",
+    "specdesc",
+    "tss",
+)
 CHANGED |= {
     f"{name}().__init__(1, nope=2)": (
         f"RuntimeError: an aubio.{name} can't be set up again: make a new one",
@@ -99,87 +106,15 @@ CHANGED |= {
 }
 INSIDE = re.compile(r"__\w+__\(|\b_aubio\b|\baubio_\w+")
 
-# So these say something else than snapshot.json too.
-VECTOR = "must be a numpy array of {float_type}, not"
+# So these say something else than snapshot.json too, and those of better_texts().
 BETTER_TEXTS = {
-    "onset(method='a\\0b')": "onset() argument 'method' must not contain a null character",
-    "onset().set_awhitening(-1)": (
-        "onset.set_awhitening() argument 'enable' must not be negative, got -1"
-    ),
-    "onset().set_minioi(-1)": (
-        "onset.set_minioi() argument 'minioi' must not be negative, got -1"
-    ),
-    "onset().set_delay(-1)": (
-        "onset.set_delay() argument 'delay' must not be negative, got -1"
-    ),
-    "onset().set_low_latency(-1)": (
-        "onset.set_low_latency() argument 'enable' must not be negative, got -1"
-    ),
-    "onset().set_default_parameters('a\\0b')": (
-        "onset.set_default_parameters() argument 'onset_mode' must not contain"
-        " a null character"
-    ),
     "onset().set_default_parameters('nope')": (
         "AUBIO ERROR: onset: 'nope' is not an onset method, should be default, hfc,"
         " energy, complex, complexdomain, phase, wphase, specdiff, mkl, kl, specflux,"
         " superflux or old_default"
     ),
-    "setattr(cvec(), 'norm', zeros(3))": "cvec.norm must have length 513, not 3",
-    "setattr(cvec(), 'phas', zeros(3))": "cvec.phas must have length 513, not 3",
     "delattr(cvec(), 'norm')": "cvec.norm can't be deleted",
     "delattr(cvec(), 'phas')": "cvec.phas can't be deleted",
-    "fft()(zeros(3))": "input size of fft should be 1024, not 3",
-    "pvoc()(zeros(3))": "input size of pvoc should be 512, not 3",
-    "pvoc().set_window('a\\0b')": (
-        "pvoc.set_window() argument 'window_type' must not contain a null character"
-    ),
-}
-for name, sizes in {
-    "cvec": ("length",),
-    "fft": ("win_s",),
-    "onset": ("buf_size", "hop_size", "samplerate"),
-    "pvoc": ("win_s", "hop_s"),
-}.items():
-    # with all of them negative, the first one is told
-    BETTER_TEXTS |= {
-        f"{name}({given})": f"{name}() argument '{size}' must not be negative, got -1"
-        for size, given in [
-            (sizes[0], ", ".join(f"{size}=-1" for size in sizes)),
-            *((size, f"{size}=-1") for size in sizes),
-        ]
-    }
-
-
-def vector_texts(call: str, what: str, length: int) -> dict[str, str]:
-    """What call says, with "..." for an array of this length, to what is none."""
-    return {
-        call.replace("...", given): f"{what} {said}"
-        for given, said in {
-            "[1.0]": f"{VECTOR} list",
-            "None": f"{VECTOR} None",
-            f"zeros({length}, other_float)": f"{VECTOR} of {{other_float}}",
-            f"zeros({length}, 'int32')": f"{VECTOR} of int32",
-            "zeros(())": "must have one dimension, not 0",
-            f"zeros((1, {length}))": "must have one dimension, not 2",
-            "zeros(0)": "must not be empty",
-        }.items()
-    }
-
-
-BETTER_TEXTS |= vector_texts("onset()(...)", "input of onset", 512)
-BETTER_TEXTS |= vector_texts("fft()(...)", "input of fft", 1024)
-BETTER_TEXTS |= vector_texts("pvoc()(...)", "input of pvoc", 512)
-BETTER_TEXTS |= vector_texts("setattr(cvec(), 'norm', ...)", "cvec.norm", 513)
-BETTER_TEXTS |= vector_texts("setattr(cvec(), 'phas', ...)", "cvec.phas", 513)
-BETTER_TEXTS |= {
-    f"{name}().rdo({given})": f"{name}.rdo() argument 'fftgrain' {said}"
-    for name in ("fft", "pvoc")
-    for given, said in {
-        "[1.0]": "must be an aubio.cvec, not list",
-        "None": "must be an aubio.cvec, not None",
-        "zeros(513)": "must be an aubio.cvec, not numpy.ndarray",
-        "cvec(8)": "must have length 513, not 5",
-    }.items()
 }
 # aubio's own, which say a time in the unit that it came in
 TIMES = ("-1", "inf", "nan")
@@ -302,9 +237,9 @@ BETTER_TEXTS |= {
         "power": ">=",
         "eps": ">",
     }.items()
-    for value in ("-1", "inf", "nan")
+    for value in TIMES
 }
-for value in ("-1", "inf", "nan"):
+for value in TIMES:
     BETTER_TEXTS |= {
         f"chroma().set_range({given})": (
             "AUBIO ERROR: chroma: range should be 0 < fmin < fmax <= 22050 Hz,"
@@ -353,11 +288,6 @@ CHANGED |= {
     for i in range(5)
     for given in [[value if j == i else "0.5" for j in range(5)]]
 }
-CHANGED |= {
-    case: (f"ValueError: {said}", "says what is wrong with which argument")
-    for case, said in BETTER_TEXTS.items()
-}
-
 Value: TypeAlias = float | bool | str | None
 
 
@@ -629,6 +559,95 @@ def cases() -> list[str]:
     return found
 
 
+def refusals(parameter: Parameter, fits: str) -> dict[str, str]:
+    """What a class in Cython says to the odd arguments that Python lets through."""
+    if parameter.kind == "int":
+        return {"-1": "must not be negative, got -1"}
+    if parameter.kind == "str":
+        return {"'a\\0b'": "must not contain a null character"}
+    if parameter.kind == "cvec":
+        return {
+            "[1.0]": "must be an aubio.cvec, not list",
+            "None": "must be an aubio.cvec, not None",
+            "zeros(513)": "must be an aubio.cvec, not numpy.ndarray",
+            "cvec(8)": "must have length 513, not 5",
+        }
+    if parameter.kind == "_FVec":
+        length = fits.partition("(")[2].rstrip(")")
+        array = "must be a numpy array of {float_type}, not"
+        return {
+            "[1.0]": f"{array} list",
+            "None": f"{array} None",
+            f"zeros({length}, other_float)": f"{array} of {{other_float}}",
+            f"zeros({length}, 'int32')": f"{array} of int32",
+            "zeros(())": "must have one dimension, not 0",
+            f"zeros((1, {length}))": "must have one dimension, not 2",
+            "zeros(0)": "must not be empty",
+            "zeros(3)": f"must have length {length}, not 3",
+        }
+    return {}
+
+
+class Place(NamedTuple):
+    """An argument of a call: before + its value + after is the call, and `told` is what
+    an error calls it."""
+
+    parameter: Parameter
+    fits: str
+    told: str
+    before: str
+    after: str
+
+
+def places(name: str) -> Iterator[Place]:
+    """Every argument of a class in Cython and of its methods, with others that fit."""
+    for form, parameters in signatures().items():
+        if form.partition("()")[0] != name:
+            continue
+        fits = [fitting(form, parameter) for parameter in parameters]
+        for i, parameter in enumerate(parameters):
+            before, after = ", ".join([*fits[:i], ""]), ", ".join(["", *fits[i + 1 :]])
+            told = f"{form.replace('()', '')}() argument '{parameter.name}'"
+            if form == name:
+                before, after = f"{parameter.name}=", ""
+            elif form == f"{name}()":
+                told = f"input of {name}"
+            yield Place(parameter, fits[i], told, f"{form}({before}", f"{after})")
+
+
+def better_texts() -> Iterator[tuple[str, str]]:
+    """The cases of refusals() for every argument of the classes in Cython."""
+    for name in IN_CYTHON:
+        for place in places(name):
+            for value, said in refusals(place.parameter, place.fits).items():
+                yield f"{place.before}{value}{place.after}", f"{place.told} {said}"
+        # with all of them negative, the first one is told
+        sizes = [p.name for p in signatures()[name] if p.kind == "int"]
+        given = ", ".join(f"{size}=-1" for size in sizes)
+        said = f"{name}() argument '{sizes[0]}' must not be negative, got -1"
+        yield f"{name}({given})", said
+
+
+BETTER_TEXTS |= dict(better_texts())
+BETTER_TEXTS |= {
+    f"setattr(cvec(), '{part}', {value})": f"cvec.{part} {said}"
+    for part in ("norm", "phas")
+    for value, said in refusals(Parameter(part, "_FVec"), "zeros(513)").items()
+}
+CHANGED |= {
+    case: (f"ValueError: {said}", "says what is wrong with which argument")
+    for case, said in BETTER_TEXTS.items()
+}
+CHANGED |= {
+    f"{name}()({fitting(f'{name}()', signatures()[f'{name}()'][0])}, nope=1)": (
+        "TypeError",
+        "unknown keywords are refused",
+    )
+    for name in IN_CYTHON
+    if f"{name}()" in signatures()
+}
+
+
 # These types of error are Python's, and so are their texts, but for this one.
 PYTHONS = (AttributeError, OverflowError, TypeError)
 OUR_TYPE_ERROR = "sections: the second argument must be an aubio.tempo"
@@ -851,7 +870,29 @@ def test_errors_name_what_the_caller_wrote(name: str) -> None:
             except Exception as error:
                 told = str(error)
                 assert not INSIDE.search(told), case
-                assert name in told or told.startswith("AUBIO ERROR: "), case
+                # Cython's own for a method with two arguments, set_range() takes
+                # exactly 2 positional arguments (0 given), leaves the class out
+                method = case.partition("().")[2].partition("(")[0]
+                known = ("AUBIO ERROR: ", f"{method}() ")
+                assert name in told or told.startswith(known), case
+
+
+# snapshot.json has only the type of these errors
+WRONG_TYPES = {
+    "int": ("'x'", "None", "1.5", "2**31"),
+    "float": ("'x'", "None", "10**400"),
+    "str": ("1", "None", "b'default'"),
+}
+
+
+@pytest.mark.parametrize("name", IN_CYTHON)
+def test_type_errors_name_the_argument(name: str) -> None:
+    for place in places(name):
+        for value in WRONG_TYPES.get(place.parameter.kind, ()):
+            case = f"{place.before}{value}{place.after}"
+            with pytest.raises((TypeError, OverflowError)) as raised:
+                eval(case, dict(NAMES))
+            assert str(raised.value).startswith(f"{place.told} "), case
 
 
 def test_classes_and_functions_have_docstrings() -> None:
@@ -918,7 +959,7 @@ def test_object_is_complete_without_init(name: str) -> None:
     assert calls
     for call, usual in calls:
         assert outcome(call) == outcome(usual)
-        assert outcome(call).startswith("returns ")
+        assert not outcome(call).startswith("RuntimeError")
 
 
 @pytest.mark.parametrize("name", IN_CYTHON)

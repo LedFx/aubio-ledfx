@@ -68,7 +68,6 @@ pytoaubio_in_fn = {
 newfromtype_fn = {
         'fvec_t*': 'new_py_fvec',
         'fmat_t*': 'new_py_fmat',
-        'cvec_t*': 'new_py_cvec',
         }
 
 delfromtype_fn = {
@@ -99,15 +98,9 @@ objoutsize = {
         'onset': '1',
         'pitch': '1',
         'notes': '3',
-        'mfcc': 'self->n_coeffs',
-        'specdesc': '1',
         'tempo': '1',
         'filterbank': 'self->n_filters',
-        'tss': 'self->buf_size',
-        'dct': 'self->size',
-        'pcen': 'self->n_channels',
         'drums': '6',
-        'chroma': '12',
         }
 
 # Typed getters of the last call's output, so that a caller needs no index
@@ -131,11 +124,6 @@ objoutputgetters = {
                 "get_pitch()\\n\\nThe pitch the last call found, in the unit "
                 "of set_unit() (0 when none): its output[0]."),
             ],
-        'specdesc': [
-            ('get_descriptor', 0, 'float',
-                "get_descriptor()\\n\\nThe spectral descriptor of the last "
-                "call: its output[0]."),
-            ],
         'notes': [
             ('get_note_on', 0, 'float',
                 "get_note_on()\\n\\nThe MIDI note the last call started, or 0 "
@@ -150,16 +138,11 @@ objoutputgetters = {
         }
 
 objinputsize = {
-        'mfcc': 'self->buf_size / 2 + 1',
         'notes': 'self->hop_size',
         'onset': 'self->hop_size',
         'pitch': 'self->hop_size',
-        'specdesc': 'self->buf_size / 2 + 1',
         'tempo': 'self->hop_size',
-        'tss': 'self->buf_size / 2 + 1',
-        'pcen': 'self->n_channels',
         'drums': 'self->buf_size / 2 + 1',
-        'chroma': 'self->buf_size / 2 + 1',
         }
 
 def get_name(proto):

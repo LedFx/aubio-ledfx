@@ -49,8 +49,9 @@ cdef class fft:
     def __call__(self, *args, **kwargs):
         cdef fvec_t samples
         cdef cvec_t bins
+        x = only_argument(args, kwargs, "fft", "input")
         with cython.critical_section(self):
-            array = input_samples(args, kwargs, "fft", self._win_s, &samples)
+            array = input_vector(x, "input of fft", self._win_s, &samples)
             arrays = output_cvec(self.spectrum, &bins)
             begin()
             aubio_fft_do(self.o, &samples, &bins)
@@ -71,13 +72,6 @@ cdef class fft:
             its signal, of shape `(win_s,)`. The next call of `rdo` writes into the
             same array.
         """
-        cdef cvec_t bins
-        cdef fvec_t samples
-        with cython.critical_section(self):
-            arrays = input_cvec(
-                fftgrain, "fft.rdo() argument 'fftgrain'", self._win_s // 2 + 1, &bins)
-            output_vector(self.signal, self._win_s, &samples)
-            begin()
-            aubio_fft_rdo(self.o, &bins, &samples)
-        done(RuntimeError)
-        return self.signal
+        return from_spectrum(
+            self, self.o, aubio_fft_rdo, fftgrain, "fft.rdo() argument 'fftgrain'",
+            self._win_s, self.signal, self._win_s)

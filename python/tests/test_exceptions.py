@@ -79,21 +79,6 @@ def test_constructor_warning_as_error(make: Callable[[], object], match: str) ->
 
 
 @needs_gil
-def test_second_init_of_mfcc_failing_keeps_the_object() -> None:
-    with pytest.warns(UserWarning):
-        mfcc = aubio.mfcc(1024, 40, 13, 8000)
-    mfcc.set_scale(3.0)
-    spectrum = aubio.cvec(1024)
-    spectrum.norm[:] = np.linspace(0, 1, len(spectrum.norm))
-    before = mfcc(spectrum).tobytes()
-    raises_when_strict(
-        lambda: mfcc.__init__(1024, 40, 13, 8000), UserWarning, "samplerate / 2"
-    )
-    assert mfcc.get_scale() == 3.0
-    assert mfcc(spectrum).tobytes() == before
-
-
-@needs_gil
 def test_second_init_of_sections_failing_keeps_the_object() -> None:
     with pytest.warns(UserWarning):
         sections = aubio.sections(4096, 512, 44100)
