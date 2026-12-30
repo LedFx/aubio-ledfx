@@ -280,8 +280,8 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   s->compspec = new_fvec(winsize);
   s->in = AUBIO_ARRAY(smpl_t, s->fft_size);
   s->out = AUBIO_ARRAY(smpl_t, s->fft_size);
-  s->spec.realp = AUBIO_ARRAY(smpl_t, s->fft_size / 2);
-  s->spec.imagp = AUBIO_ARRAY(smpl_t, s->fft_size / 2);
+  s->spec.realp = aubio_vdsp_array(s->fft_size / 2);
+  s->spec.imagp = aubio_vdsp_array(s->fft_size / 2);
   s->fftSetupFwd =
       aubio_vDSP_DFT_zrop_CreateSetup(NULL, s->fft_size, vDSP_DFT_FORWARD);
   s->fftSetupBwd = aubio_vDSP_DFT_zrop_CreateSetup(s->fftSetupFwd, s->fft_size,

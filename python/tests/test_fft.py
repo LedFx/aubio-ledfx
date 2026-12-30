@@ -3,6 +3,8 @@
 from numpy.testing import TestCase
 from numpy.testing import assert_equal, assert_almost_equal
 import numpy as np
+import pytest
+import aubio
 from aubio import fvec, fft, cvec
 from math import pi, floor
 from random import random
@@ -244,6 +246,38 @@ class aubio_fft_wrong_params(TestCase):
         win_s = 1
         with self.assertRaises(RuntimeError):
             fft(win_s)
+
+@pytest.mark.parametrize("size", [16, 64, 256, 512, 1024, 4096])
+def test_new_objects_give_the_same_bits(size: int) -> None:
+    """ for the same samples, wherever their memory is: on macOS the last digits
+    could differ """
+    rng = np.random.default_rng(size)
+    x = rng.uniform(-1, 1, size).astype(aubio.float_type)
+    given = cvec(size)
+    given.norm = rng.uniform(0, 1, size // 2 + 1).astype(aubio.float_type)
+    given.phas = rng.uniform(-3, 3, size // 2 + 1).astype(aubio.float_type)
+    found: dict[str, set[bytes]] = {}
+    alive: list[object] = []
+    for n in range(100):
+        # objects of odd sizes, some of them freed again, move the next ones
+        alive.append(aubio.pcen(int(rng.integers(1, 2 * size))))
+        if n % 3 == 2:
+            del alive[int(rng.integers(len(alive)))]
+        # the samples start anywhere, too
+        samples = np.zeros(size + 32, aubio.float_type)[n % 32:][:size]
+        samples[:] = x
+        transform, vocoder, cosine = fft(size), aubio.pvoc(size, size // 2), aubio.dct(size)
+        alive += [transform, vocoder, cosine]
+        for name, spectrum in (("fft", transform(samples)), ("pvoc", vocoder(samples[:size // 2]))):
+            found.setdefault(name, set()).add(spectrum.norm.tobytes() + spectrum.phas.tobytes())
+        for name, output in (
+            ("fft.rdo", transform.rdo(given)),
+            ("pvoc.rdo", vocoder.rdo(given)),
+            ("dct", cosine(samples)),
+            ("dct.rdo", cosine.rdo(samples)),
+        ):
+            found.setdefault(name, set()).add(output.tobytes())
+    assert {name: len(bits) for name, bits in found.items()} == dict.fromkeys(found, 1)
 
 if __name__ == '__main__':
     from unittest import main
