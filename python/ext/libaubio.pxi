@@ -10,12 +10,30 @@ cdef extern from "aubio.h" nogil:
         uint_t length
         smpl_t *data
 
+    ctypedef struct cvec_t:
+        uint_t length
+        smpl_t *norm
+        smpl_t *phas
+
     enum:
         AUBIO_LOG_ERR
         AUBIO_LOG_WRN
     ctypedef void (*aubio_log_function_t)(int, const char *, void *) noexcept
     aubio_log_function_t aubio_log_set_level_function(
         int level, aubio_log_function_t function, void *data)
+
+    ctypedef struct aubio_fft_t
+    aubio_fft_t *new_aubio_fft(uint_t size)
+    void del_aubio_fft(aubio_fft_t *)
+    void aubio_fft_do(aubio_fft_t *, const fvec_t *input, cvec_t *spectrum)
+    void aubio_fft_rdo(aubio_fft_t *, const cvec_t *spectrum, fvec_t *output)
+
+    ctypedef struct aubio_pvoc_t
+    aubio_pvoc_t *new_aubio_pvoc(uint_t win_s, uint_t hop_s)
+    void del_aubio_pvoc(aubio_pvoc_t *)
+    void aubio_pvoc_do(aubio_pvoc_t *, const fvec_t *input, cvec_t *fftgrain)
+    void aubio_pvoc_rdo(aubio_pvoc_t *, cvec_t *fftgrain, fvec_t *output)
+    uint_t aubio_pvoc_set_window(aubio_pvoc_t *, const char *window_type)
 
     ctypedef struct aubio_onset_t
     aubio_onset_t *new_aubio_onset(
@@ -56,3 +74,6 @@ cdef extern from "aubio.h" nogil:
 cdef extern from "legacy.h":
     int PyAubio_AddLegacy(object module) except -1
     void PyAubio_LegacyLog(int level, const char *message, void *data) noexcept nogil
+    ctypedef struct PyAubio_CvecArrays:
+        PyObject *norm
+        PyObject *phas

@@ -169,9 +169,9 @@
         "get_delay_ms": 5.80499,
         "get_delay_s": 0.00580499,
         "get_descriptor": 0.0,
-        "get_last": 4294967040,
-        "get_last_ms": 97391500.0,
-        "get_last_s": 97391.5,
+        "get_last": 0,
+        "get_last_ms": 0.0,
+        "get_last_s": 0.0,
         "get_low_latency": 1,
         "get_minioi": 2205,
         "get_minioi_ms": 50.0,
@@ -924,6 +924,7 @@
     "ValueError: AUBIO ERROR: pitch: tolerance must be a finite number": [
       "pitch().set_tolerance(nan)", "pitch().set_tolerance(inf)"
     ],
+    "ValueError: AUBIO ERROR: pitch: unknown pitch detection unit 'nope', should be Hz, midi, cent or bin": ["pitch().set_unit('nope')"],
     "ValueError: AUBIO ERROR: sections: got a silence threshold of inf dB, but it must be at most 0": ["sections().set_silence(inf)"],
     "ValueError: AUBIO ERROR: sections: got a silence threshold of nan dB, but it must be at most 0": ["sections().set_silence(nan)"],
     "ValueError: AUBIO ERROR: tempo: delay should be a finite time that fits in samples, got inf": [
@@ -1031,7 +1032,6 @@
     "ValueError: error running aubio_onset_set_default_parameters; 1 x UserWarning: AUBIO WARNING: onset: unknown spectral descriptor type nope, using default parameters.": ["onset().set_default_parameters('nope')"],
     "ValueError: error running aubio_pitch_set_silence; 1 x UserWarning: AUBIO WARNING: pitch: could not set silence to inf": ["pitch().set_silence(inf)"],
     "ValueError: error running aubio_pitch_set_silence; 1 x UserWarning: AUBIO WARNING: pitch: could not set silence to nan": ["pitch().set_silence(nan)"],
-    "ValueError: error running aubio_pitch_set_unit; 1 x UserWarning: AUBIO WARNING: pitch: unknown pitch detection unit ‘nope’, using default": ["pitch().set_unit('nope')"],
     "ValueError: error running filterbank.set_norm": [
       "filterbank().set_norm(nan)", "filterbank().set_norm(inf)",
       "filterbank().set_norm(-1)"

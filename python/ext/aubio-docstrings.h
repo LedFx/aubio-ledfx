@@ -189,11 +189,9 @@
   "- its velocity, 1 to 127, or 0,\n"                                          \
   "- the MIDI number of the note that ends, or 0 for none.\n"                  \
   "\n"                                                                         \
-  "The first result that isn't all 0 has -1 as the third value, even when\n"   \
-  "no note starts, because no note was on before. :meth:`get_note_on`,\n"      \
-  ":meth:`get_velocity` and :meth:`get_note_off` read the values of the\n"     \
-  "last call. Each call returns the same array, overwritten by the next:\n"    \
-  "copy it to keep it.\n"                                                      \
+  ":meth:`get_note_on`, :meth:`get_velocity` and :meth:`get_note_off` read\n"  \
+  "the values of the last call. Each call returns the same array,\n"           \
+  "overwritten by the next: copy it to keep it.\n"                             \
   "\n"                                                                         \
   "`method` is an onset method as for :class:`onset`.\n"                       \
   "\n"                                                                         \

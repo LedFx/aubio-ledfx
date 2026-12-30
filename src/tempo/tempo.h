@@ -109,8 +109,9 @@ smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *o);
 
   \return the time of the beat plus the delay of aubio_tempo_set_delay(); before
   the first beat, the delay alone (in both cases plus the phase advance, see
-  aubio_tempo_set_phase_advance_s()). Returned modulo 2^32: use
-  aubio_tempo_get_last_s() or aubio_tempo_get_last_ms() for longer streams
+  aubio_tempo_set_phase_advance_s()). 0 when a negative delay would put it
+  before the start. Returned modulo 2^32: use aubio_tempo_get_last_s() or
+  aubio_tempo_get_last_ms() for longer streams
 
 */
 uint_t aubio_tempo_get_last(aubio_tempo_t *o);
@@ -119,12 +120,16 @@ uint_t aubio_tempo_get_last(aubio_tempo_t *o);
 
   \param o tempo detection object as returned by ::new_aubio_tempo
 
+  \return the time of aubio_tempo_get_last(), but not modulo 2^32
+
 */
 smpl_t aubio_tempo_get_last_s(aubio_tempo_t *o);
 
 /** get the time of the latest beat detected, in milliseconds
 
   \param o tempo detection object as returned by ::new_aubio_tempo
+
+  \return the time of aubio_tempo_get_last(), but not modulo 2^32
 
 */
 smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
@@ -302,7 +307,7 @@ smpl_t aubio_tempo_get_phase_advance_s(aubio_tempo_t *o);
 */
 smpl_t aubio_tempo_get_phase_advance_ms(aubio_tempo_t *o);
 
-/** get where the last beat is in the bar
+/** get where the beat is in the bar
 
   The bar is tracked beat by beat: at each beat the mean level of 9 bands
   (20 Hz to 15 kHz) over the beat just ended is compared with the beat
@@ -317,8 +322,10 @@ smpl_t aubio_tempo_get_phase_advance_ms(aubio_tempo_t *o);
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
-  \return the position of the last beat in the bar, from 0 (the downbeat)
-  to aubio_tempo_get_bar_length() - 1
+  \return the position in the bar of the beat that the phase is in, from 0 (the
+  downbeat) to aubio_tempo_get_bar_length() - 1. This is the last beat. But the
+  phase is estimated anew on each hop, and can step back over a beat that has
+  just come: then it is the one before, until the phase passes that beat again
 
 */
 uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o);
@@ -328,7 +335,8 @@ uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o);
   \param o tempo detection object as returned by new_aubio_tempo()
 
   \return aubio_tempo_get_bar_beat() plus the beat phase,
-  aubio_tempo_get_phase(): from 0 at a downbeat to the bar length (excluded)
+  aubio_tempo_get_phase(): from 0 at a downbeat to the bar length (excluded).
+  When the phase steps back over the last beat, so does this
 
 */
 smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o);
@@ -495,8 +503,8 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o);
    \return the time of the last beat, or of a tatum that
    aubio_tempo_was_tatum() reported since: the time of the tatum itself, not
    of the hop that reported it, with the delay and the phase advance added,
-   as in aubio_tempo_get_last(). In single precision it is rounded past 2^24
-   samples
+   as in aubio_tempo_get_last(), but a time before the start is negative. In
+   single precision it is rounded past 2^24 samples
 
 */
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o);

@@ -241,18 +241,20 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset) {
   return;
 }
 
+/* the time of the last onset, in samples: 0 before the first one, and when the
+ * delay is longer than the time since the start */
+static uint64_t aubio_onset_last_time(const aubio_onset_t *o) {
+  return o->last_onset > o->delay ? o->last_onset - o->delay : 0;
+}
+
 uint_t aubio_onset_get_last(const aubio_onset_t *o) {
   /* modulo 2^32, as the return type is 32 bit */
-  return (uint_t)(o->last_onset - o->delay);
+  return (uint_t)aubio_onset_last_time(o);
 }
 
 smpl_t aubio_onset_get_last_s(const aubio_onset_t *o) {
-  /* before the first onset, keep the value aubio_onset_get_last gives */
-  if (o->last_onset < o->delay) {
-    return (smpl_t)aubio_onset_get_last(o) / (smpl_t)o->samplerate;
-  }
   /* from the 64-bit count, so it stays right past 2^32 samples */
-  return (smpl_t)((double)(o->last_onset - o->delay) / (double)o->samplerate);
+  return (smpl_t)((double)aubio_onset_last_time(o) / (double)o->samplerate);
 }
 
 void aubio_onset_skip(aubio_onset_t *o, uint64_t samples) {
@@ -264,7 +266,7 @@ smpl_t aubio_onset_get_last_ms(const aubio_onset_t *o) {
 }
 
 uint_t aubio_onset_set_awhitening(aubio_onset_t *o, uint_t enable) {
-  o->apply_awhitening = enable == 1 ? 1 : 0;
+  o->apply_awhitening = enable ? 1 : 0;
   return AUBIO_OK;
 }
 
@@ -395,7 +397,9 @@ smpl_t aubio_onset_get_delay_ms(const aubio_onset_t *o) {
   return aubio_onset_get_delay_s(o) * 1000;
 }
 
-uint_t aubio_onset_set_low_latency(aubio_onset_t *o, uint_t enable) {
+/* the mode of the peak picker, with the windows for the method. Returns
+ * non-zero and changes nothing if there is no memory for them */
+static uint_t aubio_onset_set_picker_mode(aubio_onset_t *o, uint_t enable) {
   /* librosa.onset.onset_detect's windows: the peak must top the frames of
    * the last 30 ms, and the mean is taken over the last 100 ms */
   double frames_per_s = (double)o->samplerate / (double)o->hop_size;
@@ -408,7 +412,6 @@ uint_t aubio_onset_set_low_latency(aubio_onset_t *o, uint_t enable) {
     pre_max = 1;
   if (pre_avg < pre_max)
     pre_avg = pre_max;
-  enable = enable ? 1 : 0;
   if (enable && strcmp(o->method, "superflux") != 0) {
     /* a lone spike is forgotten after half a second. superflux is left as
      * it is: in dB, a pop raises it less, and forgetting added 0.9 false
@@ -437,20 +440,32 @@ uint_t aubio_onset_set_low_latency(aubio_onset_t *o, uint_t enable) {
         forget = settle + 2;
     }
   }
-  /* the recovery first: if either fails, the picker keeps its mode */
+  /* the recovery first. The mode after it fails only if it was never on: then
+   * the picker doesn't look at the recovery */
   if (aubio_peakpicker_set_spike_recovery(o->pp, hold, settle, gap, forget) ||
       aubio_peakpicker_set_low_latency(o->pp, enable, pre_max, pre_avg,
                                        decay)) {
     return AUBIO_FAIL;
   }
-  if (enable != o->low_latency) {
-    o->low_latency = enable;
-    if (enable) {
-      aubio_onset_set_low_latency_picker_parameters(o);
-    } else {
-      aubio_onset_set_default_picker_parameters(o);
-    }
+  o->low_latency = enable;
+  return AUBIO_OK;
+}
+
+/* the threshold and the delay for the picker's mode and the method */
+static void aubio_onset_set_picker_parameters(aubio_onset_t *o) {
+  if (o->low_latency) {
+    aubio_onset_set_low_latency_picker_parameters(o);
+  } else {
+    aubio_onset_set_default_picker_parameters(o);
   }
+}
+
+uint_t aubio_onset_set_low_latency(aubio_onset_t *o, uint_t enable) {
+  const uint_t before = o->low_latency;
+  if (aubio_onset_set_picker_mode(o, enable ? 1 : 0))
+    return AUBIO_FAIL;
+  if (o->low_latency != before)
+    aubio_onset_set_picker_parameters(o);
   return AUBIO_OK;
 }
 
@@ -563,81 +578,73 @@ static void aubio_onset_set_default_picker_parameters(aubio_onset_t *o) {
   aubio_onset_set_delay(o, (uint_t)(delay * o->hop_size));
 }
 
+/* the settings of each method.
+ *
+ * The low-latency picker by default: with it, hfc at LedFx's settings (window
+ * 1024, hop 500, 30000 Hz) went from F 0.28 to 0.68 within 50 ms on 45
+ * annotated recordings of drums, guitar, piano and voice, with half the reports
+ * away from any onset. energy gained nothing from it and keeps the default
+ * picker, as does old_default, which gives the results of old version. */
+static const struct {
+  const char_t *method;
+  double compression; /* 0 for none */
+  uint_t awhitening;
+  uint_t low_latency;
+} aubio_onset_defaults[] = {
+    {"default", 1., 0, 1},       {"hfc", 1., 0, 1},
+    {"energy", 0., 0, 0},        {"complex", 1., 1, 1},
+    {"complexdomain", 1., 1, 1}, {"phase", 0., 0, 1},
+    {"wphase", 0., 0, 1},        {"specdiff", 0., 0, 1},
+    {"mkl", 0.02, 1, 1},         {"kl", 0.02, 1, 1},
+    {"specflux", 10., 1, 1},     {"superflux", 0., 0, 1}, /* mel bands in dB */
+    {"old_default", 0., 0, 0},
+};
+
 uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
                                           const char_t *onset_mode) {
-  uint_t ret = AUBIO_OK;
-  /* the low-latency picker by default: with it, hfc at LedFx's settings
-   * (window 1024, hop 500, 30000 Hz) went from F 0.28 to 0.68 within 50 ms
-   * on 45 annotated recordings of drums, guitar, piano and voice, with
-   * half the reports away from any onset. energy gained nothing from it and
-   * keeps the default picker, as does old_default */
-  uint_t low_latency = 1;
+  const uint_t n_methods =
+      sizeof(aubio_onset_defaults) / sizeof(aubio_onset_defaults[0]);
+  char_t before[sizeof(o->method)];
+  uint_t i, specflux;
   if (onset_mode == NULL) {
     AUBIO_ERR("onset: can not use NULL for the onset detection method\n");
     return AUBIO_FAIL;
   }
-  /* set some default parameter */
-  aubio_onset_set_minioi_ms(o, 50.);
-  aubio_onset_set_silence(o, -70.);
-  // disable spectral whitening, with the relax time and floor of a new one, as
-  // in awhitening.c
-  aubio_onset_set_awhitening(o, 0);
-  aubio_spectral_whitening_set_relax_time(o->spectral_whitening, 250);
-  aubio_spectral_whitening_set_floor(o->spectral_whitening, (smpl_t)1.e-4);
-  // disable logarithmic magnitude
-  aubio_onset_set_compression(o, 0.);
-
-  /* method specific optimisations */
-  if (strcmp(onset_mode, "energy") == 0) {
-    low_latency = 0;
-  } else if (strcmp(onset_mode, "hfc") == 0 ||
-             strcmp(onset_mode, "default") == 0) {
-    aubio_onset_set_compression(o, 1.);
-  } else if (strcmp(onset_mode, "complexdomain") == 0 ||
-             strcmp(onset_mode, "complex") == 0) {
-    aubio_onset_set_awhitening(o, 1);
-    aubio_onset_set_compression(o, 1.);
-  } else if (strcmp(onset_mode, "phase") == 0) {
-    o->apply_compression = 0;
-    aubio_onset_set_awhitening(o, 0);
-  } else if (strcmp(onset_mode, "wphase") == 0) {
-    // use defaults
-  } else if (strcmp(onset_mode, "mkl") == 0) {
-    aubio_onset_set_awhitening(o, 1);
-    aubio_onset_set_compression(o, (smpl_t)0.02);
-  } else if (strcmp(onset_mode, "kl") == 0) {
-    aubio_onset_set_awhitening(o, 1);
-    aubio_onset_set_compression(o, (smpl_t)0.02);
-  } else if (strcmp(onset_mode, "specflux") == 0) {
-    aubio_onset_set_awhitening(o, 1);
-    aubio_spectral_whitening_set_relax_time(o->spectral_whitening, 100);
-    aubio_spectral_whitening_set_floor(o->spectral_whitening, 1.);
-    aubio_onset_set_compression(o, 10.);
-  } else if (strcmp(onset_mode, "specdiff") == 0) {
-  } else if (strcmp(onset_mode, "superflux") == 0) {
-    /* mel bands in dB: no whitening or compression */
-  } else if (strcmp(onset_mode, "old_default") == 0) {
-    // used to reproduce results obtained with the previous version
-    aubio_onset_set_minioi_ms(o, 20.);
-    aubio_onset_set_compression(o, 0.);
-    low_latency = 0;
-  } else {
-    low_latency = 0;
-    AUBIO_WRN("onset: unknown spectral descriptor type %s, "
-              "using default parameters.\n",
-              onset_mode);
-    ret = AUBIO_FAIL;
+  for (i = 0; i < n_methods; i++) {
+    if (strcmp(onset_mode, aubio_onset_defaults[i].method) == 0)
+      break;
   }
+  if (i == n_methods) {
+    AUBIO_ERR("onset: '%s' is not an onset method, should be default, hfc, "
+              "energy, complex, complexdomain, phase, wphase, specdiff, mkl, "
+              "kl, specflux, superflux or old_default\n",
+              onset_mode);
+    return AUBIO_FAIL;
+  }
+
+  /* the picker's mode first, which depends on the method: only this can fail,
+   * for memory */
+  memcpy(before, o->method, sizeof(before));
   strncpy(o->method, onset_mode, sizeof(o->method) - 1);
   o->method[sizeof(o->method) - 1] = '\0';
-  /* the picker's mode, threshold and delay */
-  o->low_latency = 0;
-  aubio_peakpicker_set_low_latency(o->pp, 0, 0, 0, 0.);
-  aubio_onset_set_default_picker_parameters(o);
-  if (low_latency && aubio_onset_set_low_latency(o, 1)) {
-    ret = AUBIO_FAIL;
+  if (aubio_onset_set_picker_mode(o, aubio_onset_defaults[i].low_latency)) {
+    memcpy(o->method, before, sizeof(before));
+    return AUBIO_FAIL;
   }
-  return ret;
+  aubio_onset_set_picker_parameters(o);
+
+  aubio_onset_set_minioi_ms(o, strcmp(onset_mode, "old_default") ? 50. : 20.);
+  aubio_onset_set_silence(o, -70.);
+  aubio_onset_set_compression(o, (smpl_t)aubio_onset_defaults[i].compression);
+  aubio_onset_set_awhitening(o, aubio_onset_defaults[i].awhitening);
+  /* but for specflux, the relax time and floor of a new one, as in
+   * awhitening.c */
+  specflux = strcmp(onset_mode, "specflux") == 0;
+  aubio_spectral_whitening_set_relax_time(o->spectral_whitening,
+                                          specflux ? 100 : 250);
+  aubio_spectral_whitening_set_floor(o->spectral_whitening,
+                                     specflux ? 1 : (smpl_t)1.e-4);
+  return AUBIO_OK;
 }
 
 void del_aubio_onset(aubio_onset_t *o) {

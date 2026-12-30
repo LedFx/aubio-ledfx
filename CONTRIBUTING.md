@@ -183,6 +183,11 @@ at `doc/_build/html/index.html`. A warning fails the build, in CI too.
   public function refuses or clamps it, in every build. A constructor returns
   `NULL` for a size it can't work with. A refusal logs why with
   `AUBIO_ERR`, with the value as the caller gave it: a time in the unit it came in.
+- **Refused settings:** a setter that returns non-zero has changed nothing. Check
+  every value, and allocate, before the first change. Add the values that a new
+  setter refuses to `tests/src/test-refused-settings.c`. Only a setter that
+  clamps, and says so in its header, may return non-zero after a change
+  (`aubio_parameter_set_target_value()`).
 - **Allocation:** check every one. On failure, free what was already made and
   return `NULL`. The constructors do this with `goto beach`.
 - **Assertions:** `AUBIO_ASSERT_BOUNDS` goes in a function that takes an index, and
@@ -206,12 +211,13 @@ shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The ru
 - **The aubio object** is made in `__cinit__` with `constructor_arguments()` and `made()`,
   freed in `__dealloc__`, and never replaced: so a method uses `self.o` without a check.
   The defaults say which arguments are numbers, where 0 stands for the default, and
-  which are texts. `__init__` has only `only_init()`, which refuses a second call.
+  which are texts. `only_size()` is for a class that takes one number. `__init__` has
+  only `only_init()`, which refuses a second call.
 - **Arguments:** take each as an object and convert it with `as_int()`, `as_count()`,
   `as_float()` or `as_text()`. With `int x`, Cython cuts 1.5 to 1, with `str x` it
   takes `None`, and its errors don't say which argument is wrong. If a method takes
-  several, convert all with `as_int()` before `not_negative()` refuses one. Write `/` after the argument of a method that has
-  only one: it can't be given by name.
+  several, convert all with `as_int()` before `not_negative()` refuses one. Write `/`
+  after the argument of a method that has only one: it can't be given by name.
 - **Setters** go through a function of the class, such as `onset_set_float()`.
 - **Arrays** go through `input_samples()`, or `a_vector()` and then `readable()`. These
   can return a copy: keep it in a variable until aubio is done.
@@ -225,7 +231,13 @@ shows how a class looks. A new `.pxi` goes into `python/meson.build` too. The ru
   a warning given or an object released. It can call any method of the same object.
   And while an array is copied, other threads get in, also into a critical section.
   So get the pointers into the arrays that the object keeps last, and do nothing but
-  checks between that and the call into aubio.
+  checks between that and the call into aubio. From the first pointer on, make no
+  tuple, list or other object: on Python 3.11 that can start the garbage collector,
+  whose callbacks can resize an array. `test_garbage_collector.py` tries it on every
+  method that takes an array.
+- **A `cvec`** as an argument goes through `input_cvec()`, one that the object keeps
+  for its results through `output_cvec()`. Keep the arrays that they return in a
+  variable until aubio is done. `fft.pxi` does both.
 - **Threads:** call aubio with `self.o`, and read what it writes, only in
   `with cython.critical_section(self):`.
 - **Messages:** a call into aubio that can log stands between `begin()` and `done()`,

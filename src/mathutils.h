@@ -178,7 +178,7 @@ smpl_t fvec_alpha_norm(fvec_t *v, smpl_t p);
 /**  alpha normalisation
 
   This function divides all elements of a vector by the p-norm as computed by
-fvec_alpha_norm().
+  fvec_alpha_norm(). A vector of zeros stays as it is.
 
   \param v vector to compute norm from
   \param p order of the computed norm

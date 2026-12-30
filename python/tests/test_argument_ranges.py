@@ -160,8 +160,12 @@ def test_onset_sample_count_over_a_c_int_is_positive(name: str) -> None:
     assert getattr(onset, f"get_{name}")() == pytest.approx(60000 * 44100, rel=1e-6)
 
 
-def test_last_onset_of_a_new_object_is_not_negative() -> None:
-    assert aubio.onset().get_last() >= 0
+@pytest.mark.parametrize("name", ["onset", "tempo"])
+def test_a_time_before_the_start_is_0(name: str) -> None:
+    obj = getattr(aubio, name)()
+    if name == "tempo":
+        obj.set_delay(-100)
+    assert (obj.get_last(), obj.get_last_s(), obj.get_last_ms()) == (0, 0.0, 0.0)
 
 
 def test_tempo_delay_stays_signed() -> None:

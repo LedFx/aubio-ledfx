@@ -114,7 +114,9 @@ struct _aubio_tempo_t {
   double baracc[AUBIO_TEMPO_BAR_MAX];    /** downbeat evidence of each slot */
   uint_t barlen;                         /** beats in a bar */
   uint64_t nbeats;                       /** beats so far */
-  uint_t bar_beat; /** position of the last beat in the bar */
+  uint_t bar_counted; /** bar_beat moved on with the last beat of the phase */
+  uint_t bar_back;    /** 1 while the phase is back before that beat */
+  uint_t bar_beat;    /** position of the last beat in the bar */
   /* the output: see aubio_tempo_set_phase_advance_s */
   smpl_t advance;     /** phase advance, in seconds */
   smpl_t out_phase;   /** the phase reported, advanced, [0, 1) */
@@ -734,11 +736,34 @@ static smpl_t aubio_tempo_nn_mix(aubio_tempo_t *o, smpl_t act) {
          AUBIO_TEMPO_NN_FLUX * o->fluxhist[o->fluxdelay];
 }
 
+/* The place in the bar moves on with a beat, and the phase can then step back
+ * over that beat, for a hop or more: the count goes back with it, or the
+ * position would be nearly a whole beat ahead. counted is whether
+ * aubio_tempo_bar_beat() counted a beat on this hop. */
+static void aubio_tempo_bar_step_back(aubio_tempo_t *o, smpl_t prev,
+                                      uint_t counted) {
+  const double step = (double)(o->phase - prev);
+  if (prev <= 0 || o->phase <= 0) {
+    /* no phase before, or none now */
+    o->bar_counted = 0;
+    o->bar_back = 0;
+  } else if (step > .5) {
+    /* back over a beat. One that wasn't counted didn't move the bar on */
+    o->bar_back = o->bar_counted;
+  } else if (step < -.5) {
+    /* over the next beat, or over the same one again */
+    if (!o->bar_back)
+      o->bar_counted = counted;
+    o->bar_back = 0;
+  }
+}
+
 /* execute tempo detection function on iput buffer */
 void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   uint_t i;
   uint_t winlen = o->winlen;
   uint_t step = o->step;
+  uint_t counted;
   fvec_t *thresholded;
   smpl_t prev_phase = o->phase, prev_out = o->out_phase, pos;
   o->was_beat = 0;
@@ -792,8 +817,14 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo) {
   aubio_tempo_advance_phase(o);
   /* the tracker's beats, which the bar is counted on */
   pos = aubio_tempo_phase_beat(o, prev_phase, o->phase, &o->last_beat);
-  if (pos != 0)
+  counted = pos != 0;
+  /* the bar has counted the beat that the phase is back before, also when it
+   * comes to it more than half a period later, and it is reported again */
+  if (o->bar_back)
+    counted = 0;
+  if (counted)
     aubio_tempo_bar_beat(o);
+  aubio_tempo_bar_step_back(o, prev_phase, counted);
   /* the beats reported, where the advanced phase wraps */
   if (o->advance > 0) {
     pos = aubio_tempo_phase_beat(o, prev_out, o->out_phase, &o->last_out);
@@ -820,16 +851,18 @@ smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *o) {
 uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o) {
   if (o->advance > 0 && o->phase > 0)
     return (uint_t)FLOOR(aubio_tempo_get_bar_position(o));
-  return o->bar_beat;
+  return (o->bar_beat + o->barlen - o->bar_back) % o->barlen;
 }
 
 smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o) {
   double pos, period;
+  /* the beat that the phase is in */
+  const uint_t beat = (o->bar_beat + o->barlen - o->bar_back) % o->barlen;
   /* the tracker's bar, at the advanced phase */
   if (o->advance > 0 && o->phase > 0) {
     period = (double)aubio_beattracking_get_period(o->bt);
     if (period > 0) {
-      pos = (double)o->bar_beat + (double)o->phase +
+      pos = (double)beat + (double)o->phase +
             (double)o->advance * (double)o->samplerate / period;
       pos = fmod(pos, (double)o->barlen);
       if (pos < 0 || pos >= (double)o->barlen)
@@ -837,7 +870,7 @@ smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o) {
       return (smpl_t)pos;
     }
   }
-  return (smpl_t)o->bar_beat + o->out_phase;
+  return (smpl_t)beat + o->out_phase;
 }
 
 smpl_t aubio_tempo_get_bar_confidence(aubio_tempo_t *o) {
@@ -865,6 +898,8 @@ uint_t aubio_tempo_set_bar_length(aubio_tempo_t *o, uint_t beats) {
   for (k = 0; k < AUBIO_TEMPO_BAR_MAX; k++)
     o->baracc[k] = 0.;
   o->bar_beat = 0;
+  o->bar_counted = 0;
+  o->bar_back = 0;
   o->nbeats = 0;
   return AUBIO_OK;
 }
@@ -877,22 +912,22 @@ static sint_t aubio_tempo_advance_samples(aubio_tempo_t *o) {
   return (sint_t)ROUND(o->advance * (smpl_t)o->samplerate);
 }
 
+/* the time of the last beat reported, in samples: 0 when a negative delay
+ * would put it before the start */
+static int64_t aubio_tempo_last_time(aubio_tempo_t *o) {
+  int64_t last =
+      (int64_t)o->last_out + o->delay + (int64_t)aubio_tempo_advance_samples(o);
+  return MAX(last, 0);
+}
+
 uint_t aubio_tempo_get_last(aubio_tempo_t *o) {
   /* modulo 2^32, as the return type is 32 bit */
-  return (uint_t)(o->last_out + (uint64_t)(int64_t)o->delay +
-                  (uint64_t)aubio_tempo_advance_samples(o));
+  return (uint_t)aubio_tempo_last_time(o);
 }
 
 smpl_t aubio_tempo_get_last_s(aubio_tempo_t *o) {
-  int64_t last =
-      (int64_t)o->last_out + o->delay + (int64_t)aubio_tempo_advance_samples(o);
-  /* a negative delay before the first beat: keep the value
-   * aubio_tempo_get_last gives */
-  if (last < 0) {
-    return (smpl_t)aubio_tempo_get_last(o) / (smpl_t)o->samplerate;
-  }
   /* from the 64-bit count, so it stays right past 2^32 samples */
-  return (smpl_t)((double)last / (double)o->samplerate);
+  return (smpl_t)((double)aubio_tempo_last_time(o) / (double)o->samplerate);
 }
 
 uint_t aubio_tempo_was_beat(const aubio_tempo_t *o) { return o->was_beat; }

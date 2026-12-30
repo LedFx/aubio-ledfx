@@ -19,6 +19,7 @@ int test_refused_time_messages(void);
 int test_refused_compression(void);
 int test_huge_compression(void);
 int test_defaults_after_specflux(void);
+int test_last_before_the_start(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
                  smpl_t *hops_late);
 
@@ -105,6 +106,14 @@ int test_wrong_params(void) {
   EXPECT_LOGGED(
       if (!aubio_onset_set_default_parameters(o, "wrong_type")) return 1);
 
+  // any value but 0 switches the whitening on
+  aubio_onset_set_awhitening(o, 2);
+  if (aubio_onset_get_awhitening(o) != 1.)
+    return 1;
+  aubio_onset_set_awhitening(o, 0);
+  if (aubio_onset_get_awhitening(o) != 0.)
+    return 1;
+
   // no method: refused, and every parameter is kept
   if (aubio_onset_set_low_latency(o, 1))
     return 1;
@@ -152,6 +161,8 @@ int test_wrong_params(void) {
   if (test_huge_compression())
     return 1;
   if (test_defaults_after_specflux())
+    return 1;
+  if (test_last_before_the_start())
     return 1;
 
   return test_on_signal();
@@ -210,6 +221,52 @@ int test_past_2_32_samples(void) {
   del_aubio_onset(o);
   del_fvec(quiet);
   del_fvec(click);
+  del_fvec(out);
+  return err;
+}
+
+static int last_is(const aubio_onset_t *o, uint_t samples) {
+  const smpl_t s = (smpl_t)((double)samples / 44100);
+  return aubio_onset_get_last(o) == samples && aubio_onset_get_last_s(o) == s &&
+         aubio_onset_get_last_ms(o) == s * 1000;
+}
+
+// the time of the last onset is 0 before the first one, and with a delay that
+// would put it before the start: it was 2^32 samples later
+int test_last_before_the_start(void) {
+  const uint_t hop_size = 512;
+  uint_t low_latency, i, j, err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (low_latency = 0; low_latency < 2; low_latency++) {
+    aubio_onset_t *o = new_aubio_onset("hfc", 1024, hop_size, 44100);
+    uint_t seed = 1, last = 0;
+    if (!o || aubio_onset_set_low_latency(o, low_latency))
+      return 1;
+    fvec_zeros(in);
+    for (i = 0; i < 60 && !last; i++) {
+      if (!last_is(o, 0)) {
+        PRINT_ERR("%u samples before the first onset\n",
+                  aubio_onset_get_last(o));
+        err = 1;
+        break;
+      }
+      for (j = 0; i >= 40 && j < hop_size; j++)
+        in->data[j] = (smpl_t)(.5 * utils_lcg_noise(&seed));
+      aubio_onset_do(o, in, out);
+      if (out->data[0] > 0)
+        last = aubio_onset_get_last(o);
+    }
+    aubio_onset_set_delay(o, 1000000);
+    if (!last || !last_is(o, 0)) {
+      PRINT_ERR("onset at %u, and at %u with a delay of 1000000\n", last,
+                aubio_onset_get_last(o));
+      err = 1;
+    }
+    del_aubio_onset(o);
+  }
+  del_fvec(in);
   del_fvec(out);
   return err;
 }
@@ -661,11 +718,6 @@ int test_times_that_do_not_fit(void) {
   return err;
 }
 
-static void keep_error(sint_t level, const char_t *message, void *data) {
-  (void)level;
-  snprintf((char *)data, 256, "%s", message);
-}
-
 // a refused time is logged as the caller gave it, with its unit and the name of
 // its setting, and the value in place is kept
 int test_refused_time_messages(void) {
@@ -689,7 +741,7 @@ int test_refused_time_messages(void) {
     for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
       const char *unit = settings[k].unit;
       smpl_t time = bad[i] * settings[k].per_s;
-      char message[256] = "", why[64], expected[256];
+      char message[KEPT_LOG_SIZE] = "", why[64], expected[256];
       if (bad[i] > 0 && isfinite(bad[i]))
         snprintf(why, sizeof(why), "fit in 32 bits as samples");
       else
@@ -697,7 +749,8 @@ int test_refused_time_messages(void) {
       snprintf(expected, sizeof(expected),
                "AUBIO ERROR: onset: %s should %s, got %g %s\n",
                settings[k].name, why, (double)time, unit);
-      aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
+      aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_tests_keep_log,
+                                   message);
       ret = settings[k].set(o, time);
       aubio_log_reset();
       if (ret == 0 || strcmp(message, expected) != 0 ||

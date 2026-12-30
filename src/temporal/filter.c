@@ -38,6 +38,11 @@ struct _aubio_filter_t {
 
 void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in,
                               fvec_t *out) {
+  if (out->length != in->length) {
+    AUBIO_ERR("filter: expected an output of %d values, got %d\n", in->length,
+              out->length);
+    return;
+  }
   fvec_copy(in, out);
   aubio_filter_do(f, out);
 }
@@ -120,7 +125,7 @@ uint_t aubio_filter_set_analog(aubio_filter_t *f, const lsmp_t *num,
      both sides are multiplied by (1 + z^-1)^degree */
   lsmp_t term[AUBIO_FILTER_MAX_ANALOG_DEGREE + 1];
   lsmp_t *b = f->b->data, *a = f->a->data;
-  lsmp_t two_fs = (lsmp_t)(2. * f->samplerate), scale = 1;
+  lsmp_t two_fs = (lsmp_t)(2. * f->samplerate), scale = 1, a0 = 0;
   uint_t i, j, k;
   if (degree > AUBIO_FILTER_MAX_ANALOG_DEGREE || f->order != degree + 1 ||
       f->samplerate == 0) {
@@ -129,6 +134,16 @@ uint_t aubio_filter_set_analog(aubio_filter_t *f, const lsmp_t *num,
               degree, f->order, f->samplerate);
     return AUBIO_FAIL;
   }
+  /* a[0] as the loop below adds it up, where term[0] is 1 */
+  for (i = 0; i <= degree; i++) {
+    a0 += den[i] * scale;
+    scale *= two_fs;
+  }
+  if (a0 == 0) {
+    AUBIO_ERR("filter: analog design has no denominator\n");
+    return AUBIO_FAIL;
+  }
+  scale = 1;
   for (j = 0; j <= degree; j++) {
     b[j] = 0;
     a[j] = 0;
@@ -148,10 +163,6 @@ uint_t aubio_filter_set_analog(aubio_filter_t *f, const lsmp_t *num,
       a[j] += den[i] * scale * term[j];
     }
     scale *= two_fs;
-  }
-  if (a[0] == 0) {
-    AUBIO_ERR("filter: analog design has no denominator\n");
-    return AUBIO_FAIL;
   }
   for (j = degree + 1; j > 0; j--) {
     b[j - 1] /= a[0];

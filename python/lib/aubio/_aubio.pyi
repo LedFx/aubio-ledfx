@@ -20,7 +20,7 @@ constants (``drums.KICK``, ``sections.DROP``, ...) for code that keeps the
 arrays. mypy's stubtest checks this file against the built module in CI.
 """
 
-from typing import Final, Self, final
+from typing import Final, final
 
 import numpy as np
 from numpy.typing import NDArray
@@ -39,7 +39,7 @@ float_type: Final[str]
 class cvec:
     """A spectrum: ``length`` magnitudes (``norm``) and phases (``phas``)."""
 
-    def __new__(cls, length: int = 1024) -> Self: ...
+    def __init__(self, length: int = 1024) -> None: ...
     @property
     def length(self) -> int: ...
     @property
@@ -355,9 +355,8 @@ class notes:
     @property
     def samplerate(self) -> int: ...
     def __call__(self, input: _FVec, /) -> _FVec:
-        """3 values: the note started, its velocity, the note ended (0 for
-        none, but -1 for the third in the first result that isn't all 0):
-        get_note_on(), get_velocity() and get_note_off() read them."""
+        """3 values: the note started, its velocity, the note ended, with 0 for
+        none: get_note_on(), get_velocity() and get_note_off() read them."""
     def get_note_on(self) -> float: ...
     def get_velocity(self) -> float: ...
     def get_note_off(self) -> float: ...

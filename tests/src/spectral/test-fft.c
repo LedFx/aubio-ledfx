@@ -1,4 +1,20 @@
 #include <aubio.h>
+#include "utils_tests.h"
+
+// a size that this build's FFT can't compute is refused with those that it can
+static int test_refused_size(uint_t size, const char *instead) {
+  char message[KEPT_LOG_SIZE] = "";
+  aubio_fft_t *fft;
+  aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_tests_keep_log, message);
+  fft = new_aubio_fft(size);
+  aubio_log_reset();
+  del_aubio_fft(fft);
+  if (!fft && !strstr(message, instead)) {
+    PRINT_ERR("size %d: %s", size, message);
+    return 1;
+  }
+  return 0;
+}
 
 int main(void) {
   int return_code = 0;
@@ -38,6 +54,10 @@ int main(void) {
   // cleam up
   // fvec_print(out);
   del_aubio_fft(fft);
+  return_code |= test_refused_size(
+      1000, "got size 1000, which this build of aubio can not compute:"
+            " use 512 or 1024\n");
+  return_code |= test_refused_size(3, "got size 3, which this build");
 beach:
   del_fvec(in);
   del_cvec(fftgrain);

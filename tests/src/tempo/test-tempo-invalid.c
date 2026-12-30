@@ -235,13 +235,12 @@ static uint_t test_delay_limits(void) {
       err = 1;
     for (i = 0; i < 2; i++) {
       double at = (double)last + (double)delays[i];
-      /* modulo 2^32, also where the time is before the start */
-      uint_t want = (uint_t)(last + (uint_t)delays[i]);
-      double s = at < 0 ? (double)want : at;
+      /* 0 where the time is before the start */
+      uint_t want = at < 0 ? 0 : (uint_t)at;
       aubio_tempo_set_delay(o, delays[i]);
       if (aubio_tempo_get_last(o) != want ||
-          aubio_tempo_get_last_s(o) != (smpl_t)(s / samplerate) ||
-          !isfinite(aubio_tempo_get_last_ms(o))) {
+          aubio_tempo_get_last_s(o) != (smpl_t)((double)want / samplerate) ||
+          aubio_tempo_get_last_ms(o) != aubio_tempo_get_last_s(o) * 1000) {
         PRINT_ERR("delay %d after beat at %u: last %u, %f s\n", delays[i], last,
                   aubio_tempo_get_last(o), (double)aubio_tempo_get_last_s(o));
         err = 1;
@@ -435,11 +434,6 @@ static uint_t test_unknown_method(void) {
   return 0;
 }
 
-static void keep_error(sint_t level, const char_t *message, void *data) {
-  (void)level;
-  snprintf((char *)data, 256, "%s", message);
-}
-
 /* the error names the time as the caller gave it, with its unit */
 static uint_t test_refused_time_messages(void) {
   const struct {
@@ -460,10 +454,10 @@ static uint_t test_refused_time_messages(void) {
   if (!o)
     return 1;
   for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
-    char message[256] = "", expected[256];
+    char message[KEPT_LOG_SIZE] = "", expected[256];
     snprintf(expected, sizeof(expected), "AUBIO ERROR: tempo: %s\n",
              refused[i].message);
-    aubio_log_set_level_function(AUBIO_LOG_ERR, keep_error, message);
+    aubio_log_set_level_function(AUBIO_LOG_ERR, aubio_tests_keep_log, message);
     ret = refused[i].set(o, refused[i].time);
     aubio_log_reset();
     if (ret == 0 || strcmp(message, expected) != 0) {

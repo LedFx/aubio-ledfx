@@ -103,7 +103,10 @@ void aubio_onset_do(aubio_onset_t *o, const fvec_t *input, fvec_t *onset);
 
   \param o onset detection object as returned by new_aubio_onset()
 
-  \return onset detection timestamps (in samples)
+  \return onset detection timestamps (in samples), 0 before the first onset
+
+  An onset at the start of the input is at 0 too: the output of
+  aubio_onset_do() tells whether there was one.
 
   The time is counted on 64 bits, but returned modulo 2^32: past 2^32
   samples (27 hours at 44100 Hz, 39.8 hours at 30000 Hz), use
@@ -116,7 +119,7 @@ uint_t aubio_onset_get_last(const aubio_onset_t *o);
 
   \param o onset detection object as returned by new_aubio_onset()
 
-  \return onset detection timestamps (in seconds)
+  \return onset detection timestamps (in seconds), 0 before the first onset
 
 */
 smpl_t aubio_onset_get_last_s(const aubio_onset_t *o);
@@ -125,7 +128,7 @@ smpl_t aubio_onset_get_last_s(const aubio_onset_t *o);
 
   \param o onset detection object as returned by new_aubio_onset()
 
-  \return onset detection timestamps (in milliseconds)
+  \return onset detection timestamps (in milliseconds), 0 before the first onset
 
 */
 smpl_t aubio_onset_get_last_ms(const aubio_onset_t *o);
@@ -133,7 +136,7 @@ smpl_t aubio_onset_get_last_ms(const aubio_onset_t *o);
 /** set onset detection adaptive whitening
 
   \param o onset detection object as returned by new_aubio_onset()
-  \param enable 1 to enable, 0 to disable
+  \param enable 0 to disable, any other value to enable
 
   \return 0 if successful, 1 otherwise
 
@@ -398,16 +401,16 @@ uint_t aubio_onset_get_low_latency(const aubio_onset_t *o);
     `mkl` and `kl`, 10 for `specflux`, 0 (off) for the others
   - adaptive whitening on for `complex`, `complexdomain`, `mkl`, `kl` and
     `specflux`, off for the others
-  - the low-latency peak picker, except for `energy`, `old_default` and unknown
-    modes: delay buf_size / 4, and a threshold from 0.04 to 0.4 that depends on
+  - the low-latency peak picker, except for `energy` and `old_default`:
+    delay buf_size / 4, and a threshold from 0.04 to 0.4 that depends on
     the method and the window
   - without it: delay 4.3 hops (`complex`, `complexdomain`: 4.6), threshold
     0.058 for `hfc` and `default`, 0.15 for `complex` and `complexdomain`, 0.05
     for `mkl`, 0.35 for `kl`, 0.18 for `specflux`, 1 for `superflux`, 0.3 for
     the others
 
-  \return 0 if successful, non-zero otherwise: an unknown mode sets general
-  defaults, and NULL is refused and changes nothing
+  \return 0 if successful, non-zero otherwise: an unknown mode, or NULL, changes
+  nothing, nor does a lack of memory
 
  */
 uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,

@@ -36,7 +36,8 @@ static int test_low_notes(void) {
       in->data[i] = s;
     }
     aubio_notes_do(o, in, out);
-    if (out->data[2] > 0) {
+    // nor does anything end before the first note
+    if (out->data[2] != 0) {
       if (out->data[2] != sounding) {
         PRINT_ERR("note-off %.0f at %.2fs, but the note sounding is %.0f\n",
                   out->data[2], (double)n / samplerate, sounding);

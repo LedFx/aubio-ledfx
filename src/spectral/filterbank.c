@@ -223,8 +223,10 @@ uint_t aubio_filterbank_set_coeffs(aubio_filterbank_t *f,
 }
 
 uint_t aubio_filterbank_set_norm(aubio_filterbank_t *f, smpl_t norm) {
-  if (norm != 0 && norm != 1)
+  if (norm != 0 && norm != 1) {
+    AUBIO_ERR("filterbank: norm should be 0 or 1, got %g\n", (double)norm);
     return AUBIO_FAIL;
+  }
   f->norm = norm;
   return AUBIO_OK;
 }
@@ -232,6 +234,10 @@ uint_t aubio_filterbank_set_norm(aubio_filterbank_t *f, smpl_t norm) {
 smpl_t aubio_filterbank_get_norm(aubio_filterbank_t *f) { return f->norm; }
 
 uint_t aubio_filterbank_set_power(aubio_filterbank_t *f, smpl_t power) {
+  if (!isfinite(power)) {
+    AUBIO_ERR("filterbank: power should be finite, got %g\n", (double)power);
+    return AUBIO_FAIL;
+  }
   f->power = power;
   return AUBIO_OK;
 }

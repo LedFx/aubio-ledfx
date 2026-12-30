@@ -10,7 +10,8 @@ cdef class onset:
 
     A call takes the next `hop_size` samples and returns an array of one value:
     0 if there is no onset in them, which :meth:`is_onset` tells too, or a value
-    above 0. The next call writes into the same array. :meth:`get_last` gives the
+    above 0. The next call writes into the same array. If a sample is NaN, infinite or
+    beyond 1e10, the whole hop is read as silence. :meth:`get_last` gives the
     time of the onset.
 
     `set_low_latency(1)` makes the peak picker report each onset on the
@@ -84,7 +85,7 @@ cdef class onset:
 
     def get_last(self):
         """Time of the last onset, in samples since the first call. Before the
-        first onset this is a large number of no use.
+        first onset this is 0.
 
         It starts from 0 again after 2^32 samples (27 hours at 44100 Hz);
         get_last_s() and get_last_ms() don't."""
@@ -92,19 +93,18 @@ cdef class onset:
             return aubio_onset_get_last(self.o)
 
     def get_last_s(self):
-        """Time of the last onset, in seconds. Before the first onset this is a
-        large number of no use."""
+        """Time of the last onset, in seconds. Before the first onset this is 0."""
         with cython.critical_section(self):
             return aubio_onset_get_last_s(self.o)
 
     def get_last_ms(self):
-        """Time of the last onset, in milliseconds. Before the first onset this is a
-        large number of no use."""
+        """Time of the last onset, in milliseconds. Before the first onset this is
+        0."""
         with cython.critical_section(self):
             return aubio_onset_get_last_ms(self.o)
 
     def set_awhitening(self, enable, /):
-        """Switch adaptive whitening of the spectrum on (1) or off (0)."""
+        """Switch adaptive whitening of the spectrum off (0) or on (any other value)."""
         onset_set_count(
             self, aubio_onset_set_awhitening, enable,
             "onset.set_awhitening()", "enable")
@@ -241,8 +241,8 @@ cdef class onset:
 
     def set_default_parameters(self, onset_mode, /):
         """Set all settings to the defaults of this onset novelty function. The one
-        that the object computes stays the same. For an unknown name, general
-        defaults are set, and ValueError is raised."""
+        that the object computes stays the same. For an unknown name, ValueError
+        is raised, and no setting changes."""
         cdef uint_t err
         cdef bytes mode = as_text(
             onset_mode, "onset.set_default_parameters()", "onset_mode")

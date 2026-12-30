@@ -49,6 +49,8 @@ static char Py_filter_set_biquad_doc[] =
     "set_biquad(b0, b1, b2, a1, a2)\n"
     "\n"
     "Set biquad coefficients. `order` of the filter should be 3.\n"
+    "ValueError is raised, and the filter stays as it was, if one of them is\n"
+    "NaN or infinite.\n"
     "\n"
     "Parameters\n"
     "----------\n"

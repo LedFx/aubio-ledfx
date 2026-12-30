@@ -49,8 +49,8 @@ def test_docstring_examples(cls: type):
     assert doctest.DocTestRunner().run(test).failed == 0
 
 
-def test_notes_first_result_ends_note_minus_1():
-    """No note is on before the first one, and only the first result says -1."""
+def test_notes_first_note_ends_nothing():
+    """No note is on before the first one, so no note ends with it."""
     o = aubio.notes()
     time = np.arange(40 * o.hop_size) / o.samplerate
     silence = np.zeros_like(time)
@@ -65,8 +65,9 @@ def test_notes_first_result_ends_note_minus_1():
     results = [o(hop).copy() for hop in signal.reshape(-1, o.hop_size)]
     found = [r for r in results if r.any()]
     assert len(found) > 2
-    assert found[0][2] == -1
-    assert all(r[2] >= 0 for r in found[1:])
+    assert found[0][0] == 69 and found[0][2] == 0
+    ended = [r[2] for r in found if r[2]]
+    assert ended == [r[0] for r in found if r[0]]
 
 
 def test_tss_returns_a_transient_and_a_steady_part():
@@ -107,7 +108,7 @@ def test_tss_returns_a_transient_and_a_steady_part():
     ],
 )
 def test_onset_refuses_the_spectral_shape_functions(method: str):
-    reason = f"unknown spectral descriptor type {method}"
+    reason = f"'{method}' is not an onset method"
     with pytest.raises(RuntimeError, match=reason):
         aubio.onset(method)
 

@@ -85,6 +85,9 @@ void aubio_filter_do(aubio_filter_t *f, fvec_t *in);
   \param in input vector to filter
   \param out output vector to store filtered input, of the same length as in
 
+  An \p out of another length is refused: an error is logged, and \p f and
+  \p out are left as they were.
+
 */
 void aubio_filter_do_outplace(aubio_filter_t *f, const fvec_t *in, fvec_t *out);
 
