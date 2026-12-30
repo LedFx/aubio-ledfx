@@ -235,13 +235,12 @@ static uint_t test_delay_limits(void) {
       err = 1;
     for (i = 0; i < 2; i++) {
       double at = (double)last + (double)delays[i];
-      /* modulo 2^32, also where the time is before the start */
-      uint_t want = (uint_t)(last + (uint_t)delays[i]);
-      double s = at < 0 ? (double)want : at;
+      /* 0 where the time is before the start */
+      uint_t want = at < 0 ? 0 : (uint_t)at;
       aubio_tempo_set_delay(o, delays[i]);
       if (aubio_tempo_get_last(o) != want ||
-          aubio_tempo_get_last_s(o) != (smpl_t)(s / samplerate) ||
-          !isfinite(aubio_tempo_get_last_ms(o))) {
+          aubio_tempo_get_last_s(o) != (smpl_t)((double)want / samplerate) ||
+          aubio_tempo_get_last_ms(o) != aubio_tempo_get_last_s(o) * 1000) {
         PRINT_ERR("delay %d after beat at %u: last %u, %f s\n", delays[i], last,
                   aubio_tempo_get_last(o), (double)aubio_tempo_get_last_s(o));
         err = 1;

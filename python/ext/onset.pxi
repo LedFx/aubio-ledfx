@@ -84,7 +84,7 @@ cdef class onset:
 
     def get_last(self):
         """Time of the last onset, in samples since the first call. Before the
-        first onset this is a large number of no use.
+        first onset this is 0.
 
         It starts from 0 again after 2^32 samples (27 hours at 44100 Hz);
         get_last_s() and get_last_ms() don't."""
@@ -92,14 +92,13 @@ cdef class onset:
             return aubio_onset_get_last(self.o)
 
     def get_last_s(self):
-        """Time of the last onset, in seconds. Before the first onset this is a
-        large number of no use."""
+        """Time of the last onset, in seconds. Before the first onset this is 0."""
         with cython.critical_section(self):
             return aubio_onset_get_last_s(self.o)
 
     def get_last_ms(self):
-        """Time of the last onset, in milliseconds. Before the first onset this is a
-        large number of no use."""
+        """Time of the last onset, in milliseconds. Before the first onset this is
+        0."""
         with cython.critical_section(self):
             return aubio_onset_get_last_ms(self.o)
 

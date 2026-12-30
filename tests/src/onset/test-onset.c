@@ -19,6 +19,7 @@ int test_refused_time_messages(void);
 int test_refused_compression(void);
 int test_huge_compression(void);
 int test_defaults_after_specflux(void);
+int test_last_before_the_start(void);
 int count_clicks(const char_t *method, sint_t low_latency, uint_t *found,
                  smpl_t *hops_late);
 
@@ -153,6 +154,8 @@ int test_wrong_params(void) {
     return 1;
   if (test_defaults_after_specflux())
     return 1;
+  if (test_last_before_the_start())
+    return 1;
 
   return test_on_signal();
 }
@@ -210,6 +213,52 @@ int test_past_2_32_samples(void) {
   del_aubio_onset(o);
   del_fvec(quiet);
   del_fvec(click);
+  del_fvec(out);
+  return err;
+}
+
+static int last_is(const aubio_onset_t *o, uint_t samples) {
+  const smpl_t s = (smpl_t)((double)samples / 44100);
+  return aubio_onset_get_last(o) == samples && aubio_onset_get_last_s(o) == s &&
+         aubio_onset_get_last_ms(o) == s * 1000;
+}
+
+// the time of the last onset is 0 before the first one, and with a delay that
+// would put it before the start: it was 2^32 samples later
+int test_last_before_the_start(void) {
+  const uint_t hop_size = 512;
+  uint_t low_latency, i, j, err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (low_latency = 0; low_latency < 2; low_latency++) {
+    aubio_onset_t *o = new_aubio_onset("hfc", 1024, hop_size, 44100);
+    uint_t seed = 1, last = 0;
+    if (!o || aubio_onset_set_low_latency(o, low_latency))
+      return 1;
+    fvec_zeros(in);
+    for (i = 0; i < 60 && !last; i++) {
+      if (!last_is(o, 0)) {
+        PRINT_ERR("%u samples before the first onset\n",
+                  aubio_onset_get_last(o));
+        err = 1;
+        break;
+      }
+      for (j = 0; i >= 40 && j < hop_size; j++)
+        in->data[j] = (smpl_t)(.5 * utils_lcg_noise(&seed));
+      aubio_onset_do(o, in, out);
+      if (out->data[0] > 0)
+        last = aubio_onset_get_last(o);
+    }
+    aubio_onset_set_delay(o, 1000000);
+    if (!last || !last_is(o, 0)) {
+      PRINT_ERR("onset at %u, and at %u with a delay of 1000000\n", last,
+                aubio_onset_get_last(o));
+      err = 1;
+    }
+    del_aubio_onset(o);
+  }
+  del_fvec(in);
   del_fvec(out);
   return err;
 }

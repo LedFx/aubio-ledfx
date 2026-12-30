@@ -109,8 +109,9 @@ smpl_t aubio_tempo_get_downbeat_activation(aubio_tempo_t *o);
 
   \return the time of the beat plus the delay of aubio_tempo_set_delay(); before
   the first beat, the delay alone (in both cases plus the phase advance, see
-  aubio_tempo_set_phase_advance_s()). Returned modulo 2^32: use
-  aubio_tempo_get_last_s() or aubio_tempo_get_last_ms() for longer streams
+  aubio_tempo_set_phase_advance_s()). 0 when a negative delay would put it
+  before the start. Returned modulo 2^32: use aubio_tempo_get_last_s() or
+  aubio_tempo_get_last_ms() for longer streams
 
 */
 uint_t aubio_tempo_get_last(aubio_tempo_t *o);
@@ -119,12 +120,16 @@ uint_t aubio_tempo_get_last(aubio_tempo_t *o);
 
   \param o tempo detection object as returned by ::new_aubio_tempo
 
+  \return the time of aubio_tempo_get_last(), but not modulo 2^32
+
 */
 smpl_t aubio_tempo_get_last_s(aubio_tempo_t *o);
 
 /** get the time of the latest beat detected, in milliseconds
 
   \param o tempo detection object as returned by ::new_aubio_tempo
+
+  \return the time of aubio_tempo_get_last(), but not modulo 2^32
 
 */
 smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
@@ -495,8 +500,8 @@ uint_t aubio_tempo_was_tatum(aubio_tempo_t *o);
    \return the time of the last beat, or of a tatum that
    aubio_tempo_was_tatum() reported since: the time of the tatum itself, not
    of the hop that reported it, with the delay and the phase advance added,
-   as in aubio_tempo_get_last(). In single precision it is rounded past 2^24
-   samples
+   as in aubio_tempo_get_last(), but a time before the start is negative. In
+   single precision it is rounded past 2^24 samples
 
 */
 smpl_t aubio_tempo_get_last_tatum(aubio_tempo_t *o);
