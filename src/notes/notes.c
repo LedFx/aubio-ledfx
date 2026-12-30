@@ -120,7 +120,7 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
       !o->note_buffer2)
     goto fail;
 
-  o->curnote = -1.;
+  o->curnote = 0.; // no note is on
   o->newnote = 0.;
 
   aubio_notes_set_silence(o, AUBIO_DEFAULT_NOTES_SILENCE);
