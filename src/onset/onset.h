@@ -136,7 +136,7 @@ smpl_t aubio_onset_get_last_ms(const aubio_onset_t *o);
 /** set onset detection adaptive whitening
 
   \param o onset detection object as returned by new_aubio_onset()
-  \param enable 1 to enable, 0 to disable
+  \param enable 0 to disable, any other value to enable
 
   \return 0 if successful, 1 otherwise
 
