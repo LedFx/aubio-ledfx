@@ -150,7 +150,8 @@
         "get_note_on": 0.0,
         "get_release_drop": 10.0,
         "get_silence": -70.0,
-        "get_velocity": 0.0
+        "get_velocity": 0.0,
+        "reset": null
       },
       "other_methods": ["set_minioi_ms", "set_release_drop", "set_silence"]
     },
@@ -179,7 +180,8 @@
         "get_silence": -70.0,
         "get_threshold": 0.15,
         "get_thresholded_descriptor": 0.0,
-        "is_onset": false
+        "is_onset": false,
+        "reset": null
       },
       "other_methods": [
         "set_awhitening", "set_compression", "set_default_parameters", "set_delay",
@@ -217,14 +219,15 @@
         "get_pitch": 0.0,
         "get_silence": -50.0,
         "get_tolerance": 0.85,
-        "get_unit": "Hz"
+        "get_unit": "Hz",
+        "reset": null
       },
       "other_methods": ["set_silence", "set_tolerance", "set_unit"]
     },
     "pvoc": {
       "attributes": {"hop_s": 512, "win_s": 1024},
       "constants": {},
-      "methods": {},
+      "methods": {"reset": null},
       "other_methods": ["rdo", "set_window"]
     },
     "sections": {
@@ -305,7 +308,9 @@
         "get_silence": -90.0,
         "get_tatum_signature": 4,
         "get_threshold": 0.3,
-        "is_beat": false
+        "is_beat": false,
+        "reset": null,
+        "was_tatum": 0
       },
       "other_methods": [
         "set_bar_length", "set_delay", "set_delay_ms", "set_delay_s",

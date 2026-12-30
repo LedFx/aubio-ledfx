@@ -133,6 +133,14 @@ cdef class pvoc:
         done(RuntimeError)
         return self.signal
 
+    def reset(self):
+        """Forget the sound so far, of calls and of rdo(), to start on another song
+        without making a new object: this one then gives what a new one with the same
+        window gives. The window stays, and nothing is allocated. The arrays that earlier
+        calls returned stay as they are."""
+        with cython.critical_section(self):
+            aubio_pvoc_reset(self.o)
+
     def set_window(self, window_type, /):
         """Set window function. The gain of `rdo` adapts to it.
 

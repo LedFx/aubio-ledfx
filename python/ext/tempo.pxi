@@ -72,6 +72,17 @@ cdef class tempo:
         with cython.critical_section(self):
             return output_value(self.out, 0) != 0
 
+    def reset(self):
+        """Forget the sound so far, to start on another song without making a new object:
+        this one then gives what a new one with the same settings gives, has no tempo and
+        counts the time from 0. All settings stay, and nothing is allocated.
+        set_fast_response() can be called again.
+
+        The array that the last call returned is set to 0, so is_beat() is False.
+        Raises ValueError if that array was resized or made read-only: then nothing is
+        reset."""
+        start_again(self, self.o, aubio_tempo_reset, self.out, 1)
+
     def get_activation(self):
         """With the method `beatnn`, the probability from 0 to 1 that a beat fell 2 hops
         before the end of the last hop. With any other, the value of the onset detection
@@ -258,8 +269,8 @@ cdef class tempo:
         1 estimates the tempo every second from the last 6 seconds, of which the newest
         count most, 0 every 1.5 s from all of them alike. A change is followed about 2 s
         sooner with 1, but music of 80 to 100 bpm is read at double its tempo more often:
-        set_prior() helps. Once the object has been called this can't be changed any
-        more: ValueError is raised, as it is if the tempo of set_prior() would then be
+        set_prior() helps. Once the object has been called this can't be changed until
+        reset(): ValueError is raised, as it is if the tempo of set_prior() would then be
         out of range."""
         set_count(
             self, self.o, aubio_tempo_set_fast_response, fast,
@@ -271,9 +282,8 @@ cdef class tempo:
             return aubio_tempo_get_fast_response(self.o)
 
     def set_tatum_signature(self, signature, /):
-        """Set the number of tatums in a beat, from 1 to 64: 4 by default. No other
-        method tells the tatums between two beats yet. Raises ValueError if it is out of
-        this range."""
+        """Set the number of tatums in a beat, from 1 to 64: 4 by default. See
+        was_tatum(). Raises ValueError if it is out of this range."""
         set_count(
             self, self.o, aubio_tempo_set_tatum_signature, signature,
             "tempo.set_tatum_signature()", "signature")
@@ -283,9 +293,29 @@ cdef class tempo:
         with cython.critical_section(self):
             return aubio_tempo_get_tatum_signature(self.o)
 
+    def was_tatum(self):
+        """Whether the last hop has a beat (2), a tatum (1) or neither (0). None comes
+        before the first beat.
+
+        Tatums divide the time after a beat, at the period of the tempo, into 4 parts a
+        beat unless set_tatum_signature() was called. There can be more or fewer of them
+        between two beats while the tempo changes. The phase advance moves them earlier,
+        with the beats.
+
+        They stop with the beats: once the sound has stayed below the level of
+        set_silence() for longer than a beat, and while there is no phase. The next one
+        comes after the next beat.
+
+        Call this once after each hop, as tatums are only found by asking. The tatum of a
+        hop that wasn't asked about can come with the next one, but a beat is lost. If
+        several tatums fall in one hop, the latest counts."""
+        with cython.critical_section(self):
+            return aubio_tempo_was_tatum(self.o)
+
     def get_last_tatum(self):
-        """Time of the last beat, in samples, with the delay and the phase advance added
-        as in get_last(), but below 0 if it is before the start."""
+        """Time of the last beat, or of a tatum that was_tatum() has reported since, in
+        samples, with the delay and the phase advance added as in get_last(), but below 0
+        if it is before the start."""
         with cython.critical_section(self):
             return aubio_tempo_get_last_tatum(self.o)
 

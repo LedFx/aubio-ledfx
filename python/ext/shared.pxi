@@ -157,6 +157,19 @@ cdef int set_text(
     return refused(err, called)
 
 
+cdef int start_again(
+        self, object_t *o, void (*reset)(object_t *) noexcept nogil, cnp.ndarray out,
+        uint_t length) except -1:
+    """reset() of a class whose getters read out, the array that it returns: 0 there, as
+    in a new object."""
+    cdef fvec_t results
+    with cython.critical_section(self):
+        output_vector(out, length, &results)
+        reset(o)
+        fvec_zeros(&results)
+    return 0
+
+
 cdef cnp.ndarray from_samples(
         self, object_t *o,
         void (*compute)(object_t *, const fvec_t *, fvec_t *) noexcept nogil,

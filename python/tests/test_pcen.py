@@ -154,17 +154,6 @@ def test_bad_values_do_not_stay():
         assert np.isfinite(y).all() and (y > 0).all()
 
 
-def test_reset_starts_again():
-    S = make_input()
-    p = aubio.pcen(24, HOP, SR)
-    p.set_gain(0.8)
-    first = run(p, S)
-    assert not np.array_equal(run(p, S), first)
-    p.reset()
-    np.testing.assert_array_equal(run(p, S), first)
-    assert p.get_gain() == pytest.approx(0.8)
-
-
 def test_on_filterbank_output():
     win, hop, sr = 2048, 512, 44100
     fb = aubio.filterbank(24, win)

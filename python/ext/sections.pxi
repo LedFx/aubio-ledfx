@@ -12,9 +12,10 @@ cdef class sections:
     breakdown.
 
     A call takes a hop of `hop_size` samples and the :class:`tempo` that has just
-    processed it. That has to be made with the same `hop_size` and `samplerate`, and is
-    only read, so its beats are the same with or without `sections`. A hop with a sample
-    that is NaN, infinite or beyond 1e10 is read as silence.
+    processed it. That has to be made with the same `hop_size` and `samplerate`, or
+    ValueError is raised, and is only read, so its beats are the same with or without
+    `sections`. A hop with a sample that is NaN, infinite or beyond 1e10 is read as
+    silence.
 
     It returns 8 values: the probabilities of other, buildup, drop and
     breakdown (they sum to 1), the intensity (the probabilities weighted
@@ -101,6 +102,10 @@ cdef class sections:
             raise TypeError(
                 f"tempo of sections must be an aubio.tempo, not {type_name(given)}")
         beats = <tempo>given
+        if (beats._hop_size, beats._samplerate) != (self._hop_size, self._samplerate):
+            raise ValueError(
+                f"tempo of sections must have hop_size {self._hop_size} and samplerate"
+                f" {self._samplerate}, not {beats._hop_size} and {beats._samplerate}")
         # aubio reads the tempo, which other threads can call
         with cython.critical_section(self, beats):
             array = input_vector(x, "input of sections", self._hop_size, &samples)
@@ -216,6 +221,13 @@ cdef class sections:
             return aubio_sections_get_provisional_probability(self.o)
 
     def reset(self):
-        """Forget the past, to start on a new song. The settings stay."""
-        with cython.critical_section(self):
-            aubio_sections_reset(self.o)
+        """Forget the sound so far, to start on another song without making a new object:
+        this one then gives what a new one with the same settings gives. All settings
+        stay, and nothing is allocated. Reset the tempo too.
+
+        The array that the last call returned is set to 0, so get_drop_start() is
+        False.
+        Raises ValueError if that array was resized or made read-only: then nothing is
+        reset."""
+        start_again(
+            self, self.o, aubio_sections_reset, self.out, AUBIO_SECTIONS_NOUT)

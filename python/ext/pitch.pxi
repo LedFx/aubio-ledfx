@@ -84,6 +84,16 @@ cdef class pitch:
         with cython.critical_section(self):
             return aubio_pitch_get_confidence(self.o)
 
+    def reset(self):
+        """Forget the sound so far, to start on another song without making a new object:
+        this one then gives what a new one with the same settings gives. All settings
+        stay, and nothing is allocated.
+
+        The array that the last call returned is set to 0, so get_pitch() gives 0.
+        Raises ValueError if that array was resized or made read-only: then nothing is
+        reset."""
+        start_again(self, self.o, aubio_pitch_reset, self.out, 1)
+
     def set_tolerance(self, tol, /):
         """Set the threshold of the difference function, for `yin`, `yinfast` (0.15 by
         default) and `yinfft` (0.85). With any other method this does nothing.

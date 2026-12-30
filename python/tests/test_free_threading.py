@@ -215,6 +215,7 @@ def shared_pvoc() -> Shared:
             lambda: obj.rdo(out),
             lambda: replace_arrays(out),
             lambda: replace_arrays(spectrum),
+            obj.reset,
             lambda: obj.set_window("hanning"),
         ],
         check,
@@ -254,7 +255,9 @@ def shared_tempo() -> Shared:
         [
             lambda: obj(hop),
             lambda: obj(copied),
+            obj.reset,
             obj.is_beat,
+            obj.was_tatum,
             obj.get_bpm,
             lambda: obj.set_threshold(0.3),
         ],
@@ -273,6 +276,7 @@ def shared_onset() -> Shared:
         [
             lambda: obj(hop),
             lambda: obj(copied),
+            obj.reset,
             obj.is_onset,
             obj.get_last,
             lambda: obj.set_threshold(0.3),
@@ -293,6 +297,7 @@ def shared_pitch() -> Shared:
         [
             lambda: obj(hop),
             lambda: obj(copied),
+            obj.reset,
             obj.get_pitch,
             obj.get_confidence,
             lambda: obj.set_unit("midi"),
@@ -313,6 +318,7 @@ def shared_notes() -> Shared:
         [
             lambda: obj(hop),
             lambda: obj(copied),
+            obj.reset,
             obj.get_note_on,
             obj.get_silence,
             lambda: obj.set_silence(-60),
