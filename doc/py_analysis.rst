@@ -135,7 +135,8 @@ next call that writes into it.
 
 The drums getters read the last call or :meth:`drums.do_kick`, whichever
 ran last; ``get_kick_probability()`` and ``get_filtered_kick()`` read
-the last :meth:`drums.do_kick` and are 0 before it. Before the first
+the last :meth:`drums.do_kick` and are 0 before it: a call leaves them
+as they are. :meth:`drums.reset` sets all of them to 0. Before the first
 call every getter in the table is 0 (or False), but for ``get_intensity()``,
 which starts at 0.4, the intensity of ``OTHER``. ``drums.NOUT``, ``drums.KICK_NOUT``,
 ``sections.NOUT`` and the feature counts ``drums.KICK_NFEAT`` and

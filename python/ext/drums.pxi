@@ -46,7 +46,8 @@ cdef class drums:
     window; at 44.1 kHz with a hop of 512, use a 2048-point window.
 
     Each value has a getter that reads it from the last call or
-    :meth:`do_kick` (:meth:`get_kick`, :meth:`get_snare`,
+    :meth:`do_kick`, and the last two, which a call doesn't give, from
+    the last :meth:`do_kick` (:meth:`get_kick`, :meth:`get_snare`,
     :meth:`get_hat`, :meth:`get_kick_flux`, :meth:`get_snare_flux`,
     :meth:`get_hat_flux`, :meth:`get_kick_probability`,
     :meth:`get_filtered_kick`), and the constants `drums.KICK` to
@@ -179,14 +180,15 @@ cdef class drums:
     def get_kick_probability(self):
         """From the last do_kick(): the probability that the kick hit of get_kick_delay()
         hops ago was a kick drum and not a bass note. 0 if that hop had none, and before
-        the first do_kick() (output[drums.KICK_PROBABILITY])."""
+        the first do_kick(). A call leaves it as it is
+        (output[drums.KICK_PROBABILITY])."""
         with cython.critical_section(self):
             return output_value(self.kick_out, DRUMS_KICK_PROBABILITY)
 
     def get_filtered_kick(self):
         """From the last do_kick(): the strength of the kick hit of get_kick_delay() hops
-        ago if its probability reached get_kick_threshold(), else 0
-        (output[drums.FILTERED_KICK])."""
+        ago if its probability reached get_kick_threshold(), else 0. A call leaves it as
+        it is (output[drums.FILTERED_KICK])."""
         with cython.critical_section(self):
             return output_value(self.kick_out, DRUMS_FILTERED_KICK)
 
@@ -244,9 +246,15 @@ cdef class drums:
             return aubio_drums_get_threshold(self.o)
 
     def reset(self):
-        """Forget the past, to start on a new song. The settings stay."""
+        """Forget the past, to start on a new song. The settings stay. This sets the arrays
+        of the last call and of the last do_kick() to 0, as the getters read them."""
+        cdef fvec_t results, kick_results
         with cython.critical_section(self):
+            output_vector(self.out, DRUMS_NOUT, &results)
+            output_vector(self.kick_out, AUBIO_DRUMS_KICK_NOUT, &kick_results)
             aubio_drums_reset(self.o)
+            fvec_zeros(&results)
+            fvec_zeros(&kick_results)
 
 
 cdef double last_value(drums self, cnp.npy_intp index) except? -1:

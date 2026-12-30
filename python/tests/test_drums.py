@@ -303,6 +303,29 @@ def test_getters_read_the_last_array():
     assert d.get_kick_probability() == kick[6] and d.get_filtered_kick() == kick[7]
 
 
+@pytest.mark.parametrize("last", ["call", "do_kick"])
+def test_reset_clears_what_the_getters_read(last: str) -> None:
+    """whichever ran last, also when both are used in turn, and in the arrays
+    that the caller has"""
+    x = drum_kit()
+    pv, d = aubio.pvoc(WIN, HOP), aubio.drums(WIN, HOP, SR)
+    seen: set[str] = set()
+    outputs: dict[str, np.ndarray] = {}
+    for n, i in enumerate(range(0, len(x) - HOP + 1, HOP)):
+        hop = x[i:i + HOP]
+        kind = last if n % 2 else "do_kick"
+        outputs[kind] = d(pv(hop)) if kind == "call" else d.do_kick(pv(hop), hop)
+        if kind != last:
+            continue
+        found = {getter for getter, _ in KICK_GETTERS if getattr(d, getter)() != 0}
+        if found - seen:
+            seen |= found
+            d.reset()
+            assert [getattr(d, getter)() for getter, _ in KICK_GETTERS] == [0] * 8
+            assert not any(out.any() for out in outputs.values())
+    assert seen == {getter for getter, _ in KICK_GETTERS}
+
+
 def test_getters_refuse_a_resized_output():
     """the caller holds the output array: a getter raises, never reads past
     it, once that array was shrunk or retyped"""

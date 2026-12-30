@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 import numpy as np
 import pytest
+from utils import grown_kb
 
 import aubio
 
@@ -64,32 +65,10 @@ def test_failed_constructor_does_not_leak(name):
     assert growth < 64 * 1024, f"{name}: {growth} bytes kept after 20000 calls"
 
 
-# 64 windows of 2 ** 20 values need 256 MB together (512 in double precision).
-# In a process of its own, so that no other test changes the memory in use.
-WINDOW_SCRIPT = """
-import aubio
-
-def resident_mb():
-    with open("/proc/self/status") as status:
-        for line in status:
-            if line.startswith("VmRSS:"):
-                return int(line.split()[1]) // 1024
-
-for _ in range(4):
-    aubio.window("ones", 2 ** 20)
-before = resident_mb()
-for _ in range(64):
-    aubio.window("ones", 2 ** 20)
-print(resident_mb() - before)
-"""
-
-
 @pytest.mark.skipif(sys.platform != "linux", reason="reads /proc")
 def test_windows_are_freed():
-    run = subprocess.run([sys.executable, "-c", WINDOW_SCRIPT],
-                         capture_output=True, text=True, timeout=120)
-    assert run.returncode == 0, run.stderr[-2000:]
-    assert int(run.stdout) < 64, f"memory grew by {run.stdout.strip()} MB"
+    # 64 windows of 2 ** 20 values need 256 MB together (512 in double precision)
+    assert grown_kb("", 'aubio.window("ones", 2 ** 20)', times=64) < 64 * 1024
 
 
 @pytest.mark.parametrize("kind, parts", [

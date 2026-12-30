@@ -2,6 +2,8 @@
 
 import os
 import struct
+import subprocess
+import sys
 import numpy as np
 
 def is32bit():
@@ -49,3 +51,38 @@ def hops(samples, hop_size):
         yield np.ascontiguousarray(block), read
         if read < hop_size:
             break
+
+# Everything in a process of its own, so that no other test changes the memory
+# in use.
+GROWTH = """
+import aubio
+
+def resident_kb():
+    with open("/proc/self/status") as status:
+        for line in status:
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1])
+
+{setup}
+for _ in range(50):
+    {call}
+grown = []
+for _ in range(3):
+    before = resident_kb()
+    for _ in range({times}):
+        {call}
+    grown.append(resident_kb() - before)
+print(min(grown))
+"""
+
+
+def grown_kb(setup: str, call: str, times: int) -> int:
+    """By how much these calls make the process grow, after 50 others: the least of three
+    rounds. A leak grows in each. The system can add megabytes once, whatever is called:
+    a free-threaded Python has 12 to 16 MB of holes that huge pages would fill."""
+    script = GROWTH.format(setup=setup, call=call, times=times)
+    run = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
+    )
+    assert run.returncode == 0, run.stderr[-2000:]
+    return int(run.stdout)
