@@ -414,25 +414,32 @@ static void keep_message(sint_t level, const char_t *message, void *data) {
   m->count++;
 }
 
-/* a method that does not exist: the descriptor says why, then tempo fails */
-static uint_t test_unknown_method(void) {
-  messages_t m = {0, {""}};
-  aubio_tempo_t *o;
-  aubio_log_set_level_function(AUBIO_LOG_ERR, keep_message, &m);
-  aubio_log_set_level_function(AUBIO_LOG_WRN, keep_message, &m);
-  o = new_aubio_tempo("abcd", 1024, 512, 44100);
-  aubio_log_reset();
-  if (o || m.count != 2 ||
-      strstr(m.text[0], "AUBIO ERROR: specdesc: unknown spectral descriptor "
-                        "type 'abcd'. ") != m.text[0] ||
-      strcmp(m.text[1], "AUBIO ERROR: tempo: failed creating tempo object\n") !=
-          0) {
-    PRINT_ERR("unknown method: %d messages, %s%s", m.count, m.text[0],
-              m.text[1]);
-    del_aubio_tempo(o);
-    return 1;
+/* what can't be made says why, and nothing after that */
+static uint_t test_reason_of_a_refusal(void) {
+  const struct {
+    const char_t *method;
+    uint_t samplerate;
+    const char *reason;
+  } refused[] = {
+      /* from the descriptor, and from the filterbank of the network */
+      {"abcd", 44100, "specdesc: unknown spectral descriptor type 'abcd'"},
+      {"beatnn", 1, "filterbank: "}};
+  uint_t i, err = 0;
+  for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+    messages_t m = {0, {""}};
+    aubio_tempo_t *o;
+    aubio_log_set_level_function(AUBIO_LOG_ERR, keep_message, &m);
+    aubio_log_set_level_function(AUBIO_LOG_WRN, keep_message, &m);
+    o = new_aubio_tempo(refused[i].method, 1024, 512, refused[i].samplerate);
+    aubio_log_reset();
+    if (o || m.count != 1 || !strstr(m.text[0], refused[i].reason)) {
+      PRINT_ERR("%s at %d Hz: %d messages, %s%s", refused[i].method,
+                refused[i].samplerate, m.count, m.text[0], m.text[1]);
+      del_aubio_tempo(o);
+      err = 1;
+    }
   }
-  return 0;
+  return err;
 }
 
 /* the error names the time as the caller gave it, with its unit */
@@ -509,7 +516,7 @@ int main(void) {
   err |= test_fast_response_keeps_prior();
   err |= test_delay_limits();
   err |= test_refused_time_messages();
-  err |= test_unknown_method();
+  err |= test_reason_of_a_refusal();
   aubio_cleanup();
   return err;
 }

@@ -179,6 +179,26 @@ static int test_wrong_lengths(uint_t size) {
   return 0;
 }
 
+static void keep_message(sint_t level, const char_t *message, void *data) {
+  (void)level;
+  snprintf((char *)data, 256, "%s", message);
+}
+
+// the last error is the reason
+static int test_refused_size(uint_t size, const char *reason) {
+  char message[256] = "";
+  aubio_dct_t *dct;
+  aubio_log_set_level_function(AUBIO_LOG_ERR, keep_message, message);
+  dct = new_aubio_dct(size);
+  aubio_log_reset();
+  if (dct || !strstr(message, reason)) {
+    PRINT_ERR("dct of size %u gave: %s\n", size, message);
+    del_aubio_dct(dct);
+    return 1;
+  }
+  return 0;
+}
+
 int main(void) {
   int return_code = 0;
   uint_t win_s = 32;         // window size
@@ -187,10 +207,12 @@ int main(void) {
   aubio_dct_t *dct = new_aubio_dct(win_s);
   aubio_dct_t *tmp;
 
-  EXPECT_LOGGED(if (new_aubio_dct(0)) return 1);
+  if (test_refused_size(0, "size > 0, requested 0"))
+    return 1;
 #ifdef AUBIO_DCT_OOURA
   // the size of ooura's table wraps around in 32 bits
-  EXPECT_LOGGED(if (new_aubio_dct(1u << 30)) return 1);
+  if (test_refused_size(1u << 30, "size 1073741824 is too large"))
+    return 1;
 #endif
 
   fvec_t *in = new_fvec(win_s);     // input buffer

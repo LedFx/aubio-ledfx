@@ -37,6 +37,13 @@ NAMES: dict[str, object] = {
 
 VECTOR = f"must be a numpy array of {aubio.float_type}"
 
+UNKNOWN_METHOD = (
+    "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'. Onset novelty"
+    " functions: energy, specdiff, hfc, complex, phase, wphase, mkl, kl, specflux,"
+    " superflux, default. Spectral shape functions: centroid, spread, skewness,"
+    " kurtosis, slope, decrease, rolloff, flatness."
+)
+
 ROWS: list[tuple[str, type[Exception], str]] = [
     # the constructor
     (
@@ -120,10 +127,7 @@ ROWS: list[tuple[str, type[Exception], str]] = [
     (
         "aubio.onset('nope')",
         RuntimeError,
-        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'. Onset novelty"
-        " functions: energy, specdiff, hfc, complex, phase, wphase, mkl, kl, specflux,"
-        " superflux, default. Spectral shape functions: centroid, spread, skewness,"
-        " kurtosis, slope, decrease, rolloff, flatness.",
+        UNKNOWN_METHOD,
     ),
     (
         "aubio.onset('centroid')",
@@ -244,6 +248,27 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "onset.set_delay_ms(1e30)",
         ValueError,
         "AUBIO ERROR: onset: delay should fit in 32 bits as samples, got 1e+30 ms",
+    ),
+    # the reason comes from the object inside that couldn't be made
+    (
+        "aubio.notes('nope')",
+        RuntimeError,
+        UNKNOWN_METHOD,
+    ),
+    (
+        "aubio.notes('hfc', 512, 1024)",
+        RuntimeError,
+        "AUBIO ERROR: onset: hop size (1024) is larger than win size (512)",
+    ),
+    (
+        "aubio.tempo('nope')",
+        RuntimeError,
+        UNKNOWN_METHOD,
+    ),
+    (
+        "aubio.tempo('beatnn', samplerate=1)",
+        RuntimeError,
+        "AUBIO ERROR: filterbank: fmin (30) should be lower than fmax (0.5)",
     ),
     (
         "aubio.notes().set_minioi_ms(-1)",

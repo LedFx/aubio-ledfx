@@ -59,9 +59,12 @@ CHANGED |= {
         "fft(win_s=1)": "fft: got size 1, but can not be < 2",
         "fft(win_s=True)": "fft: got size 1, but can not be < 2",
         "mfcc(n_filters=1)": "mfcc: n_coeffs (13) is larger than n_filters (1)",
+        "notes(buf_size=1)": "onset: got buffer_size 1, but can not be < 2",
         "pvoc(win_s=1)": "pvoc: got win_s 1, but can not be < 2",
+        "notes(method='nope')": UNKNOWN_DESCRIPTOR,
         "onset(method='nope')": UNKNOWN_DESCRIPTOR,
         "specdesc(method='nope')": UNKNOWN_DESCRIPTOR,
+        "tempo(method='nope')": UNKNOWN_DESCRIPTOR,
     }.items()
 }
 CHANGED |= {
