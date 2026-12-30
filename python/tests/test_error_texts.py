@@ -1,0 +1,310 @@
+"""What the errors say: which argument is wrong, what is allowed and what came, with
+the names that the caller wrote. A class that moves to Cython adds its rows, and its
+name to IN_CYTHON (test_snapshot.py), which looks at all of its errors."""
+
+from __future__ import annotations
+
+import pickle
+import re
+import sys
+import traceback
+from collections.abc import Callable
+
+import numpy as np
+import pytest
+
+import aubio
+
+# with any arguments, for those that the type stub refuses
+set_silence: Callable[..., None] = aubio.onset().set_silence
+
+# what the code in ROWS can use
+NAMES: dict[str, object] = {
+    "aubio": aubio,
+    "np": np,
+    "nan": float("nan"),
+    "pickle": pickle,
+    "onset": aubio.onset(),
+    "hop": aubio.fvec(512),
+    # a class made where there is no __name__ has no __module__
+    "NoModule": eval("type('NoModule', (), {})", {}),
+    "other_float": "float32" if aubio.float_type == "float64" else "float64",
+}
+
+VECTOR = f"must be a numpy array of {aubio.float_type}"
+
+ROWS: list[tuple[str, type[Exception], str]] = [
+    # the constructor
+    (
+        "aubio.onset(nope=1)",
+        TypeError,
+        "onset() got an unexpected keyword argument 'nope'"
+        if sys.version_info >= (3, 13)
+        else "'nope' is an invalid keyword argument for onset()",
+    ),
+    (
+        "aubio.onset('hfc', 1024, 512, 44100, 5)",
+        TypeError,
+        "onset() takes at most 4 arguments (5 given)",
+    ),
+    (
+        "aubio.onset('hfc', method='hfc')",
+        TypeError,
+        "argument for onset() given by name ('method') and position (1)",
+    ),
+    (
+        "aubio.onset(1)",
+        TypeError,
+        "onset() argument 'method' must be a str, not int",
+    ),
+    (
+        "aubio.onset(None)",
+        TypeError,
+        "onset() argument 'method' must be a str, not None",
+    ),
+    (
+        "aubio.onset('hf\\0c')",
+        ValueError,
+        "onset() argument 'method' must not contain a null character",
+    ),
+    (
+        "aubio.onset('\\ud800')",
+        UnicodeEncodeError,
+        "'utf-8' codec can't encode character '\\ud800' in position 0:"
+        " surrogates not allowed in onset() argument 'method'",
+    ),
+    (
+        "aubio.onset(NoModule())",
+        TypeError,
+        "onset() argument 'method' must be a str, not NoModule",
+    ),
+    (
+        "aubio.onset('hfc', 1.5)",
+        TypeError,
+        "onset() argument 'buf_size' must be an integer, not float",
+    ),
+    (
+        "aubio.onset(hop_size='x')",
+        TypeError,
+        "onset() argument 'hop_size' must be an integer, not str",
+    ),
+    (
+        "aubio.onset('hfc', 2**40)",
+        OverflowError,
+        "onset() argument 'buf_size' must be at most 2147483647, got 1099511627776",
+    ),
+    (
+        "aubio.onset(samplerate=2**99999)",
+        OverflowError,
+        "onset() argument 'samplerate' must be at most 2147483647,"
+        " got a much larger number",
+    ),
+    (
+        "aubio.onset(hop_size=-(2**31) - 1)",
+        OverflowError,
+        "onset() argument 'hop_size' must be at least -2147483648, got -2147483649",
+    ),
+    (
+        "aubio.onset(hop_size=-(2**99))",
+        OverflowError,
+        "onset() argument 'hop_size' must be at least -2147483648,"
+        " got a much smaller number",
+    ),
+    (
+        "aubio.onset('hfc', -1)",
+        ValueError,
+        "onset() argument 'buf_size' must not be negative, got -1",
+    ),
+    (
+        "aubio.onset('nope')",
+        RuntimeError,
+        "AUBIO ERROR: specdesc: unknown spectral descriptor type 'nope'",
+    ),
+    (
+        "aubio.onset('hfc', 512, 1024)",
+        RuntimeError,
+        "AUBIO ERROR: onset: hop size (1024) is larger than win size (512)",
+    ),
+    # a call
+    ("onset()", TypeError, "calling an onset object takes one argument, input (0 given)"),
+    (
+        "onset(hop, hop)",
+        TypeError,
+        "calling an onset object takes one argument, input (2 given)",
+    ),
+    (
+        "onset(hop, nope=1)",
+        TypeError,
+        "calling an onset object takes no keyword arguments, got 'nope'",
+    ),
+    ("onset([1.0])", ValueError, f"input of onset {VECTOR}, not list"),
+    ("onset(None)", ValueError, f"input of onset {VECTOR}, not None"),
+    ("onset(hop[0])", ValueError, f"input of onset {VECTOR}, not numpy.{aubio.float_type}"),
+    ("onset(aubio.cvec())", ValueError, f"input of onset {VECTOR}, not aubio.cvec"),
+    (
+        "onset(np.zeros(512, other_float))",
+        ValueError,
+        f"input of onset {VECTOR}, not of {NAMES['other_float']}",
+    ),
+    (
+        "onset(np.zeros(512, 'int16'))",
+        ValueError,
+        f"input of onset {VECTOR}, not of int16",
+    ),
+    (
+        "onset(hop.reshape(2, 256))",
+        ValueError,
+        "input of onset must have one dimension, not 2",
+    ),
+    ("onset(hop[:0])", ValueError, "input of onset must not be empty"),
+    ("onset(hop[:100])", ValueError, "input size of onset should be 512, not 100"),
+    # methods
+    (
+        "onset.set_silence()",
+        TypeError,
+        "onset.set_silence() takes exactly one argument (0 given)",
+    ),
+    (
+        "onset.set_silence(1, 2)",
+        TypeError,
+        "onset.set_silence() takes exactly one argument (2 given)",
+    ),
+    (
+        "onset.set_silence(silence=1)",
+        TypeError,
+        "onset.set_silence() takes no keyword arguments",
+    ),
+    (
+        "onset.get_last(1)",
+        TypeError,
+        "onset.get_last() takes no arguments (1 given)",
+    ),
+    (
+        "onset.set_silence('x')",
+        TypeError,
+        "onset.set_silence() argument 'silence' must be a real number, not str",
+    ),
+    (
+        "onset.set_silence(hop)",
+        TypeError,
+        "onset.set_silence() argument 'silence' must be a real number, not numpy.ndarray",
+    ),
+    (
+        "onset.set_silence(10**400)",
+        OverflowError,
+        "onset.set_silence() argument 'silence' is out of the range of a float",
+    ),
+    (
+        "onset.set_silence(nan)",
+        ValueError,
+        "AUBIO ERROR: onset: silence threshold should be finite, got nan",
+    ),
+    (
+        "onset.set_minioi(1.5)",
+        TypeError,
+        "onset.set_minioi() argument 'minioi' must be an integer, not float",
+    ),
+    (
+        "onset.set_minioi(-1)",
+        ValueError,
+        "onset.set_minioi() argument 'minioi' must not be negative, got -1",
+    ),
+    (
+        "onset.set_minioi_s(-1)",
+        ValueError,
+        "AUBIO ERROR: onset: minioi should be a positive time, got -1.000000",
+    ),
+    (
+        "onset.set_default_parameters('nope')",
+        ValueError,
+        "AUBIO ERROR: onset: unknown spectral descriptor type nope,"
+        " using default parameters.",
+    ),
+    (
+        "onset.set_default_parameters(1)",
+        TypeError,
+        "onset.set_default_parameters() argument 'onset_mode' must be a str, not int",
+    ),
+    # the object and the class
+    (
+        "onset.buf_size = 1",
+        AttributeError,
+        "attribute 'buf_size' of 'aubio.onset' objects is not writable",
+    ),
+    (
+        "del onset.buf_size",
+        AttributeError,
+        "attribute 'buf_size' of 'aubio.onset' objects is not writable",
+    ),
+    (
+        "onset.nope = 1",
+        AttributeError,
+        "'aubio.onset' object has no attribute 'nope'"
+        + " and no __dict__ for setting new attributes" * (sys.version_info >= (3, 13)),
+    ),
+    (
+        "class Subclass(aubio.onset): pass",
+        TypeError,
+        "type 'aubio.onset' is not an acceptable base type",
+    ),
+    ("pickle.dumps(onset)", TypeError, "cannot pickle 'aubio.onset' object"),
+    (
+        "aubio.onset.__new__(aubio.onset)(hop)",
+        RuntimeError,
+        "aubio.onset object is not initialised",
+    ),
+    (
+        "aubio.onset.get_last(3)",
+        TypeError,
+        "descriptor 'get_last' for 'aubio.onset' objects doesn't apply to a 'int' object",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("code", "error", "text"), ROWS, ids=[code for code, *_ in ROWS]
+)
+def test_text(code: str, error: type[Exception], text: str) -> None:
+    with pytest.raises(error) as raised:
+        exec(code, dict(NAMES))
+    assert raised.type is error
+    assert str(raised.value) == text
+
+
+def test_traceback_names_the_source_file() -> None:
+    """and not where it lay when aubio was built"""
+    with pytest.raises(TypeError) as raised:
+        exec("aubio.onset(nope=1)", dict(NAMES))
+    inside = traceback.extract_tb(raised.tb)[2:]
+    assert inside, "Cython gives its lines"
+    for frame in inside:
+        assert re.fullmatch(r"python/\w+\.(pyx|pxi)", frame.filename)
+        assert frame.name.startswith("aubio.") and "_aubio" not in frame.name
+
+
+def test_own_error_of_a_number_stays_the_cause() -> None:
+    class Number:
+        def __float__(self) -> float:
+            raise TypeError("not today")
+
+    with pytest.raises(TypeError, match=r"a real number, not \S+[.]Number$") as raised:
+        set_silence(Number())
+    assert str(raised.value.__cause__) == "not today"
+
+
+def test_plain_mistake_has_no_cause() -> None:
+    with pytest.raises(TypeError) as raised:
+        set_silence("x")
+    assert raised.value.__cause__ is None and raised.value.__suppress_context__
+
+
+def test_own_overflow_of_a_number_stays() -> None:
+    class Overflow(OverflowError):
+        pass
+
+    class Number:
+        def __float__(self) -> float:
+            raise Overflow("not today")
+
+    with pytest.raises(Overflow, match="^not today$"):
+        set_silence(Number())

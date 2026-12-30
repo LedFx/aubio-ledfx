@@ -130,11 +130,23 @@ cython_c_args += cc.get_supported_arguments('-Wno-float-conversion')
 if py.get_variable('Py_GIL_DISABLED', 0) != 1
   cython_c_args += ['-DPy_LIMITED_API=0x030B0000']
 endif
+# Copies in the build directory, where Cython runs: a traceback then says
+# python/onset.pxi, and not how to get from there to here.
+pyaubio_cython_sources = []
+foreach name : [
+  '_aubio.pyx',
+  'convert.pxi',
+  'libaubio.pxi',
+  'messages.pxi',
+  'onset.pxi',
+]
+  pyaubio_cython_sources += fs.copyfile('ext' / name, name)
+endforeach
 pyaubio_cython = static_library('aubio_cython',
-  'ext/_aubio.pyx',
+  pyaubio_cython_sources,
   include_directories: [include_directories('ext', '../src'), numpy_inc, config_inc],
   dependencies: py.dependency(),
-  cython_args: ['--module-name', 'aubio._aubio'],
+  cython_args: ['--module-name', 'aubio'], # see _aubio.pyx
   c_args: cython_c_args,
   pic: true,
 )
