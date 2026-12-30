@@ -31,7 +31,8 @@ Made = tuple[object, Step]
 WITHOUT_MEMORY = {"cvec", "dct", "fft", "fvec"}
 
 # Settings, and what follows from them, that have no setter of the same name.
-SETTINGS = {"get_prior_width", "get_fmin", "get_fmax", "get_kick_delay", "get_coeffs"}
+SETTINGS = {"get_prior_width", "get_fmin", "get_fmax", "get_kick_delay", "get_coeffs", "get_samplerate",
+            "get_feedforward", "get_feedback"}
 ARGUMENTS = {("sections", "get_probability"): range(4)}
 
 LAST = "the time of the last one"
