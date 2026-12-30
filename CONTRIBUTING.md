@@ -120,6 +120,13 @@ The weekly run and runs by hand build everything. So do release tags, except for
 the documentation, which is published after the release. Pull requests leave out
 the 32-bit Arm wheels, which can take the longest: they are built after the merge.
 
+GitHub's macOS runners are scarce, so a pull request gets macOS wheels only for
+changes that matter to macOS, and may be merged without them when GitHub has no
+Mac free. `CI passed` is then green, with a warning that names what is missing.
+Before you merge a change made for macOS, ask for a Mac again:
+`gh run rerun RUN_ID --failed`. A macOS job that had a runner has to succeed. The
+release pull request, `main` and releases never pass without their macOS wheels.
+
 With a [merge queue](https://github.com/LedFx/.github/blob/main/docs/merge-queue.md)
 on `main`, a pull request still runs all of this. To stay short, the queue runs
 only what two pull requests most easily break together: the checks and, where the
@@ -127,9 +134,9 @@ changes call for them, the release build of the C tests, clang-tidy, the type
 stubs, and the Linux x86_64 and Windows wheels. The push to `main` of a commit the
 queue tested leaves out the jobs that passed there. It runs the rest that its
 changes call for: the sanitizers, Valgrind, the other builds of the C tests, the
-documentation, the 64-bit and 32-bit Arm wheels for Linux and, as on a pull
-request, macOS wheels (for a release, nothing). So a failure there shows on
-`main`, after the merge.
+documentation, the 64-bit and 32-bit Arm wheels for Linux and, for the same
+changes as on a pull request, macOS wheels (for a release, nothing). So a failure
+there, or a missing Mac, shows on `main`, after the merge.
 
 ## Speed
 

@@ -81,10 +81,12 @@ jobs:
   # vector backend (fft.c, dct, filterbank.c, mathutils.c) and their tests,
   # and this workflow. GitHub's macOS
   # runners are scarce: in December 2026 nearly every red run was a macOS job
-  # cancelled before any runner took it, never a macOS test failure. Before a
-  # release PR is merged, a manual run on main (workflow_dispatch: every
-  # platform) must pass; the tag run builds every platform again and publishes
-  # nothing unless all of them pass.
+  # cancelled before any runner took it, never a macOS test failure. So a pull
+  # request passes without them when GitHub has no Mac free (see ci-passed). A
+  # push to main doesn't, so each push there plans them again until a run has
+  # passed. Before a release PR is merged, a manual run on main
+  # (workflow_dispatch: every platform) must pass; the tag run builds every
+  # platform again and publishes nothing unless all of them pass.
   # The documentation job has its own list, beside the one above: doc/,
   # .readthedocs.yaml, the headers and bindings it reads, the C test programs
   # (the C reference shows them as examples, and doc/develop.rst shows parts of
@@ -469,6 +471,8 @@ jobs:
           ZIZMOR_GITHUB_TOKEN: ${{ github.token }} # it may only read
       - name: Shared publication wiring contracts
         run: python3 ci/test_shared_release.py
+      - name: Test when "CI passed" lets a run through
+        run: python3 ci/test_ci_passed.py
 
   # The C library and its own test programs.
   c-tests:
@@ -914,26 +918,42 @@ jobs:
   # The one check to require in branch protection: skipped jobs count as
   # passed, so this fails explicitly unless each job ended as planned. Every
   # gating job belongs in needs and has a plan output of its own name.
+  #
+  # A pull request passes without the macOS wheels that GitHub had no Mac free
+  # for, as macOS runners are scarce; the push to main builds them after the
+  # merge. Not the release pull request, and no other event: a release never goes
+  # out without its Macs. A Mac job that had a runner has to succeed.
   ci-passed:
     name: CI passed
     if: always()
     needs: [plan, lint, c-tests, sanitizers, clang-tidy, typing, docs, python-double, build-sdist, build-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # whether a job of this run ever had a runner
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/ci_passed.py
+          sparse-checkout-cone-mode: false
       # A job is excused only when the plan left it out: a plan that failed
       # left no outputs, so then every job is expected to succeed.
-      - env:
+      - name: Compare each job with the plan
+        env:
+          GH_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
-          report=$(jq -r '
-            .plan.outputs as $plan
-            | to_entries[]
-            | (if $plan[.key] == "false" then "skipped" else "success" end) as $want
-            | "\(if .value.result == $want then "ok" else "BAD" end) \(.key): \(.value.result), expected \($want)"
-          ' <<< "$NEEDS")
-          echo "$report"
-          ! grep -q '^BAD' <<< "$report"
+          # Without an answer the file is empty, and no job counts as missing.
+          jobs="$RUNNER_TEMP/jobs.json"
+          gh api --paginate --slurp "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=all&per_page=100" > "$jobs" || : > "$jobs"
+          python3 ci/ci_passed.py "$jobs"
 
   publish-release:
     name: Publish verified package release
