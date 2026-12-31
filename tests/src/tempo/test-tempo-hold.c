@@ -299,7 +299,8 @@ static int test_not_twice(const char_t *method) {
   aubio_tempo_t *o = new_aubio_tempo(method, WIN, HOP, SR);
   if (!in || !out || !o || aubio_tempo_set_hold_s(o, hold))
     return 1;
-  for (k = 0; k < 30 && !err; k++) {
+  /* the phase goes back over a beat from 17 to 20 hops */
+  for (k = 12; k < 25 && !err; k++) {
     const uint_t back = STOP + 6 * SR + k * HOP;
     uint_t seed = 1;
     double last = 0;
