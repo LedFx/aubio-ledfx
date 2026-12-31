@@ -62,12 +62,17 @@
 #define PYIN_MAX_TRANSITION_RATE 35.92 // octaves per second
 // log(0) stand-in for impossible observations, as log(p + 1e-300)
 #define PYIN_LOG_FLOOR 1e-300
+// a voiced state under the first can't be on the best path as long as every
+// unvoiced state is over the second (see aubio_pitchpyinfft_voiced_max)
+#define PYIN_LIVE_VOICED ((smpl_t)(-400.))
+#define PYIN_LIVE_UNVOICED ((smpl_t)(-300.))
 #define PYIN_MAX_LAG 64
 #define PYIN_DEFAULT_LAG 0
 
 struct _aubio_pitchpyinfft_t {
   uint_t samplerate;
-  aubio_yinfft_core_t core; /**< yin function of yinfft */
+  aubio_yinfft_core_t core;       /**< yin function of yinfft */
+  aubio_yinfft_refiner_t refiner; /**< finds the exact pitch of a low note */
   // observation model
   uint_t min_period; /**< shortest period, in samples, for C8 */
   uint_t max_period; /**< longest period, in samples, for C1 */
@@ -114,6 +119,11 @@ static void aubio_pitchpyinfft_viterbi(aubio_pitchpyinfft_t *o,
 static uint_t aubio_pitchpyinfft_predecessor(const aubio_pitchpyinfft_t *o,
                                              const smpl_t *prev, uint_t state);
 static uint_t aubio_pitchpyinfft_alloc_lag(aubio_pitchpyinfft_t *o, uint_t lag);
+
+// the pitch bin nearest to a frequency, which may be outside the range
+static double aubio_pitchpyinfft_bin(double freq) {
+  return floor(12. * PYIN_BINS_PER_SEMITONE * log2(freq / PYIN_FMIN) + .5);
+}
 
 // regularized incomplete beta function I_x(a, b) for whole a and b
 static double beta_cdf(double x, uint_t a, uint_t b) {
@@ -164,7 +174,8 @@ aubio_pitchpyinfft_t *new_aubio_pitchpyinfft(uint_t samplerate, uint_t bufsize,
   }
   n_lags = o->max_period - o->min_period + 1;
 
-  if (aubio_yinfft_core_init(&o->core, samplerate, bufsize) != AUBIO_OK)
+  if (aubio_yinfft_core_init(&o->core, samplerate, bufsize) != AUBIO_OK ||
+      aubio_yinfft_refiner_init(&o->refiner, &o->core) != AUBIO_OK)
     goto beach;
   o->decay = AUBIO_ARRAY(double, n_lags + 1);
   o->boltz_norm = AUBIO_ARRAY(double, n_lags + 1);
@@ -263,6 +274,7 @@ void del_aubio_pitchpyinfft(aubio_pitchpyinfft_t *o) {
   if (!o)
     return;
   aubio_yinfft_core_del(&o->core);
+  aubio_yinfft_refiner_del(&o->refiner);
   if (o->decay)
     AUBIO_FREE(o->decay);
   if (o->boltz_norm)
@@ -352,13 +364,28 @@ smpl_t aubio_pitchpyinfft_get_confidence(aubio_pitchpyinfft_t *o) {
   return o->confidence;
 }
 
+// The yin function of yinfft puts low notes too high, by 33 cents in the median
+// from 80 to 110 Hz with 2048 samples at 44100 Hz. The track may keep that, as
+// it is off by the same all the time: only the bin given out is corrected, as
+// yinfft corrects its period.
+static uint_t aubio_pitchpyinfft_correct(aubio_pitchpyinfft_t *o,
+                                         uint_t state) {
+  const smpl_t rate = (smpl_t)o->samplerate;
+  smpl_t period = rate / o->freqs[state];
+  double bin;
+  period = aubio_yinfft_refiner_do(&o->refiner, &o->core,
+                                   (uint_t)(period + (smpl_t)0.5), period);
+  bin = aubio_pitchpyinfft_bin((double)(rate / period));
+  return (uint_t)MIN(MAX(bin, 0.), (double)(PYIN_N_BINS - 1));
+}
+
 void aubio_pitchpyinfft_do(aubio_pitchpyinfft_t *o, const fvec_t *input,
                            fvec_t *output) {
   const uint_t n = PYIN_N_BINS, size = 2 * PYIN_N_BINS;
   uint_t i, slot, state, step;
   smpl_t *delta, best, voiced;
 
-  aubio_yinfft_core_do(&o->core, input, NULL);
+  aubio_yinfft_core_do(&o->core, input, o->refiner.sqrraw);
   aubio_pitchpyinfft_observe(o);
 
   if (o->frames == 0) {
@@ -413,6 +440,9 @@ void aubio_pitchpyinfft_do(aubio_pitchpyinfft_t *o, const fvec_t *input,
         aubio_pitchpyinfft_predecessor(o, o->deltas + prev_slot * size, state);
     slot = prev_slot;
   }
+  // the spectrum kept for the correction is that of the newest frame
+  if (state < n && o->lag == 0)
+    state = aubio_pitchpyinfft_correct(o, state);
   output->data[0] = state < n ? o->freqs[state] : (smpl_t)0.;
   o->confidence = o->pvoiced[slot];
 }
@@ -496,7 +526,7 @@ static void aubio_pitchpyinfft_observe(aubio_pitchpyinfft_t *o) {
       }
       period = o->min_period + p + shift;
       f0 = o->samplerate / period;
-      b = floor(12. * PYIN_BINS_PER_SEMITONE * log2(f0 / PYIN_FMIN) + .5);
+      b = aubio_pitchpyinfft_bin(f0);
       // librosa clips to n, the first unvoiced state; keep to the voiced ones
       bin = b < 0. ? 0 : (b > n - 1 ? (sint_t)n - 1 : (sint_t)b);
       o->obs[bin] += (smpl_t)o->trough_prob[r];
@@ -619,6 +649,40 @@ static void aubio_pitchpyinfft_forward(aubio_pitchpyinfft_t *o) {
   }
 }
 
+// For each bin, the best score that reaches it from the voiced states, scaled[]
+// being their scores. Few of them held a trough in the last frame. The others
+// are some 690 below the best path, by the logarithm of PYIN_LOG_FLOOR, and
+// lose to the unvoiced states, which reach every bin and take less than 20 to
+// change to a voiced one. So it is enough to spread the few. Only when an
+// unvoiced state is that low too, all of them count.
+static void aubio_pitchpyinfft_voiced_max(const aubio_pitchpyinfft_t *o,
+                                          const smpl_t *prev, smpl_t *dst) {
+  const uint_t n = PYIN_N_BINS, half = o->half;
+  smpl_t lowest = 0;
+  uint_t i, j;
+  for (i = n; i < 2 * n; i++) {
+    lowest = prev[i] < lowest ? prev[i] : lowest;
+  }
+  if (!(lowest > PYIN_LIVE_UNVOICED)) {
+    aubio_pitchpyinfft_band_max(o->scaled, o->log_tri, dst, n, half);
+    return;
+  }
+  for (j = 0; j < n; j++)
+    dst[j] = (smpl_t)-INFINITY;
+  for (i = 0; i < n; i++) {
+    const uint_t lo = i > half ? i - half : 0;
+    const uint_t hi = MIN(i + half, n - 1);
+    // the weight of bin j is log_tri[j + half - i], the same on both sides
+    const smpl_t *w = o->log_tri + (lo + half - i);
+    if (!(prev[i] > PYIN_LIVE_VOICED))
+      continue;
+    for (j = 0; j <= hi - lo; j++) {
+      const smpl_t x = o->scaled[i] + w[j];
+      dst[lo + j] = x > dst[lo + j] ? x : dst[lo + j];
+    }
+  }
+}
+
 // one step of the Viterbi recursion, without the back pointers, which
 // aubio_pitchpyinfft_predecessor finds again for the few states it needs
 static void aubio_pitchpyinfft_viterbi(aubio_pitchpyinfft_t *o,
@@ -631,7 +695,10 @@ static void aubio_pitchpyinfft_viterbi(aubio_pitchpyinfft_t *o,
     for (i = 0; i < n; i++) {
       o->scaled[i] = src[i] + o->log_inv_norm[i];
     }
-    aubio_pitchpyinfft_band_max(o->scaled, o->log_tri, dst, n, half);
+    if (b == 0)
+      aubio_pitchpyinfft_voiced_max(o, prev, dst);
+    else
+      aubio_pitchpyinfft_band_max(o->scaled, o->log_tri, dst, n, half);
   }
   for (j = 0; j < n; j++) {
     smpl_t v = o->max_v[j] + o->log_stay, u = o->max_u[j] + o->log_switch;

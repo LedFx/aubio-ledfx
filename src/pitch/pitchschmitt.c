@@ -23,20 +23,41 @@
 #include "fvec.h"
 #include "pitch/pitchschmitt.h"
 
-static smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
-                                 signed short int *indata);
+/** how far the sound must rise above 0, over its highest point, to arm the
+  trigger, and then fall below 0, over its lowest, to fire it */
+#define SCHMITT_LEVEL ((smpl_t)0.4)
+/** how many distances between triggers are compared as the period */
+#define SCHMITT_PROPOSALS 8
+/** how much of the best match a shorter distance needs to be the period:
+  its multiples match as well as the period itself */
+#define SCHMITT_MATCH ((smpl_t)0.85)
+
+/** the longest period in a block of n samples: at longer lags too little of it
+  is left to compare */
+#define SCHMITT_LONGEST(n) ((uint_t)((n) * 9. / 16.))
+
+/** the confidence that a tolerance of 0 asks for */
+#define SCHMITT_STRICTEST ((smpl_t)0.8)
+/** the tolerance of a new object */
+#define SCHMITT_TOLERANCE ((smpl_t)0.5)
 
 struct _aubio_pitchschmitt_t {
-  uint_t blockSize;
-  signed short int *schmittBuffer;
-  signed short int *schmittPointer;
-  signed short int *buf;
+  uint_t length;     /**< samples in a block */
+  uint_t filled;     /**< how many of them have come */
+  smpl_t *block;     /**< the samples that came */
+  smpl_t *x;         /**< a full block, without its mean */
+  smpl_t *energy;    /**< running sum of the squares of x, length + 1 */
+  smpl_t max;        /**< the highest of x */
+  smpl_t min;        /**< the lowest of x */
+  uint_t *triggers;  /**< where the trigger fired */
+  smpl_t tol;        /**< tolerance */
+  smpl_t confidence; /**< confidence */
 };
 
 aubio_pitchschmitt_t *new_aubio_pitchschmitt(uint_t size) {
   aubio_pitchschmitt_t *p;
 
-  if (size < 1) {
+  if ((sint_t)size < 1) {
     AUBIO_ERR("pitchschmitt: got buffer_size %d, but can not be < 1\n", size);
     return NULL;
   }
@@ -45,111 +66,258 @@ aubio_pitchschmitt_t *new_aubio_pitchschmitt(uint_t size) {
   if (!p) {
     return NULL;
   }
-  p->blockSize = size;
-  p->schmittBuffer = AUBIO_ARRAY(signed short int, p->blockSize);
-  p->buf = AUBIO_ARRAY(signed short int, p->blockSize);
-  if (!p->schmittBuffer || !p->buf) {
+  p->length = size;
+  p->block = AUBIO_ARRAY(smpl_t, size);
+  p->x = AUBIO_ARRAY(smpl_t, size);
+  p->energy = AUBIO_ARRAY(smpl_t, size + 1);
+  // between two shots the sound rises once and falls once
+  p->triggers = AUBIO_ARRAY(uint_t, size / 2 + 1);
+  if (!p->block || !p->x || !p->energy || !p->triggers) {
     del_aubio_pitchschmitt(p);
     return NULL;
   }
-  p->schmittPointer = p->schmittBuffer;
+  p->tol = SCHMITT_TOLERANCE;
   return p;
+}
+
+/** let the trigger run over the block.
+
+  \param highest gets the index of the shot that follows the highest point
+  \return how often it fired */
+static uint_t aubio_pitchschmitt_trigger(aubio_pitchschmitt_t *p,
+                                         uint_t *highest) {
+  const smpl_t *x = p->x;
+  const smpl_t above = p->max * SCHMITT_LEVEL, below = p->min * SCHMITT_LEVEL;
+  uint_t j, armed = 0, n = 0;
+  smpl_t peak = 0, top = 0;
+  if (!(above > 0 && below < 0))
+    return 0;
+  for (j = 0; j + 1 < p->length; j++) {
+    peak = MAX(peak, x[j]);
+    if (x[j] >= above)
+      armed = 1;
+    if (armed && x[j] >= below && x[j + 1] < below) {
+      if (peak > top) {
+        top = peak;
+        *highest = n;
+      }
+      p->triggers[n++] = j;
+      peak = 0;
+      armed = 0;
+    }
+  }
+  return n;
+}
+
+/** how alike the block and itself \p lag samples later are: 1 for a sound that
+  repeats after that time, about 0 for noise */
+static smpl_t aubio_pitchschmitt_match(const aubio_pitchschmitt_t *p,
+                                       uint_t lag) {
+  uint_t n = p->length - lag;
+  const smpl_t *a = p->x, *b = p->x + lag;
+  const smpl_t energy = p->energy[n] + p->energy[p->length] - p->energy[lag];
+  // The compiler may not reorder one long sum, so eight side by side let it use
+  // vector instructions. gcc needs them as single variables, and the pointers
+  // moved on instead of an index.
+  smpl_t s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+  for (; n >= 8; n -= 8, a += 8, b += 8) {
+    s0 += a[0] * b[0];
+    s1 += a[1] * b[1];
+    s2 += a[2] * b[2];
+    s3 += a[3] * b[3];
+    s4 += a[4] * b[4];
+    s5 += a[5] * b[5];
+    s6 += a[6] * b[6];
+    s7 += a[7] * b[7];
+  }
+  for (; n > 0; n--, a++, b++) {
+    s0 += *a * *b;
+  }
+  s0 += s1 + s2 + s3 + s4 + s5 + s6 + s7;
+  return energy > 0 ? 2 * s0 / energy : 0;
+}
+
+/** the best match for a time between two lags
+
+  \param a match at the first lag
+  \param b match at the next one
+  \param one match at lag 1
+
+  \return the highest that a mix of the samples at the two lags has: it takes the
+  place of the sample between them */
+static smpl_t aubio_pitchschmitt_between(smpl_t a, smpl_t b, smpl_t one) {
+  // the shares of the two in the best mix, times a constant
+  const smpl_t u = a - one * b, v = b - one * a;
+  if (!(u > 0 && v > 0 && one * one < 1))
+    return MAX(a, b);
+  return SQRT((a * u + b * v) / (1 - one * one));
+}
+
+/** collect the distances from the shot that follows the highest point to the
+  others, the nearest first. The trigger fires more than once in the period of
+  some sounds, but at that point once in every period: so the period is one of
+  the distances, though rarely the mean one.
+
+  \return how many there are, up to SCHMITT_PROPOSALS */
+static uint_t aubio_pitchschmitt_propose(const aubio_pitchschmitt_t *p,
+                                         uint_t n_triggers, uint_t highest,
+                                         uint_t *lags) {
+  const uint_t longest = SCHMITT_LONGEST(p->length);
+  uint_t before = highest, after = highest + 1, n = 0;
+  while (n < SCHMITT_PROPOSALS && (before > 0 || after < n_triggers)) {
+    const uint_t here = p->triggers[highest];
+    const uint_t back = before > 0 ? here - p->triggers[before - 1] : p->length;
+    const uint_t ahead =
+        after < n_triggers ? p->triggers[after] - here : p->length;
+    const uint_t lag = MIN(back, ahead);
+    if (back <= ahead)
+      before--;
+    else
+      after++;
+    if (lag > longest)
+      break;
+    // the same distance to both sides, give or take a sample, counts once
+    if (lag >= 2 && (n == 0 || lag > lags[n - 1] + 1))
+      lags[n++] = lag;
+  }
+  return n;
+}
+
+/** find the period of the block that p->x and p->energy hold
+
+  \return the period, or 0 */
+static smpl_t aubio_pitchschmitt_period(aubio_pitchschmitt_t *p) {
+  uint_t lags[SCHMITT_PROPOSALS] = {0}, n, i, lag, highest = 0;
+  smpl_t match[SCHMITT_PROPOSALS] = {0}, score[SCHMITT_PROPOSALS] = {0};
+  smpl_t best = 0, one, here, left, right, curve;
+  n = aubio_pitchschmitt_trigger(p, &highest);
+  n = aubio_pitchschmitt_propose(p, n, highest, lags);
+  if (n == 0)
+    return 0;
+  one = aubio_pitchschmitt_match(p, 1);
+  for (i = 0; i < n; i++) {
+    // noise makes the trigger fire a little early or late
+    lag = lags[i];
+    match[i] = aubio_pitchschmitt_match(p, lag);
+    left = lag > 2 ? aubio_pitchschmitt_match(p, lag - 1) : 0;
+    right = aubio_pitchschmitt_match(p, lag + 1);
+    // a short period can end far from a sample, and twice that period on one:
+    // compare them by the match between the samples
+    score[i] = MAX(aubio_pitchschmitt_between(left, match[i], one),
+                   aubio_pitchschmitt_between(match[i], right, one));
+    if (left > match[i] && left > right) {
+      match[i] = left;
+      lags[i] = lag - 1;
+    } else if (right > match[i]) {
+      match[i] = right;
+      lags[i] = lag + 1;
+    }
+    best = MAX(best, score[i]);
+  }
+  if (!(best > 0))
+    return 0;
+  for (i = 0; i + 1 < n && score[i] < SCHMITT_MATCH * best; i++)
+    ;
+  // from there to the top of the match, and the place between the samples
+  lag = lags[i];
+  here = match[i];
+  for (;;) {
+    left = aubio_pitchschmitt_match(p, lag - 1);
+    right = aubio_pitchschmitt_match(p, lag + 1);
+    if (left > here && left >= right && lag > 2) {
+      here = left;
+      lag--;
+    } else if (right > here && lag < SCHMITT_LONGEST(p->length)) {
+      here = right;
+      lag++;
+    } else {
+      break;
+    }
+  }
+  p->confidence = MIN(here, 1);
+  curve = left - 2 * here + right;
+  // at the shortest and the longest lag a neighbour may be higher: no top, no
+  // vertex
+  if (!(curve < 0) || left > here || right > here)
+    return (smpl_t)lag;
+  // a period under 2 samples would be a pitch above half the sampling rate
+  return MAX((smpl_t)lag + (left - right) / (2 * curve), 2);
+}
+
+static smpl_t aubio_pitchschmitt_block(aubio_pitchschmitt_t *p) {
+  uint_t j;
+  smpl_t mean = 0, max = 0, min = 0, period;
+  p->confidence = 0;
+  for (j = 0; j < p->length; j++) {
+    // the raw API doesn't check its input. A NaN counts as 0
+    const smpl_t v = p->block[j];
+    p->x[j] = v == v ? v : 0;
+    mean += p->x[j];
+  }
+  mean /= (smpl_t)p->length;
+  for (j = 0; j < p->length; j++) {
+    const smpl_t v = p->x[j] - mean;
+    p->x[j] = v;
+    max = MAX(max, v);
+    min = MIN(min, v);
+    p->energy[j + 1] = p->energy[j] + SQR(v);
+  }
+  p->max = max;
+  p->min = min;
+  period = aubio_pitchschmitt_period(p);
+  return p->confidence > SCHMITT_STRICTEST * (1 - p->tol) ? period : 0;
 }
 
 void aubio_pitchschmitt_do(aubio_pitchschmitt_t *p, const fvec_t *input,
                            fvec_t *output) {
-  uint_t j, nans = 0;
-  /* p->buf holds blockSize samples. Fewer are fine: they are gathered until
-   * there is a block of them */
-  if (input->length > p->blockSize) {
+  uint_t j;
+  /* a shorter input is fine: the samples are gathered until there is a block
+   * of them */
+  if (input->length > p->length) {
     AUBIO_ERR("pitchschmitt: expected an input of at most %d, got %d\n",
-              p->blockSize, input->length);
+              p->length, input->length);
     output->data[0] = 0;
     return;
   }
+  output->data[0] = 0;
   for (j = 0; j < input->length; j++) {
-    // to 16 bits, clipping: a full-scale 1. would overflow a short
-    smpl_t v = input->data[j] * 32768;
-    nans |= v != v;
-    /* NaN fails both comparisons, so it is never converted */
-    p->buf[j] =
-        (signed short int)(v > 32767 ? 32767 : (v >= -32768 ? v : -32768));
-  }
-  /* NaN counts as 0. Done apart, as in the loop above it costs a tenth of the
-   * whole detection */
-  if (nans) {
-    for (j = 0; j < input->length; j++) {
-      if (input->data[j] != input->data[j])
-        p->buf[j] = 0;
+    p->block[p->filled++] = input->data[j];
+    if (p->filled == p->length) {
+      p->filled = 0;
+      output->data[0] = aubio_pitchschmitt_block(p);
     }
   }
-  output->data[0] = aubio_schmittS16LE(p, input->length, p->buf);
 }
 
-static smpl_t aubio_schmittS16LE(aubio_pitchschmitt_t *p, uint_t nframes,
-                                 signed short int *indata) {
-  uint_t i, j;
-  uint_t blockSize = p->blockSize;
-  signed short int *schmittBuffer = p->schmittBuffer;
-  signed short int *schmittPointer = p->schmittPointer;
+smpl_t aubio_pitchschmitt_get_confidence(const aubio_pitchschmitt_t *p) {
+  return p->confidence;
+}
 
-  smpl_t period = 0;
-  const double trigfact = 0.6;
-
-  for (i = 0; i < nframes; i++) {
-    *schmittPointer++ = indata[i];
-    if (schmittPointer - schmittBuffer >= (sint_t)blockSize) {
-      sint_t endpoint, startpoint, t1, t2, A1, A2, tc, schmittTriggered;
-
-      schmittPointer = schmittBuffer;
-
-      for (j = 0, A1 = 0, A2 = 0; j < blockSize; j++) {
-        if (schmittBuffer[j] > 0 && A1 < schmittBuffer[j])
-          A1 = schmittBuffer[j];
-        if (schmittBuffer[j] < 0 && A2 < -schmittBuffer[j])
-          A2 = -schmittBuffer[j];
-      }
-      t1 = (sint_t)(A1 * trigfact + 0.5);
-      t2 = -(sint_t)(A2 * trigfact + 0.5);
-      startpoint = 0;
-      for (j = 1; j < blockSize && schmittBuffer[j] <= t1; j++)
-        ;
-      for (; j < blockSize - 1 &&
-             !(schmittBuffer[j] >= t2 && schmittBuffer[j + 1] < t2);
-           j++)
-        ;
-      startpoint = (sint_t)j;
-      schmittTriggered = 0;
-      endpoint = startpoint + 1;
-      for (j = (uint_t)startpoint, tc = 0; j < blockSize - 1; j++) {
-        if (!schmittTriggered) {
-          schmittTriggered = (schmittBuffer[j] >= t1);
-        } else if (schmittBuffer[j] >= t2 && schmittBuffer[j + 1] < t2) {
-          endpoint = (sint_t)j;
-          tc++;
-          schmittTriggered = 0;
-        }
-      }
-      if ((endpoint > startpoint) && (tc > 0)) {
-        period = (smpl_t)(endpoint - startpoint) / (smpl_t)tc;
-      }
-    }
+uint_t aubio_pitchschmitt_set_tolerance(aubio_pitchschmitt_t *p, smpl_t tol) {
+  if (!isfinite(tol)) {
+    AUBIO_ERR("pitchschmitt: tolerance must be a finite number\n");
+    return AUBIO_FAIL;
   }
+  p->tol = tol;
+  return AUBIO_OK;
+}
 
-  p->schmittBuffer = schmittBuffer;
-  p->schmittPointer = schmittPointer;
-  return period;
+smpl_t aubio_pitchschmitt_get_tolerance(const aubio_pitchschmitt_t *p) {
+  return p->tol;
 }
 
 void aubio_pitchschmitt_reset(aubio_pitchschmitt_t *p) {
-  /* it is read only once it has been filled */
-  p->schmittPointer = p->schmittBuffer;
+  /* the rest is written before it is read */
+  p->filled = 0;
+  p->confidence = 0;
 }
 
 void del_aubio_pitchschmitt(aubio_pitchschmitt_t *p) {
   if (!p)
     return;
-  AUBIO_FREE(p->schmittBuffer);
-  AUBIO_FREE(p->buf);
+  AUBIO_FREE(p->block);
+  AUBIO_FREE(p->x);
+  AUBIO_FREE(p->energy);
+  AUBIO_FREE(p->triggers);
   AUBIO_FREE(p);
 }

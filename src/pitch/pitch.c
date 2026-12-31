@@ -123,6 +123,12 @@ static smpl_t aubio_pitch_conf_yinfast(void *p) {
 static smpl_t aubio_pitch_conf_specacf(void *p) {
   return aubio_pitchspecacf_get_confidence(p);
 }
+static smpl_t aubio_pitch_conf_fcomb(void *p) {
+  return aubio_pitchfcomb_get_confidence(p);
+}
+static smpl_t aubio_pitch_conf_schmitt(void *p) {
+  return aubio_pitchschmitt_get_confidence(p);
+}
 static smpl_t aubio_pitch_conf_pyinfft(void *p) {
   return aubio_pitchpyinfft_get_confidence(p);
 }
@@ -224,6 +230,7 @@ aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
     if (!p->buf || !p->p_object)
       goto beach;
     p->detect_cb = aubio_pitch_do_fcomb;
+    p->conf_cb = aubio_pitch_conf_fcomb;
     break;
   case aubio_pitcht_schmitt:
     p->buf = new_fvec(bufsize);
@@ -231,6 +238,7 @@ aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
     if (!p->buf || !p->p_object)
       goto beach;
     p->detect_cb = aubio_pitch_do_schmitt;
+    p->conf_cb = aubio_pitch_conf_schmitt;
     break;
   case aubio_pitcht_yinfft:
     p->buf = new_fvec(bufsize);
@@ -257,7 +265,6 @@ aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
       goto beach;
     p->detect_cb = aubio_pitch_do_specacf;
     p->conf_cb = aubio_pitch_conf_specacf;
-    aubio_pitchspecacf_set_tolerance(p->p_object, (smpl_t)0.85);
     break;
   case aubio_pitcht_pyinfft:
     p->buf = new_fvec(bufsize);
@@ -442,6 +449,12 @@ uint_t aubio_pitch_set_tolerance(aubio_pitch_t *p, smpl_t tol) {
     return aubio_pitchyinfft_set_tolerance(p->p_object, tol);
   case aubio_pitcht_yinfast:
     return aubio_pitchyinfast_set_tolerance(p->p_object, tol);
+  case aubio_pitcht_specacf:
+    return aubio_pitchspecacf_set_tolerance(p->p_object, tol);
+  case aubio_pitcht_fcomb:
+    return aubio_pitchfcomb_set_tolerance(p->p_object, tol);
+  case aubio_pitcht_schmitt:
+    return aubio_pitchschmitt_set_tolerance(p->p_object, tol);
   default:
     break;
   }
@@ -459,6 +472,15 @@ smpl_t aubio_pitch_get_tolerance(aubio_pitch_t *p) {
     break;
   case aubio_pitcht_yinfast:
     tolerance = aubio_pitchyinfast_get_tolerance(p->p_object);
+    break;
+  case aubio_pitcht_specacf:
+    tolerance = aubio_pitchspecacf_get_tolerance(p->p_object);
+    break;
+  case aubio_pitcht_fcomb:
+    tolerance = aubio_pitchfcomb_get_tolerance(p->p_object);
+    break;
+  case aubio_pitcht_schmitt:
+    tolerance = aubio_pitchschmitt_get_tolerance(p->p_object);
     break;
   default:
     break;

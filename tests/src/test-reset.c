@@ -283,10 +283,12 @@ CHECK(
 
 /* some of them on their own: with a hop of samples, not a whole window, */
 CHECK(pitchschmitt, aubio_pitchschmitt_t, new_aubio_pitchschmitt(WIN), (void)o,
-      aubio_pitchschmitt_do(o, in, OUT(1)), (void)0, aubio_pitchschmitt_reset,
+      aubio_pitchschmitt_do(o, in, OUT(1)),
+      GET(aubio_pitchschmitt_get_confidence(o)), aubio_pitchschmitt_reset,
       del_aubio_pitchschmitt)
 CHECK(pitchfcomb, aubio_pitchfcomb_t, new_aubio_pitchfcomb(WIN, HOP), (void)o,
-      aubio_pitchfcomb_do(o, either, OUT(1)), (void)0, aubio_pitchfcomb_reset,
+      aubio_pitchfcomb_do(o, either, OUT(1)),
+      GET(aubio_pitchfcomb_get_confidence(o)), aubio_pitchfcomb_reset,
       del_aubio_pitchfcomb)
 /* a spectrum, */
 CHECK(pitchmcomb, aubio_pitchmcomb_t, new_aubio_pitchmcomb(WIN, HOP), (void)o,

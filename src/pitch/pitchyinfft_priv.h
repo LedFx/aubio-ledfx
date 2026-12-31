@@ -125,39 +125,40 @@ static void aubio_yinfft_core_del(aubio_yinfft_core_t *c) {
 }
 
 /* Compute the cumulative mean normalized difference function of input into
-   c->yin. sqrraw, unless NULL, gets the unweighted squared magnitude. */
+   c->yin. sqrraw gets the unweighted squared magnitude. */
 static void aubio_yinfft_core_do(aubio_yinfft_core_t *c, const fvec_t *input,
                                  fvec_t *sqrraw) {
   uint_t tau, l;
   uint_t length = c->fftout->length;
   fvec_t *fftout = c->fftout;
   fvec_t *yin = c->yin;
+  const smpl_t *re_im = fftout->data, *weight = c->weight->data;
+  smpl_t *raw = sqrraw->data, *sqrmag = c->sqrmag->data;
   smpl_t tmp = 0., sum = 0.;
   // window the input
   fvec_weighted_copy(input, c->win, c->winput);
   // get the real / imag parts of its fft
   aubio_fft_do_complex(c->fft, c->winput, fftout);
-  // get the squared magnitude spectrum, applying some weight
-  c->sqrmag->data[0] = SQR(fftout->data[0]);
-  if (sqrraw)
-    sqrraw->data[0] = c->sqrmag->data[0];
-  c->sqrmag->data[0] *= c->weight->data[0];
+  // get the squared magnitude spectrum, and apply some weight to it. The upper
+  // halves mirror the lower. One loop for each step, as the compiler can't use
+  // vector instructions when they are in one
+  raw[0] = SQR(re_im[0]);
   for (l = 1; l < length / 2; l++) {
-    c->sqrmag->data[l] = SQR(fftout->data[l]) + SQR(fftout->data[length - l]);
-    if (sqrraw) {
-      sqrraw->data[l] = c->sqrmag->data[l];
-      sqrraw->data[length - l] = c->sqrmag->data[l];
-    }
-    c->sqrmag->data[l] *= c->weight->data[l];
-    c->sqrmag->data[length - l] = c->sqrmag->data[l];
+    raw[l] = SQR(re_im[l]) + SQR(re_im[length - l]);
   }
-  c->sqrmag->data[length / 2] = SQR(fftout->data[length / 2]);
-  if (sqrraw)
-    sqrraw->data[length / 2] = c->sqrmag->data[length / 2];
-  c->sqrmag->data[length / 2] *= c->weight->data[length / 2];
+  raw[length / 2] = SQR(re_im[length / 2]);
+  for (l = 0; l < length / 2 + 1; l++) {
+    sqrmag[l] = raw[l] * weight[l];
+  }
+  for (l = 1; l < length / 2; l++) {
+    raw[length - l] = raw[l];
+  }
+  for (l = 1; l < length / 2; l++) {
+    sqrmag[length - l] = sqrmag[l];
+  }
   // get sum of weighted squared mags
   for (l = 0; l < length / 2 + 1; l++) {
-    sum += c->sqrmag->data[l];
+    sum += sqrmag[l];
   }
   sum *= 2;
   // get the real / imag parts of the fft of the squared magnitude
@@ -174,6 +175,142 @@ static void aubio_yinfft_core_do(aubio_yinfft_core_t *c, const fvec_t *input,
       yin->data[tau] = 1.;
     }
   }
+}
+
+/** what finds the exact period of a low note, see aubio_yinfft_refiner_do() */
+typedef struct {
+  fvec_t *sqrraw; /**< unweighted squared magnitude spectrum of the last input,
+                     which aubio_yinfft_core_do() fills */
+  fvec_t *yinraw; /**< yin function without the spectral weighting */
+  fvec_t *wacf;   /**< autocorrelation of the window */
+} aubio_yinfft_refiner_t;
+
+// the highest value of the unweighted yin function at a dip that the
+// refinement below uses (see aubio_yinfft_refiner_do)
+#define YINFFT_REFINE_THRESHOLD ((smpl_t)0.3)
+
+// The linear autocorrelation of the window, normalised to 1 at lag 0, for
+// lags 0 to win->length / 2, computed with a zero-padded FFT.
+static fvec_t *new_aubio_yinfft_window_acf(const fvec_t *win) {
+  uint_t n = win->length, l;
+  fvec_t *acf = new_fvec(n / 2 + 1);
+  fvec_t *pad = new_fvec(2 * n);
+  fvec_t *spec = new_fvec(2 * n);
+  aubio_fft_t *fft = new_aubio_fft(2 * n);
+  if (!acf || !pad || !spec || !fft)
+    goto beach;
+  for (l = 0; l < n; l++)
+    pad->data[l] = win->data[l];
+  aubio_fft_do_complex(fft, pad, spec);
+  // squared magnitude, kept symmetric so its FFT is the autocorrelation
+  pad->data[0] = SQR(spec->data[0]);
+  for (l = 1; l < n; l++) {
+    pad->data[l] = SQR(spec->data[l]) + SQR(spec->data[2 * n - l]);
+    pad->data[2 * n - l] = pad->data[l];
+  }
+  pad->data[n] = SQR(spec->data[n]);
+  aubio_fft_do_complex(fft, pad, spec);
+  if (!(spec->data[0] > 0))
+    goto beach;
+  for (l = 0; l < acf->length; l++) {
+    acf->data[l] = spec->data[l] / spec->data[0];
+  }
+  del_aubio_fft(fft);
+  del_fvec(spec);
+  del_fvec(pad);
+  return acf;
+beach:
+  if (fft)
+    del_aubio_fft(fft);
+  if (spec)
+    del_fvec(spec);
+  if (pad)
+    del_fvec(pad);
+  if (acf)
+    del_fvec(acf);
+  return NULL;
+}
+
+/* Create the members of a zeroed r, for an initialised c. On AUBIO_FAIL,
+   aubio_yinfft_refiner_del frees what was made. */
+static uint_t aubio_yinfft_refiner_init(aubio_yinfft_refiner_t *r,
+                                        const aubio_yinfft_core_t *c) {
+  r->sqrraw = new_fvec(c->win->length);
+  r->yinraw = new_fvec(c->win->length / 2 + 1);
+  if (!r->sqrraw || !r->yinraw)
+    return AUBIO_FAIL;
+  r->wacf = new_aubio_yinfft_window_acf(c->win);
+  return r->wacf ? AUBIO_OK : AUBIO_FAIL;
+}
+
+/* delete the members of r, any of which may be NULL */
+static void aubio_yinfft_refiner_del(aubio_yinfft_refiner_t *r) {
+  del_fvec(r->sqrraw);
+  del_fvec(r->yinraw);
+  del_fvec(r->wacf);
+}
+
+// The spectral weighting falls by 23 dB from 100 Hz down to 40 Hz, which
+// tilts the peak of a low fundamental towards higher frequencies, the Hann
+// window tapers the autocorrelation, and both move the minimum of the yin
+// function to a shorter lag: a 42 Hz sine read 82 cents sharp at
+// 4096/500/30000. The weighted function stays best for choosing the period
+// (it keeps octave errors down), so the lag it chose is refined within 10%
+// on a yin function computed without the weighting, from the autocorrelation
+// divided by the window's own (Boersma 1993). Bins below half the candidate
+// frequency can not be part of a tone with this period; without the weighting
+// to hold them down, a bass under a melody would pull the minimum, so they are
+// left out. When the lowest point is at either end of the range, or above
+// YINFFT_REFINE_THRESHOLD, there is no clear dip to refine on (the true
+// period is further than 10% away, or the frame is noise or a dense mix),
+// and the weighted estimate is kept.
+static smpl_t aubio_yinfft_refiner_do(aubio_yinfft_refiner_t *r,
+                                      aubio_yinfft_core_t *c, uint_t tau,
+                                      smpl_t period) {
+  fvec_t *yin = r->yinraw;
+  smpl_t *spec = r->sqrraw->data;
+  const smpl_t *acf = c->fftout->data;
+  const uint_t length = r->sqrraw->length;
+  // 0.9 * tau, rounded down, to 1.1 * tau, rounded up
+  uint_t lo = 9 * tau / 10, hi = (11 * tau + 9) / 10, cut, l, best;
+  smpl_t d, sum = 0.;
+  // tau is 0 when the tolerance is above 1 and yin[0] passes it
+  if (tau < 2 || yin->length < 4)
+    return period;
+  if (lo < 2)
+    lo = 2;
+  // keep hi + 1 inside yin, and so inside the real half of fftout
+  if (hi + 2 > yin->length)
+    hi = yin->length - 2;
+  if (hi <= lo + 1)
+    return period;
+  cut = length / (2 * tau);
+  for (l = 0; l < cut; l++) {
+    spec[l] = 0.;
+    if (l > 0)
+      spec[length - l] = 0.;
+  }
+  aubio_fft_do_complex(c->fft, r->sqrraw, c->fftout);
+  // cumulative mean normalised difference, up to hi + 1
+  yin->data[0] = 1.;
+  for (l = 1; l <= hi + 1; l++) {
+    d = acf[0] - acf[l] / r->wacf->data[l];
+    sum += d;
+    yin->data[l] = (sum != 0) ? d * (smpl_t)l / sum : (smpl_t)1.;
+  }
+  best = lo;
+  for (l = lo + 1; l <= hi; l++) {
+    if (yin->data[l] < yin->data[best])
+      best = l;
+  }
+  if (best == lo || best == hi)
+    return period;
+  // no clear dip, as in noise or a dense mix: keep the weighted estimate
+  if (yin->data[best] > YINFFT_REFINE_THRESHOLD)
+    return period;
+  // best is the first lowest point and not at either end: the parabola
+  // through it and its neighbours has its vertex within half a lag
+  return fvec_quadratic_peak_pos(yin, best);
 }
 
 #endif /* AUBIO_PITCHYINFFT_PRIV_H */

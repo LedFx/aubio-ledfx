@@ -53,8 +53,55 @@ static int test_same_as_yin(uint_t size) {
   return different != 0;
 }
 
+// a quiet tone, with something loud at the end of the window: the rounding of
+// the loud part must not move the dip of the tone
+static int test_before_loud_sound(void) {
+  const uint_t size = 2048;
+  uint_t i, start, level, seed = 1, err = 0;
+  aubio_pitchyinfast_t *o = new_aubio_pitchyinfast(size);
+  fvec_t *in = new_fvec(size), *out = new_fvec(1);
+  if (!o || !in || !out)
+    return 1;
+  for (start = size * 3 / 4; start < size; start += 100) {
+    for (level = 20; level <= 50; level += 10) {
+      const double quiet = pow(10., -(level / 20.));
+      for (i = 0; i < size; i++) {
+        in->data[i] =
+            (smpl_t)(i < start ? quiet * sin(2. * M_PI * 440. * i / 44100.)
+                               : utils_lcg_noise(&seed));
+      }
+      aubio_pitchyinfast_do(o, in, out);
+      if (!(fabs(44100. / out->data[0] - 440.) < 1.)) {
+        PRINT_ERR("440 Hz %d dB below noise from sample %d on: found %f Hz\n",
+                  level, start, 44100. / out->data[0]);
+        err = 1;
+      }
+    }
+  }
+  // a tone that only starts in the last samples has no period yet
+  for (start = size - 40; start < size; start++) {
+    for (i = 0; i < size; i++) {
+      in->data[i] =
+          i < start
+              ? 0
+              : (smpl_t)(.5 * sin(2. * M_PI * 440. * (i - start + 1) / 44100.));
+    }
+    aubio_pitchyinfast_do(o, in, out);
+    if (out->data[0] != 0) {
+      PRINT_ERR("440 Hz from sample %d on: found a period of %f\n", start,
+                out->data[0]);
+      err = 1;
+    }
+  }
+  del_aubio_pitchyinfast(o);
+  del_fvec(in);
+  del_fvec(out);
+  return (int)err;
+}
+
 int main(void) {
   int err = 0;
+  err |= test_before_loud_sound();
   err |= test_same_as_yin(1024);
   // odd sizes run in the builds with FFTW, the only backend that takes them
   err |= test_same_as_yin(511);

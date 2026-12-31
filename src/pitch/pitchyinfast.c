@@ -34,6 +34,11 @@
 #include "spectral/fft.h"
 #include "pitch/pitchyinfast.h"
 
+/** the difference function has no dip unless it gets below this */
+#define PITCHYINFAST_FLAT ((smpl_t)0.99)
+/** a difference below this share of the energy is only rounding */
+#define PITCHYINFAST_ROUNDING ((smpl_t)3e-6)
+
 struct _aubio_pitchyinfast_t {
   fvec_t *yin;
   smpl_t tol;
@@ -89,39 +94,79 @@ void del_aubio_pitchyinfast(aubio_pitchyinfast_t *o) {
   AUBIO_FREE(o);
 }
 
+/* Give the period at the dip of the difference function in lag pos, or 0 if it
+   has none, as aubio_pitchyin_found() does and says why. */
+static void aubio_pitchyinfast_found(aubio_pitchyinfast_t *o, uint_t pos,
+                                     fvec_t *out) {
+  const uint_t found = o->yin->data[pos] < PITCHYINFAST_FLAT;
+  o->peak_pos = found ? pos : 0;
+  out->data[0] = found ? MAX(fvec_quadratic_peak_pos(o->yin, pos), 2) : 0;
+}
+
 void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
                            fvec_t *out) {
-  const smpl_t tol = o->tol;
+  // a dip has to be one, whatever the tolerance
+  const smpl_t tol = MIN(o->tol, PITCHYINFAST_FLAT);
   fvec_t *yin = o->yin;
   const uint_t length = yin->length;
   uint_t B = o->tmpdata->length;
   uint_t W = o->yin->length; // B / 2
+  const uint_t n = MIN(input->length, B);
   fvec_t tmp_slice, kernel_ptr;
   uint_t tau;
   sint_t period;
-  smpl_t tmp2 = 0.;
+  smpl_t tmp2 = 0., mean, rounding, s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+  fvec_t *samples = o->tmpdata;
 
-  // compute r_t(0) + r_t+tau(0)
-  {
-    fvec_t *squares = o->tmpdata;
-    fvec_weighted_copy(input, input, squares);
-    tmp_slice.data = squares->data;
-    tmp_slice.length = W;
-    o->sqdiff->data[0] = fvec_sum(&tmp_slice);
-    for (tau = 1; tau < W; tau++) {
-      o->sqdiff->data[tau] = o->sqdiff->data[tau - 1];
-      o->sqdiff->data[tau] -= squares->data[tau - 1];
-      o->sqdiff->data[tau] += squares->data[W + tau - 1];
-    }
-    fvec_add(o->sqdiff, o->sqdiff->data[0]);
+  // An offset changes no difference, but the two sums below, whose difference
+  // would then be lost in their rounding. Four sums side by side are faster
+  // than one
+  for (tau = 0; tau + 4 <= n; tau += 4) {
+    s0 += input->data[tau];
+    s1 += input->data[tau + 1];
+    s2 += input->data[tau + 2];
+    s3 += input->data[tau + 3];
   }
+  for (; tau < n; tau++) {
+    s0 += input->data[tau];
+  }
+  mean = (s0 + s1 + s2 + s3) / (smpl_t)B;
+  for (tau = 0; tau < n; tau++) {
+    samples->data[tau] = input->data[tau] - mean;
+  }
+  // compute r_t(0) + r_t+tau(0)
+  s0 = s1 = s2 = s3 = 0;
+  for (tau = 0; tau + 4 <= W; tau += 4) {
+    s0 += SQR(samples->data[tau]);
+    s1 += SQR(samples->data[tau + 1]);
+    s2 += SQR(samples->data[tau + 2]);
+    s3 += SQR(samples->data[tau + 3]);
+  }
+  for (; tau < W; tau++) {
+    s0 += SQR(samples->data[tau]);
+  }
+  o->sqdiff->data[0] = s0 + s1 + s2 + s3;
+  for (tau = 1; tau < W; tau++) {
+    o->sqdiff->data[tau] = o->sqdiff->data[tau - 1];
+    o->sqdiff->data[tau] -= SQR(samples->data[tau - 1]);
+    o->sqdiff->data[tau] += SQR(samples->data[W + tau - 1]);
+  }
+  // what the difference of the two sums can be by rounding alone: a share of
+  // the energy of the window, which is that of its first half and, from the last
+  // lag on, that of the rest
+  rounding = o->sqdiff->data[0] + o->sqdiff->data[W - 1];
+  for (tau = 2 * W - 1; tau < B; tau++) {
+    rounding += SQR(samples->data[tau]);
+  }
+  rounding *= PITCHYINFAST_ROUNDING;
+  fvec_add(o->sqdiff, o->sqdiff->data[0]);
   // compute r_t(tau) = -2.*ifft(fft(samples)*fft(samples[W-1::-1]))
   {
     fvec_t *compmul = o->tmpdata;
     fvec_t *rt_of_tau = o->samples_fft;
-    aubio_fft_do_complex(o->fft, input, o->samples_fft);
+    aubio_fft_do_complex(o->fft, samples, o->samples_fft);
     // build kernel, take a copy of first half of samples
-    tmp_slice.data = input->data;
+    tmp_slice.data = samples->data;
     tmp_slice.length = W;
     kernel_ptr.data = o->kernel->data + 1;
     kernel_ptr.length = W;
@@ -155,18 +200,22 @@ void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
     }
     // compute inverse fft
     aubio_fft_rdo_complex(o->fft, compmul, rt_of_tau);
-    // compute square difference r_t(tau) = sqdiff - 2 * r_t_tau[W-1:-1]
+    // compute square difference r_t(tau) = sqdiff - 2 * r_t_tau[W-1:-1], which
+    // rounding can take below zero
     for (tau = 0; tau < W; tau++) {
-      yin->data[tau] = o->sqdiff->data[tau] - 2 * rt_of_tau->data[tau + W];
+      const smpl_t diff = o->sqdiff->data[tau] - 2 * rt_of_tau->data[tau + W];
+      yin->data[tau] = MAX(diff, 0);
     }
   }
 
-  // now build yin and look for first minimum
+  // now build yin and look for first minimum. As long as the differences are no
+  // more than rounding in the mean, as with a tone far too low for the buffer,
+  // or before a sound that starts in it, the function is flat
   fvec_zeros(out);
   yin->data[0] = 1.;
   for (tau = 1; tau < length; tau++) {
     tmp2 += yin->data[tau];
-    if (tmp2 != 0) {
+    if (tmp2 > (smpl_t)tau * rounding) {
       yin->data[tau] *= (smpl_t)tau / tmp2;
     } else {
       yin->data[tau] = 1.;
@@ -174,14 +223,12 @@ void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
     period = (sint_t)(tau - 3);
     if (tau > 4 && (yin->data[period] < tol) &&
         (yin->data[period] < yin->data[period + 1])) {
-      o->peak_pos = (uint_t)period;
-      out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
+      aubio_pitchyinfast_found(o, (uint_t)period, out);
       return;
     }
   }
   // use global minimum
-  o->peak_pos = (uint_t)fvec_min_elem(yin);
-  out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
+  aubio_pitchyinfast_found(o, fvec_min_elem(yin), out);
 }
 
 void aubio_pitchyinfast_reset(aubio_pitchyinfast_t *o) {

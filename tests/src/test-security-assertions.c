@@ -265,7 +265,7 @@ static const struct {
     {"tss-input", case_tss_input,
      "length check failed: got 512, expected 513 at ", "tss.c:"},
     {"pitchfcomb", case_pitchfcomb,
-     "assertion failed: input->length <= p->fftSize at ", "pitchfcomb.c:"},
+     "assertion failed: input->length <= length at ", "pitchfcomb.c:"},
     {"pitchmcomb", case_pitchmcomb,
      "length check failed: got 512, expected 513 at ", "pitchmcomb.c:"},
     {"pitchspecacf", case_pitchspecacf,

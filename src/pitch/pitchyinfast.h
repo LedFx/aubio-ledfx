@@ -78,7 +78,8 @@ void del_aubio_pitchyinfast(aubio_pitchyinfast_t *o);
 
   \param o pitch detection object as returned by new_aubio_pitchyinfast()
   \param samples_in input signal vector (length as specified at creation time)
-  \param cands_out pitch period candidates, in samples
+  \param cands_out pitch period, in samples, or 0 if there is none, as for a tone
+  too low for the buffer
 
 */
 void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *samples_in,

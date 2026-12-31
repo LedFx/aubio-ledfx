@@ -15,7 +15,8 @@
 static int check_sound(aubio_pitchspecacf_t *o, fvec_t *in, double freq,
                        uint_t n_harm, double slope, uint_t p, double offset) {
   double samplerate = 44100., found;
-  double tolerance = in->length * freq < 2. * samplerate ? 0.02 : 0.01;
+  double periods = in->length * freq / samplerate;
+  double tolerance = periods < 2. ? 0.02 : 0.01;
   uint_t n, h;
   smpl_t period = 0., confidence;
   fvec_t out = {1, &period};
@@ -129,6 +130,52 @@ static int check_short(void) {
   return failed;
 }
 
+// noise gets no pitch as long as the tolerance is at its default: a pitch
+// was given whatever the sound. At 1 any pitch passes. The confidence stays the
+// same, and tells noise from a note
+static int check_tolerance(void) {
+  aubio_pitchspecacf_t *o = new_aubio_pitchspecacf(2048);
+  fvec_t *noise = new_fvec(2048), *out = new_fvec(1);
+  uint_t i, frame, refused = 0, passed = 0, n_frames = 50;
+  uint_t seed = 1;
+  smpl_t confidence;
+  int failed = 0;
+  if (!o || !noise || !out)
+    return 1;
+  if (aubio_pitchspecacf_get_tolerance(o) != (smpl_t).5) {
+    PRINT_ERR("default tolerance is %f\n", aubio_pitchspecacf_get_tolerance(o));
+    failed = 1;
+  }
+  for (frame = 0; frame < n_frames; frame++) {
+    for (i = 0; i < noise->length; i++) {
+      seed = (seed * 1103515245u + 12345u) & 0x7fffffffu;
+      noise->data[i] = (smpl_t)seed / (smpl_t)0x7fffffff - (smpl_t).5;
+    }
+    aubio_pitchspecacf_set_tolerance(o, (smpl_t).5);
+    aubio_pitchspecacf_do(o, noise, out);
+    refused += out->data[0] == 0;
+    confidence = aubio_pitchspecacf_get_confidence(o);
+    aubio_pitchspecacf_set_tolerance(o, 1);
+    aubio_pitchspecacf_do(o, noise, out);
+    passed += out->data[0] > 0;
+    if (aubio_pitchspecacf_get_confidence(o) != confidence || confidence > .6) {
+      PRINT_ERR("noise: confidence %f, then %f\n", confidence,
+                aubio_pitchspecacf_get_confidence(o));
+      failed = 1;
+    }
+  }
+  if (refused < n_frames * 8 / 10 || passed < n_frames * 9 / 10) {
+    PRINT_ERR("of %d frames of noise %d were refused by the default tolerance, "
+              "%d passed that of 1\n",
+              n_frames, refused, passed);
+    failed = 1;
+  }
+  del_aubio_pitchspecacf(o);
+  del_fvec(noise);
+  del_fvec(out);
+  return failed;
+}
+
 int main(void) {
   int failed;
   uint_t n = 10;       // compute n times
@@ -161,6 +208,7 @@ int main(void) {
   }
 
   failed |= check_short();
+  failed |= check_tolerance();
 
   aubio_cleanup();
 

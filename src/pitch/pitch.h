@@ -42,8 +42,9 @@ extern "C" {
 
   \b \p schmitt : Schmitt trigger
 
-  This pitch extraction method implements a Schmitt trigger to estimate the
-  period of a signal.
+  A Schmitt trigger, which fires once the signal has risen far and then fallen
+  far, proposes periods: the distances between its shots. The one after which the
+  signal repeats best is the period. See pitch/pitchschmitt.h.
 
   This file was derived from the tuneit project, written by Mario Lang to
   detect the fundamental frequency of a sound.
@@ -52,8 +53,8 @@ extern "C" {
 
   \b \p fcomb : a fast harmonic comb filter
 
-  This pitch extraction method implements a fast harmonic comb filter to
-  determine the fundamental frequency of a harmonic sound.
+  This pitch extraction method looks for the comb of harmonics that fits the
+  highest peaks of the spectrum best. See pitch/pitchfcomb.h.
 
   This file was derived from the tuneit project, written by Mario Lang to
   detect the fundamental frequency of a sound.
@@ -100,7 +101,7 @@ extern "C" {
   \b \p specacf : spectral autocorrelation
 
   The period is read from the autocorrelation of the windowed buffer, computed
-  through its power spectrum. See pitch/pitchspecacf.h.
+  through its spectrum. See pitch/pitchspecacf.h.
 
   \b \p pyinfft : probabilistic YIN on the yin function of yinfft
 
@@ -137,27 +138,34 @@ typedef struct _aubio_pitch_t aubio_pitch_t;
 */
 void aubio_pitch_do(aubio_pitch_t *o, const fvec_t *in, fvec_t *out);
 
-/** change the tolerance threshold of yin, yinfast or yinfft
+/** change the tolerance: how far a sound may be from a clear note
 
   \param o pitch detection object as returned by new_aubio_pitch()
   \param tol tolerance, default 0.15 for yin and yinfast, 0.85 for yinfft (and
-  `default`)
+  `default`), 0.5 for specacf, fcomb and schmitt
   \return 0 on success, non-zero if tol is not a finite number
 
   `yin` and `yinfast` take the first dip of their difference function under
   \p tol, or else its lowest point, so they also give a pitch to a sound that
   has no clear period, such as noise. `yinfft` gives 0 (no pitch) unless the
-  lowest point is under \p tol. With the other methods the call does nothing,
-  and returns 0.
+  lowest point is under \p tol.
+
+  `specacf` and `fcomb` give 0 unless their confidence is over
+  0.6 * (1 - \p tol), and `schmitt` unless it is over 0.8 * (1 - \p tol). So 0 is
+  strict, which refuses noise and also some unclear notes, and 1 refuses nothing.
+  All values between suit them, also those that suit yin and yinfft.
+
+  With `mcomb` and `pyinfft` the call does nothing, and returns 0. `pyinfft`
+  decides by itself whether there is a pitch.
 
 */
 uint_t aubio_pitch_set_tolerance(aubio_pitch_t *o, smpl_t tol);
 
-/** get the tolerance threshold of yin, yinfast or yinfft
+/** get the tolerance
 
   \param o pitch detection object as returned by new_aubio_pitch()
-  \return tolerance (default 0.15 for yin and yinfast, 0.85 for yinfft), or 1
-  with the other methods
+  \return tolerance (default 0.15 for yin and yinfast, 0.85 for yinfft, 0.5 for
+  specacf, fcomb and schmitt), or 1 with mcomb and pyinfft
 
 */
 smpl_t aubio_pitch_get_tolerance(aubio_pitch_t *o);
@@ -269,12 +277,13 @@ smpl_t aubio_pitch_get_silence(aubio_pitch_t *o);
   1:
     - `yin`, `yinfast`, `yinfft`: 1 minus the difference function at the chosen
     period (0 when `yinfft` finds no period)
-    - `specacf`: see aubio_pitchspecacf_get_confidence()
+    - `specacf`, `fcomb`, `schmitt`: see aubio_pitchspecacf_get_confidence(),
+    aubio_pitchfcomb_get_confidence() and aubio_pitchschmitt_get_confidence()
     - `pyinfft`: the probability that the frame is voiced
-    - `schmitt`, `fcomb`, `mcomb`: always 0
+    - `mcomb`: always 0
 
   The silence threshold doesn't change it: it can be high while the pitch of a
-  silent block is 0.
+  silent block is 0. Nor does the tolerance of specacf, fcomb and schmitt.
 
 */
 smpl_t aubio_pitch_get_confidence(aubio_pitch_t *o);

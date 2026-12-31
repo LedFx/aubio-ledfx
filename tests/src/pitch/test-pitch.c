@@ -194,6 +194,112 @@ static int test_no_period(void) {
   return err;
 }
 
+// a tone too low for the buffer has no period in it: yin and yinfast gave 88200
+// Hz, twice the samplerate, for some blocks of it
+static int test_too_low_tone(void) {
+  const char_t *methods[] = {"yin", "yinfast"};
+  const smpl_t freqs[] = {1., 3., 5., 10., 15.};
+  const smpl_t tolerances[] = {(smpl_t).15, 2.};
+  const uint_t win_s = 2048, hop_s = 512, samplerate = 44100;
+  uint_t m, f, k, n, i, err = 0;
+  fvec_t *in = new_fvec(hop_s);
+  fvec_t *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (m = 0; m < 2; m++) {
+    for (f = 0; f < sizeof(freqs) / sizeof(freqs[0]); f++) {
+      for (k = 0; k < 2; k++) {
+        aubio_pitch_t *o =
+            new_aubio_pitch(methods[m], win_s, hop_s, samplerate);
+        if (!o || aubio_pitch_set_tolerance(o, tolerances[k]))
+          return 1;
+        for (n = 0; n < 100; n++) {
+          for (i = 0; i < hop_s; i++) {
+            in->data[i] = (smpl_t)(.5 * sin(2. * M_PI * freqs[f] *
+                                            (n * hop_s + i) / samplerate));
+          }
+          aubio_pitch_do(o, in, out);
+          if (!(out->data[0] >= 0 && out->data[0] <= 200) ||
+              !(aubio_pitch_get_confidence(o) <= 1)) {
+            PRINT_ERR("%s, tolerance %.2f, block %d of %.0f Hz: found %f Hz, "
+                      "confidence %f\n",
+                      methods[m], tolerances[k], n, freqs[f], out->data[0],
+                      aubio_pitch_get_confidence(o));
+            err = 1;
+          }
+        }
+        del_aubio_pitch(o);
+      }
+    }
+  }
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
+// a sound that starts in the second half of the window, after silence: yinfast
+// took the rounding of its energy for a pitch
+static int test_start_after_silence(void) {
+  const char_t *methods[] = {"yin", "yinfast"};
+  uint_t m, k, i, err = 0;
+  fvec_t *in = new_fvec(2048);
+  fvec_t *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (m = 0; m < 2; m++) {
+    aubio_pitch_t *o = new_aubio_pitch(methods[m], 2048, 2048, 44100);
+    if (!o)
+      return 1;
+    for (k = 1100; k < 1900; k += 50) {
+      for (i = 0; i < in->length; i++) {
+        in->data[i] =
+            i < k ? 0 : (smpl_t)(.5 * sin(2. * M_PI * 440. * (i - k) / 44100.));
+      }
+      aubio_pitch_do(o, in, out);
+      if (out->data[0] != 0) {
+        PRINT_ERR("%s, 440 Hz from sample %d on: found %f Hz\n", methods[m], k,
+                  out->data[0]);
+        err = 1;
+      }
+    }
+    del_aubio_pitch(o);
+  }
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
+// a quiet tone on an offset: yinfast lost it in the rounding of the offset
+static int test_tone_on_offset(void) {
+  const char_t *methods[] = {"yin", "yinfast"};
+  uint_t m, n, i, err = 0;
+  fvec_t *in = new_fvec(512);
+  fvec_t *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (m = 0; m < 2; m++) {
+    aubio_pitch_t *o = new_aubio_pitch(methods[m], 2048, 512, 44100);
+    if (!o)
+      return 1;
+    for (n = 0; n < 20; n++) {
+      for (i = 0; i < in->length; i++) {
+        in->data[i] = (smpl_t)(.9 + .001 * sin(2. * M_PI * 440. *
+                                               (n * 512 + i) / 44100.));
+      }
+      aubio_pitch_do(o, in, out);
+      if (n >= 4 && !(fabs(out->data[0] - 440) < 5)) {
+        PRINT_ERR("%s, block %d of 440 Hz on an offset: found %f Hz\n",
+                  methods[m], n, out->data[0]);
+        err = 1;
+      }
+    }
+    del_aubio_pitch(o);
+  }
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
 // mcomb looks for the pitch in the first hop_size samples of a block, and a
 // longer one is no error
 static int test_mcomb_long_block(void) {
@@ -435,6 +541,12 @@ int main(void) {
   if (test_yinfft_bass())
     return 1;
   if (test_no_period())
+    return 1;
+  if (test_too_low_tone())
+    return 1;
+  if (test_tone_on_offset())
+    return 1;
+  if (test_start_after_silence())
     return 1;
   if (test_mcomb_long_block())
     return 1;
