@@ -66,7 +66,11 @@ struct _aubio_onset_t {
 /* In low-latency mode, the peak-picking threshold is a fraction of the
  * running maximum of the descriptor, by method and window: the row of the
  * window nearest to buf_size, in octaves, is used (the shorter on a tie).
- * These are LedFx's LOW_LATENCY_THRESHOLDS (LedFx#2180): at each window,
+ * The thresholds hold for the settings in aubio_onset_defaults: with another
+ * compression or whitening, another one is best.
+ *
+ * All but those of wphase, hfc at 4096 and kl are LedFx's
+ * LOW_LATENCY_THRESHOLDS (LedFx#2180): at each window,
  * the best F (reports within -10/+100 ms) on five MDB Drums full mixes among
  * the thresholds that report at most 5 onsets a minute on sustained pads,
  * at 30000 Hz and hop 500. Where LedFx has no value (superflux at 1024 and
@@ -75,7 +79,12 @@ struct _aubio_onset_t {
  * wphase has the best mean F (reports within -20/+80 ms) of 0.03 to 0.8 on
  * 365 annotated clips of drums, guitar, piano, voice and full mixes, at the
  * same settings: 0.76, 0.77 and 0.75 for the three windows. With masking, hfc
- * goes lower at 4096, to 0.07: as many false reports a minute as at 2048. */
+ * goes lower at 4096, to 0.07: as many false reports a minute as at 2048.
+ * kl is fitted on 267 such clips, at 30000 Hz with a hop of 500 and at 44100 Hz
+ * with 512. It has the best mean of three F: of the onset times within 50 ms and
+ * within 25 ms, and of the moments of the reports within -20/+80 ms. Thresholds
+ * that report more between the onsets, on held chords or in the noise after a
+ * song than kl and hfc did before were left out. */
 #define AUBIO_ONSET_LOW_LATENCY_WINDOWS 3
 static const uint_t
     aubio_onset_low_latency_windows[AUBIO_ONSET_LOW_LATENCY_WINDOWS] = {
@@ -109,7 +118,7 @@ aubio_onset_low_latency_thresholds[] = {
   { "phase",         { 0.25, 0.25, 0.10 } },
   { "wphase",        { 0.10, 0.10, 0.08 } },
   { "specdiff",      { 0.40, 0.25, 0.30 } },
-  { "kl",            { 0.20, 0.10, 0.08 } },
+  { "kl",            { 0.23, 0.15, 0.13 } },
   { "mkl",           { 0.12, 0.08, 0.04 } },
   { "specflux",      { 0.30, 0.20, 0.15 } },
   { "superflux",     { 0.04, 0.04, 0.20 } },
@@ -451,7 +460,8 @@ static uint_t aubio_onset_set_picker_mode(aubio_onset_t *o, uint_t enable) {
      * noise then sets the threshold. With a window of 1024 or more hfc still
      * reports next to none of it, but the others do: in brown noise complex went from
      * 12 to 66 reports a minute, mkl from 17 to 92 and specflux from 8 to 36,
-     * and phase, specdiff and kl fired in white and pink noise too.
+     * and phase, specdiff and kl, with the whitening of 250 s it had then, fired in
+     * white and pink noise too.
      * wphase does it as well, at that price: without it, 8 % of the onsets were
      * found 1 to 2 s after a drop of 20 dB, with it 71 %, but there were 585
      * reports a minute in the hum after a song, not 289, and 119 in tape hiss,
@@ -597,7 +607,7 @@ static void aubio_onset_set_default_picker_parameters(aubio_onset_t *o) {
   } else if (strcmp(m, "mkl") == 0) {
     threshold = 0.05;
   } else if (strcmp(m, "kl") == 0) {
-    threshold = 0.35;
+    threshold = 0.28;
   } else if (strcmp(m, "specflux") == 0) {
     threshold = 0.18;
   } else if (strcmp(m, "superflux") == 0) {
@@ -613,28 +623,54 @@ static void aubio_onset_set_default_picker_parameters(aubio_onset_t *o) {
  * 1024, hop 500, 30000 Hz) went from F 0.28 to 0.68 within 50 ms on 45
  * annotated recordings of drums, guitar, piano and voice, with half the reports
  * away from any onset. energy gained nothing from it and keeps the default
- * picker, as does old_default, which gives the results of old version. */
+ * picker, as does old_default, which gives the results of old version.
+ *
+ * The whitening divides each bin by its peak, which falls by 60 dB in the relax
+ * time, and by no less than the floor. kl was best with about 5 s on 267 annotated
+ * clips. With 250 s, a quiet song after a loud one stays under the peaks of the loud
+ * one for minutes. The floor keeps the noise after a song from being whitened up to
+ * the level of the song. A bin's norm grows with the window, and so does kl's floor.
+ *
+ * Whitening of 3 to 10 s raised F for energy, specdiff and complex too, but they then
+ * missed more onsets where only the bass rises, under 150 Hz: at a window of 1024,
+ * energy found 60 % of 1507 of them, not 80 %. So they keep their settings. kl found
+ * more of those too, 46 % and not 28 %, but a bass note alone in steady noise, 30 to
+ * 40 dB below it, can now be missed. */
+/* clang-format off */
 static const struct {
   const char_t *method;
   double compression; /* 0 for none */
+  double relax_time;  /* of the whitening, in seconds */
+  double floor;       /* of the whitening */
   uint_t awhitening;
+  uint_t floor_grows; /* the floor is for a window of 1024, and grows with it */
   uint_t low_latency;
 } aubio_onset_defaults[] = {
-    {"default", 1., 0, 1},       {"hfc", 1., 0, 1},
-    {"energy", 0., 0, 0},        {"complex", 1., 1, 1},
-    {"complexdomain", 1., 1, 1}, {"phase", 0., 0, 1},
-    {"wphase", 0., 0, 1},        {"specdiff", 0., 0, 1},
-    {"mkl", 0.02, 1, 1},         {"kl", 0.02, 1, 1},
-    {"specflux", 10., 1, 1},     {"superflux", 0., 0, 1}, /* mel bands in dB */
-    {"old_default", 0., 0, 0},
+  /* 250 s and 1e-4 are those of a new whitening object. They are set too where
+   * whitening is off, for aubio_onset_set_awhitening() */
+  { "default",        1., 250., 1e-4, 0, 0, 1 },
+  { "hfc",            1., 250., 1e-4, 0, 0, 1 },
+  { "energy",         0., 250., 1e-4, 0, 0, 0 },
+  { "complex",        1., 250., 1e-4, 1, 0, 1 },
+  { "complexdomain",  1., 250., 1e-4, 1, 0, 1 },
+  { "phase",          0., 250., 1e-4, 0, 0, 1 },
+  { "wphase",         0., 250., 1e-4, 0, 0, 1 },
+  { "specdiff",       0., 250., 1e-4, 0, 0, 1 },
+  { "mkl",          0.02, 250., 1e-4, 1, 0, 1 },
+  { "kl",             1.,   5., 0.03, 1, 1, 1 },
+  { "specflux",      10., 100., 1.,   1, 0, 1 },
+  { "superflux",      0., 250., 1e-4, 0, 0, 1 }, /* mel bands in dB */
+  { "old_default",    0., 250., 1e-4, 0, 0, 0 },
 };
+/* clang-format on */
 
 uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
                                           const char_t *onset_mode) {
   const uint_t n_methods =
       sizeof(aubio_onset_defaults) / sizeof(aubio_onset_defaults[0]);
   char_t before[sizeof(o->method)];
-  uint_t i, specflux;
+  double floor;
+  uint_t i;
   if (onset_mode == NULL) {
     AUBIO_ERR("onset: can not use NULL for the onset detection method\n");
     return AUBIO_FAIL;
@@ -666,13 +702,12 @@ uint_t aubio_onset_set_default_parameters(aubio_onset_t *o,
   aubio_onset_set_silence(o, -70.);
   aubio_onset_set_compression(o, (smpl_t)aubio_onset_defaults[i].compression);
   aubio_onset_set_awhitening(o, aubio_onset_defaults[i].awhitening);
-  /* but for specflux, the relax time and floor of a new one, as in
-   * awhitening.c */
-  specflux = strcmp(onset_mode, "specflux") == 0;
-  aubio_spectral_whitening_set_relax_time(o->spectral_whitening,
-                                          specflux ? 100 : 250);
-  aubio_spectral_whitening_set_floor(o->spectral_whitening,
-                                     specflux ? 1 : (smpl_t)1.e-4);
+  floor = aubio_onset_defaults[i].floor;
+  if (aubio_onset_defaults[i].floor_grows)
+    floor *= o->buf_size / 1024.;
+  aubio_spectral_whitening_set_relax_time(
+      o->spectral_whitening, (smpl_t)aubio_onset_defaults[i].relax_time);
+  aubio_spectral_whitening_set_floor(o->spectral_whitening, (smpl_t)floor);
   return AUBIO_OK;
 }
 

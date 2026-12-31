@@ -159,7 +159,7 @@ class aubio_onset_low_latency(TestCase):
         # other windows use the nearest one
         cases = [('hfc', 1024, .15), ('hfc', 2048, .1), ('hfc', 4096, .07),
                  ('hfc', 256, .15), ('hfc', 512, .15), ('hfc', 8192, .07),
-                 ('specflux', 1024, .3), ('complex', 2048, .08),
+                 ('specflux', 1024, .3), ('complex', 2048, .08), ('kl', 2048, .15),
                  ('superflux', 2048, .04), ('superflux', 4096, .2),
                  ('wphase', 1024, .1), ('wphase', 2048, .1), ('wphase', 4096, .08),
                  ('energy', 1024, .6)]
@@ -236,6 +236,18 @@ class aubio_onset_after_pop(TestCase):
                 x = self.bursts(0)
                 x[:9 * 12000] *= 10 ** (drop / 20.)
                 assert len(self.found(method, x)) == 12, (method, drop)
+
+    def test_quiet_song_after_a_loud_one(self) -> None:
+        """30 dB quieter, and no reset between them: kl could miss it for 10 s"""
+        rng = np.random.RandomState(1)
+        t = np.arange(20 * self.samplerate) / self.samplerate
+        level = np.where(t < 8, .5, .5 * 10 ** -1.5)
+        x = (level * np.exp(-(t % .4) / .01) + 3e-5) * rng.uniform(-1, 1, len(t))
+        o = onset('kl', self.win, self.hop, self.samplerate)
+        hops = [i for i, hop in enumerate(x.astype(float_type).reshape(-1, self.hop))
+                if o(hop)[0] > 0]
+        # from 2 s after the drop on
+        assert len({i // 24 for i in hops if i >= 25 * 24 and i % 24 <= 1}) == 25
 
 
 class aubio_onset_digital_silence(TestCase):
