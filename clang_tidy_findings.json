@@ -69,7 +69,7 @@
     "bugprone-narrowing-conversions": 6
   },
   "src/pitch/pitchyin.c": {
-    "bugprone-narrowing-conversions": 4
+    "bugprone-narrowing-conversions": 3
   },
   "src/pitch/pitchyinfast.c": {
     "bugprone-narrowing-conversions": 3

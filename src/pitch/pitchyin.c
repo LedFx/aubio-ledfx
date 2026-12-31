@@ -32,6 +32,9 @@
 #include "mathutils.h"
 #include "pitch/pitchyin.h"
 
+/** the difference function has no dip unless it gets below this */
+#define PITCHYIN_FLAT ((smpl_t)0.99)
+
 struct _aubio_pitchyin_t {
   fvec_t *yin;
   smpl_t tol;
@@ -67,24 +70,54 @@ void del_aubio_pitchyin(aubio_pitchyin_t *o) {
   AUBIO_FREE(o);
 }
 
+/* The sum of (a[j] - b[j])^2 over n samples. The compiler may not reorder one
+   long sum, so eight side by side let it use vector instructions. gcc needs them
+   as single variables, and the pointers moved on instead of an index. */
+static smpl_t aubio_pitchyin_sqdiff(const smpl_t *a, const smpl_t *b,
+                                    uint_t n) {
+  smpl_t s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+  for (; n >= 8; n -= 8, a += 8, b += 8) {
+    s0 += SQR(a[0] - b[0]);
+    s1 += SQR(a[1] - b[1]);
+    s2 += SQR(a[2] - b[2]);
+    s3 += SQR(a[3] - b[3]);
+    s4 += SQR(a[4] - b[4]);
+    s5 += SQR(a[5] - b[5]);
+    s6 += SQR(a[6] - b[6]);
+    s7 += SQR(a[7] - b[7]);
+  }
+  for (; n > 0; n--, a++, b++) {
+    s0 += SQR(*a - *b);
+  }
+  return s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7;
+}
+
+/* Give the period at the dip of the difference function in lag pos. When the
+   function only rises, as with a tone far too low for the buffer, or stays the
+   same, as with a constant signal, its lowest value is that of lags 0 and 1,
+   which is 1. Then there is no period, and no confidence in one. The dip of a
+   tone just below half the sampling rate can fall a little short of 2 samples */
+static void aubio_pitchyin_found(aubio_pitchyin_t *o, uint_t pos, fvec_t *out) {
+  const uint_t found = o->yin->data[pos] < PITCHYIN_FLAT;
+  o->peak_pos = found ? pos : 0;
+  out->data[0] = found ? MAX(fvec_quadratic_peak_pos(o->yin, pos), 2) : 0;
+}
+
 void aubio_pitchyin_do(aubio_pitchyin_t *o, const fvec_t *input, fvec_t *out) {
-  const smpl_t tol = o->tol;
+  // a dip has to be one, whatever the tolerance
+  const smpl_t tol = MIN(o->tol, PITCHYIN_FLAT);
   fvec_t *yin = o->yin;
   const smpl_t *input_data = input->data;
   const uint_t length = yin->length;
   smpl_t *yin_data = yin->data;
-  uint_t j, tau;
+  uint_t tau;
   sint_t period;
-  smpl_t tmp, tmp2 = 0.;
+  smpl_t tmp2 = 0.;
 
   AUBIO_ASSERT(input->length / 2 == o->yin->length);
   yin_data[0] = 1.;
   for (tau = 1; tau < length; tau++) {
-    yin_data[tau] = 0.;
-    for (j = 0; j < length; j++) {
-      tmp = input_data[j] - input_data[j + tau];
-      yin_data[tau] += SQR(tmp);
-    }
+    yin_data[tau] = aubio_pitchyin_sqdiff(input_data, input_data + tau, length);
     tmp2 += yin_data[tau];
     if (tmp2 != 0) {
       yin->data[tau] *= (smpl_t)tau / tmp2;
@@ -94,13 +127,11 @@ void aubio_pitchyin_do(aubio_pitchyin_t *o, const fvec_t *input, fvec_t *out) {
     period = (sint_t)(tau - 3);
     if (tau > 4 && (yin_data[period] < tol) &&
         (yin_data[period] < yin_data[period + 1])) {
-      o->peak_pos = (uint_t)period;
-      out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
+      aubio_pitchyin_found(o, (uint_t)period, out);
       return;
     }
   }
-  o->peak_pos = (uint_t)fvec_min_elem(yin);
-  out->data[0] = fvec_quadratic_peak_pos(yin, o->peak_pos);
+  aubio_pitchyin_found(o, fvec_min_elem(yin), out);
 }
 
 void aubio_pitchyin_reset(aubio_pitchyin_t *o) {
