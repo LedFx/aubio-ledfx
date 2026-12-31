@@ -188,7 +188,7 @@ static uint_t bad_pitch(aubio_pitch_t *o, uint_t i) {
   CHECK(pitch_##method, aubio_pitch_t,                                         \
         new_aubio_pitch(#method, WIN, HOP, RATE),                              \
         aubio_pitch_set_unit(o, "midi");                                       \
-        aubio_pitch_set_tolerance(o, (smpl_t).5);                              \
+        aubio_pitch_set_tolerance(o, (smpl_t).3);                              \
         aubio_pitch_set_silence(o, -40), aubio_pitch_do(o, in, OUT(1));        \
         length = 1; GET(aubio_pitch_get_confidence(o));                        \
         GET(aubio_pitch_get_tolerance(o));                                     \
@@ -208,7 +208,7 @@ CHECK_PITCH(schmitt)
     return i ? NO_MORE : aubio_##name##_set_tolerance(o, (smpl_t)NAN);         \
   }                                                                            \
   CHECK(name, aubio_##name##_t, CREATE_##name,                                 \
-        aubio_##name##_set_tolerance(o, (smpl_t).5),                           \
+        aubio_##name##_set_tolerance(o, (smpl_t).3),                           \
         aubio_##name##_do(o, frame, OUT(1));                                   \
         length = 1; GET(aubio_##name##_get_tolerance(o));                      \
         GET(aubio_##name##_get_confidence(o)), del_aubio_##name)
