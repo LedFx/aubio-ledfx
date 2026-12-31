@@ -14,6 +14,9 @@ int test_prior(void);
 int test_fast_response(void);
 int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate);
 
+/* what the tests below run on */
+static const char_t *tracker = "default";
+
 int main(void) {
   PRINT_MSG("running the built-in tests\n");
   return test_wrong_params();
@@ -115,6 +118,12 @@ int test_wrong_params(void) {
 
   // a hop of a quarter of the samplerate or more leaves a step of 3
   // detection frames: more beats fall in one step than o->out holds
+  tracker = "specflux";
+  if (test_small_step(4096, 4096, 8000))
+    return 1;
+  if (test_small_step(1024, 512, 1000))
+    return 1;
+  tracker = "default";
   if (test_small_step(4096, 4096, 8000))
     return 1;
   if (test_small_step(1024, 512, 1000))
@@ -130,12 +139,16 @@ int test_wrong_params(void) {
 
   if (test_past_2_32_samples())
     return 1;
-  if (test_gapped_clicks(4096, 500, 30000))
-    return 1;
-  if (test_gapped_clicks(1024, 512, 44100))
-    return 1;
-  if (test_gapped_clicks(2048, 1024, 48000))
-    return 1;
+  for (i = 0; i < 2; i++) {
+    tracker = i ? "specflux" : "default";
+    if (test_gapped_clicks(4096, 500, 30000) ||
+        test_gapped_clicks(1024, 512, 44100) ||
+        test_gapped_clicks(2048, 1024, 48000))
+      return 1;
+    if (test_phase(4096, 500, 30000) || test_phase(1024, 512, 44100) ||
+        test_phase(2048, 1024, 48000))
+      return 1;
+  }
 
   if (test_complexdomain())
     return 1;
@@ -143,13 +156,6 @@ int test_wrong_params(void) {
   if (test_prior())
     return 1;
   if (test_fast_response())
-    return 1;
-
-  if (test_phase(4096, 500, 30000))
-    return 1;
-  if (test_phase(1024, 512, 44100))
-    return 1;
-  if (test_phase(2048, 1024, 48000))
     return 1;
 
   t = new_aubio_tempo("default", win_size, hop_size, samplerate);
@@ -210,7 +216,7 @@ int test_hop_larger_than_win_message(void) {
 int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate) {
   uint_t i, j, n = 0, beats = 0;
   uint_t click = samplerate / 4;
-  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size, samplerate);
+  aubio_tempo_t *t = new_aubio_tempo(tracker, win_size, hop_size, samplerate);
   fvec_t *in = new_fvec(hop_size);
   fvec_t *out = new_fvec(1);
   if (!t || !in || !out)
@@ -225,8 +231,8 @@ int test_small_step(uint_t win_size, uint_t hop_size, uint_t samplerate) {
     if (out->data[0] != 0)
       beats++;
   }
-  PRINT_MSG("tempo(%d, %d, %d): %d beats, %.2f bpm\n", win_size, hop_size,
-            samplerate, beats, aubio_tempo_get_bpm(t));
+  PRINT_MSG("tempo(%s, %d, %d, %d): %d beats, %.2f bpm\n", tracker, win_size,
+            hop_size, samplerate, beats, aubio_tempo_get_bpm(t));
   del_aubio_tempo(t);
   del_fvec(in);
   del_fvec(out);
@@ -293,7 +299,7 @@ int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate) {
   uint_t len = 12 * samplerate, end = 16 * samplerate;
   uint_t click_len = 3 * samplerate / 100;
   uint_t last;
-  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size, samplerate);
+  aubio_tempo_t *t = new_aubio_tempo(tracker, win_size, hop_size, samplerate);
   fvec_t *in = new_fvec(hop_size);
   fvec_t *out = new_fvec(1);
   int err = 0;
@@ -324,10 +330,10 @@ int test_gapped_clicks(uint_t win_size, uint_t hop_size, uint_t samplerate) {
     }
     last = aubio_tempo_get_last(t);
   }
-  PRINT_MSG("tempo(%d, %d, %d) on gapped clicks: %d beats for %d clicks, "
+  PRINT_MSG("tempo(%s, %d, %d, %d) on gapped clicks: %d beats for %d clicks, "
             "%d once they stop, %d last beats moved without a beat, %.2f bpm\n",
-            win_size, hop_size, samplerate, beats, clicks, after, ghosts,
-            aubio_tempo_get_bpm(t));
+            tracker, win_size, hop_size, samplerate, beats, clicks, after,
+            ghosts, aubio_tempo_get_bpm(t));
   // the first two seconds or so go to finding the tempo
   if (beats + 5 < clicks) {
     PRINT_ERR("only %d beats for %d clicks\n", beats, clicks);
@@ -390,11 +396,12 @@ int test_complexdomain(void) {
 
 // noise bursts at bpm, every other one at weak times the level, as a tempo
 // object at 30000/500/4096 reads them after 20 s; prior > 0 sets the prior
-static smpl_t accented_bpm(double bpm, double weak, double prior) {
+static smpl_t accented_bpm(const char_t *method, double bpm, double weak,
+                           double prior) {
   uint_t samplerate = 30000, hop_size = 500, i, j, n = 0, k, seed = 1;
   double burst = samplerate / 50., period = 60. * samplerate / bpm;
   smpl_t found;
-  aubio_tempo_t *t = new_aubio_tempo("default", 4096, hop_size, samplerate);
+  aubio_tempo_t *t = new_aubio_tempo(method, 4096, hop_size, samplerate);
   fvec_t *in = new_fvec(hop_size);
   fvec_t *out = new_fvec(1);
   if (!t || !in || !out)
@@ -426,7 +433,9 @@ static smpl_t accented_bpm(double bpm, double weak, double prior) {
 // the tempo prior was fixed at 120 bpm: 174 bpm with a weaker backbeat read
 // 87, and 85 bpm with a strong half-beat read 170
 int test_prior(void) {
+  static const char_t *methods[] = {"default", "specflux"};
   smpl_t found;
+  uint_t i;
   aubio_tempo_t *t = new_aubio_tempo("default", 4096, 500, 30000);
   if (!t)
     return 1;
@@ -445,15 +454,19 @@ int test_prior(void) {
     return 1;
   del_aubio_tempo(t);
 
-  found = accented_bpm(174., .3, 0.);
-  PRINT_MSG("174 bpm, weak backbeat: %.2f bpm\n", found);
-  if (fabs(found - 87.) > 2.)
-    return 1;
-  found = accented_bpm(174., .3, 170.);
-  PRINT_MSG("174 bpm, weak backbeat, prior at 170: %.2f bpm\n", found);
-  if (fabs(found - 174.) > 3.)
-    return 1;
-  found = accented_bpm(170., .7, 90.);
+  for (i = 0; i < 2; i++) {
+    found = accented_bpm(methods[i], 174., .3, 0.);
+    PRINT_MSG("%s, 174 bpm, weak backbeat: %.2f bpm\n", methods[i], found);
+    if (fabs(found - 87.) > 2.)
+      return 1;
+    found = accented_bpm(methods[i], 174., .3, 170.);
+    PRINT_MSG("%s, 174 bpm, weak backbeat, prior at 170: %.2f bpm\n",
+              methods[i], found);
+    if (fabs(found - 174.) > 3.)
+      return 1;
+  }
+  /* where the hits are this much alike, each is a beat to "default" */
+  found = accented_bpm("specflux", 170., .7, 90.);
   PRINT_MSG("85 bpm, strong half-beat, prior at 90: %.2f bpm\n", found);
   if (fabs(found - 85.) > 2.)
     return 1;
@@ -494,7 +507,7 @@ int test_fast_response(void) {
 int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate) {
   uint_t j, n = 0, period = samplerate / 2, clicks = 0, near = 0;
   uint_t click_len = 3 * samplerate / 100;
-  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size, samplerate);
+  aubio_tempo_t *t = new_aubio_tempo(tracker, win_size, hop_size, samplerate);
   fvec_t *in = new_fvec(hop_size);
   fvec_t *out = new_fvec(1);
   int err = 0;
@@ -537,9 +550,9 @@ int test_phase(uint_t win_size, uint_t hop_size, uint_t samplerate) {
         near++;
     }
   }
-  PRINT_MSG("tempo(%d, %d, %d): phase within 0.1 of the beat at %d of %d "
+  PRINT_MSG("tempo(%s, %d, %d, %d): phase within 0.1 of the beat at %d of %d "
             "clicks, %.2f bpm\n",
-            win_size, hop_size, samplerate, near, clicks,
+            tracker, win_size, hop_size, samplerate, near, clicks,
             aubio_tempo_get_bpm(t));
   if (near + 1 < clicks)
     err = 1;

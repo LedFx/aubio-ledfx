@@ -189,7 +189,7 @@ def make_drums() -> Made:
 
 
 def make_sections() -> Made:
-    o, beats = aubio.sections(1024, HOP, SR), aubio.tempo("default", WIN, HOP, SR)
+    o, beats = aubio.sections(1024, HOP, SR), aubio.tempo("specflux", WIN, HOP, SR)
 
     def step(hop: Samples) -> Values:
         beats(hop)
@@ -243,8 +243,8 @@ def make_filter(kind: str) -> Callable[[], Made]:
 ONSETS = ["default", "energy", "complex", "phase", "wphase", "specdiff", "kl", "mkl", "specflux", "superflux",
           "old_default"]
 CASES = [
-    # until a beat is silent, at 124 bpm
-    Case("tempo default", make_tempo("default"), .6),
+    # until a beat is silent: at 93 bpm, which this one reads after some stops, and at 124 bpm
+    Case("tempo default", make_tempo("default"), .7),
     Case("tempo beatnn", make_tempo("beatnn"), .6),
     Case("tempo complex slow advanced", make_tempo("complex", fast_response=0, phase_advance_s=.1), .6),
     *(Case(f"onset {m}", direct("onset", m, 1024, HOP, SR)) for m in ONSETS),

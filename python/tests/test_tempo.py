@@ -1,6 +1,6 @@
 #! /usr/bin/env python
 
-from unittest import main
+from unittest import main, mock
 from numpy.testing import TestCase, assert_equal, assert_almost_equal
 import aubio
 import numpy as np
@@ -164,13 +164,18 @@ def click_train(bpm, samplerate, seconds=20):
     return signal
 
 
+# what the classes from here on run on: "default", and in the subclasses at the
+# end "specflux", whose comb most of them were written for
+METHOD = "default"
+
+
 class aubio_tempo_samplerates(TestCase):
     """ the 206 bpm ceiling holds whatever the detection frame rate:
     it was a fixed 25 frames, 144 bpm at 30000/500 (LedFx) and 103 bpm at
     22050/512, so faster tempos were halved (aubio#284) """
 
     def found_bpm(self, bpm, samplerate, hop_size, win_s):
-        o = tempo("default", win_s, hop_size, samplerate)
+        o = tempo(METHOD, win_s, hop_size, samplerate)
         signal = click_train(bpm, samplerate)
         for i in range(0, len(signal) - hop_size, hop_size):
             o(signal[i:i + hop_size])
@@ -220,7 +225,7 @@ def noise_bursts(samplerate, seconds=20):
 
 def track(signal, samplerate, hop_size, win_s):
     """ bpm, confidence and beat flag after each hop """
-    o = tempo("default", win_s, hop_size, samplerate)
+    o = tempo(METHOD, win_s, hop_size, samplerate)
     bpm, conf, beats = [], [], []
     for i in range(0, len(signal) - hop_size + 1, hop_size):
         beats.append(o(signal[i:i + hop_size])[0] != 0)
@@ -306,7 +311,7 @@ class aubio_tempo_silence_gate(TestCase):
         signal, clicks = gapped_clicks(120., samplerate, 12., first=first)
         signal = np.concatenate([signal,
             np.zeros(4 * samplerate, dtype=float_type)])
-        o = tempo("default", win_s, hop_size, samplerate)
+        o = tempo(METHOD, win_s, hop_size, samplerate)
         beats, ghosts, after, last = 0, 0, 0, o.get_last()
         for i in range(0, len(signal) - hop_size + 1, hop_size):
             if o(signal[i:i + hop_size])[0]:
@@ -348,10 +353,11 @@ def accented_train(bpm, samplerate, weak, seconds=20):
     return signal
 
 
-def final_bpm(signal, samplerate, hop_size, win_s, prior=None, at=0):
+def final_bpm(signal, samplerate, hop_size, win_s, prior=None, at=0,
+        method="default"):
     """ the tempo after the whole signal, with set_prior(*prior) called
     once `at` samples are in """
-    o = tempo("default", win_s, hop_size, samplerate)
+    o = tempo(method, win_s, hop_size, samplerate)
     for i in range(0, len(signal) - hop_size + 1, hop_size):
         if prior is not None and i == at:
             o.set_prior(*prior)
@@ -366,7 +372,7 @@ class aubio_tempo_prior(TestCase):
     rates = [(30000, 500, 4096), (44100, 512, 1024), (48000, 1024, 2048)]
 
     def test_defaults(self):
-        o = tempo("default", 4096, 500, 30000)
+        o = tempo(METHOD, 4096, 500, 30000)
         assert_equal(o.get_prior(), 120.)
         assert_equal(o.get_prior_width(), 1.)
         o.set_prior(90., .5)
@@ -374,7 +380,7 @@ class aubio_tempo_prior(TestCase):
         assert_equal(o.get_prior_width(), .5)
 
     def test_wrong_prior(self):
-        o = tempo("default", 4096, 500, 30000)
+        o = tempo(METHOD, 4096, 500, 30000)
         for centre, width in ((0., 1.), (-90., 1.), (90., 0.), (90., -1.),
                 (20., 1.), (5000., 1.)):
             with self.assertRaises(ValueError):
@@ -384,11 +390,28 @@ class aubio_tempo_prior(TestCase):
     def test_fast_tempo(self):
         for samplerate, hop_size, win_s in self.rates:
             signal = accented_train(174., samplerate, .3)
-            found = final_bpm(signal, samplerate, hop_size, win_s)
-            assert abs(found - 87.) < .02 * 87., found
+            for method in ("default", "specflux"):
+                found = final_bpm(signal, samplerate, hop_size, win_s,
+                        prior=(90., 1.), method=method)
+                assert abs(found - 87.) < .02 * 87., (method, found)
+                found = final_bpm(signal, samplerate, hop_size, win_s,
+                        prior=(170., 1.), method=method)
+                assert abs(found - 174.) < .02 * 174., (method, found)
+            # without one, "default" hears either
             found = final_bpm(signal, samplerate, hop_size, win_s,
-                    prior=(170., 1.))
-            assert abs(found - 174.) < .02 * 174., found
+                    method="specflux")
+            assert abs(found - 87.) < .02 * 87., found
+
+    def test_wide(self) -> None:
+        """ a wide prior hardly moves the tempo that is read without one """
+        samplerate, hop_size, win_s = self.rates[0]
+        signal = accented_train(174., samplerate, .3)
+        for method in ("default", "specflux"):
+            for prior, bpm in ((None, 87.), ((170., 1.), 174.),
+                    ((170., 8.), 87.)):
+                found = final_bpm(signal, samplerate, hop_size, win_s,
+                        prior=prior, method=method)
+                assert abs(found - bpm) < .02 * bpm, (method, prior, found)
 
     def test_set_while_tracking(self):
         """ a new prior applies to a tempo already found """
@@ -399,18 +422,23 @@ class aubio_tempo_prior(TestCase):
         assert abs(found - 174.) < .02 * 174., found
 
     def test_slow_tempo(self):
-        samplerate, hop_size, win_s = self.rates[0]
-        signal = accented_train(170., samplerate, .7)
-        found = final_bpm(signal, samplerate, hop_size, win_s)
-        assert abs(found - 170.) < .02 * 170., found
-        found = final_bpm(signal, samplerate, hop_size, win_s,
-                prior=(90., 1.))
-        assert abs(found - 85.) < .02 * 85., found
+        # hits this much alike are each a beat to "default", which takes a
+        # narrower prior to hear otherwise
+        for samplerate, hop_size, win_s in self.rates:
+            signal = accented_train(170., samplerate, .7)
+            for method, width in (("default", .5), ("specflux", 1.)):
+                found = final_bpm(signal, samplerate, hop_size, win_s,
+                        method=method)
+                assert abs(found - 170.) < .02 * 170., (method, found)
+                found = final_bpm(signal, samplerate, hop_size, win_s,
+                        prior=(90., width), method=method)
+                assert abs(found - 85.) < .02 * 85., (method, found)
 
 
-def follow_time(signal, samplerate, hop_size, win_s, bpm, change, fast=None):
+def follow_time(signal, samplerate, hop_size, win_s, bpm, change, fast=None,
+        method="default"):
     """ seconds from `change` until the tempo is within 4% of bpm for good """
-    o = tempo("default", win_s, hop_size, samplerate)
+    o = tempo(method, win_s, hop_size, samplerate)
     if fast is not None:
         o.set_fast_response(fast)
     found = []
@@ -424,8 +452,9 @@ def follow_time(signal, samplerate, hop_size, win_s, bpm, change, fast=None):
 
 
 class aubio_tempo_fast_response(TestCase):
-    """ fast_response, the default, estimates the tempo every second from 6 s
-    weighted towards the most recent. Without it, every 1.5 s from 6 s
+    """ fast_response, on by default, halves the memory of "default". The
+    other methods estimate the tempo every second from 6 s weighted towards
+    the most recent. Without it, every 1.5 s from 6 s
     weighted alike, a change from 100 to 140 bpm takes 6.7 s to follow at
     30000/500. It was off by default in 0.5.1 only, while the reported beats
     were extrapolated from the comb and landed on the off-beat more often
@@ -436,14 +465,16 @@ class aubio_tempo_fast_response(TestCase):
     def test_follow(self):
         for samplerate, hop_size, win_s in self.rates:
             signal = click_sections([(100., 20.), (140., 20.)], samplerate)
-            fast = follow_time(signal, samplerate, hop_size, win_s, 140., 20.)
-            slow = follow_time(signal, samplerate, hop_size, win_s, 140., 20.,
-                    fast=0)
-            assert fast < 5., (samplerate, fast)
-            assert slow > fast + 1.5, (samplerate, slow, fast)
+            for method, longer in (("default", .5), ("specflux", 1.5)):
+                fast = follow_time(signal, samplerate, hop_size, win_s, 140.,
+                        20., method=method)
+                slow = follow_time(signal, samplerate, hop_size, win_s, 140.,
+                        20., fast=0, method=method)
+                assert fast < 5., (method, samplerate, fast)
+                assert slow > fast + longer, (method, samplerate, slow, fast)
 
     def test_set_fast_response(self):
-        o = tempo("default", 4096, 500, 30000)
+        o = tempo(METHOD, 4096, 500, 30000)
         # on by default (off in 0.5.1 only)
         assert_equal(o.get_fast_response(), 1)
         o.set_fast_response(0)
@@ -471,7 +502,7 @@ class aubio_tempo_phase(TestCase):
     rates = [(30000, 500, 4096), (44100, 512, 1024), (48000, 1024, 2048)]
 
     def test_before_tempo(self):
-        o = tempo("default", 4096, 500, 30000)
+        o = tempo(METHOD, 4096, 500, 30000)
         o(np.zeros(500, dtype=float_type))
         assert_equal(o.get_phase(), 0)
         assert_equal(o.get_pulse(), 0)
@@ -481,7 +512,7 @@ class aubio_tempo_phase(TestCase):
         pulse is max(cos(2 pi phase), 0) """
         for samplerate, hop_size, win_s in self.rates:
             signal, _ = gapped_clicks(120., samplerate, 12., first=0.)
-            o = tempo("default", win_s, hop_size, samplerate)
+            o = tempo(METHOD, win_s, hop_size, samplerate)
             period = samplerate // 2
             errors = []
             for i in range(0, len(signal) - hop_size + 1, hop_size):
@@ -504,7 +535,7 @@ class aubio_tempo_phase(TestCase):
         140 bpm """
         samplerate, hop_size, win_s = self.rates[0]
         signal = click_sections([(100., 20.), (140., 20.)], samplerate)
-        o = tempo("default", win_s, hop_size, samplerate)
+        o = tempo(METHOD, win_s, hop_size, samplerate)
         prev, beats = None, []
         for i in range(0, len(signal) - hop_size + 1, hop_size):
             o(signal[i:i + hop_size])
@@ -588,7 +619,7 @@ def phase_errors(signal, beats, fast, samplerate=30000, hop_size=500,
         win_s=4096):
     """ the beat phase at each beat, from the last hop ending at or before
     it, as a distance to the beat in beats """
-    o = tempo("default", win_s, hop_size, samplerate)
+    o = tempo(METHOD, win_s, hop_size, samplerate)
     o.set_fast_response(fast)
     phase = []
     for i in range(0, len(signal) - hop_size + 1, hop_size):
@@ -671,7 +702,7 @@ class aubio_tempo_fast_offbeat(TestCase):
     samplerate, hop_size, win_s, bpm = 30000, 500, 4096, 128.
 
     def beats(self, signal, fast):
-        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
+        o = tempo(METHOD, self.win_s, self.hop_size, self.samplerate)
         o.set_fast_response(fast)
         beats, wraps, prev = [], [], 0.
         for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
@@ -711,7 +742,7 @@ class aubio_tempo_silence_lock(TestCase):
 
     def on_beat_share(self, signal, first_beat, bpm, samplerate=30000,
             hop_size=500, win_s=4096):
-        o = tempo("default", win_s, hop_size, samplerate)
+        o = tempo(METHOD, win_s, hop_size, samplerate)
         o.set_fast_response(0)
         on = beats = 0
         for i in range(len(signal) // hop_size):
@@ -758,7 +789,7 @@ class aubio_tempo_loud_hats(TestCase):
             ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
         signal = house_groove(self.bpm, lead, self.samplerate, seconds=16.,
                 hat=1.5)
-        o = tempo("default", self.win_s, self.hop_size, self.samplerate)
+        o = tempo(METHOD, self.win_s, self.hop_size, self.samplerate)
         o.set_fast_response(fast)
         errors, beats = [], []
         for i in range(0, len(signal) - self.hop_size + 1, self.hop_size):
@@ -787,18 +818,19 @@ class aubio_tempo_loud_hats(TestCase):
 
 def run_groove(signal: NDArray[np.floating], bpm: float, fast: int,
         samplerate: int = 30000, hop_size: int = 500, win_s: int = 4096,
+        method: str | None = None, settled: float = 8.,
         ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """ a signal with its beats at whole multiples of 60 / bpm seconds, from
-    8 s on: the distance of the beat phase from the beat at the end of each
+    `settled` seconds on: the distance of the beat phase from the beat at the end of each
     hop, in beats, and of the time of each reported beat, in seconds """
-    o = tempo("default", win_s, hop_size, samplerate)
+    o = tempo(method or METHOD, win_s, hop_size, samplerate)
     o.set_fast_response(fast)
     errors: list[float] = []
     beats: list[float] = []
     for i in range(0, len(signal) - hop_size + 1, hop_size):
         beat = o(signal[i:i + hop_size])[0]
         end = (i + hop_size) / samplerate
-        if end < 8.:
+        if end < settled:
             continue
         on = end * bpm / 60.
         error = o.get_phase() - (on - np.floor(on))
@@ -936,14 +968,14 @@ class aubio_tempo_bar(TestCase):
     """ the binding; tests/src/tempo/test-tempo-bar.c checks the downbeats """
 
     def test_defaults(self):
-        o = tempo("default", 4096, 500, 30000)
+        o = tempo(METHOD, 4096, 500, 30000)
         assert_equal(o.get_bar_length(), 4)
         assert_equal(o.get_bar_beat(), 0)
         assert_equal(o.get_bar_position(), 0)
         assert_equal(o.get_bar_confidence(), 0)
 
     def test_set_bar_length(self):
-        o = tempo("default", 4096, 500, 30000)
+        o = tempo(METHOD, 4096, 500, 30000)
         o.set_bar_length(3)
         assert_equal(o.get_bar_length(), 3)
         for bad in (1, 17):
@@ -956,7 +988,7 @@ class aubio_tempo_bar(TestCase):
         its whole part is the bar beat """
         samplerate, hop = 30000, 500
         signal, _ = gapped_clicks(120., samplerate, 12., first=0.)
-        o = tempo("default", 4096, hop, samplerate)
+        o = tempo(METHOD, 4096, hop, samplerate)
         beats = 0
         for i in range(0, len(signal) - hop + 1, hop):
             if o(signal[i:i + hop])[0]:
@@ -993,19 +1025,26 @@ class aubio_tempo_swing_phase(TestCase):
     """ no kick, a hit on every beat and a weaker one on the swung eighth
     before it: the beat phase was the centre of the two, 0.09 beat early,
     and the beats came about 90 ms before the hits on the beat. The phase is
-    now the strongest pulse at the beat period near it """
+    now the strongest pulse at the beat period near it. "default" reads this
+    bare rhythm as 120 bpm for its first 9 to 13 s, "specflux" does not """
 
     samplerate, bpm = 30000, 80.
 
-    def test_on_the_beat(self):
-        signal = swing_groove(self.bpm, self.samplerate)
+    def check(self, method: str, settled: float) -> None:
+        signal = swing_groove(self.bpm, self.samplerate, settled + 8.)
         for fast in (0, 1):
             errors, beats = run_groove(signal, self.bpm, fast,
-                    self.samplerate)
+                    self.samplerate, method=method, settled=settled)
             assert len(errors) >= 400, (fast, len(errors))
             assert np.mean(errors < .05) >= .9, (fast, np.median(errors))
             assert len(beats) >= 9, (fast, len(beats))
             assert np.mean(beats < .05) >= .9, (fast, beats)
+
+    def test_specflux_from_8_s(self) -> None:
+        self.check("specflux", 8.)
+
+    def test_default_from_14_s(self) -> None:
+        self.check("default", 14.)
 
 def advanced_runs(signal, advance, samplerate=30000, hop_size=500,
         win_s=4096):
@@ -1014,7 +1053,7 @@ def advanced_runs(signal, advance, samplerate=30000, hop_size=500,
     the last beat's time and the bpm of each """
     out = []
     for ms in (0., advance):
-        o = tempo("default", win_s, hop_size, samplerate)
+        o = tempo(METHOD, win_s, hop_size, samplerate)
         o.set_phase_advance_ms(ms)
         rows = []
         for i in range(0, len(signal) - hop_size + 1, hop_size):
@@ -1033,7 +1072,7 @@ class aubio_tempo_phase_advance(TestCase):
     the tracker itself is untouched """
 
     def test_default_and_range(self):
-        o = tempo("default", 4096, 500, 30000)
+        o = tempo(METHOD, 4096, 500, 30000)
         assert_equal(o.get_phase_advance_ms(), 0)
         o.set_phase_advance_ms(26)
         assert_almost_equal(o.get_phase_advance_s(), .026)
@@ -1045,8 +1084,8 @@ class aubio_tempo_phase_advance(TestCase):
 
     def test_zero_is_no_advance(self):
         signal = click_sections([(120., 12.)], 30000)
-        o, p = tempo("default", 4096, 500, 30000), \
-            tempo("default", 4096, 500, 30000)
+        o, p = tempo(METHOD, 4096, 500, 30000), \
+            tempo(METHOD, 4096, 500, 30000)
         p.set_phase_advance_ms(0)
         for i in range(0, len(signal) - 500 + 1, 500):
             assert_equal(o(signal[i:i + 500]), p(signal[i:i + 500]))
@@ -1064,13 +1103,17 @@ class aubio_tempo_phase_advance(TestCase):
         d = b[:, 3] - a[:, 3] - shift
         d = (d + 2.) % 4. - 2.
         assert np.abs(d[has]).max() < 1e-4, np.abs(d[has]).max()
-        # the tracker's own tempo did not move
-        assert_equal(a[:, 5], b[:, 5])
+        # the tracker's own tempo did not move. A first one found in the
+        # silence between two clicks is told with the next beat, so earlier
+        both = (a[:, 5] > 0) & (b[:, 5] > 0)
+        assert np.count_nonzero(both) >= np.count_nonzero(b[:, 5]) - 5
+        assert_equal(a[both, 5], b[both, 5])
         # the same beats, each the advance earlier, within a hop, and the
         # time of the beat itself unchanged; the last second is left out,
         # where an advanced beat can come before the signal ends and its
-        # beat after
-        ta, tb = a[a[:, 0] > 0], b[b[:, 0] > 0]
+        # beat after, and so are the first two, as the first beat can be
+        # just past when its phase is found
+        ta, tb = a[a[:, 0] > 2.], b[b[:, 0] > 2. - advance / 1000.]
         ta = ta[ta[:, 0] < end - 1.]
         tb = tb[tb[:, 0] < end - 1. - advance / 1000.]
         assert_equal(len(ta), len(tb))
@@ -1109,6 +1152,75 @@ class aubio_tempo_phase_advance(TestCase):
         signal = click_sections([(120., 12.)], 30000)
         gap = np.zeros(6 * 30000, dtype=float_type)
         self.check(np.concatenate([signal, gap, signal]), 26., 30.)
+
+
+class with_specflux(TestCase):
+    """ the tests of the class beside it, on the method "specflux" """
+
+    def setUp(self) -> None:
+        patch = mock.patch(f"{__name__}.METHOD", "specflux")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+
+class aubio_tempo_samplerates_specflux(with_specflux, aubio_tempo_samplerates):
+    pass
+
+
+class aubio_tempo_confidence_specflux(with_specflux, aubio_tempo_confidence):
+    pass
+
+
+class aubio_tempo_silence_specflux(with_specflux, aubio_tempo_silence):
+    pass
+
+
+class aubio_tempo_silence_gate_specflux(with_specflux, aubio_tempo_silence_gate):
+    pass
+
+
+class aubio_tempo_phase_specflux(with_specflux, aubio_tempo_phase):
+    pass
+
+
+class aubio_tempo_change_specflux(with_specflux, aubio_tempo_change):
+    pass
+
+
+class aubio_tempo_phase_fills_specflux(with_specflux, aubio_tempo_phase_fills):
+    pass
+
+
+class aubio_tempo_fast_offbeat_specflux(with_specflux, aubio_tempo_fast_offbeat):
+    pass
+
+
+class aubio_tempo_silence_lock_specflux(with_specflux, aubio_tempo_silence_lock):
+    pass
+
+
+class aubio_tempo_loud_hats_specflux(with_specflux, aubio_tempo_loud_hats):
+    pass
+
+
+class aubio_tempo_kick_phase_specflux(with_specflux, aubio_tempo_kick_phase):
+    pass
+
+
+class aubio_tempo_kick_lag_specflux(with_specflux, aubio_tempo_kick_lag):
+    pass
+
+
+class aubio_tempo_rolling_bass_specflux(with_specflux, aubio_tempo_rolling_bass):
+    pass
+
+
+class aubio_tempo_bar_specflux(with_specflux, aubio_tempo_bar):
+    pass
+
+
+class aubio_tempo_phase_advance_specflux(with_specflux, aubio_tempo_phase_advance):
+    pass
 
 
 if __name__ == '__main__':

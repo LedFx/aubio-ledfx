@@ -1,6 +1,6 @@
 """The "beatnn" tempo method: the beat activation network (src/tempo/beatnn.c) against a numpy forward pass of
 the weights it was compiled with (src/tempo/beatnn_weights.h), the beats it gives on a click track, and the
-"default" method left as it was."""
+other methods left as they were."""
 import os
 import re
 
@@ -142,10 +142,10 @@ def test_clicks_at_120_bpm() -> None:
     assert np.median(np.abs(err)) < 0.02
 
 
-# beats of "default" on a groove (a kick on each beat, a hi-hat on each off-beat, at 117 bpm), as aubio-ledfx main
-# 577b83cf gave them before "beatnn" was added, and as e4de28a6 still gives them; "beatnn" leaves every other method
-# as it was
-DEFAULT_BEATS = [1.034, 1.546, 2.0579, 2.57, 3.0855, 3.5982, 4.1143, 4.627, 5.1349, 5.6476, 6.1642, 6.6769, 7.187,
+# beats of "specflux" on a groove (a kick on each beat, a hi-hat on each off-beat, at 117 bpm), as aubio-ledfx main
+# 577b83cf gave them for "default" before "beatnn" was added: neither "beatnn" nor the band tracker that "default" is
+# now changes the other methods
+SPECFLUX_BEATS = [1.034, 1.546, 2.0579, 2.57, 3.0855, 3.5982, 4.1143, 4.627, 5.1349, 5.6476, 6.1642, 6.6769, 7.187,
                  7.6998, 8.2148, 8.7276, 9.2383, 9.7511, 10.2667, 10.7795, 11.2903, 11.8039, 12.3168, 12.8294,
                  13.3422, 13.8547, 14.3675, 14.8809, 15.3937, 15.9082]
 
@@ -168,13 +168,13 @@ def groove() -> Samples:
     return (x / np.abs(x).max() * .8).astype(aubio.float_type)
 
 
-def test_default_method_unchanged() -> None:
+def test_specflux_unchanged() -> None:
     x = groove()
-    t = aubio.tempo("default", 4096, 500, 30000)
+    t = aubio.tempo("specflux", 4096, 500, 30000)
     beats: list[float] = []
     for i in range(len(x) // 500):
         if t(x[i * 500:(i + 1) * 500])[0]:
             beats.append(t.get_last_s())
-    assert len(beats) == len(DEFAULT_BEATS)
-    assert_allclose(beats, DEFAULT_BEATS, atol=1e-3)
+    assert len(beats) == len(SPECFLUX_BEATS)
+    assert_allclose(beats, SPECFLUX_BEATS, atol=1e-3)
     assert abs(t.get_bpm() - 116.801) < .05

@@ -1,7 +1,7 @@
-/* Tempos at the ends of what the tracker reports, on steady kicks: around
-   the limit of 206 bpm above which a period is doubled, above 300 bpm, and
-   below 30 bpm. Such a tempo is not lost: it is read at a fraction or a
-   multiple of itself, which this test writes down. */
+/* Tempos at the ends of what a tracker reports, on steady kicks: around the
+   limit of 206 bpm above which a period is doubled, or of 212 bpm with
+   "default", above 300 bpm, and below 30 bpm. Such a tempo is not lost: it is
+   read at a fraction or a multiple of itself, which this test writes down. */
 
 #include <aubio.h>
 #include "utils_tests.h"
@@ -25,6 +25,9 @@ typedef struct {
 /* what LedFx uses, and the setting the limit was first counted in */
 static const setting_t ledfx = {30000, 500, 4096};
 static const setting_t cd = {44100, 512, 1024};
+
+/* "default" has a tracker of its own, all other methods share one */
+static const char_t *method;
 
 /* A kick on every beat from 0: a sine falling from 120 to 50 Hz, decaying at
  * 18/s with a 2 ms fade-in, and a short noise click, over a faint noise. */
@@ -62,7 +65,7 @@ static int check(setting_t s, double bpm, double prior, uint_t fast,
   double seconds = on_kicks ? SECONDS_SLOW : SECONDS;
   fvec_t *x = kicks(bpm, seconds, s.samplerate), *out = new_fvec(1), in;
   aubio_tempo_t *t =
-      new_aubio_tempo("default", s.win_size, s.hop_size, s.samplerate);
+      new_aubio_tempo(method, s.win_size, s.hop_size, s.samplerate);
   double period = 60. / bpm, lo = 1e9, hi = 0.;
   uint_t i, k, first, last, wrong = 0, hops = 0;
   /* whether kick k has a beat near it, for the few kicks of a slow tempo */
@@ -102,8 +105,8 @@ static int check(setting_t s, double bpm, double prior, uint_t fast,
     if (ratios[k] == 0)
       wrong++;
   }
-  PRINT_MSG("%.0f bpm at %d/%d, prior %.0f, fast %d: read %.2f to %.2f bpm",
-            bpm, s.samplerate, s.hop_size, prior, fast, lo, hi);
+  PRINT_MSG("%s, %.0f bpm at %d/%d, prior %.0f, fast %d: read %.2f to %.2f bpm",
+            method, bpm, s.samplerate, s.hop_size, prior, fast, lo, hi);
   if (hops == 0 || wrong)
     err = 1;
   if (on_kicks) {
@@ -142,11 +145,23 @@ static int test_limit(void) {
   return err;
 }
 
+/* "default" looks for tempos of up to 212 bpm, and reads them as they are */
+static int test_limit_default(void) {
+  const double same[] = {1., 0}, half[] = {.5, 0};
+  int err = 0;
+  err |= check(ledfx, 200., 200., 1, same, 0);
+  err |= check(ledfx, 210., 200., 1, same, 0);
+  err |= check(ledfx, 420., 400., 1, half, 0);
+  err |= check(cd, 200., 200., 1, same, 0);
+  err |= check(cd, 210., 200., 1, same, 0);
+  return err;
+}
+
 /* With the default prior, a tempo of 300 to 450 bpm is read at half or a third.
- * Which of the two changes with small steps in tempo, so either is taken:
- * both are below the limit. */
+ * "default" may take a quarter as well. Which it is changes with small steps in
+ * tempo, so each is taken: all are below the limit. */
 static int test_fast_tempos(void) {
-  const double fraction[] = {1. / 2, 1. / 3, 0};
+  const double fraction[] = {1. / 2, 1. / 3, 1. / 4, 0};
   const double bpms[] = {305., 320., 350., 400.};
   uint_t i;
   int err = 0;
@@ -172,8 +187,8 @@ static int test_slow_tempos(void) {
 /* A caller cannot ask for these tempos either: the prior has to peak at a
  * period the tracker looks for, so 30 bpm is refused and the default stays */
 static int test_slow_prior(void) {
-  aubio_tempo_t *t = new_aubio_tempo("default", ledfx.win_size, ledfx.hop_size,
-                                     ledfx.samplerate);
+  aubio_tempo_t *t =
+      new_aubio_tempo(method, ledfx.win_size, ledfx.hop_size, ledfx.samplerate);
   int err = 0;
   if (!t)
     return 1;
@@ -190,10 +205,15 @@ static int test_slow_prior(void) {
 }
 
 int main(void) {
+  static const char_t *methods[] = {"default", "specflux"};
+  uint_t i;
   int err = 0;
-  err |= test_limit();
-  err |= test_fast_tempos();
-  err |= test_slow_tempos();
-  err |= test_slow_prior();
+  for (i = 0; i < 2; i++) {
+    method = methods[i];
+    err |= i == 0 ? test_limit_default() : test_limit();
+    err |= test_fast_tempos();
+    err |= test_slow_tempos();
+    err |= test_slow_prior();
+  }
   return err;
 }

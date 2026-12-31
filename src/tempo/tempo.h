@@ -41,9 +41,20 @@ typedef struct _aubio_tempo_t aubio_tempo_t;
 
 /** create tempo detection object
 
-  \param method onset detection function the beats are tracked on, not NULL:
-  "default" (spectral flux), any method of new_aubio_specdesc(), or
-  "beatnn", a small causal network (124k weights, with its own 1024-point
+  \param method how the beats are found, not NULL: "default", any method of
+  new_aubio_specdesc(), or "beatnn".
+
+  "default" follows how much four bands of the sound rise, and how they answer
+  each other from beat to beat. What a beat looks like in them was learnt from
+  music whose beats were marked by people or by a larger network. It finds
+  tempos from 48 to 212 bpm, as far as a beat is 2.2 hops or longer: at 44100 Hz
+  that is up to 147 bpm with a hop of 8192.
+
+  A method of new_aubio_specdesc() is the onset detection function that the
+  beats are tracked on, with a comb over its last 6 s. "default" was "specflux"
+  up to version 1.1.
+
+  "beatnn" is a small causal network (124k weights, with its own 1024-point
   FFT and 48-band mel filterbank) that outputs at every hop the probability
   that a beat fell 2 hops before the end of the hop (see
   aubio_tempo_get_activation()). It reads no input past the end of the hop.
@@ -86,8 +97,9 @@ void aubio_tempo_do(aubio_tempo_t *o, const fvec_t *input, fvec_t *tempo);
   \param o tempo detection object as returned by ::new_aubio_tempo
 
   \return with the "beatnn" method, the network's probability, from 0 to 1,
-  that a beat fell 2 hops before the end of this hop; otherwise the value of
-  the onset detection function for the hop
+  that a beat fell 2 hops before the end of this hop; with "default", how much
+  its four bands rose in the hop; otherwise the value of the onset detection
+  function for the hop
 
 */
 smpl_t aubio_tempo_get_activation(aubio_tempo_t *o);
@@ -182,7 +194,8 @@ smpl_t aubio_tempo_get_silence(aubio_tempo_t *o);
 
   \return `0` if successful, non-zero otherwise
 
-  Any finite value is accepted; NaN and infinity are refused.
+  Any finite value is accepted; NaN and infinity are refused. "default" picks no
+  peaks: the threshold is kept, and changes nothing.
 
 */
 uint_t aubio_tempo_set_threshold(aubio_tempo_t *o, smpl_t threshold);
@@ -230,9 +243,19 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
 
   Where the beat is at the end of the last hop given to aubio_tempo_do(), in
   beat periods: 0 on the beat, 0.5 half way to the next one. It is updated
-  every hop, from the phase of the beat period in the last 6 s of the onset
-  detection function, turned by half a beat when the spectral flux in three
-  bands (below 160Hz, 160Hz to 2kHz, above 2kHz), each counted by how
+  every hop and corrects itself when the music drifts or the period changes, so
+  it can drive an animation directly. The beats of aubio_tempo_do() are where it
+  wraps from 1 to 0. It is advanced by the time set with
+  aubio_tempo_set_phase_advance_s(), 0 by default.
+
+  With "default" it is the phase at which the last second or so of the four
+  bands looks most like the beat they were fitted on, and it runs on through a
+  fill or a break. After 6 s of sound in which nothing rises, as a held tone,
+  it is 0, and so is the confidence.
+
+  With the other methods it is the phase of the beat period in the last 6 s of
+  the onset detection function, turned by half a beat when the spectral flux in
+  three bands (below 160Hz, 160Hz to 2kHz, above 2kHz), each counted by how
   regularly it pulses rather than by how loud it is, puts the beat on the
   other half: an off-beat hi-hat louder than the kick no longer puts the
   phase on the off-beat. Within 0.2 beat of that phase it is the strongest
@@ -243,13 +266,9 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
   one, the phase is the low band's: hi-hats and claps between the beats no
   longer pull it off the kick. Where the low band lags the strongest pulse,
   as a long sub-bass after the click of a trance kick makes it, that lag,
-  averaged over the last seconds, is taken back. It corrects itself when the music drifts or
-  the period changes, so it can drive an animation directly. The beats of
-  aubio_tempo_do() are where it wraps from 1 to 0. It is advanced by the
-  time set with aubio_tempo_set_phase_advance_s(), 0 by default. With
-  "beatnn", the three bands and the low band are not used: the phase comes only
-  from the network's probability mixed with the spectral flux (see
-  new_aubio_tempo()).
+  averaged over the last seconds, is taken back. With "beatnn", the three
+  bands and the low band are not used: the phase comes only from the network's
+  probability mixed with the spectral flux (see new_aubio_tempo()).
 
   \param o tempo detection object as returned by new_aubio_tempo()
 
@@ -280,8 +299,8 @@ smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o);
   show's renderer, sender and display, say). The time is turned into beats
   at the period the tracker holds at each hop, and the phase wraps into [0,
   1): a beat comes on the hop where the advanced phase wraps, once a period
-  as before. The tracker's own phase, which it holds through fills and turns
-  by the bands' vote, is not moved, so neither is anything it decides.
+  as before. The tracker's own phase, which it holds through fills, is not
+  moved, so neither is anything it decides.
 
   aubio_tempo_get_last() and its variants give the time of the beat itself
   in the input, the advance after the position aubio_tempo_do() reported it
@@ -394,9 +413,10 @@ uint_t aubio_tempo_get_bar_length(aubio_tempo_t *o);
   \param o beat tracking object
 
   \return confidence with which the tempo has been observed, from 0 to 1, the
-  higher the more confidence: `0` until the tracker has locked on a consistent
-  period, even while aubio_tempo_get_bpm() already gives a tempo, and in
-  silence, see aubio_tempo_set_silence()
+  higher the more confidence. It is `0` in silence, see
+  aubio_tempo_set_silence(), and until there is a tempo with "default"; with the
+  other methods until the tracker has locked on a consistent period, even while
+  aubio_tempo_get_bpm() already gives a tempo
 
 */
 smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
@@ -413,15 +433,24 @@ smpl_t aubio_tempo_get_confidence(aubio_tempo_t *o);
   within the range of tempos the tracker can find, about 41 to 1800 bpm at
   30000Hz with a hop of 500
   \param width 1 for the default shape, smaller for a narrower preference,
-  larger for a wider one, above 0
+  larger for a wider one, above 0. With "default", one above 1 only makes
+  centre_bpm count less
 
   \return `0` if successful, non-zero otherwise (the prior is unchanged).
   Setting the prior already in place always succeeds
 
-  A new prior applies from the next tempo estimate, about a second later,
-  even when a tempo had already been found. A wrong centre moves octave
-  errors to the other side: a centre of 170 bpm reads 90 bpm music at
-  double speed more often.
+  "default" finds tempos from 48 to 212 bpm only: a centre outside of them
+  prefers the nearest it has. Where all hits are alike, as those of a
+  metronome, each is a beat to it (at 44100 Hz with 1024/512 one of 92 or 93 bpm
+  can still be read as 46): to have every other one, set the centre near that
+  tempo and the width to 0.5. Music in a fast three, as a Viennese waltz, is
+  often read at half its tempo or two thirds of it with a centre of 120: 170
+  mends most of it.
+
+  A new prior applies from the next tempo estimate, about a second later (a
+  quarter of a second with "default"), even when a tempo had already been
+  found. A wrong centre moves octave errors to the other side: a centre of 170
+  bpm reads 90 bpm music at double speed more often.
 
 */
 uint_t aubio_tempo_set_prior(aubio_tempo_t *o, smpl_t centre_bpm, smpl_t width);
@@ -446,11 +475,15 @@ smpl_t aubio_tempo_get_prior_width(aubio_tempo_t *o);
 
 /** set whether the tempo follows changes fast
 
-  By default (`fast` = 1) the tempo is estimated every second, from the
-  last 6 seconds of input weighted towards the most recent: a tempo change
-  is followed about 2 s sooner, and the first beat comes about half a second
-  earlier, than with `fast` = 0, which estimates it every 1.5 s from the
-  last 6 seconds weighted alike.
+  "default" estimates the tempo four times a second, from the last seconds of
+  input weighted towards the most recent. With `fast` = 0 it remembers twice as
+  much of them.
+
+  The other methods estimate it every second by default (`fast` = 1), from the
+  last 6 seconds weighted towards the most recent: a tempo change is followed
+  about 2 s sooner, and the first beat comes about half a second earlier, than
+  with `fast` = 0, which estimates it every 1.5 s from the last 6 seconds
+  weighted alike. All that follows is about them, measured with "specflux".
 
   The beats aubio_tempo_do() reports, with `fast` either way, are where the
   beat phase, aubio_tempo_get_phase(), wraps from 1 to 0. They used to be
@@ -576,11 +609,12 @@ smpl_t aubio_tempo_get_delay_ms(aubio_tempo_t *o);
 
 /** set current delay
 
-  The latency of the analysis itself, about a quarter of `buf_size` (at most
-  6 hops) plus most of a hop for the default method, is already taken back
-  from the beats: use the delay for any other latency, such as that of the
-  audio input. It is added to the times returned by aubio_tempo_get_last() and
-  aubio_tempo_get_last_tatum().
+  The latency of the analysis itself is already taken back from the beats. It
+  is about a quarter of `buf_size` plus half of what the magnitudes rise over,
+  1/30 s or a hop, with "default", and a quarter of `buf_size` (at most 6 hops)
+  plus most of a hop with "specflux": use the delay for any other latency, such
+  as that of the audio input. It is added to the times returned by
+  aubio_tempo_get_last() and aubio_tempo_get_last_tatum().
 
   \param o beat tracking object
   \param delay delay to set tempo to, in samples

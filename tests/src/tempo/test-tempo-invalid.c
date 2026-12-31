@@ -146,14 +146,15 @@ static uint_t test_huge_threshold(void) {
   const uint_t cfg[2][3] = {{1024, 512, 44100}, {4096, 500, 30000}};
   uint_t c, i, err = 0;
   for (c = 0; c < 2; c++) {
-    smpl_t after, plain = bpm_with_threshold("default", 1, cfg[c][0], cfg[c][1],
-                                             cfg[c][2], (smpl_t).3, &after);
+    smpl_t after,
+        plain = bpm_with_threshold("specflux", 1, cfg[c][0], cfg[c][1],
+                                   cfg[c][2], (smpl_t).3, &after);
     if (!(fabs(plain - 120) < 1)) {
       PRINT_ERR("the click track reads %f bpm\n", (double)plain);
       return 1;
     }
     for (i = 0; i < 2; i++) {
-      smpl_t bpm = bpm_with_threshold("default", 1, cfg[c][0], cfg[c][1],
+      smpl_t bpm = bpm_with_threshold("specflux", 1, cfg[c][0], cfg[c][1],
                                       cfg[c][2], thresholds[c][i], &after);
       PRINT_MSG("threshold %g at %d Hz: %f bpm, then %f\n",
                 (double)thresholds[c][i], cfg[c][2], (double)bpm,
