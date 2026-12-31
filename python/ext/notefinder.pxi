@@ -133,7 +133,9 @@ cdef class notefinder:
 
     def get_level(self):
         """The last call's loudest band, in dB: about 0 or less for a full scale sine,
-        with a window of 23 ms or longer. -200 for silence, and before the first call."""
+        with a window of 23 ms or longer. High tones read lower: about -8 dB at 3520 Hz,
+        with a window of 4096 at 44100 Hz. So does a note with overtones, as its power is
+        spread over several bands. -200 for silence, and before the first call."""
         with cython.critical_section(self):
             return aubio_notefinder_get_level(self.o)
 
@@ -280,7 +282,11 @@ cdef class notefinder:
     def set_silence(self, silence, /):
         """Set the level, as get_level() gives it, under which a spectrum finds nothing: from
         -150 to 0 dB. The folded octave is 0 then. The default is that of the front end,
-        see :meth:`set_frontend`."""
+        see :meth:`set_frontend`.
+
+        High tones, and notes with strong overtones, read lower than others as loud, so
+        they fall silent first when music gets quiet. A lower setting finds more quiet
+        notes, but also more in hum and hiss."""
         set_float(
             self, self.o, aubio_notefinder_set_silence, silence,
             "notefinder.set_silence()", "silence")
