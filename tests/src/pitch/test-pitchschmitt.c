@@ -49,6 +49,41 @@ static int check_harmonics(void) {
   return failed;
 }
 
+// short periods that end between two samples: twice the period ends on one, or
+// nearer to it, and was given
+static int check_short_periods(void) {
+  static const struct {
+    double period;
+    uint_t harmonics; // all as loud as the first
+  } sounds[] = {{3.5, 1}, {4.5, 1},  {5.5, 1},  {8.5, 1},
+                {8.5, 3}, {11.5, 1}, {11.5, 5}, {12.5, 5}};
+  aubio_pitchschmitt_t *o = new_aubio_pitchschmitt(2048);
+  fvec_t *in = new_fvec(2048), *out = new_fvec(1);
+  uint_t s, i, h;
+  int failed = 0;
+  if (!o || !in || !out)
+    return 1;
+  for (s = 0; s < sizeof(sounds) / sizeof(sounds[0]); s++) {
+    for (i = 0; i < in->length; i++) {
+      double v = 0;
+      for (h = 1; h <= sounds[s].harmonics; h++) {
+        v += sin(2. * M_PI * h * i / sounds[s].period + .7 * h);
+      }
+      in->data[i] = (smpl_t)(.5 * v / sounds[s].harmonics);
+    }
+    aubio_pitchschmitt_do(o, in, out);
+    if (!(fabs(out->data[0] / sounds[s].period - 1) < .05)) {
+      PRINT_ERR("period of %f samples, %d harmonics: found %f\n",
+                sounds[s].period, sounds[s].harmonics, out->data[0]);
+      failed = 1;
+    }
+  }
+  del_aubio_pitchschmitt(o);
+  del_fvec(in);
+  del_fvec(out);
+  return failed;
+}
+
 // noise gets no pitch as long as the tolerance is at its default: a pitch
 // was given whatever the sound. At 1 any pitch passes. The confidence stays the
 // same, and tells noise from a note
@@ -171,6 +206,7 @@ int main(void) {
   }
 
   failed |= check_harmonics();
+  failed |= check_short_periods();
   failed |= check_tolerance();
 
   aubio_cleanup();

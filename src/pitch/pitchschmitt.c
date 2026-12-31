@@ -137,6 +137,22 @@ static smpl_t aubio_pitchschmitt_match(const aubio_pitchschmitt_t *p,
   return energy > 0 ? 2 * s0 / energy : 0;
 }
 
+/** the best match for a time between two lags
+
+  \param a match at the first lag
+  \param b match at the next one
+  \param one match at lag 1
+
+  \return the highest that a mix of the samples at the two lags has: it takes the
+  place of the sample between them */
+static smpl_t aubio_pitchschmitt_between(smpl_t a, smpl_t b, smpl_t one) {
+  // the shares of the two in the best mix, times a constant
+  const smpl_t u = a - one * b, v = b - one * a;
+  if (!(u > 0 && v > 0 && one * one < 1))
+    return MAX(a, b);
+  return SQRT((a * u + b * v) / (1 - one * one));
+}
+
 /** collect the distances from the shot that follows the highest point to the
   others, the nearest first. The trigger fires more than once in the period of
   some sounds, but at that point once in every period: so the period is one of
@@ -172,15 +188,23 @@ static uint_t aubio_pitchschmitt_propose(const aubio_pitchschmitt_t *p,
   \return the period, or 0 */
 static smpl_t aubio_pitchschmitt_period(aubio_pitchschmitt_t *p) {
   uint_t lags[SCHMITT_PROPOSALS] = {0}, n, i, lag, highest = 0;
-  smpl_t match[SCHMITT_PROPOSALS] = {0}, best = 0, here, left, right, curve;
+  smpl_t match[SCHMITT_PROPOSALS] = {0}, score[SCHMITT_PROPOSALS] = {0};
+  smpl_t best = 0, one, here, left, right, curve;
   n = aubio_pitchschmitt_trigger(p, &highest);
   n = aubio_pitchschmitt_propose(p, n, highest, lags);
+  if (n == 0)
+    return 0;
+  one = aubio_pitchschmitt_match(p, 1);
   for (i = 0; i < n; i++) {
     // noise makes the trigger fire a little early or late
     lag = lags[i];
     match[i] = aubio_pitchschmitt_match(p, lag);
     left = lag > 2 ? aubio_pitchschmitt_match(p, lag - 1) : 0;
     right = aubio_pitchschmitt_match(p, lag + 1);
+    // a short period can end far from a sample, and twice that period on one:
+    // compare them by the match between the samples
+    score[i] = MAX(aubio_pitchschmitt_between(left, match[i], one),
+                   aubio_pitchschmitt_between(match[i], right, one));
     if (left > match[i] && left > right) {
       match[i] = left;
       lags[i] = lag - 1;
@@ -188,11 +212,11 @@ static smpl_t aubio_pitchschmitt_period(aubio_pitchschmitt_t *p) {
       match[i] = right;
       lags[i] = lag + 1;
     }
-    best = MAX(best, match[i]);
+    best = MAX(best, score[i]);
   }
   if (!(best > 0))
     return 0;
-  for (i = 0; i + 1 < n && match[i] < SCHMITT_MATCH * best; i++)
+  for (i = 0; i + 1 < n && score[i] < SCHMITT_MATCH * best; i++)
     ;
   // from there to the top of the match, and the place between the samples
   lag = lags[i];
