@@ -47,7 +47,9 @@ static int test_advance(smpl_t ms) {
       ta[na++] = ((double)n + (oa->data[0] - 1.) * HOP) / SR;
     if (ob->data[0] != 0 && nb < MAXBEATS)
       tb[nb++] = ((double)n + (ob->data[0] - 1.) * HOP) / SR;
-    if (aubio_tempo_get_bpm(a) != aubio_tempo_get_bpm(b)) {
+    /* the tempo is reported from the first beat on, which is the earlier one
+       of the two */
+    if (na > 0 && nb > 0 && aubio_tempo_get_bpm(a) != aubio_tempo_get_bpm(b)) {
       PRINT_ERR("advance %.0f ms moved the tempo at %.2f s\n", ms,
                 (double)n / SR);
       err = 1;

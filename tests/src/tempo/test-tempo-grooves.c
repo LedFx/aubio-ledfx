@@ -8,6 +8,9 @@
 
 static const uint_t samplerate = 30000, hop_size = 500, win_size = 4096;
 
+// "default" has a tracker of its own, all other methods share one
+static const char_t *method;
+
 // Sounds
 
 // the next value of a noise in [-0.5, 0.5); moves seed on
@@ -291,18 +294,19 @@ typedef enum {
   AT_LAST_S   // aubio_tempo_get_last_s(), the tolerance in seconds
 } timing_t;
 
-// what was counted after 8 s
+// what was counted once it had settled
 typedef struct {
   uint_t hops, near; // hops, and those with the phase near the groove's
   uint_t beats, on;  // beats, and those on a beat of the groove
   smpl_t bpm;        // the tempo at the end
 } track_t;
 
-// run a tracker over x, a groove at bpm whose first beat is at first seconds
+// run a tracker over x, a groove at bpm whose first beat is at first seconds,
+// and judge it from settled seconds on
 static int track(const fvec_t *x, uint_t fast, double bpm, double first,
-                 double phase_tol, timing_t timing, double beat_tol,
-                 track_t *r) {
-  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size, samplerate);
+                 double settled, double phase_tol, timing_t timing,
+                 double beat_tol, track_t *r) {
+  aubio_tempo_t *t = new_aubio_tempo(method, win_size, hop_size, samplerate);
   fvec_t in, *out = new_fvec(1);
   uint_t i;
   if (!t || !out)
@@ -315,7 +319,7 @@ static int track(const fvec_t *x, uint_t fast, double bpm, double first,
     double at = (i + 1.) * hop_size / samplerate, e;
     in.data = x->data + i * hop_size;
     aubio_tempo_do(t, &in, out);
-    if (at < 8.)
+    if (at < settled)
       continue;
     // the phase of the groove at the end of the hop, and the distance of
     // the phase reported from it, in beats
@@ -349,7 +353,7 @@ static int track(const fvec_t *x, uint_t fast, double bpm, double first,
 // errors, one per beat
 static int drum_phase_errors(const fvec_t *x, const double *beats,
                              uint_t n_beats, uint_t fast, double *errors) {
-  aubio_tempo_t *t = new_aubio_tempo("default", win_size, hop_size, samplerate);
+  aubio_tempo_t *t = new_aubio_tempo(method, win_size, hop_size, samplerate);
   fvec_t in, *out = new_fvec(1);
   uint_t i, k = 0;
   if (!t || !out)
@@ -389,7 +393,7 @@ static int test_kick(void) {
   for (l = 0; l < sizeof(fasts) / sizeof(fasts[0]); l++) {
     fvec_t *x = house_groove(bpm, 0., 16., .5, 2.);
     track_t r;
-    if (!x || track(x, fasts[l], bpm, 0., .1, AT_LAST_S, .07, &r))
+    if (!x || track(x, fasts[l], bpm, 0., 8., .1, AT_LAST_S, .07, &r))
       return 1;
     PRINT_MSG(
         "sixteenth hi-hats at %.0f bpm, fast %d: phase within 0.1 beat "
@@ -419,7 +423,7 @@ static int test_loud_hats(void) {
   for (l = 0; l < sizeof(leads) / sizeof(leads[0]); l++) {
     fvec_t *x = house_groove(bpm, leads[l], 16., 1.5, 0.);
     track_t r;
-    if (!x || track(x, fasts[l], bpm, leads[l], .1, AT_HOP_END, .15, &r))
+    if (!x || track(x, fasts[l], bpm, leads[l], 8., .1, AT_HOP_END, .15, &r))
       return 1;
     PRINT_MSG("loud hi-hats at %.0f bpm, fast %d, lead %.2fs: phase within "
               "0.1 beat of the kick at %d of %d hops after 8 s",
@@ -450,7 +454,7 @@ static int test_fast_offbeat(void) {
   for (l = 0; l < sizeof(leads) / sizeof(leads[0]); l++) {
     fvec_t *x = house_groove(bpm, leads[l], 20., .6, 0.);
     track_t r;
-    if (!x || track(x, 1, bpm, leads[l], .1, AT_HOP_END, .15, &r))
+    if (!x || track(x, 1, bpm, leads[l], 8., .1, AT_HOP_END, .15, &r))
       return 1;
     PRINT_MSG("house at %.0f bpm, lead %.2fs: %d of %d beats after 8 s on "
               "the kick, %.2f bpm\n",
@@ -482,7 +486,7 @@ static int test_silence_lock(void) {
       return 1;
     for (i = 0; i < g->length; i++)
       x->data[z + i] = g->data[i];
-    if (track(x, 0, bpm, silences[l], .1, AT_HOP_END, .15, &r))
+    if (track(x, 0, bpm, silences[l], 8., .1, AT_HOP_END, .15, &r))
       return 1;
     PRINT_MSG("house at %.0f bpm after %.1fs of digital silence: %d of %d "
               "beats after 8 s on the kick, %.2f bpm\n",
@@ -509,7 +513,7 @@ static int test_rolling(void) {
   for (l = 0; l < sizeof(fasts) / sizeof(fasts[0]); l++) {
     fvec_t *x = rolling_groove(bpm, 16., 2.5, 3.);
     track_t r;
-    if (!x || track(x, fasts[l], bpm, 0., .1, AT_LAST_S, .07, &r))
+    if (!x || track(x, fasts[l], bpm, 0., 8., .1, AT_LAST_S, .07, &r))
       return 1;
     PRINT_MSG(
         "rolling bass at %.0f bpm, fast %d: phase within 0.1 beat "
@@ -537,7 +541,7 @@ static int test_kick_lag(void) {
   for (l = 0; l < sizeof(fasts) / sizeof(fasts[0]); l++) {
     fvec_t *x = trance_groove(bpm, 16., .5);
     track_t r;
-    if (!x || track(x, fasts[l], bpm, 0., .1, AT_LAST_S, .07, &r))
+    if (!x || track(x, fasts[l], bpm, 0., 8., .1, AT_LAST_S, .07, &r))
       return 1;
     PRINT_MSG(
         "trance kick at %.0f bpm, fast %d: phase within 0.1 beat of "
@@ -553,25 +557,24 @@ static int test_kick_lag(void) {
   return err;
 }
 
-// A swung eighth at 0.7 of the beat's level, at 80 bpm. The beat phase was
-// the centre of the two, 0.09 beat early, and every beat came about 90 ms
-// before the hit on the beat, with or without fast_response. The phase is
-// now the strongest pulse near it.
-static int test_swing(void) {
+// A swung eighth at 0.7 of the beat's level, at 80 bpm, nothing else. The beat
+// phase was the centre of the two, 0.09 beat early, and every beat came about
+// 90 ms before the hit on the beat, with or without fast_response. The phase is
+// now the strongest pulse near it. Judged from settled seconds on.
+static int swing_from(double settled) {
   const double bpm = 80.;
   const uint_t fasts[] = {0, 1};
   uint_t l;
   int err = 0;
   for (l = 0; l < sizeof(fasts) / sizeof(fasts[0]); l++) {
-    fvec_t *x = swing_groove(bpm, 16., .7);
+    fvec_t *x = swing_groove(bpm, settled + 8., .7);
     track_t r;
-    if (!x || track(x, fasts[l], bpm, 0., .05, AT_LAST_S, .05, &r))
+    if (!x || track(x, fasts[l], bpm, 0., settled, .05, AT_LAST_S, .05, &r))
       return 1;
-    PRINT_MSG(
-        "swung eighths at %.0f bpm, fast %d: phase within 0.05 beat "
-        "of the beat at %d of %d hops after 8 s, %d of %d beats within 50 ms "
-        "of it\n",
-        bpm, fasts[l], r.near, r.hops, r.on, r.beats);
+    PRINT_MSG("%s, swung eighths at %.0f bpm, fast %d: phase within 0.05 beat "
+              "of the beat at %d of %d hops after %.0f s, %d of %d beats "
+              "within 50 ms of it\n",
+              method, bpm, fasts[l], r.near, r.hops, settled, r.on, r.beats);
     if (r.hops < 400 || r.near * 10 < r.hops * 9)
       err = 1;
     if (r.beats < 9 || r.on * 10 < r.beats * 9)
@@ -580,6 +583,12 @@ static int test_swing(void) {
   }
   return err;
 }
+
+static int test_swing_right_from_8_s(void) { return swing_from(8.); }
+
+// "default" reads this bare rhythm as 120 bpm for its first 9 to 13 s, which
+// "specflux" never did: a loss, taken for what real swung music gained.
+static int test_swing_default_right_from_14_s(void) { return swing_from(14.); }
 
 // On drum fills the beat phase followed the snare rolls between the beats:
 // at 110 bpm with a 16th-note fill every fourth bar, it read 0.2 to 0.43
@@ -639,13 +648,21 @@ static int test_phase_fills(void) {
 }
 
 int main(void) {
-  int err = test_kick();
-  err |= test_loud_hats();
-  err |= test_fast_offbeat();
-  err |= test_silence_lock();
-  err |= test_rolling();
-  err |= test_kick_lag();
-  err |= test_swing();
-  err |= test_phase_fills();
+  static const char_t *methods[] = {"default", "specflux"};
+  uint_t i;
+  int err = 0;
+  for (i = 0; i < 2; i++) {
+    method = methods[i];
+    PRINT_MSG("%s\n", method);
+    err |= test_kick();
+    err |= test_loud_hats();
+    err |= test_fast_offbeat();
+    err |= test_silence_lock();
+    err |= test_rolling();
+    err |= test_kick_lag();
+    err |= i == 0 ? test_swing_default_right_from_14_s()
+                  : test_swing_right_from_8_s();
+    err |= test_phase_fills();
+  }
   return err;
 }

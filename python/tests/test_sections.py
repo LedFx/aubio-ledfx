@@ -24,7 +24,7 @@ def kicks(seconds=12, bpm=126, seed=0):
 
 
 def run(x, s, t=None):
-    t = t or aubio.tempo("default", 4096, HOP, SR)
+    t = t or aubio.tempo("specflux", 4096, HOP, SR)
     outs = []
     for i in range(0, len(x) - HOP + 1, HOP):
         t(x[i:i + HOP])
@@ -39,7 +39,7 @@ def test_defaults():
 
 def test_before_any_beat():
     s = aubio.sections(WIN, HOP, SR)
-    t = aubio.tempo("default", 4096, HOP, SR)
+    t = aubio.tempo("specflux", 4096, HOP, SR)
     out = s(np.zeros(HOP, aubio.float_type), t)
     assert out.shape == (8,) and out.dtype == aubio.float_type
     np.testing.assert_allclose(out, [1, 0, 0, 0, 0.4, 0, 0, 0], atol=1e-6)
@@ -68,7 +68,7 @@ def test_silence_is_finite():
 
 def test_tempo_untouched():
     x = kicks()
-    alone, read = aubio.tempo("default", 4096, HOP, SR), aubio.tempo("default", 4096, HOP, SR)
+    alone, read = aubio.tempo("specflux", 4096, HOP, SR), aubio.tempo("specflux", 4096, HOP, SR)
     s = aubio.sections(WIN, HOP, SR)
     for i in range(0, len(x) - HOP + 1, HOP):
         fr = x[i:i + HOP]
@@ -84,7 +84,7 @@ def test_phase_advance():
     part of a beat) is still analysed, on the hop of the beat itself (26 ms
     is 2 hops here)"""
     x = kicks()
-    t = aubio.tempo("default", 4096, HOP, SR)
+    t = aubio.tempo("specflux", 4096, HOP, SR)
     t.set_phase_advance_ms(26)
     s = aubio.sections(WIN, HOP, SR)
     reported, analysed = [], []
@@ -110,7 +110,7 @@ def test_do_features():
 
 def test_wrong_input():
     s = aubio.sections(WIN, HOP, SR)
-    t = aubio.tempo("default", 4096, HOP, SR)
+    t = aubio.tempo("specflux", 4096, HOP, SR)
     with pytest.raises(ValueError):
         s(np.zeros(HOP + 1, aubio.float_type), t)
     with pytest.raises(TypeError):
@@ -155,7 +155,7 @@ def test_getters_before_any_call():
 def test_getters_follow_each_hop():
     """hop by hop, each getter is the call's output at its index"""
     x = kicks()
-    s, t = aubio.sections(WIN, HOP, SR), aubio.tempo("default", 4096, HOP, SR)
+    s, t = aubio.sections(WIN, HOP, SR), aubio.tempo("specflux", 4096, HOP, SR)
     changed = 0
     for i in range(0, len(x) - HOP + 1, HOP):
         t(x[i:i + HOP])
@@ -183,7 +183,7 @@ def test_bad_probability_index(bad):
 
 def test_getters_refuse_a_resized_output():
     s = aubio.sections(WIN, HOP, SR)
-    out = s(np.zeros(HOP, aubio.float_type), aubio.tempo("default", 4096, HOP, SR))
+    out = s(np.zeros(HOP, aubio.float_type), aubio.tempo("specflux", 4096, HOP, SR))
     out.resize(2, refcheck=False)
     assert s.get_probability(aubio.sections.BUILDUP) == out[1]
     with pytest.raises(ValueError):
@@ -210,7 +210,7 @@ def heard(x: Samples, lead: Samples | None = None, gaps: dict[int, Samples] | No
           ) -> tuple[Samples, aubio.sections]:
     """sections' outputs at each hop of x, by a tempo object that hears only x;
     the sections object first hears lead, and gaps[i] after hop i"""
-    t, s = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
+    t, s = aubio.tempo("specflux", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
     for h in hops(lead):
         s(h, t)
     outs = []
@@ -236,7 +236,7 @@ def test_a_quiet_lead_in_changes_nothing(level: float) -> None:
 
 def features(x: Samples, gaps: dict[int, Samples] | None = None) -> dict[int, Samples]:
     """the features of each beat, by the hop it was analysed on, as heard()"""
-    t, s = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
+    t, s = aubio.tempo("specflux", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
     out: dict[int, Samples] = {}
     nb = 0
     for k, i in enumerate(range(0, len(x) - HOP + 1, HOP)):
@@ -270,7 +270,7 @@ def test_silence_between_tracks():
 def test_silence_holds_the_outputs():
     """after the last beat of the music, silence leaves the outputs as the
     music left them, for as long as it lasts"""
-    t, s = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
+    t, s = aubio.tempo("specflux", 4096, HOP, SR), aubio.sections(WIN, HOP, SR)
     x = music()
     for i in range(0, len(x) - HOP + 1, HOP):
         t(x[i:i + HOP])
@@ -300,7 +300,7 @@ def test_silence_threshold():
     # -50 dB noise is silence at -40 dB
     x = music()
     lead = (10 ** (-50 / 20) * np.random.default_rng(2).standard_normal(SR // 2)).astype(aubio.float_type)
-    t1, t2 = aubio.tempo("default", 4096, HOP, SR), aubio.tempo("default", 4096, HOP, SR)
+    t1, t2 = aubio.tempo("specflux", 4096, HOP, SR), aubio.tempo("specflux", 4096, HOP, SR)
     a, b = aubio.sections(WIN, HOP, SR), aubio.sections(WIN, HOP, SR)
     a.set_silence(-40)
     b.set_silence(-40)
@@ -319,7 +319,7 @@ def test_recovers_from_broken_hops(bad: float, nhops: int) -> None:
     those of the same music without them (the tempo object hears the music)"""
     x = music(seconds=24)
     first = 12 * SR // HOP
-    t, a, b = aubio.tempo("default", 4096, HOP, SR), aubio.sections(WIN, HOP, SR), aubio.sections(WIN, HOP, SR)
+    t, a, b = aubio.tempo("specflux", 4096, HOP, SR), aubio.sections(WIN, HOP, SR), aubio.sections(WIN, HOP, SR)
     diff: list[float] = []
     for n, h in enumerate(hops(x)):
         t(h)

@@ -4,11 +4,16 @@ cdef class tempo:
     """tempo(method='default', buf_size=1024, hop_size=512, samplerate=44100)\n--\n
     Tempo detection and beat tracking.
 
-    `method` is the onset detection function the beats are tracked on:
-    `default` (spectral flux), any method of :class:`specdesc`, or
-    `beatnn`, a small causal network that outputs the probability of a
-    beat at every hop (:meth:`get_activation`), mixed with the spectral
-    flux. `beatnn` was trained at 30000 Hz with a hop of 500.
+    `method` is how the beats are found:
+
+    - `default` follows how much four bands of the sound rise, and how they answer
+      each other from beat to beat. It was fitted on music with marked beats, and
+      finds tempos from 48 to 212 bpm, as far as a beat is 2.2 hops or longer.
+    - any method of :class:`specdesc` tracks the beats on that onset detection
+      function. `default` was `specflux` up to version 1.1.
+    - `beatnn` is a small causal network that outputs the probability of a beat at
+      every hop (:meth:`get_activation`), mixed with the spectral flux. It was
+      trained at 30000 Hz with a hop of 500.
 
     A call takes the next `hop_size` samples and returns an array of one value: 0 if
     no beat falls in them, which :meth:`is_beat` tells too, or else where the beat
@@ -43,7 +48,7 @@ cdef class tempo:
 
     @property
     def method(self):
-        """str: The onset detection function that the beats are tracked on, as given."""
+        """str: How the beats are found, as given."""
         return self._method.decode()
 
     @property
@@ -85,8 +90,8 @@ cdef class tempo:
 
     def get_activation(self):
         """With the method `beatnn`, the probability from 0 to 1 that a beat fell 2 hops
-        before the end of the last hop. With any other, the value of the onset detection
-        function for the last hop."""
+        before the end of the last hop. With `default`, how much its four bands rose in
+        the last hop. With any other, the value of the onset detection function for it."""
         with cython.critical_section(self):
             return aubio_tempo_get_activation(self.o)
 
@@ -146,8 +151,8 @@ cdef class tempo:
             return aubio_tempo_get_silence(self.o)
 
     def set_threshold(self, threshold, /):
-        """Set the peak picker's threshold: 0.3 by default. Raises ValueError if it is
-        not finite."""
+        """Set the peak picker's threshold: 0.3 by default. The method `default` picks no
+        peaks, so there it changes nothing. Raises ValueError if it is not finite."""
         set_float(
             self, self.o, aubio_tempo_set_threshold, threshold, "tempo.set_threshold()",
             "threshold")
@@ -175,9 +180,10 @@ cdef class tempo:
             return aubio_tempo_get_bpm(self.o)
 
     def get_confidence(self):
-        """How sure the tempo is, from 0 to 1. It stays 0 until the tracker has locked on
-        a steady period, also while get_bpm() gives a tempo already, and is 0 in
-        silence, see set_silence()."""
+        """How sure the tempo is, from 0 to 1. It is 0 in silence, see set_silence(), and
+        until there is a tempo with the method `default`. With the others it stays 0 until
+        the tracker has locked on a steady period, also while get_bpm() gives a tempo
+        already."""
         with cython.critical_section(self):
             return aubio_tempo_get_confidence(self.o)
 
@@ -263,12 +269,14 @@ cdef class tempo:
     def set_prior(self, centre_bpm, width, /):
         """Prefer tempos near `centre_bpm`: near 120 by default. Music far from it is
         read at double or half its tempo some of the time, so give the middle of what you
-        expect: 90 for hip-hop, 128 for house, 170 for drum and bass.
+        expect: 90 for hip-hop, 128 for house, 170 for drum and bass or Viennese waltz.
 
         `width` is 1 by default, less for a stronger preference and more for a weaker
-        one. The prior applies from the next estimate, about a second later. Raises
-        ValueError if one of them isn't above 0, or if the tracker can't find that tempo:
-        at 30000 Hz with a hop of 500 it finds about 41 to 1800 bpm."""
+        one. The prior applies from the next estimate, at most about a second later.
+        Raises ValueError if one of them isn't above 0, or if the tempo is out of range:
+        about 41 to 1800 bpm at 30000 Hz with a hop of 500. The method `default` finds
+        48 to 212 bpm, and prefers the nearest it has to a tempo outside of them. With it,
+        a `width` above 1 only makes `centre_bpm` count less: at 120 it does nothing."""
         set_floats(
             self, self.o, aubio_tempo_set_prior, centre_bpm, width, "tempo.set_prior()",
             "centre_bpm", "width")
@@ -286,12 +294,13 @@ cdef class tempo:
     def set_fast_response(self, fast, /):
         """Follow changes of the tempo fast (1, the default) or more slowly (0).
 
-        1 estimates the tempo every second from the last 6 seconds, of which the newest
-        count most, 0 every 1.5 s from all of them alike. A change is followed about 2 s
-        sooner with 1, but music of 80 to 100 bpm is read at double its tempo more often:
-        set_prior() helps. Once the object has been called this can't be changed until
-        reset(): ValueError is raised, as it is if the tempo of set_prior() would then be
-        out of range."""
+        With the method `default`, 0 remembers twice as much of the music as 1. With the
+        others, 1 estimates the tempo every second from the last 6 seconds, of which the
+        newest count most, 0 every 1.5 s from all of them alike: a change is followed
+        about 2 s sooner with 1, but music of 80 to 100 bpm is read at double its tempo
+        more often. set_prior() helps. Once the object has been called this can't be
+        changed until reset(): ValueError is raised, as it is if the tempo of set_prior()
+        would then be out of range."""
         set_count(
             self, self.o, aubio_tempo_set_fast_response, fast,
             "tempo.set_fast_response()", "fast")

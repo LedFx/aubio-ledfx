@@ -95,9 +95,9 @@ static int test_tatum_silence(const char_t *method, uint_t fast,
 
 int main(void) {
   int err = 0;
-  /* the methods share the beats' code, "beatnn" has a detection function of its
-     own */
+  /* "default" has a tracker of its own, "beatnn" a detection function */
   err |= test_tatum_silence("default", 1, 0, 4, DIGITAL);
+  err |= test_tatum_silence("specflux", 1, 0, 4, DIGITAL);
   err |= test_tatum_silence("beatnn", 1, 0, 4, NOISE);
   err |= test_tatum_silence("complex", 0, (smpl_t).1, 3, NOISE);
   err |= test_tatum_silence("default", 1, 0, 4, TONE);

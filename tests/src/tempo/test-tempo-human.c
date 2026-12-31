@@ -54,6 +54,9 @@ static fvec_t *groove(const double *beats, uint_t n, double seconds) {
   return x;
 }
 
+/* what the tests run on */
+static const char_t *method;
+
 /* Track the groove of the n beats. The tempo played goes evenly from bpm0 at
  * the start to bpm1 at the end. After WARMUP, the tempo read has to stay
  * within tolerance of the one played at that moment, at every hop; at least
@@ -62,7 +65,7 @@ static fvec_t *groove(const double *beats, uint_t n, double seconds) {
 static int check(const double *beats, uint_t n, double seconds, double bpm0,
                  double bpm1, double tolerance) {
   fvec_t *x = groove(beats, n, seconds), *out = new_fvec(1), in;
-  aubio_tempo_t *t = new_aubio_tempo("default", WIN_SIZE, HOP_SIZE, SAMPLERATE);
+  aubio_tempo_t *t = new_aubio_tempo(method, WIN_SIZE, HOP_SIZE, SAMPLERATE);
   double worst = 0., bpm = 0.;
   uint_t i, k, found = 0, on = 0, kicks = 0;
   int err = 0;
@@ -167,8 +170,13 @@ static int test_gradual_change(void) {
 }
 
 int main(void) {
+  uint_t i;
   int err = 0;
-  err |= test_human_timing();
-  err |= test_gradual_change();
+  for (i = 0; i < 2; i++) {
+    method = i ? "specflux" : "default";
+    PRINT_MSG("%s\n", method);
+    err |= test_human_timing();
+    err |= test_gradual_change();
+  }
   return err;
 }

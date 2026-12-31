@@ -69,8 +69,9 @@ PROVENANCE = """\
     Plus, Art Libre; most non-commercial), used locally for training only
     and never distributed. The teacher's own weights are not shipped.
   - Features: aubio.sections itself (src/tempo/sections.c), at 30 kHz with
-    a 1024-point window, a hop of 500 and aubio.tempo("default", 4096,
-    500, 30000), through scripts/sections/features.py.
+    a 1024-point window, a hop of 500 and what is now
+    aubio.tempo("specflux", 4096, 500, 30000), "default" then, through
+    scripts/sections/features.py.
   - Model: scripts/sections/train.py, eight GRUs of 64 units (seeds 0 to
     7), averaged, no trees; the riser is a separate GRU of 32 units on a
     ramp over the 32 beats before each labelled drop start, its knee

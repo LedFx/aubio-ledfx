@@ -58,7 +58,7 @@ static int check_out(const fvec_t *out) {
 static int run(const fvec_t *x, aubio_sections_t *s, fmat_t *outs,
                fvec_t *beats) {
   uint_t hop = FIX_HOP, n, i, err = 0, nbeats = aubio_sections_get_beats(s);
-  aubio_tempo_t *t = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *t = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
   fvec_t *in = new_fvec(hop), *tout = new_fvec(1);
   fvec_t *out = new_fvec(AUBIO_SECTIONS_NOUT);
   for (n = 0; (n + 1) * hop <= x->length; n++) {
@@ -174,8 +174,8 @@ static int test_tempo_untouched(void) {
   fvec_t *x = new_fvec(FIX_SR * FIX_SECONDS), *in = new_fvec(hop);
   fvec_t *oa = new_fvec(1), *ob = new_fvec(1);
   fvec_t *out = new_fvec(AUBIO_SECTIONS_NOUT);
-  aubio_tempo_t *a = new_aubio_tempo("default", 4096, hop, FIX_SR);
-  aubio_tempo_t *b = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *a = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
+  aubio_tempo_t *b = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
   aubio_sections_t *s = new_aubio_sections(1024, hop, FIX_SR);
   fixture_signal(x);
   for (n = 0; (n + 1) * hop <= x->length; n++) {
@@ -230,10 +230,10 @@ static int test_changes_are_no_beats(uint_t change) {
   fvec_t *too_short = new_fvec(hop - 1);
   fvec_t *oa = new_fvec(AUBIO_SECTIONS_NOUT);
   fvec_t *ob = new_fvec(AUBIO_SECTIONS_NOUT);
-  aubio_tempo_t *ta = new_aubio_tempo("default", 4096, hop, FIX_SR);
-  aubio_tempo_t *tb = new_aubio_tempo("default", 4096, hop, FIX_SR);
-  aubio_tempo_t *sa = new_aubio_tempo("default", 4096, hop, FIX_SR);
-  aubio_tempo_t *sb = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *ta = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
+  aubio_tempo_t *tb = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
+  aubio_tempo_t *sa = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
+  aubio_tempo_t *sb = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
   aubio_sections_t *a = new_aubio_sections(1024, hop, FIX_SR);
   aubio_sections_t *b = new_aubio_sections(1024, hop, FIX_SR);
   if (!x || !in || !beat || !same || !too_short || !oa || !ob || !ta || !tb ||
@@ -254,8 +254,8 @@ static int test_changes_are_no_beats(uint_t change) {
         changes < 2 && n >= (changes + 1) * 10 * FIX_SR / hop) {
       del_aubio_tempo(ta);
       del_aubio_tempo(tb);
-      ta = changes ? sa : new_aubio_tempo("default", 4096, hop, FIX_SR);
-      tb = changes ? sb : new_aubio_tempo("default", 4096, hop, FIX_SR);
+      ta = changes ? sa : new_aubio_tempo("specflux", 4096, hop, FIX_SR);
+      tb = changes ? sb : new_aubio_tempo("specflux", 4096, hop, FIX_SR);
       if (!ta || !tb)
         return 1;
       if (changes)
@@ -345,7 +345,7 @@ static int test_signals(uint_t win, uint_t hop, uint_t sr) {
   fvec_t *in = new_fvec(hop), *tout = new_fvec(1);
   fvec_t *out = new_fvec(AUBIO_SECTIONS_NOUT);
   for (kind = 0; kind < 3; kind++) {
-    aubio_tempo_t *t = new_aubio_tempo("default", 4096, hop, sr);
+    aubio_tempo_t *t = new_aubio_tempo("specflux", 4096, hop, sr);
     aubio_sections_t *s = new_aubio_sections(win, hop, sr);
     for (n = 0; n < 10 * sr / hop; n++) {
       for (i = 0; i < hop; i++) {
@@ -388,10 +388,11 @@ static int test_broken_hops(void) {
   fvec_t *ob = new_fvec(AUBIO_SECTIONS_NOUT);
   fixture_signal(x);
   for (j = 0; j < 4; j++) {
-    aubio_tempo_t *t = new_aubio_tempo("default", 4096, hop, FIX_SR);
+    aubio_tempo_t *t = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
     aubio_sections_t *a = new_aubio_sections(1024, hop, FIX_SR);
     aubio_sections_t *b = new_aubio_sections(1024, hop, FIX_SR);
     double maxdiff = 0.;
+    uint_t invalid = 0;
     for (i = 0; i < hop; i++)
       broken->data[i] = (smpl_t)bad[j];
     for (n = 0; (n + 1) * hop <= x->length; n++) {
@@ -401,7 +402,7 @@ static int test_broken_hops(void) {
       aubio_sections_do(a, in, t, oa);
       aubio_sections_do(b, n == at || n == at + 1 ? broken : in, t, ob);
       if (check_out(ob))
-        err = 1;
+        invalid = 1;
       if (n < at + 5 * FIX_SR / FIX_HOP)
         continue;
       for (i = 0; i < 4; i++) {
@@ -410,9 +411,9 @@ static int test_broken_hops(void) {
           maxdiff = d;
       }
     }
-    if (err || maxdiff > 0.05) {
+    if (invalid || maxdiff > 0.05) {
       PRINT_MSG("hops of %f: outputs %s, %.3f off 5 s later\n", bad[j],
-                err ? "not valid" : "valid", maxdiff);
+                invalid ? "not valid" : "valid", maxdiff);
       err = 1;
     }
     del_aubio_tempo(t);
@@ -436,7 +437,7 @@ static int test_snares_as_trained(void) {
   fvec_t *hiss = new_fvec(hop), *tout = new_fvec(1);
   fvec_t *out = new_fvec(AUBIO_SECTIONS_NOUT);
   fvec_t *feat = new_fvec(AUBIO_SECTIONS_NFEAT);
-  aubio_tempo_t *t = new_aubio_tempo("default", 4096, hop, FIX_SR);
+  aubio_tempo_t *t = new_aubio_tempo("specflux", 4096, hop, FIX_SR);
   aubio_sections_t *s = new_aubio_sections(1024, hop, FIX_SR);
   fixture_signal(x);
   for (n = 0; (n + 1) * hop <= x->length; n++) {
@@ -497,7 +498,7 @@ int main(void) {
 
   // wrong sizes and a missing tempo object are refused
   s = new_aubio_sections(1024, hop, sr);
-  t = new_aubio_tempo("default", 4096, hop, sr);
+  t = new_aubio_tempo("specflux", 4096, hop, sr);
   in = new_fvec(hop);
   out = new_fvec(AUBIO_SECTIONS_NOUT);
   bad = new_fvec(3);
