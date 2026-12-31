@@ -194,7 +194,7 @@ static int test_notes(void) {
     if (!all_equal(x->data, 3, 0) || n % 37 == 5) {
       after_note += !all_equal(x->data, 3, 0);
       EXPECT(!refused_notes(a, HOP - 1, 3));
-      /* the pitch window of notes is four times buf_size */
+      /* the pitch window of notes is at most four times buf_size */
       EXPECT(!refused_notes(a, 4 * WIN + 1, 3));
       EXPECT(!refused_notes(a, HOP, 2));
       EXPECT(!refused_notes(a, HOP, 1));

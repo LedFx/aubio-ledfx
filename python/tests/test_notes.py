@@ -95,6 +95,172 @@ class aubio_notes_low_notes(TestCase):
             else:
                 sounding = n
 
+class aubio_notes_start(TestCase):
+
+    def test_delay(self):
+        # each note is right and comes within 0.12 s of its start: a median of
+        # 6 hops needed 0.13 s
+        samplerate, hop_size = 30000, 500
+        midis = [60, 64, 67, 72, 48, 55, 79, 52]
+        x, starts = harmonic_notes(midis, samplerate)
+        for buf_size in (1024, 2048):
+            ons, _ = run_notes(notes('default', buf_size, hop_size, samplerate), x,
+                               hop_size)
+            assert_equal([n for _, n in ons], midis)
+            for (i, _), start in zip(ons, starts):
+                assert 0 < i + hop_size - start < .12 * samplerate
+
+    def test_same_note_again(self):
+        # a rise of 12 dB starts the note again, one of 3 dB does not
+        samplerate, hop_size = 44100, 512
+        t = np.arange(samplerate) / samplerate
+        for rise, expected in ((12, [69, 69]), (3, [69])):
+            x = .1 * np.sin(2 * np.pi * 440 * t)
+            x[len(x) // 2:] *= 10 ** (rise / 20)
+            ons, _ = run_notes(notes('default', 1024, hop_size, samplerate),
+                               x.astype(float_type), hop_size)
+            assert_equal([n for _, n in ons], expected)
+
+    def test_small_rise_above_0_db(self):
+        # the levels from before the first block counted as 0 dB: in a tone of 5 dB,
+        # a rise of 1.6 dB in the first 70 ms was one of 6.6 dB, and the note started
+        # again
+        samplerate, hop_size = 44100, 256
+        x = 2.5 * np.sin(2 * np.pi * 880 * np.arange(9000) / samplerate)
+        x[1800:] *= 1.2
+        o = notes('default', 1024, hop_size, samplerate)
+        for _ in range(2):
+            ons, _ = run_notes(o, x.astype(float_type), hop_size)
+            assert_equal([n for _, n in ons], [81])
+            o.reset()
+
+    def steps(self, midis: list[int], levels: list[float], length: float,
+              samplerate: int, partials: int = 1) -> np.ndarray:
+        """ tones without a gap: each of these notes at these levels, in dB """
+        n = int(length * samplerate)
+        f = np.repeat(440. * 2 ** ((np.array(midis) - 69) / 12.), n)
+        a = 10 ** (np.interp(np.arange(len(f)), np.arange(len(levels)) * n, levels) / 20)
+        phase = 2 * np.pi * np.cumsum(f) / samplerate
+        tone = sum(np.sin(k * phase) / k for k in range(1, partials + 1))
+        return np.asarray(a * tone, float_type)
+
+    def test_low_sines(self):
+        # with few periods in the window a sine comes out too high: 49 Hz was
+        # taken for 55 Hz in 68 ms, and 41 Hz for 44 Hz in 273 ms
+        for samplerate, buf_size, hop_size in ((30000, 2048, 500), (44100, 2048, 512)):
+            for midi in range(24, 41):
+                x = np.r_[np.zeros(samplerate // 4, float_type),
+                          self.steps([midi], [-6], .8, samplerate)]
+                ons, _ = run_notes(notes('default', buf_size, hop_size, samplerate),
+                                   x, hop_size)
+                assert_equal([n for _, n in ons], [midi])
+
+    def test_low_legato(self):
+        # steps between notes with 4 to 7 periods in the window: with little more
+        # than 4.5 the confidence in a clean tone is too low for a new note
+        # without an onset
+        for samplerate, buf_size, hop_size, first in ((30000, 1024, 500, 36),
+                                                      (44100, 2048, 512, 30)):
+            for midi in range(first, first + 9):
+                for step in (-2, 2):
+                    midis = [midi, midi + step]
+                    x = self.steps(midis, [-10, -10], .7, samplerate, 6)
+                    ons, _ = run_notes(notes('default', buf_size, hop_size, samplerate),
+                                       x, hop_size)
+                    assert_equal([n for _, n in ons], midis)
+
+    def test_low_note_after_a_gap(self):
+        # a window that is long enough for a low note still held the note before a
+        # short silence, and that one came again
+        for samplerate, buf_size, hop_size in ((30000, 1024, 500), (30000, 2048, 500),
+                                               (30000, 4096, 500), (44100, 1024, 512),
+                                               (44100, 2048, 512), (44100, 1024, 256)):
+            o = notes('default', buf_size, hop_size, samplerate)
+            found = 0
+            for midis in ([45, 33], [43, 36], [38, 31], [47, 40], [57, 33], [33, 40]):
+                for gap in (.02, .035, .045, .06):
+                    x, starts = harmonic_notes(midis, samplerate, note_len=.35, gap=gap)
+                    o.reset()
+                    ons, _ = run_notes(o, x, hop_size)
+                    second = [n for i, n in ons if i + hop_size > starts[1]]
+                    assert second in ([], midis[1:]), (samplerate, buf_size, hop_size,
+                                                       midis, gap, second)
+                    found += len(second)
+            # the onset detection misses some starts after so short a gap
+            assert found > 10
+
+    def test_low_octave_legato(self):
+        # the note before the step came again in the longer window
+        samplerate, hop_size = 44100, 512
+        x = self.steps([40, 28], [-10, -10], .5, samplerate, 6)
+        ons, _ = run_notes(notes('default', 2048, hop_size, samplerate), x, hop_size)
+        assert_equal([n for _, n in ons], [40, 28])
+
+    def test_low_tone_lasts(self):
+        # a hop is a quarter of a period here, and the level of single hops goes up
+        # and down by more than the drop that ends a note
+        samplerate, hop_size = 44100, 256
+        for midi in range(28, 36):
+            for start in (8820, 8921):
+                x = np.r_[np.zeros(start, float_type),
+                          self.steps([midi], [-10], .6, samplerate, 6)]
+                ons, offs = run_notes(notes('default', 1024, hop_size, samplerate), x,
+                                      hop_size)
+                assert_equal([n for _, n in ons], [midi])
+                assert_equal(offs, [])
+
+    def test_above_the_highest_note(self):
+        # 16 and 13 kHz are both above note 127: the step between them ended it and
+        # started it again
+        samplerate, hop_size = 96000, 512
+        f = np.repeat([16000., 13000.], samplerate // 2)
+        x = .3 * np.sin(2 * np.pi * np.cumsum(f) / samplerate)
+        ons, offs = run_notes(notes('default', 4096, hop_size, samplerate),
+                              x.astype(float_type), hop_size)
+        assert_equal([n for _, n in ons], [127])
+        assert_equal(offs, [])
+
+    def test_release_after_an_attack(self):
+        # the level falls by 20 dB within 50 ms, before the note comes: later a drop
+        # of 25 dB ends it
+        samplerate, hop_size = 44100, 512
+        t = np.arange(4 * samplerate) / samplerate
+        level = np.interp(t, [.03, .05, 2, 2.1], [0, -20, -20, -45])
+        x = self.steps([69] * 4, [-10] * 4, 1., samplerate, 6) * 10 ** (level / 20)
+        x = np.r_[np.zeros(samplerate // 5), x]
+        ons, offs = run_notes(notes('default', 1024, hop_size, samplerate),
+                              x.astype(float_type), hop_size)
+        assert_equal([n for _, n in ons], [69])
+        assert_equal([n for _, n in offs], [69])
+        assert 2.2 < offs[0][0] / samplerate < 2.3
+
+    def test_minioi_without_an_onset(self):
+        # the minimum time between two starts holds for a change of pitch too
+        samplerate, hop_size = 30000, 500
+        midis = [60, 64, 67, 72, 76, 79, 72, 67, 64, 60]
+        x = self.steps(midis, [-10] * 10, .2, samplerate)
+        for minioi, most in ((30., 10), (500., 4)):
+            o = notes('default', 1024, hop_size, samplerate)
+            o.set_minioi_ms(minioi)
+            ons, _ = run_notes(o, x, hop_size)
+            starts = np.array([i for i, _ in ons]) / samplerate
+            assert len(ons) > most // 2 and len(ons) <= most
+            assert min(np.diff(starts)) > minioi / 1000 - .001
+
+    def test_release_without_an_onset(self):
+        # the drop that ends a note counts from its own start: here the second
+        # starts 8 dB below the first, after a slide, and falls by 5 dB more
+        samplerate, hop_size = 30000, 500
+        t = np.arange(2 * samplerate) / samplerate
+        freq = 440 * 2 ** ((np.interp(t, [1, 1.1], [60, 62]) - 69) / 12)
+        level = 10 ** (np.interp(t, [0, 1, 2], [-10, -18, -23]) / 20)
+        x = level * np.sin(2 * np.pi * np.cumsum(freq) / samplerate)
+        x = x.astype(float_type)
+        ons, offs = run_notes(notes('default', 1024, hop_size, samplerate), x,
+                              hop_size)
+        assert_equal([n for _, n in ons], [60, 62])
+        assert_equal([n for _, n in offs], [60])
+
 class aubio_notes_onset_method(TestCase):
     """ the method argument selects the onset detection function """
 
