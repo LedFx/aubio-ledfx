@@ -82,8 +82,12 @@
 
   It runs on the beats of aubio's own live beat tracker, not on annotated
   beats: give aubio_sections_do() the ::aubio_tempo_t that has just
-  processed the same hop. It reads that object only through its getters, so
-  the tempo object's own output is the same with or without this one. When
+  processed the same hop. Make that one with the method "specflux", also beside
+  another tempo object: the model was trained on its beats, those of "default"
+  at the time. From the start of the 63 tracks, F of the drop starts is 0.75
+  with it, 0.71 with "default" and 0.70 with "beatnn"; after another track it is
+  about the same with all three. It reads that object only through its getters,
+  so the tempo object's own output is the same with or without this one. When
   the tempo object reports its beats early, with
   aubio_tempo_set_phase_advance_s(), each beat is analysed that much later,
   on the hop of the beat itself, as in training. The delay and the advance can

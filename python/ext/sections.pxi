@@ -33,9 +33,14 @@ cdef class sections:
     a hop of 500; at 44.1 kHz use a hop of 512 and a window of 1024 or
     2048.
 
+    Make the tempo with the method "specflux", also beside another one: the
+    model was trained on its beats. With those of "default" or "beatnn" it
+    finds fewer drop starts at the start of a track and reports more false
+    ones.
+
     Examples
     --------
-    >>> t = aubio.tempo('default', 4096, 500, 30000)
+    >>> t = aubio.tempo('specflux', 4096, 500, 30000)
     >>> s = aubio.sections(1024, 500, 30000)
     >>> x = aubio.fvec(500)
     >>> beat = t(x)
