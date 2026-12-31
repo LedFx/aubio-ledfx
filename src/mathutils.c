@@ -396,8 +396,8 @@ void fvec_mul(fvec_t *o, smpl_t val) {
 static uint_t fvec_thres_refused(const fvec_t *tmp, uint_t post, uint_t pre) {
   if (tmp->length > post && tmp->length - post > pre)
     return 0;
-  AUBIO_ERR("moving threshold: the temporary vector has %d elements, too few "
-            "for %d before and %d after the position\n",
+  AUBIO_ERR("moving threshold: the temporary vector has %u elements, too few "
+            "for %u before and %u after the position\n",
             tmp->length, post, pre);
   return 1;
 }
@@ -671,7 +671,7 @@ void aubio_autocorr(const fvec_t *input, fvec_t *output) {
   smpl_t *data, *acf;
   smpl_t tmp = 0;
   if (output->length < length) {
-    AUBIO_ERR("autocorr: expected an output of at least %d, got %d\n", length,
+    AUBIO_ERR("autocorr: expected an output of at least %u, got %u\n", length,
               output->length);
     return;
   }
