@@ -101,11 +101,12 @@ foreach test_src : test_sources
     install: false,
   )
 
-  # Under Valgrind (build.yml's sanitizers job) the slowest tests took 64 to 126 s
-  # each, by the runner: --timeout-multiplier=10 gives them 300 s. fft-sizes,
+  # Under Valgrind (build.yml's sanitizers job) most of the slowest tests took 64
+  # to 126 s each, by the runner: --timeout-multiplier=10 gives them 300 s.
+  # tempo-hold took 203 s on one runner and more than 300 s on another. fft-sizes,
   # which sweeps every FFT size, needs more than 30 s in other builds too.
   test(test_name, test_exe,
-    timeout: test_name == 'fft-sizes' ? 75 : 30)
+    timeout: test_name in ['fft-sizes', 'tempo-hold'] ? 75 : 30)
 endforeach
 
 # Not in test_sources: each case ends in an abort that only the assertions
