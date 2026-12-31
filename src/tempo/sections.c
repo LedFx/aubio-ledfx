@@ -588,7 +588,7 @@ void aubio_sections_do(aubio_sections_t *o, const fvec_t *input,
   }
   sections_hop(o, input);
   o->drop_start = 0;
-  if (aubio_tempo_was_beat(tempo)) {
+  if (aubio_tempo_heard_beat(tempo)) {
     /* a tempo object with a phase advance reports each beat that much
        early: analyse the beat on its own hop, as it was trained */
     double adv = (double)aubio_tempo_get_phase_advance_s(tempo);
@@ -596,17 +596,17 @@ void aubio_sections_do(aubio_sections_t *o, const fvec_t *input,
         adv > 0. ? (uint_t)floor(adv * o->samplerate / o->hop_size + .5) : 0;
     if (o->pending) {
       /* the last one still waits: take it now */
-      sections_beat(o, aubio_tempo_get_bpm(tempo));
+      sections_beat(o, aubio_tempo_heard_bpm(tempo));
       o->since_beat = 0;
     }
     o->pending = d + 1;
   }
   if (o->pending && --o->pending == 0) {
-    sections_beat(o, aubio_tempo_get_bpm(tempo));
+    sections_beat(o, aubio_tempo_heard_bpm(tempo));
     o->since_beat = 0;
   }
   if (o->prov.on)
-    prov_do(o, aubio_tempo_get_bpm(tempo), o->nbeats != nbeats);
+    prov_do(o, aubio_tempo_heard_bpm(tempo), o->nbeats != nbeats);
   sections_write(o, out);
 }
 

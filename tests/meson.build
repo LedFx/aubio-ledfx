@@ -65,6 +65,7 @@ test_sources = files(
   'src/tempo/test-tempo-beatnn.c',
   'src/tempo/test-tempo-default.c',
   'src/tempo/test-tempo-grooves.c',
+  'src/tempo/test-tempo-hold.c',
   'src/tempo/test-tempo-human.c',
   'src/tempo/test-tempo-invalid.c',
   'src/tempo/test-tempo-range.c',

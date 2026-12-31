@@ -350,8 +350,9 @@ CHECK_THEN(
     GET(aubio_tempo_get_bar_confidence(o)); GET(aubio_tempo_get_bar_length(o));
     GET(aubio_tempo_get_confidence(o)); GET(aubio_tempo_get_prior(o));
     GET(aubio_tempo_get_prior_width(o)); GET(aubio_tempo_get_fast_response(o));
-    GET(aubio_tempo_was_beat(o)); GET(aubio_tempo_was_tatum(o));
-    GET(aubio_tempo_get_last_tatum(o));
+    GET(aubio_tempo_heard_beat(o)); GET(aubio_tempo_heard_bpm(o));
+    GET(aubio_tempo_get_hold_s(o)); GET(aubio_tempo_is_holding(o));
+    GET(aubio_tempo_was_tatum(o)); GET(aubio_tempo_get_last_tatum(o));
     GET(aubio_tempo_get_delay(o)), aubio_tempo_reset, del_aubio_tempo)
 
 CHECK(

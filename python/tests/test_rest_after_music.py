@@ -66,8 +66,8 @@ NETWORK = "the output of a network, which is rarely 0"
 SMALL = {
     ("onset", "get_thresholded_descriptor"): (0., 0., "below 0, as the mean of the last while is taken off"),
     # it goes on with the rhythm for 3 or 4 s
-    ("tempo beatnn", "get_activation"): (.5, 5., NETWORK),
-    ("tempo beatnn", "get_downbeat_activation"): (.5, 5., NETWORK),
+    **{(f"tempo beatnn{hold}", f"get_{name}"): (.5, 5., NETWORK) for hold in ("", " no hold")
+       for name in ("activation", "downbeat_activation")},
     ("notefinder nn", "get_activations"): (.2, 0., NETWORK),
     ("pitch mcomb", "get_confidence"): (.5, 0., "that of the noise, whose steady level it learns for some seconds"),
     ("pcen", "output"): (.2, 0., "its gain brings up the faintest sound, too"),
@@ -243,10 +243,15 @@ def make_filter(kind: str) -> Callable[[], Made]:
 ONSETS = ["default", "energy", "complex", "phase", "wphase", "specdiff", "kl", "mkl", "specflux", "superflux",
           "old_default"]
 CASES = [
+    # the beat goes on for 2 s
+    Case("tempo default", make_tempo("default"), 2.1),
+    Case("tempo beatnn", make_tempo("beatnn"), 2.1),
+    Case("tempo complex slow advanced", make_tempo("complex", fast_response=0, phase_advance_s=.1), 2.1),
     # until a beat is silent: at 93 bpm, which this one reads after some stops, and at 124 bpm
-    Case("tempo default", make_tempo("default"), .7),
-    Case("tempo beatnn", make_tempo("beatnn"), .6),
-    Case("tempo complex slow advanced", make_tempo("complex", fast_response=0, phase_advance_s=.1), .6),
+    Case("tempo default no hold", make_tempo("default", hold_s=0), .7),
+    Case("tempo beatnn no hold", make_tempo("beatnn", hold_s=0), .6),
+    Case("tempo complex slow advanced no hold",
+         make_tempo("complex", hold_s=0, fast_response=0, phase_advance_s=.1), .6),
     *(Case(f"onset {m}", direct("onset", m, 1024, HOP, SR)) for m in ONSETS),
     Case("onset default minioi", direct("onset", "default", 1024, HOP, SR, minioi_s=2.)),
     *(Case(f"pitch {m}", direct("pitch", m, 2048, HOP, SR))

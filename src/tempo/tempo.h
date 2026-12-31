@@ -80,8 +80,8 @@ aubio_tempo_t *new_aubio_tempo(const char_t *method, uint_t buf_size,
   hop, from 0 to 1. A beat on the first sample of the hop reads 1e-6, so
   that any non-zero value means a beat.
 
-  A beat is not reported once the input has been below the silence threshold
-  (see aubio_tempo_set_silence()) for longer than a beat period, and
+  In silence the beats go on at the last tempo for the time set with
+  aubio_tempo_set_hold_s(), 2 s by default, and then stop.
   aubio_tempo_get_last() moves only when a beat is reported.
 
   A block of fewer than hop_size samples is refused: an error is logged, the
@@ -149,9 +149,9 @@ smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
 /** set tempo detection silence threshold
 
   A block quieter than the threshold is silence, and so is one with a sample that
-  is NaN, infinite or beyond 1e10 in magnitude. A silence of up to a beat period
-  changes nothing. In a longer one, and before the first sound, until a
-  block is louder than the threshold again:
+  is NaN, infinite or beyond 1e10 in magnitude. In silence the beat goes on for
+  the time set with aubio_tempo_set_hold_s(). After it, and before the first
+  sound, until a block is louder than the threshold again:
 
   - aubio_tempo_do() gives no beats and aubio_tempo_was_tatum() no tatums;
     aubio_tempo_get_last() and aubio_tempo_get_last_tatum() keep the last ones;
@@ -168,6 +168,9 @@ smpl_t aubio_tempo_get_last_ms(aubio_tempo_t *o);
   the downbeat can be wrong until the music since has shown another one.
   aubio_tempo_set_bar_length() starts the bar again, and aubio_tempo_reset() all
   of it.
+
+  aubio_sections_do() takes the beats that were heard only: the hold changes
+  nothing there.
 
   \param o beat tracking object
   \param silence new silence threshold, in dB (default -90)
@@ -186,6 +189,52 @@ uint_t aubio_tempo_set_silence(aubio_tempo_t *o, smpl_t silence);
 
 */
 smpl_t aubio_tempo_get_silence(aubio_tempo_t *o);
+
+/** set for how long the beat goes on in silence, in seconds
+
+  A short stop in a song is a part of its beat, and after a long one the music is
+  over. For the first beat of a silence, see aubio_tempo_set_silence(), nothing
+  changes. After it the beats, the tatums, the phase, the pulse and the place in
+  the bar go on evenly, at the tempo and from the phase before the silence, until
+  it has lasted for this time. aubio_tempo_is_holding() tells these beats, which
+  are only assumed, from those that were heard, and aubio_tempo_get_confidence()
+  is 0. Then they rest, as aubio_tempo_set_silence() says.
+
+  When the sound comes back before that, the tracker takes over at once. A beat
+  within half a period of one that was assumed is the same one, and isn't
+  reported again. The place in the bar counts the beats that were assumed.
+
+  Nothing is assumed when there was no tempo before the silence.
+
+  \param o beat tracking object
+  \param seconds from 0 to 10 (default 2), counted from the start of the silence.
+  With 0, or less than a beat, nothing is assumed: the beats rest after a beat of
+  silence. A new value counts from the next block on, also while the beat goes on
+  in silence, but doesn't start it again once it rests
+
+  \return `0` if successful, non-zero otherwise (the time is kept)
+
+*/
+uint_t aubio_tempo_set_hold_s(aubio_tempo_t *o, smpl_t seconds);
+
+/** get for how long the beat goes on in silence, in seconds
+
+  \param o beat tracking object
+
+  \return the time set with aubio_tempo_set_hold_s()
+
+*/
+smpl_t aubio_tempo_get_hold_s(const aubio_tempo_t *o);
+
+/** check whether the beat only goes on in silence
+
+  \param o beat tracking object
+
+  \return 1 if the input has been silent for longer than a beat and the beat still
+  goes on, so that it is only assumed, see aubio_tempo_set_hold_s(); 0 otherwise
+
+*/
+uint_t aubio_tempo_is_holding(const aubio_tempo_t *o);
 
 /** set tempo detection peak picking threshold
 
@@ -214,7 +263,7 @@ smpl_t aubio_tempo_get_threshold(aubio_tempo_t *o);
   \param bt beat tracking object
 
   Returns the currently observed period, in samples, or 0 before the first
-  estimate. In silence it stays, see aubio_tempo_set_silence().
+  estimate. In silence it stays, see aubio_tempo_set_hold_s().
 
 */
 smpl_t aubio_tempo_get_period(aubio_tempo_t *bt);
@@ -224,7 +273,7 @@ smpl_t aubio_tempo_get_period(aubio_tempo_t *bt);
   \param bt beat tracking object
 
   Returns the currently observed period, in seconds, or 0 before the first
-  estimate. In silence it stays, see aubio_tempo_set_silence().
+  estimate. In silence it stays, see aubio_tempo_set_hold_s().
 
 */
 smpl_t aubio_tempo_get_period_s(aubio_tempo_t *bt);
@@ -234,7 +283,7 @@ smpl_t aubio_tempo_get_period_s(aubio_tempo_t *bt);
   \param o beat tracking object
 
   \return the currently observed tempo, in bpm, or `0` before the first
-  estimate. In silence it stays, see aubio_tempo_set_silence()
+  estimate. In silence it stays, see aubio_tempo_set_hold_s()
 
 */
 smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
@@ -273,7 +322,7 @@ smpl_t aubio_tempo_get_bpm(aubio_tempo_t *o);
   \param o tempo detection object as returned by new_aubio_tempo()
 
   \return the beat phase, from 0 to 1 (excluded); 0 while no tempo has been
-  found, and in silence, see aubio_tempo_set_silence()
+  found, and after some silence, see aubio_tempo_set_hold_s()
 
 */
 smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
@@ -284,7 +333,8 @@ smpl_t aubio_tempo_get_phase(aubio_tempo_t *o);
 
   \return max (cos (2 pi phase), 0) for the phase of aubio_tempo_get_phase():
   1 on the beat, falling to 0 a quarter of a beat either side of it; 0 while
-  no tempo has been found, and in silence, see aubio_tempo_set_silence()
+  no tempo has been found, and after some silence, see
+  aubio_tempo_set_hold_s()
 
 */
 smpl_t aubio_tempo_get_pulse(aubio_tempo_t *o);
@@ -374,8 +424,8 @@ uint_t aubio_tempo_get_bar_beat(aubio_tempo_t *o);
 
   \return aubio_tempo_get_bar_beat() plus the beat phase,
   aubio_tempo_get_phase(): from 0 at a downbeat to the bar length (excluded).
-  When the phase steps back over the last beat, so does this. In silence it
-  stays on the last beat, see aubio_tempo_set_silence()
+  When the phase steps back over the last beat, so does this. After some
+  silence it stays on the last beat, see aubio_tempo_set_hold_s()
 
 */
 smpl_t aubio_tempo_get_bar_position(aubio_tempo_t *o);
@@ -413,8 +463,8 @@ uint_t aubio_tempo_get_bar_length(aubio_tempo_t *o);
   \param o beat tracking object
 
   \return confidence with which the tempo has been observed, from 0 to 1, the
-  higher the more confidence. It is `0` in silence, see
-  aubio_tempo_set_silence(), and until there is a tempo with "default"; with the
+  higher the more confidence. It is `0` once a silence has lasted for a beat, see
+  aubio_tempo_set_hold_s(), and until there is a tempo with "default"; with the
   other methods until the tracker has locked on a consistent period, even while
   aubio_tempo_get_bpm() already gives a tempo
 
@@ -550,10 +600,10 @@ uint_t aubio_tempo_get_tatum_signature(const aubio_tempo_t *o);
    latest one when several fall in one hop. One may come later when the tempo
    changes between two beats. None comes before the first beat.
 
-   They stop with the beats: none is reported once the input has been below the
-   silence threshold for longer than a beat period, nor without a beat phase,
-   where aubio_tempo_get_phase() gives 0. After a beat that was left out, or
-   without a phase, the next tatum comes after the next beat. Until then
+   They stop with the beats, in silence after the time set with
+   aubio_tempo_set_hold_s(), and there are none without a beat phase, where
+   aubio_tempo_get_phase() gives 0. After a beat that was left out, or without a
+   phase, the next tatum comes after the next beat. Until then
    aubio_tempo_get_last_tatum() gives the last one that was reported.
 
    Call this after each aubio_tempo_do(); calling it again in the same hop gives

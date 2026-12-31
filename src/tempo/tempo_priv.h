@@ -35,13 +35,17 @@
 extern "C" {
 #endif
 
-/** 1 if the last aubio_tempo_do() reported a beat, else 0
+/** 1 if the last aubio_tempo_do() found a beat, else 0
 
-  aubio_tempo_get_last() doesn't tell, as it also moves with
-  aubio_tempo_set_delay() and aubio_tempo_set_phase_advance_s().
+  It is what aubio_tempo_do() would have reported with a hold of 0, see
+  aubio_tempo_set_hold_s(): a beat that is only assumed isn't one, and what is
+  assumed changes nothing here.
 
 */
-uint_t aubio_tempo_was_beat(const aubio_tempo_t *o);
+uint_t aubio_tempo_heard_beat(const aubio_tempo_t *o);
+
+/** the tempo that aubio_tempo_get_bpm() would give with a hold of 0 */
+smpl_t aubio_tempo_heard_bpm(const aubio_tempo_t *o);
 
 /** count `samples` more samples as processed, without processing them
 

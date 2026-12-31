@@ -71,6 +71,17 @@ class aubio_tempo_params(TestCase):
             self.o.set_silence(float('nan'))
         assert_equal(self.o.get_silence(), -90.)
 
+    def test_set_hold_s(self) -> None:
+        assert_equal(self.o.get_hold_s(), 2)
+        for seconds in (0, 10, .5):
+            self.o.set_hold_s(seconds)
+            assert_equal(self.o.get_hold_s(), seconds)
+        for wrong in (-.1, 10.1, float('nan'), float('inf'), -float('inf')):
+            with self.assertRaises(ValueError):
+                self.o.set_hold_s(wrong)
+            assert_equal(self.o.get_hold_s(), .5)
+        assert self.o.is_holding() is False
+
     def test_get_last(self):
         self.assertEqual(self.o.get_last(), 0.)
 
@@ -136,6 +147,7 @@ class aubio_tempo_tatums(TestCase):
     def test_tatums_stop_in_silence(self):
         " with the beats, and the time of the last one stays "
         o = tempo("default", 1024, 512, 44100)
+        o.set_hold_s(0)
         clicks = click_train(120., 44100, 12)[:1000 * 512]
         silence = np.zeros(300 * 512, dtype=float_type)
         found = []
@@ -223,9 +235,10 @@ def noise_bursts(samplerate, seconds=20):
     return (rng.standard_normal(n) * (rng.random(n) < .001)).astype(float_type)
 
 
-def track(signal, samplerate, hop_size, win_s):
+def track(signal, samplerate, hop_size, win_s, hold=2.):
     """ bpm, confidence and beat flag after each hop """
     o = tempo(METHOD, win_s, hop_size, samplerate)
+    o.set_hold_s(hold)
     bpm, conf, beats = [], [], []
     for i in range(0, len(signal) - hop_size + 1, hop_size):
         beats.append(o(signal[i:i + hop_size])[0] != 0)
@@ -277,15 +290,20 @@ class aubio_tempo_silence(TestCase):
         assert not beats.any()
 
     def test_music_then_zeros(self):
-        """ the last tempo holds through the silence, with no beats """
+        """ the last tempo holds through the silence, with no beats once the
+        hold is over """
         music = click_train(140., self.samplerate)
         signal = np.concatenate([music,
             np.zeros(20 * self.samplerate, dtype=float_type)])
-        bpm, _, beats = track(signal, self.samplerate, self.hop_size,
-                self.win_s)
-        silent = len(music) // self.hop_size + 64  # the beats already due
-        assert abs(bpm[-1] - 140.) < .02 * 140., bpm[-1]
-        assert not beats[silent:].any(), np.nonzero(beats[silent:])
+        for hold in (0., 2.):
+            bpm, _, beats = track(signal, self.samplerate, self.hop_size,
+                    self.win_s, hold)
+            # the beats already due
+            silent = len(music) // self.hop_size + 64
+            assert abs(bpm[-1] - 140.) < .02 * 140., bpm[-1]
+            if hold > 0:
+                silent += int((hold - .5) * self.samplerate / self.hop_size)
+            assert not beats[silent:].any(), np.nonzero(beats[silent:])
 
 
 def gapped_clicks(bpm, samplerate, seconds, first=.5):
@@ -308,10 +326,18 @@ class aubio_tempo_silence_gate(TestCase):
     any silence threshold, while get_last() moved on regardless """
 
     def check(self, samplerate, hop_size, win_s, first):
+        # only the beat due one period after the last click can be reported,
+        # and with the hold those of 2 s after it
+        self.check_hold(samplerate, hop_size, win_s, first, 0, (0, 1))
+        self.check_hold(samplerate, hop_size, win_s, first, 2, (3, 4))
+
+    def check_hold(self, samplerate: int, hop_size: int, win_s: int,
+            first: float, hold: float, due: tuple[int, int]) -> None:
         signal, clicks = gapped_clicks(120., samplerate, 12., first=first)
         signal = np.concatenate([signal,
             np.zeros(4 * samplerate, dtype=float_type)])
         o = tempo(METHOD, win_s, hop_size, samplerate)
+        o.set_hold_s(hold)
         beats, ghosts, after, last = 0, 0, 0, o.get_last()
         for i in range(0, len(signal) - hop_size + 1, hop_size):
             if o(signal[i:i + hop_size])[0]:
@@ -324,8 +350,7 @@ class aubio_tempo_silence_gate(TestCase):
         # the first two seconds or so go to finding the tempo
         assert beats + 5 >= clicks, (beats, clicks)
         assert ghosts == 0, ghosts
-        # only the beat due one period after the last click can be reported
-        assert after <= 1, after
+        assert due[0] <= after <= due[1], (hold, after)
 
     def test_ledfx_rate(self):
         for first in (.5, .508, .514):
@@ -336,6 +361,63 @@ class aubio_tempo_silence_gate(TestCase):
 
     def test_48000(self):
         self.check(48000, 1024, 2048, .5)
+
+
+class aubio_tempo_hold(TestCase):
+    """ the beat goes on in silence for the time of set_hold_s() """
+
+    def test_beats_go_on(self) -> None:
+        rate, hop = 30000, 500
+        # it stops at 0.3 of a beat
+        rng = np.random.default_rng(1)
+        music = click_train(120., rate, 12)[:int(11.65 * rate) // hop * hop]
+        music = music + rng.uniform(-1e-3, 1e-3, len(music)).astype(float_type)
+        silence = np.zeros(4 * rate, dtype=float_type)
+        o = tempo(METHOD, 4096, hop, rate)
+        for block in music.reshape(-1, hop):
+            o(block)
+            assert not o.is_holding()
+        bpm, sure, place = o.get_bpm(), o.get_confidence(), o.get_bar_beat()
+        assert abs(bpm - 120) < 2 and sure > 0, (bpm, sure)
+        beats, places = [], []
+        for i, block in enumerate(silence.reshape(-1, hop)):
+            o(block)
+            silent = (i + 1) * hop / rate
+            goes_on = silent <= 2
+            assert_equal(o.get_phase() > 0, goes_on)
+            # for the first beat it is the tracker's own
+            if not .45 < silent < .55:
+                assert_equal(o.is_holding(), .5 < silent and goes_on)
+                assert_equal(o.get_confidence() == 0, silent > .5)
+            if silent > .55:
+                assert_equal(o.get_bpm(), bpm)
+            if o.is_beat():
+                beats.append(o.get_last_s())
+                places.append(o.get_bar_beat())
+        assert_equal(len(beats), 4)
+        assert_almost_equal(np.diff(beats)[1:], [60 / bpm] * 2, decimal=3)
+        assert abs(beats[1] - beats[0] - 60 / bpm) < .05, beats
+        # the first one is the tracker's own, which hears the bar stop
+        assert_equal(places[1:], [(place + k) % 4 for k in (2, 3, 4)])
+        assert_equal(o.get_bar_beat(), places[-1])
+
+    def test_slow_clicks(self) -> None:
+        """ read at twice their tempo, their silences are longer than a beat,
+        and there was no beat at a click. Also after a faster song """
+        rate, hop = 30000, 500
+        fast, _ = gapped_clicks(150., rate, 12.)
+        slow, _ = gapped_clicks(45., rate, 24.)
+        for start in (0, len(fast)):
+            o = tempo(METHOD, 4096, hop, rate)
+            beats = []
+            for block in np.concatenate([fast[:start], slow]).reshape(-1, hop):
+                o(block)
+                if o.is_beat():
+                    beats.append(o.get_last_s())
+            assert abs(o.get_bpm() - 90) < 1, o.get_bpm()
+            clicks = start / rate + np.arange(.5, 23, 60 / 45)[-8:]
+            assert_equal([min(abs(b - c) for b in beats) < .07
+                for c in clicks], [True] * 8)
 
 
 def accented_train(bpm, samplerate, weak, seconds=20):
@@ -1174,6 +1256,10 @@ class aubio_tempo_confidence_specflux(with_specflux, aubio_tempo_confidence):
 
 
 class aubio_tempo_silence_specflux(with_specflux, aubio_tempo_silence):
+    pass
+
+
+class aubio_tempo_hold_specflux(with_specflux, aubio_tempo_hold):
     pass
 
 

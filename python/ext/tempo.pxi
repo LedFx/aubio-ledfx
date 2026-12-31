@@ -126,8 +126,8 @@ cdef class tempo:
         """Set the level below which a hop is silence, in dB: -90 by default. Raises
         ValueError if it is not finite.
 
-        A hop with NaN, infinity or a value beyond 1e10 in it is silence, too. A silence
-        of up to a beat changes nothing. In a longer one, and before the first
+        A hop with NaN, infinity or a value beyond 1e10 in it is silence, too. In silence
+        the beat goes on for the time of set_hold_s(). After it, and before the first
         sound, until a hop is louder again:
 
         - there are no beats, and get_last() and get_last_tatum() keep the last one,
@@ -150,6 +150,41 @@ cdef class tempo:
         with cython.critical_section(self):
             return aubio_tempo_get_silence(self.o)
 
+    def set_hold_s(self, seconds, /):
+        """Set for how long the beat goes on in silence, in seconds: 2 by default. Raises
+        ValueError if it isn't from 0 to 10.
+
+        A short stop in a song is a part of its beat, and after a long one the music is
+        over. For the first beat of a silence, see set_silence(), nothing changes. After
+        it the beats, the tatums, the phase, the pulse and the place in the bar go on
+        evenly, at the tempo and from the phase before the silence, until it has lasted
+        for this time. is_holding() tells these beats, which are only assumed, from
+        those that were heard, and get_confidence() is 0. Then they rest, as
+        set_silence() says.
+
+        When the sound comes back before that, the tracker takes over at once. A beat
+        within half a beat of one that was assumed is the same one, and isn't given
+        again. The place in the bar counts the beats that were assumed.
+
+        Nothing is assumed when there was no tempo before the silence. With 0, or less
+        than a beat, nothing is assumed either: the beats rest after a beat of silence,
+        never before. A new time also counts while the beat goes on in silence, but
+        doesn't start it again once it rests."""
+        set_float(
+            self, self.o, aubio_tempo_set_hold_s, seconds, "tempo.set_hold_s()",
+            "seconds")
+
+    def get_hold_s(self):
+        """For how long the beat goes on in silence, in seconds, see set_hold_s()."""
+        with cython.critical_section(self):
+            return aubio_tempo_get_hold_s(self.o)
+
+    def is_holding(self):
+        """Whether there has been silence for longer than a beat and the beat still goes
+        on, so that it is only assumed, see set_hold_s()."""
+        with cython.critical_section(self):
+            return aubio_tempo_is_holding(self.o) != 0
+
     def set_threshold(self, threshold, /):
         """Set the peak picker's threshold: 0.3 by default. The method `default` picks no
         peaks, so there it changes nothing. Raises ValueError if it is not finite."""
@@ -164,7 +199,7 @@ cdef class tempo:
 
     def get_period(self):
         """Time from one beat to the next, in samples. 0 before the first estimate. In
-        silence it stays, see set_silence()."""
+        silence it stays, see set_hold_s()."""
         with cython.critical_section(self):
             return aubio_tempo_get_period(self.o)
 
@@ -175,13 +210,14 @@ cdef class tempo:
 
     def get_bpm(self):
         """The tempo, in beats per minute. 0 before the first estimate. In silence it
-        stays, see set_silence()."""
+        stays, see set_hold_s()."""
         with cython.critical_section(self):
             return aubio_tempo_get_bpm(self.o)
 
     def get_confidence(self):
-        """How sure the tempo is, from 0 to 1. It is 0 in silence, see set_silence(), and
-        until there is a tempo with the method `default`. With the others it stays 0 until
+        """How sure the tempo is, from 0 to 1. It is 0 once a silence has lasted
+        for a beat, see set_hold_s(), and until there is a tempo with the method
+        `default`. With the others it stays 0 until
         the tracker has locked on a steady period, also while get_bpm() gives a tempo
         already."""
         with cython.critical_section(self):
@@ -193,15 +229,15 @@ cdef class tempo:
 
         It changes on every hop and corrects itself when the music drifts, so it can
         drive an animation. A beat is reported where it goes from 1 to 0. While there is
-        no tempo it is 0, and also in silence, see set_silence(). set_phase_advance_s()
-        moves it earlier."""
+        no tempo it is 0, and also after some silence, see set_hold_s().
+        set_phase_advance_s() moves it earlier."""
         with cython.critical_section(self):
             return aubio_tempo_get_phase(self.o)
 
     def get_pulse(self):
         """1 on the beat, falling to 0 a quarter of a beat before and after it:
-        max(cos(2 * pi * phase), 0) of get_phase(). 0 while there is no tempo and in
-        silence, see set_silence()."""
+        max(cos(2 * pi * phase), 0) of get_phase(). 0 while there is no tempo and
+        after some silence, see set_hold_s()."""
         with cython.critical_section(self):
             return aubio_tempo_get_pulse(self.o)
 
@@ -245,7 +281,7 @@ cdef class tempo:
 
     def get_bar_position(self):
         """Place in the bar, in beats: get_bar_beat() plus get_phase(), from 0 on a
-        downbeat, always below get_bar_length(). For silence see set_silence()."""
+        downbeat, always below get_bar_length(). For silence see set_hold_s()."""
         with cython.critical_section(self):
             return aubio_tempo_get_bar_position(self.o)
 
@@ -331,9 +367,8 @@ cdef class tempo:
         between two beats while the tempo changes. The phase advance moves them earlier,
         with the beats.
 
-        They stop with the beats: once the sound has stayed below the level of
-        set_silence() for longer than a beat, and while there is no phase. The next one
-        comes after the next beat.
+        They stop with the beats, in silence after the time of set_hold_s(), and while
+        there is no phase. The next one comes after the next beat.
 
         Call this once after each hop, as tatums are only found by asking. The tatum of a
         hop that wasn't asked about can come with the next one, but a beat is lost. If
