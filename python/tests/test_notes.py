@@ -209,6 +209,18 @@ class aubio_notes_start(TestCase):
                 assert_equal([n for _, n in ons], [midi])
                 assert_equal(offs, [])
 
+    def test_low_tone_does_not_start_again(self):
+        # with a hop shorter than a period, the level of single hops rises with the
+        # wave itself, and the notes of 24 to 26 started about 10 times in a second.
+        # Now and then the start of a tone still counts twice
+        samplerate, hop_size = 44100, 256
+        for midi in range(24, 32):
+            x = np.r_[np.zeros(samplerate // 5, float_type),
+                      self.steps([midi], [-10], 1., samplerate, 6)]
+            ons, _ = run_notes(notes('default', 1024, hop_size, samplerate), x,
+                               hop_size)
+            assert [n for _, n in ons] in ([midi], [midi, midi])
+
     def test_above_the_highest_note(self):
         # 16 and 13 kHz are both above note 127: the step between them ended it and
         # started it again

@@ -377,9 +377,10 @@ static void aubio_notes_set_note_on(fvec_t *notes, smpl_t note, smpl_t level) {
   notes->data[1] = velocity >= 1 ? MIN(127, velocity) : 1;
 }
 
-/** the level that tells whether the note that is on has ended, in dB. That of the
- * last hop goes up and down with the wave when the hop is shorter than a period
- * of the note, by more than 10 dB: then it is that of the last period */
+/** the level that tells whether the note that is on has ended or starts again, in
+ * dB. That of the last hop goes up and down with the wave when the hop is shorter
+ * than a period of the note, by more than 10 dB: then it is that of the last
+ * period */
 static smpl_t aubio_notes_level(const aubio_notes_t *o, smpl_t level) {
   const fvec_t *samples = o->low_samples;
   double period, sum = 0;
@@ -430,7 +431,7 @@ static uint_t aubio_notes_is_too_soon(const aubio_notes_t *o) {
 }
 
 void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
-  smpl_t curlevel, pitch;
+  smpl_t curlevel, level, pitch;
   uint_t onset, is_valid;
   fvec_zeros(notes);
   /* the pitch object can not take more than its window */
@@ -459,15 +460,15 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
     aubio_notes_end(o, notes);
     return;
   }
-  fvec_push(o->levels, curlevel);
+  level = aubio_notes_level(o, curlevel);
+  fvec_push(o->levels, level);
 
   if (onset) {
     o->isready = 1;
     o->rise = 0;
-    o->last_onset_level = aubio_notes_level(o, curlevel);
+    o->last_onset_level = level;
   } else if (o->curnote != 0 &&
-             aubio_notes_level(o, curlevel) <
-                 o->last_onset_level - o->release_drop_level) {
+             level < o->last_onset_level - o->release_drop_level) {
     aubio_notes_end(o, notes);
     return;
   } else if (o->isready) {
@@ -476,7 +477,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
 
   if (o->isready) {
     uint_t n = o->steady;
-    o->rise = MAX(o->rise, curlevel - fvec_min(o->levels));
+    o->rise = MAX(o->rise, level - fvec_min(o->levels));
     if (o->rise < AUBIO_NOTES_REPEAT_RISE && aubio_notes_is_back(o))
       n = o->back;
     pitch = o->isready >= o->steady && !aubio_notes_is_too_soon(o)
