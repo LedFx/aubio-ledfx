@@ -396,8 +396,18 @@ static int test_change_of_pitch(void) {
                     (double)out->data[2], (double)sounding);
           err = 1;
         }
-        if (out->data[0] == 0)
+        if (out->data[0] == 0) {
+          // each tone lasts until the next one: no note ends alone
+          if (out->data[2] != 0) {
+            PRINT_ERR(
+                "tune %u at %u Hz: %.0f ends %.3f s in, with no note after "
+                "it\n",
+                k, samplerate, (double)out->data[2],
+                (double)(n + hop_size) / samplerate);
+            err = 1;
+          }
           continue;
+        }
         sounding = out->data[0];
         late = found == 2 && tunes[k][2] == tunes[k][0] &&
                tunes[k][0] < tunes[k][1] + 3 && tunes[k][1] < tunes[k][0] + 3;
