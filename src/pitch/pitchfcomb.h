@@ -53,7 +53,9 @@ typedef struct _aubio_pitchfcomb_t aubio_pitchfcomb_t;
 /** execute pitch detection on an input buffer
 
   \param p pitch detection object as returned by new_aubio_pitchfcomb
-  \param input input signal window (length as specified at creation time)
+  \param input input signal window (length as specified at creation time). A
+  shorter one replaces only the start of the last window. A longer one is
+  refused: \p output and the confidence are 0
   \param output the pitch, in bins of a Fourier transform of \p buf_size, or 0
   if none was found
 

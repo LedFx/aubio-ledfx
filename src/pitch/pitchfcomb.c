@@ -187,9 +187,13 @@ void aubio_pitchfcomb_do(aubio_pitchfcomb_t *p, const fvec_t *input,
   uint_t k, i, n, c, h;
   smpl_t total = 0, best = 0, pitch = 0;
 
-  AUBIO_ASSERT(input->length <= length);
   output->data[0] = 0;
   p->confidence = 0;
+  if (input->length > length) {
+    AUBIO_ERR("pitchfcomb: expected an input of at most %d, got %d\n", length,
+              input->length);
+    return;
+  }
   for (k = 0; k < input->length; k++) {
     p->winput->data[k] = p->win->data[k] * input->data[k];
   }

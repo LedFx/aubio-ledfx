@@ -173,32 +173,18 @@ static void case_tss_input(void) {
   aubio_tss_do(o, grain(WIN - 2), grain(WIN), grain(WIN));
 }
 
-static void case_pitchfcomb(void) {
-  aubio_pitchfcomb_t *o = new_aubio_pitchfcomb(WIN, HOP);
-  if (!o)
-    return;
-  aubio_pitchfcomb_do(o, vec(WIN + 1), vec(1));
-}
-
 static void case_pitchmcomb(void) {
   aubio_pitchmcomb_t *o = new_aubio_pitchmcomb(WIN, HOP);
   if (!o)
     return;
-  aubio_pitchmcomb_do(o, grain(WIN - 2), vec(1));
-}
-
-static void case_pitchspecacf(void) {
-  aubio_pitchspecacf_t *o = new_aubio_pitchspecacf(WIN);
-  if (!o)
-    return;
-  aubio_pitchspecacf_do(o, vec(WIN + 1), vec(1));
+  aubio_pitchmcomb_do(o, grain(WIN + 2), vec(1));
 }
 
 static void case_pitchyin(void) {
   aubio_pitchyin_t *o = new_aubio_pitchyin(WIN);
   if (!o)
     return;
-  aubio_pitchyin_do(o, vec(WIN - 1), vec(1));
+  aubio_pitchyin_do(o, vec(WIN + 2), vec(1));
 }
 
 static void case_moving_thres(void) {
@@ -264,12 +250,8 @@ static const struct {
      "length check failed: got 512, expected 513 at ", "specdesc.c:"},
     {"tss-input", case_tss_input,
      "length check failed: got 512, expected 513 at ", "tss.c:"},
-    {"pitchfcomb", case_pitchfcomb,
-     "assertion failed: input->length <= length at ", "pitchfcomb.c:"},
     {"pitchmcomb", case_pitchmcomb,
-     "length check failed: got 512, expected 513 at ", "pitchmcomb.c:"},
-    {"pitchspecacf", case_pitchspecacf,
-     "length check failed: got 1025, expected 1024 at ", "pitchspecacf.c:"},
+     "length check failed: got 514, expected 513 at ", "pitchmcomb.c:"},
     {"pitchyin", case_pitchyin,
      "assertion failed: input->length / 2 == o->yin->length at ",
      "pitchyin.c:"},

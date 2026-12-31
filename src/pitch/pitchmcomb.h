@@ -48,7 +48,8 @@ typedef struct _aubio_pitchmcomb_t aubio_pitchmcomb_t;
 /** execute pitch detection on an input spectral frame
 
   \param p pitch detection object as returned by new_aubio_pitchmcomb
-  \param in_fftgrain input signal spectrum as computed by aubio_pvoc_do
+  \param in_fftgrain input signal spectrum as computed by aubio_pvoc_do. One
+  shorter than that of the size at creation is refused: \p out_cands is 0
   \param out_cands pitch candidate frequenciess, in bins
 
 */

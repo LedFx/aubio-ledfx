@@ -6,6 +6,57 @@
 #include <aubio.h>
 #include "utils_tests.h"
 
+// a spectrum shorter than that of the window is refused: it was read past its
+// end. The object goes on like one that never got it
+static int check_short_spectrum(void) {
+  const uint_t windows[] = {0, 1, 100, 1024, 2046, 2047};
+  uint_t k, i, n;
+  int failed = 0;
+  aubio_pitchmcomb_t *o = new_aubio_pitchmcomb(2048, 512);
+  aubio_pitchmcomb_t *twin = new_aubio_pitchmcomb(2048, 512);
+  cvec_t *full = new_cvec(2048);
+  fvec_t *out = new_fvec(1), *expected = new_fvec(1);
+  if (!o || !twin || !full || !out || !expected)
+    return 1;
+  for (n = 1; n < 10; n++) {
+    full->norm[40 * n] = (smpl_t)(10. / n);
+  }
+  for (k = 0; k < sizeof(windows) / sizeof(windows[0]); k++) {
+    cvec_t empty = {0, NULL, NULL};
+    cvec_t *in = windows[k] ? new_cvec(windows[k]) : &empty;
+    if (!in)
+      return 1;
+    for (i = 0; i < in->length; i++) {
+      in->norm[i] = full->norm[i];
+      in->phas[i] = 1;
+    }
+    out->data[0] = 1;
+    EXPECT_LOGGED(aubio_pitchmcomb_do(o, in, out));
+    if (out->data[0] != 0) {
+      PRINT_ERR("%d bins: found %f\n", in->length, out->data[0]);
+      failed = 1;
+    }
+    for (i = 0; i < full->length; i++) {
+      full->phas[i] = (smpl_t).1 * (smpl_t)(k + 1);
+    }
+    aubio_pitchmcomb_do(o, full, out);
+    aubio_pitchmcomb_do(twin, full, expected);
+    if (out->data[0] != expected->data[0] || !(out->data[0] > 0)) {
+      PRINT_ERR("after %d bins: found %f, not %f\n", in->length, out->data[0],
+                expected->data[0]);
+      failed = 1;
+    }
+    if (in != &empty)
+      del_cvec(in);
+  }
+  del_aubio_pitchmcomb(o);
+  del_aubio_pitchmcomb(twin);
+  del_cvec(full);
+  del_fvec(out);
+  del_fvec(expected);
+  return failed;
+}
+
 int main(void) {
   uint_t n = 10;            // compute n times
   uint_t win_s = 1024;      // window size
@@ -59,6 +110,9 @@ int main(void) {
   del_aubio_pitchmcomb(mcomb);
   del_cvec(in_cvec);
   del_fvec(out_cands);
+
+  if (check_short_spectrum())
+    return 1;
 
   aubio_cleanup();
 

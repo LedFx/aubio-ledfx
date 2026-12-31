@@ -36,6 +36,7 @@
 #define PITCHYIN_FLAT ((smpl_t)0.99)
 
 struct _aubio_pitchyin_t {
+  uint_t bufsize; /**< samples in an input */
   fvec_t *yin;
   smpl_t tol;
   uint_t peak_pos;
@@ -58,6 +59,7 @@ aubio_pitchyin_t *new_aubio_pitchyin(uint_t bufsize) {
     AUBIO_FREE(o);
     return NULL;
   }
+  o->bufsize = bufsize;
   o->tol = (smpl_t)0.15;
   o->peak_pos = 0;
   return o;
@@ -114,8 +116,16 @@ void aubio_pitchyin_do(aubio_pitchyin_t *o, const fvec_t *input, fvec_t *out) {
   sint_t period;
   smpl_t tmp2 = 0.;
 
-  AUBIO_ASSERT(input->length / 2 == o->yin->length);
   yin_data[0] = 1.;
+  if (input->length < o->bufsize) {
+    AUBIO_ERR("pitchyin: expected an input of at least %d, got %d\n",
+              o->bufsize, input->length);
+    // no period, and no confidence in one
+    o->peak_pos = 0;
+    out->data[0] = 0;
+    return;
+  }
+  AUBIO_ASSERT(input->length / 2 == o->yin->length);
   for (tau = 1; tau < length; tau++) {
     yin_data[tau] = aubio_pitchyin_sqdiff(input_data, input_data + tau, length);
     tmp2 += yin_data[tau];

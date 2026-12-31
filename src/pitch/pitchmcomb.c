@@ -76,6 +76,12 @@ void aubio_pitchmcomb_do(aubio_pitchmcomb_t *p, const cvec_t *fftgrain,
   uint_t j;
   smpl_t instfreq;
   fvec_t *newmag = (fvec_t *)p->newmag;
+  if (fftgrain->length < p->theta->length) {
+    AUBIO_ERR("pitchmcomb: expected a spectrum of at least %d bins, got %d\n",
+              p->theta->length, fftgrain->length);
+    output->data[0] = 0;
+    return;
+  }
   AUBIO_ASSERT_LENGTH(fftgrain, p->theta->length);
   /* copy incoming grain to newmag */
   for (j = 0; j < newmag->length; j++)
