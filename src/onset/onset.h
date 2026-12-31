@@ -34,13 +34,13 @@
 
   Some methods measure each sound against the loudest of the last seconds or
   minutes, and miss onsets of a quiet song that follows a much louder one:
-  `specdiff`, `kl`, `complex`, `mkl`, `specflux` and, from about 30 dB, `phase`.
-  In the first 20 s of songs 20 dB below the one before, `specdiff` found a third
-  of the onsets that it finds from a new start, `kl` half and the next three
-  three quarters, and it took 3 s to 13 s until the first one. Call
-  aubio_onset_reset() between the songs for that. `default`, `hfc`, `energy`,
-  `wphase`, `superflux` and `old_default` found the first onset, after a pause
-  of 2 s, as early as from a new start.
+  `specdiff`, `complex`, `mkl`, `specflux` and, from about 30 dB, `phase`. In the
+  first 20 s of songs 20 dB below the one before, `specdiff` found a third of the
+  onsets that it finds from a new start and the next three three quarters, and it
+  took 3 s to 13 s until the first one. With `kl` it lasts a second or two. Call
+  aubio_onset_reset() between the songs for that. `default`, `hfc`, `energy`, `wphase`,
+  `superflux` and `old_default` found the first onset, after a pause of 2 s, as
+  early as from a new start.
 
   \example onset/test-onset.c
 
@@ -414,16 +414,17 @@ uint_t aubio_onset_get_low_latency(const aubio_onset_t *o);
   settings only: the detection function stays the one of new_aubio_onset().
 
   - minimum inter-onset interval 50 ms (`old_default`: 20 ms), silence -70 dB
-  - compression 1 for `hfc`, `default`, `complex` and `complexdomain`, 0.02 for
-    `mkl` and `kl`, 10 for `specflux`, 0 (off) for the others
+  - compression 1 for `hfc`, `default`, `complex`, `complexdomain` and `kl`, 0.02
+    for `mkl`, 10 for `specflux`, 0 (off) for the others
   - adaptive whitening on for `complex`, `complexdomain`, `mkl`, `kl` and
-    `specflux`, off for the others
+    `specflux`, off for the others. Its relax time is 5 s for `kl`, 100 s for
+    `specflux` and 250 s for the others
   - the low-latency peak picker, except for `energy` and `old_default`:
     delay buf_size / 4, and a threshold from 0.04 to 0.4 that depends on
     the method and the window
   - without it: delay 4.3 hops (`complex`, `complexdomain`: 4.6), threshold
     0.058 for `hfc` and `default`, 0.15 for `complex` and `complexdomain`, 0.05
-    for `mkl`, 0.35 for `kl`, 0.18 for `specflux`, 1 for `superflux`, 0.3 for
+    for `mkl`, 0.28 for `kl`, 0.18 for `specflux`, 1 for `superflux`, 0.3 for
     the others
 
   \return 0 if successful, non-zero otherwise: an unknown mode, or NULL, changes

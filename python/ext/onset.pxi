@@ -15,9 +15,9 @@ cdef class onset:
     time of the onset.
 
     Some methods measure each sound against the loudest of the last seconds or
-    minutes: `specdiff`, `kl`, `complex`, `mkl`, `specflux` and `phase`. For 10 s and
-    more they miss onsets of a song that is 20 to 30 dB quieter than the one before, so
-    call :meth:`reset` between the two.
+    minutes: `specdiff`, `complex`, `mkl`, `specflux` and `phase`. For 10 s and more they
+    miss onsets of a song that is 20 to 30 dB quieter than the one before, and `kl` does
+    for a second or two, so call :meth:`reset` between the two.
 
     `set_low_latency(1)` makes the peak picker report each onset on the
     hop of its peak instead of two hops later, after librosa's peak_pick
@@ -155,7 +155,8 @@ cdef class onset:
         Call it when a new song starts. Where adaptive whitening is on, as it is by
         default with `complex`, `mkl`, `kl` and `specflux`, a quiet song after a much
         louder one gives few onsets or none until the whitening has forgotten the loud
-        one, which can take 10 seconds and more: see get_awhitening().
+        one: see get_awhitening(). That can take 10 seconds and more, but only a second or
+        two with `kl`.
 
         The array that the last call returned is set to 0, so is_onset() is False.
         Raises ValueError if that array was resized or made read-only: then nothing is

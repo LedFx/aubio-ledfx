@@ -14,6 +14,11 @@ int test_digital_silence(void);
 int test_quiet_start(void);
 int test_after_pop(void);
 int test_after_louder_music(void);
+int test_quiet_song(void);
+int test_noise_after_a_song(void);
+int test_bass_over_noise(void);
+int test_method_settings(void);
+int test_default_picker_thresholds(void);
 int test_times_that_do_not_fit(void);
 int test_refused_time_messages(void);
 int test_refused_compression(void);
@@ -154,6 +159,16 @@ int test_wrong_params(void) {
   if (test_after_pop())
     return 1;
   if (test_after_louder_music())
+    return 1;
+  if (test_quiet_song())
+    return 1;
+  if (test_noise_after_a_song())
+    return 1;
+  if (test_bass_over_noise())
+    return 1;
+  if (test_method_settings())
+    return 1;
+  if (test_default_picker_thresholds())
     return 1;
   if (test_times_that_do_not_fit())
     return 1;
@@ -412,6 +427,9 @@ int test_low_latency_defaults(void) {
       {"specflux", 1024, 0.3},
       {"complex", 4096, 0.05},
       {"mkl", 4096, 0.04},
+      {"kl", 2048, 0.15},
+      {"kl", 1024, 0.23},
+      {"kl", 4096, 0.13},
       {"superflux", 2048, 0.04},
       {"superflux", 4096, 0.2},
       {"wphase", 1024, 0.1},
@@ -675,6 +693,182 @@ int test_after_louder_music(void) {
         }
     del_fvec(in);
     del_fvec(out);
+  }
+  return err;
+}
+
+// A song 30 dB quieter than the one before, without a reset: from 2 s on, every
+// burst is found. kl could miss them for 10 s and more, as the whitening kept the level
+// of the loud song. complex, specdiff, mkl and specflux still can.
+int test_quiet_song(void) {
+  const char_t *methods[] = {"default", "wphase", "kl"};
+  const uint_t samplerate = 30000, hop_size = 500, period = 24;
+  const uint_t quiet_from = 20 * 24, end = 50 * 24;
+  uint_t m, i, j, err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+    aubio_onset_t *o = new_aubio_onset(methods[m], 1024, hop_size, samplerate);
+    uint_t seed = 1, found = 0;
+    if (!o)
+      return 1;
+    for (i = 0; i < end; i++) {
+      double level = .5 * (i < quiet_from ? 1. : pow(10., -30. / 20.));
+      for (j = 0; j < hop_size; j++) {
+        double t = (double)((i % period) * hop_size + j) / samplerate;
+        in->data[j] =
+            (smpl_t)((level * exp(-t / .01) + 3e-5) * utils_lcg_noise(&seed));
+      }
+      aubio_onset_do(o, in, out);
+      if (i >= quiet_from + 5 * period && i % period <= 1 && out->data[0] > 0)
+        found++;
+    }
+    if (found != 25) {
+      PRINT_ERR("%s: %d of 25 bursts from 2 s after a drop of 30 dB\n",
+                methods[m], found);
+      err = 1;
+    }
+    del_aubio_onset(o);
+  }
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+// Noise 50 dB below the song before it is not reported. kl did, 5 times a second.
+// phase, energy, complex and wphase still can.
+int test_noise_after_a_song(void) {
+  const char_t *methods[] = {"default", "specdiff", "kl", "mkl", "specflux"};
+  const uint_t samplerate = 30000, hop_size = 500, period = 24;
+  const uint_t song = 20 * 24, end = 60 * 24;
+  uint_t m, i, j, err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+    aubio_onset_t *o = new_aubio_onset(methods[m], 4096, hop_size, samplerate);
+    uint_t seed = 1, before = 0, after = 0;
+    double low = 0.;
+    if (!o)
+      return 1;
+    for (i = 0; i < end; i++) {
+      for (j = 0; j < hop_size; j++) {
+        double t = (double)((i % period) * hop_size + j) / samplerate;
+        double white = utils_lcg_noise(&seed);
+        // falls by 6 dB per octave from 50 Hz up
+        low = .99 * low + white;
+        in->data[j] = (smpl_t)(2.5e-4 * low +
+                               (i < song ? .5 : 0.) * exp(-t / .01) * white);
+      }
+      aubio_onset_do(o, in, out);
+      if (out->data[0] > 0 && i < song)
+        before++;
+      if (out->data[0] > 0 && i >= song + 5 * period)
+        after++;
+    }
+    if (before < 17 || after > 0) {
+      PRINT_ERR("%s: %d onsets in 20 bursts, %d in the noise after them\n",
+                methods[m], before, after);
+      err = 1;
+    }
+    del_aubio_onset(o);
+  }
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+// Kicks of 50 Hz without a click, over steady noise 20 dB below them: energy, wphase
+// and specdiff find them all. With a short whitening, which gives energy and specdiff
+// a better F on music as a whole, they found next to none.
+int test_bass_over_noise(void) {
+  const char_t *methods[] = {"energy", "wphase", "specdiff"};
+  const uint_t samplerate = 30000, hop_size = 500, period = 30, kicks = 40;
+  uint_t m, i, j, err = 0;
+  fvec_t *in = new_fvec(hop_size), *out = new_fvec(1);
+  if (!in || !out)
+    return 1;
+  for (m = 0; m < sizeof(methods) / sizeof(methods[0]); m++) {
+    aubio_onset_t *o = new_aubio_onset(methods[m], 1024, hop_size, samplerate);
+    uint_t seed = 1, last = kicks, found = 0;
+    if (!o)
+      return 1;
+    for (i = 0; i < kicks * period; i++) {
+      for (j = 0; j < hop_size; j++) {
+        double t = (double)((i % period) * hop_size + j) / samplerate;
+        in->data[j] = (smpl_t)(.5 * exp(-t / .07) * sin(2. * M_PI * 50. * t) +
+                               .05 * utils_lcg_noise(&seed));
+      }
+      aubio_onset_do(o, in, out);
+      if (out->data[0] > 0 && i % period < 5 && i / period != last) {
+        found++;
+        last = i / period;
+      }
+    }
+    if (found + 1 < kicks) {
+      PRINT_ERR("%s: %d of %d kicks over noise\n", methods[m], found, kicks);
+      err = 1;
+    }
+    del_aubio_onset(o);
+  }
+  del_fvec(in);
+  del_fvec(out);
+  return err;
+}
+
+// what each method does to the spectrum first
+int test_method_settings(void) {
+  const struct {
+    const char_t *method;
+    double compression;
+    uint_t awhitening;
+  } want[] = {
+      {"default", 1., 0},       {"hfc", 1., 0},       {"energy", 0., 0},
+      {"complex", 1., 1},       {"phase", 0., 0},     {"wphase", 0., 0},
+      {"complexdomain", 1., 1}, {"specdiff", 0., 0},  {"kl", 1., 1},
+      {"mkl", .02, 1},          {"specflux", 10., 1}, {"superflux", 0., 0},
+      {"old_default", 0., 0},
+  };
+  uint_t i, err = 0;
+  for (i = 0; i < sizeof(want) / sizeof(want[0]); i++) {
+    aubio_onset_t *o = new_aubio_onset(want[i].method, 1024, 512, 44100);
+    if (!o)
+      return 1;
+    if (fabs(aubio_onset_get_compression(o) - want[i].compression) > 1e-6 ||
+        aubio_onset_get_awhitening(o) != want[i].awhitening) {
+      PRINT_ERR("%s: compression %f, whitening %f\n", want[i].method,
+                aubio_onset_get_compression(o), aubio_onset_get_awhitening(o));
+      err = 1;
+    }
+    del_aubio_onset(o);
+  }
+  return err;
+}
+
+// the thresholds of the default picker
+int test_default_picker_thresholds(void) {
+  const struct {
+    const char_t *method;
+    double threshold;
+  } want[] = {
+      {"default", .058},   {"hfc", .058},          {"energy", .3},
+      {"complex", .15},    {"complexdomain", .15}, {"phase", .3},
+      {"wphase", .3},      {"specdiff", .3},       {"kl", .28},
+      {"mkl", .05},        {"specflux", .18},      {"superflux", 1.},
+      {"old_default", .3},
+  };
+  uint_t i, err = 0;
+  for (i = 0; i < sizeof(want) / sizeof(want[0]); i++) {
+    aubio_onset_t *o = new_aubio_onset(want[i].method, 1024, 512, 44100);
+    if (!o || aubio_onset_set_low_latency(o, 0))
+      return 1;
+    if (fabs(aubio_onset_get_threshold(o) - want[i].threshold) > 1e-6) {
+      PRINT_ERR("%s: expected threshold %.3f, got %f\n", want[i].method,
+                want[i].threshold, aubio_onset_get_threshold(o));
+      err = 1;
+    }
+    del_aubio_onset(o);
   }
   return err;
 }
