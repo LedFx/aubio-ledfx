@@ -218,12 +218,12 @@ is filled with zeros, so the vector can be shorter than the window. The first
 element of the vector always counts as 0.
 
   \param v input vector
-  \param tmp temporary vector of length post+1+pre
+  \param tmp temporary vector of length post+1+pre. A shorter one is refused
   \param post length of causal part to take before pos
   \param pre length of anti-causal part to take after pos
-  \param pos index to compute threshold for
+  \param pos index to compute threshold for. One past the end of \p v is refused
 
-  \return moving median threshold value
+  \return moving median threshold value, or 0 if \p tmp or \p pos is refused
 
 */
 smpl_t fvec_moving_thres(fvec_t *v, fvec_t *tmp, uint_t post, uint_t pre,
@@ -235,7 +235,8 @@ smpl_t fvec_moving_thres(fvec_t *v, fvec_t *tmp, uint_t post, uint_t pre,
 moving median threshold computed at p, as fvec_moving_thres gives it.
 
   \param v input vector
-  \param tmp temporary vector of length post+1+pre
+  \param tmp temporary vector of length post+1+pre. A shorter one is refused, and
+  \p v stays as it is
   \param post length of causal part to take before pos
   \param pre length of anti-causal part to take after pos
 
@@ -347,7 +348,7 @@ uint_t aubio_power_of_two_order(uint_t a);
 
   \param input vector to compute autocorrelation from
   \param output vector to store autocorrelation function to, at least as long as
-  input
+  input. A shorter one is refused, and stays as it is
 
 */
 void aubio_autocorr(const fvec_t *input, fvec_t *output);

@@ -391,15 +391,20 @@ void fvec_mul(fvec_t *o, smpl_t val) {
   }
 }
 
-void fvec_adapt_thres(fvec_t *vec, fvec_t *tmp, uint_t post, uint_t pre) {
-  uint_t length = vec->length, j;
-  for (j = 0; j < length; j++) {
-    vec->data[j] -= fvec_moving_thres(vec, tmp, post, pre, j);
-  }
+/* whether tmp is shorter than post + 1 + pre, a sum that can be too large for a
+   uint_t */
+static uint_t fvec_thres_refused(const fvec_t *tmp, uint_t post, uint_t pre) {
+  if (tmp->length > post && tmp->length - post > pre)
+    return 0;
+  AUBIO_ERR("moving threshold: the temporary vector has %u elements, too few "
+            "for %u before and %u after the position\n",
+            tmp->length, post, pre);
+  return 1;
 }
 
-smpl_t fvec_moving_thres(fvec_t *vec, fvec_t *tmpvec, uint_t post, uint_t pre,
-                         uint_t pos) {
+/* tmpvec must be long enough */
+static smpl_t fvec_thres_at(const fvec_t *vec, fvec_t *tmpvec, uint_t post,
+                            uint_t pre, uint_t pos) {
   uint_t k;
   smpl_t *medar = (smpl_t *)tmpvec->data;
   uint_t win_length = post + pre + 1;
@@ -425,6 +430,28 @@ smpl_t fvec_moving_thres(fvec_t *vec, fvec_t *tmpvec, uint_t post, uint_t pre,
       medar[k] = 0.; /* 0-padding at the end */
   }
   return fvec_median(tmpvec);
+}
+
+void fvec_adapt_thres(fvec_t *vec, fvec_t *tmp, uint_t post, uint_t pre) {
+  uint_t length = vec->length, j;
+  if (fvec_thres_refused(tmp, post, pre))
+    return;
+  for (j = 0; j < length; j++) {
+    vec->data[j] -= fvec_thres_at(vec, tmp, post, pre, j);
+  }
+}
+
+smpl_t fvec_moving_thres(fvec_t *vec, fvec_t *tmpvec, uint_t post, uint_t pre,
+                         uint_t pos) {
+  if (fvec_thres_refused(tmpvec, post, pre))
+    return 0;
+  if (pos >= vec->length) {
+    AUBIO_ERR("moving threshold: position %u is past the end of a vector of "
+              "%u\n",
+              pos, vec->length);
+    return 0;
+  }
+  return fvec_thres_at(vec, tmpvec, post, pre, pos);
 }
 
 smpl_t fvec_median(fvec_t *input) {
@@ -643,7 +670,11 @@ void aubio_autocorr(const fvec_t *input, fvec_t *output) {
   uint_t i, j, length = input->length;
   smpl_t *data, *acf;
   smpl_t tmp = 0;
-  AUBIO_ASSERT(output->length >= input->length);
+  if (output->length < length) {
+    AUBIO_ERR("autocorr: expected an output of at least %u, got %u\n", length,
+              output->length);
+    return;
+  }
   data = input->data;
   acf = output->data;
   for (i = 0; i < length; i++) {
