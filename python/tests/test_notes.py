@@ -134,6 +134,9 @@ class aubio_notes_start(TestCase):
                 ons, _ = run_notes(notes('default', buf_size, hop_size, samplerate),
                                    x, hop_size)
                 assert_equal([n for _, n in ons], [midi] * 4)
+                # one for each hit: they start at .2 s, .3 s apart
+                assert_equal([int(((i + hop_size) / samplerate - .2) / .3)
+                              for i, _ in ons], [0, 1, 2, 3])
 
     def test_small_rise_above_0_db(self):
         # the levels from before the first block counted as 0 dB: in a tone of 5 dB,
