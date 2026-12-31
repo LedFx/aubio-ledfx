@@ -43,6 +43,18 @@ class aubio_level_lin(TestCase):
     def test_minus_ones_is_one(self):
         assert_equal(level_lin(-np.ones(1024, dtype = float_type)), 1.)
 
+    def test_same_bits_wherever_the_block_starts(self):
+        """ on macOS the last digits could differ """
+        for size in (16, 100, 513, 2049, 4096):
+            with self.subTest(size=size):
+                x = np.random.default_rng(size).uniform(-1, 1, size).astype(float_type)
+                room = np.zeros(size + 32, dtype = float_type)
+                levels = set()
+                for start in range(32):
+                    room[start:start + size] = x
+                    levels.add(level_lin(room[start:start + size]))
+                self.assertEqual(len(levels), 1)
+
 class aubio_db_spl(TestCase):
     def test_accept_fvec(self):
         db_spl(fvec(1024))

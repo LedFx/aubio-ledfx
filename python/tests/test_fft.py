@@ -1,8 +1,12 @@
 #! /usr/bin/env python
 
+import subprocess
+import sys
+
 from numpy.testing import TestCase
 from numpy.testing import assert_equal, assert_almost_equal
 import numpy as np
+import pytest
 from aubio import fvec, fft, cvec
 from math import pi, floor
 from random import random
@@ -244,6 +248,49 @@ class aubio_fft_wrong_params(TestCase):
         win_s = 1
         with self.assertRaises(RuntimeError):
             fft(win_s)
+
+# In a process of its own: on macOS only the first arrays of a size, before other
+# tests have used that size, start at odd places.
+NEW_OBJECTS = """
+import sys
+import aubio
+import numpy as np
+
+size = int(sys.argv[1])
+rng = np.random.default_rng(size)
+x = rng.uniform(-1, 1, size).astype(aubio.float_type)
+given = aubio.cvec(size)
+given.norm = rng.uniform(0, 1, size // 2 + 1).astype(aubio.float_type)
+given.phas = rng.uniform(-3, 3, size // 2 + 1).astype(aubio.float_type)
+found, alive = {}, []
+for n in range(60):
+    # later on, objects of odd sizes, some of them freed again, move the next ones
+    if n >= 20:
+        alive.append(aubio.pcen(int(rng.integers(1, 2 * size))))
+        if n % 3 == 2:
+            del alive[int(rng.integers(len(alive)))]
+    objects = aubio.fft(size), aubio.pvoc(size, size // 2), aubio.dct(size)
+    alive += objects
+    spectra = {"fft": objects[0](x), "pvoc": objects[1](x[:size // 2])}
+    arrays = {name: (c.norm, c.phas) for name, c in spectra.items()}
+    arrays |= {"fft.rdo": (objects[0].rdo(given),), "pvoc.rdo": (objects[1].rdo(given),),
+               "dct": (objects[2](x),), "dct.rdo": (objects[2].rdo(x),)}
+    for name, values in arrays.items():
+        found.setdefault(name, []).append(b"".join(v.tobytes() for v in values))
+for name, bits in found.items():
+    others = [n for n, b in enumerate(bits) if b != bits[-1]]
+    if others:
+        print(name, "differs in objects", *others)
+"""
+
+@pytest.mark.parametrize("size", [16, 64, 256, 512, 1024, 2048, 4096, 8192])
+def test_new_objects_give_the_same_bits(size: int) -> None:
+    """ for the same samples, wherever their memory is: on macOS the last digits
+    could differ """
+    run = subprocess.run([sys.executable, "-c", NEW_OBJECTS, str(size)],
+                         capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout == ""
 
 if __name__ == '__main__':
     from unittest import main

@@ -123,6 +123,20 @@ void aubio_fftw_unlock(void) { pthread_mutex_unlock(&aubio_fftw_mutex); }
 #define aubio_vDSP_DFT_DestroySetup vDSP_DFT_DestroySetupD
 #endif /* HAVE_AUBIO_DOUBLE */
 
+// Zeros for vDSP to transform, or NULL. AUBIO_FREE frees them. It rounds in
+// another way when its arrays don't start at a multiple of 64 bytes. calloc gives
+// any multiple of 16, so two objects could differ in the last digits.
+static smpl_t *aubio_vdsp_array(uint_t length) {
+  const size_t count = length;
+  void *array = NULL;
+  if (count > SIZE_MAX / sizeof(smpl_t) ||
+      posix_memalign(&array, 64, count * sizeof(smpl_t)) != 0) {
+    return NULL;
+  }
+  memset(array, 0, count * sizeof(smpl_t));
+  return (smpl_t *)array;
+}
+
 #elif defined HAVE_INTEL_IPP // using INTEL IPP
 
 #if !HAVE_AUBIO_DOUBLE
@@ -280,8 +294,8 @@ aubio_fft_t *new_aubio_fft(uint_t winsize) {
   s->compspec = new_fvec(winsize);
   s->in = AUBIO_ARRAY(smpl_t, s->fft_size);
   s->out = AUBIO_ARRAY(smpl_t, s->fft_size);
-  s->spec.realp = AUBIO_ARRAY(smpl_t, s->fft_size / 2);
-  s->spec.imagp = AUBIO_ARRAY(smpl_t, s->fft_size / 2);
+  s->spec.realp = aubio_vdsp_array(s->fft_size / 2);
+  s->spec.imagp = aubio_vdsp_array(s->fft_size / 2);
   s->fftSetupFwd =
       aubio_vDSP_DFT_zrop_CreateSetup(NULL, s->fft_size, vDSP_DFT_FORWARD);
   s->fftSetupBwd = aubio_vDSP_DFT_zrop_CreateSetup(s->fftSetupFwd, s->fft_size,
