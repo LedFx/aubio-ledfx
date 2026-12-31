@@ -180,7 +180,10 @@ void aubio_notefinder_get_spectrum(const aubio_notefinder_t *o, fvec_t *out);
   before the first call). A full scale sine reads about 0 or less with
   a window of 23 ms or longer (up to about 5 with shorter ones): a band
   averages the FFT bins under it, so it reads lower in wide bands (with 4096
-  points at 44100 Hz, about -1 dB at 440 Hz and -8 dB at 3520 Hz)
+  points at 44100 Hz, about -1 dB at 440 Hz and -8 dB at 3520 Hz, and up to
+  3 dB less between two bands). A window twice as long reads high tones about
+  3 dB lower. A note with overtones reads lower than a sine as loud, as its
+  power is spread over several bands
 
   \param o object, as returned by new_aubio_notefinder()
 
@@ -353,7 +356,11 @@ smpl_t aubio_notefinder_get_jump(const aubio_notefinder_t *o);
 
 /** set the level, as aubio_notefinder_get_level() reads it, in dB, under
   which a spectrum is silence and finds nothing, -150 to 0. The folded octave
-  is 0 then
+  is 0 then.
+
+  High tones, and notes with strong overtones, read lower than others as loud
+  (see aubio_notefinder_get_level()), so they fall silent first when music gets
+  quiet. A lower setting finds more quiet notes, but also more in hum and hiss
 
   \return 0 on success, non-zero if out of range
 
