@@ -291,7 +291,9 @@ CHECK(pitchfcomb, aubio_pitchfcomb_t, new_aubio_pitchfcomb(WIN, HOP), (void)o,
       GET(aubio_pitchfcomb_get_confidence(o)), aubio_pitchfcomb_reset,
       del_aubio_pitchfcomb)
 /* a spectrum, */
-CHECK(pitchmcomb, aubio_pitchmcomb_t, new_aubio_pitchmcomb(WIN, HOP), (void)o,
+/* and the level of steady noise, which it follows with a samplerate only */
+CHECK(pitchmcomb, aubio_pitchmcomb_t, new_aubio_pitchmcomb(WIN, HOP),
+      if (with_settings) aubio_pitchmcomb_set_samplerate(o, RATE),
       aubio_pitchmcomb_do(o, grain, OUT(1)),
       GET(aubio_pitchmcomb_get_confidence(o)), aubio_pitchmcomb_reset,
       del_aubio_pitchmcomb)

@@ -372,6 +372,31 @@ class aubio_pitch_mcomb(TestCase):
                     self.assert_pitch(setting, hum + self.tone(
                         freq, [.2, .12, .08, .04], setting), freq)
 
+    def test_noise_above_a_bass_note(self):
+        """ a bass note is found under steady tones of 520 and 1560 Hz """
+        for setting in self.settings:
+            hop_size = setting[1]
+            whine = np.tile(self.tone(520., [.2, 0., .1], setting), 3)
+            for freq in [98., 110.]:
+                note = self.tone(freq, [.25, .12, .06, .03], setting)
+                signal = whine.copy()
+                signal[-len(note):] += note
+                found = self.run_hops(setting, signal)[0]
+                tail = found[-(len(note) // hop_size) // 2:]
+                cents = 1200 * np.abs(log2(np.maximum(tail, 1.) / freq))
+                assert cents.max() < 20., (setting, freq, cents.max(), tail[:5])
+
+    def test_held_note(self):
+        """ a note held for long isn't taken for steady noise """
+        rng = np.random.default_rng(2)
+        for setting in self.settings:
+            _, hop_size, samplerate = setting
+            t = arange(30 * samplerate // hop_size * hop_size) / samplerate
+            signal = np.sum([.2 * .6 ** k * sin(2. * pi * 261.63 * (k + 1) * t + k * k)
+                             for k in range(8)], axis=0)
+            signal += .06 * rng.standard_normal(len(t))
+            self.assert_pitch(setting, signal, 261.63)
+
     def test_low_notes(self):
         """ the weighting against hum leaves low notes alone """
         for freq in [41.2, 55., 98.]:

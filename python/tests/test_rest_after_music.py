@@ -54,7 +54,7 @@ PERIODIC = "how periodic the window is, whatever its level: see get_confidence()
 # (class or case, output or getter): why it isn't 0 at rest
 NOT_ZERO = {
     **{(f"pitch {m}", "get_confidence"): PERIODIC for m in ("yinfft", "yin", "yinfast", "specacf", "fcomb",
-                                                                       "schmitt", "mcomb")},
+                                                                       "schmitt")},
     ("onset superflux", "get_descriptor"): SEEN,
     ("notefinder", "get_level"): "in dB", ("notefinder", "get_positions"): "-1 is no note",
     ("notefinder", "get_spectrum"): SEEN,
@@ -69,6 +69,7 @@ SMALL = {
     ("tempo beatnn", "get_activation"): (.5, 5., NETWORK),
     ("tempo beatnn", "get_downbeat_activation"): (.5, 5., NETWORK),
     ("notefinder nn", "get_activations"): (.2, 0., NETWORK),
+    ("pitch mcomb", "get_confidence"): (.5, 0., "that of the noise, whose steady level it learns for some seconds"),
     ("pcen", "output"): (.2, 0., "its gain brings up the faintest sound, too"),
 }
 

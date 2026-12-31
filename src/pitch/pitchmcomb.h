@@ -26,8 +26,18 @@
   frequency. Each of the loudest peaks is tried as one of the first partials,
   which gives a comb each. The peaks on a comb's teeth count for it and those
   between them against it, and the best comb is taken. The pitch is then
-  a weighted mean of what the peaks on the comb say. Each spectrum is judged on
-  its own.
+  a weighted mean of what the peaks on the comb say.
+
+  With the samplerate set, as new_aubio_pitch() does it, two things keep hum and
+  noise from passing for the pitch. The peaks below some 100 Hz count less, and
+  the level that a bin and its neighbors never go below, as that of mains hum or
+  of a fan, is taken off, by 8 dB at most. It takes some 5 s to know that level
+  at the start and after digital silence. Later the level rises by 4 dB per
+  second, or by 0.4 where it is far below the sound, so that a held note doesn't
+  soon pass for noise. All of it stays in when little else is left: a note has
+  to stand out from the noise by about half the level of the noise, after the
+  weighting of low frequencies. A melody over a held note as loud may give the
+  pitch of either.
 
   Partials closer than some 1.5 bins are one peak: the lowest pitch is
   1.5 * samplerate / buf_size, so 32 Hz with 2048 samples at 44100 Hz. A lower
@@ -72,7 +82,8 @@ void aubio_pitchmcomb_do(aubio_pitchmcomb_t *p, const cvec_t *in_fftgrain,
   2147483647. Only the lower limit is checked. Any size in that range will do,
   as no FFT is made here.
   \param hop_size step size between two consecutive analysis instant, at least
-  1. It doesn't change the result.
+  1. It says how much time passes from one spectrum to the next, for the level
+  of steady noise. Without a samplerate it doesn't change the result.
 
   \return a new object, or NULL if a size is refused or memory can't be
   allocated
@@ -87,8 +98,9 @@ aubio_pitchmcomb_t *new_aubio_pitchmcomb(uint_t buf_size, uint_t hop_size);
 
   \return 0 if successful, non-zero otherwise
 
-  Then the partials below some 200 Hz count less in the choice of the pitch, so
-  that hum and rumble don't pass for one. Without this call, all count alike.
+  Then hum, rumble and steady noise count less in the choice of the pitch, as
+  described above. Without this call, all partials count alike and each spectrum
+  is judged on its own.
 
 */
 uint_t aubio_pitchmcomb_set_samplerate(aubio_pitchmcomb_t *p,

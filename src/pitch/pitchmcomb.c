@@ -46,7 +46,26 @@
 /** the lowest comb, in bins: closer partials are one peak to the window */
 #define MCOMB_LOWEST ((smpl_t)1.5)
 /** Hz, where the weighting of hum and rumble begins */
-#define MCOMB_HUM 200.
+#define MCOMB_HUM 100.
+/** dB per second, how fast the steady level of a bin rises. Hum reaches it soon
+ * after the music pauses */
+#define MCOMB_RISE 4.
+/** the same for a bin this far above its steady level, which holds a note
+ * rather than hum: a held note takes a minute or more to pass for hum */
+#define MCOMB_RISE_LOUD 0.4
+#define MCOMB_LOUD ((smpl_t)31.6)
+/** the steady level is taken off this many times, as hum wavers */
+#define MCOMB_OVER ((smpl_t)1.5)
+/** what is left at least of a bin */
+#define MCOMB_LEFT ((smpl_t)0.4)
+/** the steady level starts at this share of the first full window: hum is known
+ * after some 5 s, and a note that begins the sound isn't hum at once */
+#define MCOMB_START ((smpl_t)0.1)
+/** the largest bin has to keep this share of itself without the steady level,
+ * or else that level is taken for the music */
+#define MCOMB_MUSIC ((smpl_t)0.5)
+/** the steady level is at least this share of the largest bin */
+#define MCOMB_STEADY_MIN ((smpl_t)0.001)
 /** the smallest window: a shorter one has no room for a comb */
 #define MCOMB_MIN_SIZE 30
 
@@ -56,8 +75,15 @@ typedef struct {
 } aubio_mcomb_peak_t;
 
 struct _aubio_pitchmcomb_t {
-  uint_t length;                   /**< bins of the spectrum */
+  uint_t length; /**< bins of the spectrum */
+  uint_t hopsize;
   fvec_t *weight;                  /**< of each bin */
+  fvec_t *steady;                  /**< level that each bin doesn't go below */
+  fvec_t *amp;                     /**< the spectrum, weighted, without it */
+  smpl_t rise;                     /**< of steady in a hop, 0 to leave it out */
+  smpl_t rise_loud;                /**< the same, under a loud bin */
+  uint_t fill;                     /**< hops until a window is full */
+  uint_t heard;                    /**< hops of sound, no more than fill */
   aubio_mcomb_peak_t *peaks;       /**< of the spectrum, from low to high */
   smpl_t decay[MCOMB_TEETH + 1];   /**< how much each tooth counts */
   smpl_t precise[MCOMB_TEETH + 1]; /**< the same, to place the pitch */
@@ -76,26 +102,79 @@ static smpl_t aubio_pitchmcomb_top(const smpl_t *norm, uint_t bin) {
   return curve < 0 ? (smpl_t)bin + (left - right) / (2 * curve) : (smpl_t)bin;
 }
 
+/* Follow the level that each bin never goes below, as that of hum or of a fan,
+ * and take it off p->amp. When little is left then, the steady part is a held
+ * note and stays. */
+static void aubio_pitchmcomb_leave_out_steady(aubio_pitchmcomb_t *p,
+                                              const smpl_t *norm) {
+  smpl_t *steady = p->steady->data, *amp = p->amp->data;
+  const smpl_t *weight = p->weight->data;
+  const uint_t last = p->length - 1;
+  smpl_t lowest = 0, whole = 0, left = 0;
+  uint_t j;
+  for (j = 0; j <= last; j++) {
+    if (norm[j] > lowest)
+      lowest = norm[j];
+  }
+  lowest *= MCOMB_STEADY_MIN;
+  /* silence has no level, and the window has to fill again after it */
+  if (!(lowest > 0)) {
+    p->heard = 0;
+    return;
+  }
+  if (p->heard < p->fill) {
+    p->heard++;
+    for (j = 0; j <= last; j++)
+      steady[j] = MCOMB_START * norm[j];
+  } else {
+    for (j = 0; j <= last; j++) {
+      const smpl_t rise =
+          norm[j] > MCOMB_LOUD * steady[j] ? p->rise_loud : p->rise;
+      const smpl_t risen = MAX(steady[j] * rise, lowest);
+      steady[j] = MIN(norm[j], risen);
+    }
+  }
+  for (j = 0; j <= last; j++) {
+    /* a tone moves a little between its bins */
+    const smpl_t around = MAX(
+        steady[j], MAX(steady[j > 0 ? j - 1 : 0], steady[MIN(j + 1, last)]));
+    const smpl_t rest = norm[j] - MCOMB_OVER * around;
+    /* false of NaN */
+    if (norm[j] * weight[j] > whole)
+      whole = norm[j] * weight[j];
+    if (rest * weight[j] > left)
+      left = rest * weight[j];
+    amp[j] = MAX(rest, MCOMB_LEFT * norm[j]);
+  }
+  if (left < MCOMB_MUSIC * whole) {
+    for (j = 0; j <= last; j++)
+      amp[j] = norm[j];
+  }
+}
+
 /* Fill p->peaks, and return how many there are. */
 static uint_t aubio_pitchmcomb_find_peaks(aubio_pitchmcomb_t *p,
                                           const smpl_t *norm) {
-  const smpl_t *weight = p->weight->data;
+  smpl_t *amp = p->amp->data;
   smpl_t largest = 0;
   uint_t j, count = 0;
+  for (j = 0; j < p->length; j++)
+    amp[j] = norm[j];
+  if (p->rise > 0)
+    aubio_pitchmcomb_leave_out_steady(p, norm);
   for (j = 0; j < p->length; j++) {
-    const smpl_t amp = norm[j] * weight[j];
+    amp[j] *= p->weight->data[j];
     /* false of NaN */
-    if (amp > largest)
-      largest = amp;
+    if (amp[j] > largest)
+      largest = amp[j];
   }
   if (!(largest > 0))
     return 0;
   for (j = 1; j + 1 < p->length; j++) {
-    const smpl_t amp = norm[j] * weight[j];
     if (norm[j] > norm[j - 1] && norm[j] >= norm[j + 1] &&
-        amp > MCOMB_FLOOR * largest) {
+        amp[j] > MCOMB_FLOOR * largest) {
       p->peaks[count].pos = aubio_pitchmcomb_top(norm, j);
-      p->peaks[count].amp = POW(amp / largest, MCOMB_POWER);
+      p->peaks[count].amp = POW(amp[j] / largest, MCOMB_POWER);
       count++;
     }
   }
@@ -220,6 +299,14 @@ smpl_t aubio_pitchmcomb_get_confidence(const aubio_pitchmcomb_t *p) {
   return p->confidence;
 }
 
+/* The factor by which a level rises in a hop. No more than 60 dB, which is all
+ * there is above the lowest level. */
+static smpl_t aubio_pitchmcomb_rise(const aubio_pitchmcomb_t *p,
+                                    double db_per_s, uint_t samplerate) {
+  const double db = db_per_s * p->hopsize / samplerate;
+  return (smpl_t)pow(10., MIN(db, 60.) / 20.);
+}
+
 uint_t aubio_pitchmcomb_set_samplerate(aubio_pitchmcomb_t *p,
                                        uint_t samplerate) {
   uint_t j;
@@ -233,6 +320,8 @@ uint_t aubio_pitchmcomb_set_samplerate(aubio_pitchmcomb_t *p,
     const double ratio = SQR(freq / MCOMB_HUM);
     p->weight->data[j] = (smpl_t)(ratio / (1. + ratio));
   }
+  p->rise = aubio_pitchmcomb_rise(p, MCOMB_RISE, samplerate);
+  p->rise_loud = aubio_pitchmcomb_rise(p, MCOMB_RISE_LOUD, samplerate);
   return AUBIO_OK;
 }
 
@@ -254,10 +343,14 @@ aubio_pitchmcomb_t *new_aubio_pitchmcomb(uint_t bufsize, uint_t hopsize) {
   if (!p)
     return NULL;
   p->length = bufsize / 2 + 1;
+  p->hopsize = hopsize;
+  p->fill = bufsize / hopsize + 1;
   p->weight = new_fvec(p->length);
+  p->steady = new_fvec(p->length);
+  p->amp = new_fvec(p->length);
   /* a peak has a lower bin on both sides, so every other bin is one at most */
   p->peaks = AUBIO_ARRAY(aubio_mcomb_peak_t, p->length / 2);
-  if (!p->weight || !p->peaks)
+  if (!p->weight || !p->steady || !p->amp || !p->peaks)
     goto beach;
   fvec_ones(p->weight);
   for (j = 0; j <= MCOMB_TEETH; j++) {
@@ -274,13 +367,21 @@ beach:
   return NULL;
 }
 
-void aubio_pitchmcomb_reset(aubio_pitchmcomb_t *p) { p->confidence = 0; }
+void aubio_pitchmcomb_reset(aubio_pitchmcomb_t *p) {
+  /* the steady level starts anew with the next sound */
+  p->heard = 0;
+  p->confidence = 0;
+}
 
 void del_aubio_pitchmcomb(aubio_pitchmcomb_t *p) {
   if (!p)
     return;
   if (p->weight)
     del_fvec(p->weight);
+  if (p->steady)
+    del_fvec(p->steady);
+  if (p->amp)
+    del_fvec(p->amp);
   AUBIO_FREE(p->peaks);
   AUBIO_FREE(p);
 }

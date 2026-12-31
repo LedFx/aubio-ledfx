@@ -64,9 +64,9 @@ extern "C" {
   \b \p mcomb : multiple-comb filter
 
   The loudest peaks of the spectrum are each tried as the first partials of a
-  pitch, and the comb that most of the peaks fit is taken. Hum and rumble below
-  some 200 Hz count less. The lowest pitch it finds is
-  1.5 * samplerate / buf_size. See pitch/pitchmcomb.h.
+  pitch, and the comb that most of the peaks fit is taken. Hum, rumble and steady
+  noise count less. The lowest pitch it finds is 1.5 * samplerate / buf_size.
+  See pitch/pitchmcomb.h.
 
   This method goes back to one by Juan P. Bello, described in:
 
