@@ -206,6 +206,10 @@ smpl_t aubio_tempo_get_silence(aubio_tempo_t *o);
 
   Nothing is assumed when there was no tempo before the silence.
 
+  Each block that is louder than the silence threshold starts the time again, so
+  sparse noise, as a crackle, keeps the beat going: against that, raise
+  aubio_tempo_set_silence().
+
   \param o beat tracking object
   \param seconds from 0 to 10 (default 2), counted from the start of the silence.
   With 0, or less than a beat, nothing is assumed: the beats rest after a beat of

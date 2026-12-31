@@ -330,6 +330,51 @@ static int test_not_twice(const char_t *method) {
   return err;
 }
 
+/* A beat of sound and 1.3 beats of silence in turn: by the end of the first beat of
+   a silence the tracker often has another phase or tempo than before it. The hold
+   begins where the beats would rest, without a hop that has no phase, and the phase
+   doesn't go back to the one from before. The advance is another part of a beat when
+   the tempo changes, so it is taken off here */
+static int test_never_back(const char_t *method, smpl_t advance_s) {
+  const smpl_t hold = 2;
+  const uint_t turn = 23 * SR / 10 * 4 / 5 / HOP * HOP, sound = 4 * SR / 5;
+  uint_t n, seed = 1, holds = 0, held = 0;
+  double phase = 0;
+  int err = 0;
+  fvec_t *in = new_fvec(HOP), *out = new_fvec(1);
+  aubio_tempo_t *o = new_aubio_tempo(method, WIN, HOP, SR);
+  if (!in || !out || !o || aubio_tempo_set_phase_advance_s(o, advance_s))
+    return 1;
+  click_s = .8;
+  for (n = 0; n < 60 * SR; n += HOP) {
+    const uint_t silent = n >= STOP && (n - STOP) % turn >= sound;
+    double now;
+    make_hop(in, n, 0, &seed);
+    if (silent)
+      fvec_zeros(in);
+    aubio_tempo_do(o, in, out);
+    FAIL_IF(n >= STOP && aubio_tempo_get_phase(o) <= 0);
+    now = (double)aubio_tempo_get_phase(o);
+    if (now > 0)
+      now -= (double)(advance_s * SR / aubio_tempo_get_period(o));
+    if (aubio_tempo_is_holding(o)) {
+      holds += !held;
+      FAIL_IF(remainder(now - phase, 1.) < -1e-6);
+    }
+    held = aubio_tempo_is_holding(o);
+    phase = now;
+  }
+  click_s = .5;
+  if (!err && holds < 10) {
+    PRINT_ERR("%s: only %d holds\n", method, holds);
+    err = 1;
+  }
+  del_aubio_tempo(o);
+  del_fvec(out);
+  del_fvec(in);
+  return err;
+}
+
 /* the sections take the beats that were heard only, also where they hear a sound
    that is silence to the tempo object */
 static int test_sections_hold(void) {
@@ -405,6 +450,11 @@ int main(void) {
   err |= test_begins_and_ends("specflux", 1);
   err |= test_not_twice("default");
   err |= test_not_twice("specflux");
+  err |= test_never_back("default", 0);
+  err |= test_never_back("default", (smpl_t).1);
+  err |= test_never_back("specflux", 0);
+  err |= test_never_back("complex", (smpl_t).1);
+  err |= test_never_back("beatnn", 0);
   err |= test_sections_hold();
   aubio_cleanup();
   return err;

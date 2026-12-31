@@ -169,7 +169,11 @@ cdef class tempo:
         Nothing is assumed when there was no tempo before the silence. With 0, or less
         than a beat, nothing is assumed either: the beats rest after a beat of silence,
         never before. A new time also counts while the beat goes on in silence, but
-        doesn't start it again once it rests."""
+        doesn't start it again once it rests.
+
+        Each hop that is louder than the silence threshold starts the time again, so
+        sparse noise, as a crackle, keeps the beat going: against that, raise
+        set_silence()."""
         set_float(
             self, self.o, aubio_tempo_set_hold_s, seconds, "tempo.set_hold_s()",
             "seconds")

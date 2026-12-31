@@ -108,6 +108,7 @@ struct _aubio_tempo_t {
   uint_t held;               /** 1 after it, until the silence ends */
   double hold_phase;         /** the phase before the silence */
   smpl_t hold_period;        /** and the period, in samples */
+  uint_t hold_waits;         /** 1 while the phase waits for that one */
   double hold_baracc[AUBIO_TEMPO_BAR_MAX]; /** baracc before the silence */
   uint_t rest_bar_beat;  /** the last beat's place in the bar, at rest */
   uint_t fast_response;  /** see aubio_tempo_set_fast_response */
@@ -914,14 +915,16 @@ static void aubio_tempo_detect(aubio_tempo_t *o, const fvec_t *input) {
  * reported is the tracker's, as in music with silence between its sounds. Then,
  * where the beats would rest, they follow the phase and the period from before
  * the silence instead, until it has lasted for the time of
- * aubio_tempo_set_hold_s, and rest after that until it ends. The tracker goes on
- * inside as if there were no hold, and its own beats, o->heard, are those that
+ * aubio_tempo_set_hold_s, and rest after that until it ends. The tracker may have
+ * found another tempo or phase in the first beat: when it is ahead then, the
+ * phase waits until the other has come to it, and never goes back. The tracker
+ * goes on inside as if there were no hold, and its own beats, o->heard, are those that
  * aubio_sections_do() takes. With the sound, o->told is the tracker's again: a
  * beat within half a period of one that was assumed is the same one. */
 static smpl_t aubio_tempo_run_on(aubio_tempo_t *o, smpl_t *beat) {
   const smpl_t period = aubio_tempo_tracked_period(o);
   const double silent = (double)o->silent_hops * o->hop_size;
-  double phase;
+  double phase, ahead;
   if (o->silent_hops <= 1) {
     o->holding = 0;
     o->held = 0;
@@ -934,6 +937,7 @@ static smpl_t aubio_tempo_run_on(aubio_tempo_t *o, smpl_t *beat) {
     o->held = !o->holding;
   } else if (!o->held && o->hold_period > 0 && silent > (double)period) {
     o->holding = silent <= o->hold * o->samplerate;
+    o->hold_waits = o->told.phase > 0;
     if (!o->holding)
       /* they rest, and a longer hold doesn't start them again */
       o->hold_period = 0;
@@ -941,6 +945,13 @@ static smpl_t aubio_tempo_run_on(aubio_tempo_t *o, smpl_t *beat) {
   if (o->holding) {
     phase = o->hold_phase + silent / (double)o->hold_period;
     phase -= floor(phase);
+    /* how far the phase was ahead of it */
+    ahead = (double)o->told.phase - phase;
+    ahead -= floor(ahead + .5);
+    if (o->hold_waits && ahead > 0.)
+      phase = (double)o->told.phase;
+    else
+      o->hold_waits = 0;
     if (phase <= 0. || (smpl_t)phase >= 1)
       phase = 1e-6; /* a phase of 0 is no phase */
     return aubio_tempo_find_beat(o, &o->told, (smpl_t)phase,
@@ -1605,6 +1616,7 @@ void aubio_tempo_reset(aubio_tempo_t *o) {
   o->held = 0;
   o->hold_phase = 0;
   o->hold_period = 0;
+  o->hold_waits = 0;
   o->last_tatum = 0;
   o->tatum_beat = 0;
   o->tatum = 0;
