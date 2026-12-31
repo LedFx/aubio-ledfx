@@ -123,6 +123,37 @@ static int check_click(void) {
   return failed;
 }
 
+// a sound too faint for its spectrum to have a logarithm: its peaks had no place,
+// NaN, which was made an integer. Only a sanitizer sees that
+static int check_faint(void) {
+  aubio_pitchfcomb_t *o = new_aubio_pitchfcomb(2048, 512);
+  fvec_t *in = new_fvec(2048), *out = new_fvec(1);
+  double amp;
+  uint_t i;
+  int failed = 0;
+  if (!o || !in || !out)
+    return 1;
+  for (amp = 1e-10; amp > 1e-46; amp /= 10) {
+    smpl_t confidence;
+    for (i = 0; i < in->length; i++) {
+      in->data[i] = (smpl_t)(amp * sin(2. * M_PI * i / 50.));
+    }
+    aubio_pitchfcomb_do(o, in, out);
+    confidence = aubio_pitchfcomb_get_confidence(o);
+    // bin 2048 / 50 or nothing
+    if (!(out->data[0] == 0 || fabs((double)out->data[0] - 40.96) < .1) ||
+        !(confidence >= 0 && confidence <= 1)) {
+      PRINT_ERR("a tone of %g: found bin %f, confidence %f\n", amp,
+                out->data[0], confidence);
+      failed = 1;
+    }
+  }
+  del_aubio_pitchfcomb(o);
+  del_fvec(in);
+  del_fvec(out);
+  return failed;
+}
+
 // an input longer than the object was made for is refused: it ran past the end
 // of its buffers. The object goes on as before
 static int check_wrong_length(void) {
@@ -194,6 +225,7 @@ int main(void) {
   del_fvec(in);
   failed |= check_harmonics();
   failed |= check_click();
+  failed |= check_faint();
   failed |= check_tolerance();
   failed |= check_wrong_length();
   aubio_cleanup();
