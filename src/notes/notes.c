@@ -45,6 +45,10 @@
  * window twice as long. In the short one, a low sine is up to 3 semitones too
  * high, and the confidence in a clean tone is low */
 #define AUBIO_NOTES_FEW_PERIODS 6.
+/** the pitch from the long window can be lower than that from the short one, but
+ * not higher by more than this, in semitones: then it is that of a note before,
+ * which only the long window still holds */
+#define AUBIO_NOTES_WINDOWS_DIFFER ((smpl_t)1.)
 /** how far, in semitones, the pitches of a steady tone are from the last */
 #define AUBIO_NOTES_STEADY_RANGE ((smpl_t).25)
 /** how sure of each the pitch detection has to be, after an onset and without
@@ -285,7 +289,7 @@ static void aubio_notes_keep_samples(aubio_notes_t *o, const fvec_t *input,
 static void aubio_notes_do_pitch(aubio_notes_t *o, const fvec_t *input,
                                  uint_t is_valid) {
   const double window = (double)o->pitch_buf_size / o->samplerate;
-  smpl_t pitch, period, confidence;
+  smpl_t pitch, low, period, confidence;
   aubio_pitch_do(o->pitch, input, o->pitch_output);
   pitch = o->pitch_output->data[0];
   confidence = aubio_pitch_get_confidence(o->pitch);
@@ -294,7 +298,8 @@ static void aubio_notes_do_pitch(aubio_notes_t *o, const fvec_t *input,
       (double)aubio_miditofreq(pitch) * window < AUBIO_NOTES_FEW_PERIODS) {
     aubio_pitchyinfft_do(o->low_pitch, o->low_samples, o->pitch_output);
     period = o->pitch_output->data[0];
-    pitch = period > 0 ? aubio_freqtomidi((smpl_t)o->samplerate / period) : 0;
+    low = period > 0 ? aubio_freqtomidi((smpl_t)o->samplerate / period) : 0;
+    pitch = low <= pitch + AUBIO_NOTES_WINDOWS_DIFFER ? low : 0;
     confidence = aubio_pitchyinfft_get_confidence(o->low_pitch);
   }
   fvec_push(o->pitches, pitch);
@@ -354,31 +359,59 @@ static smpl_t aubio_notes_steady_pitch(const aubio_notes_t *o, uint_t n,
   return sum / (smpl_t)n;
 }
 
-/* MIDI note numbers and velocities are 0..127, but the detected pitch can
- * pass 127 (above 12.5kHz) and 127 + level goes below 1 once the silence
+/* MIDI velocities are 0..127, but 127 + level goes below 1 once the silence
  * threshold is under -126dB (aubio#357). A note-on needs a velocity of at
- * least 1: velocity 0 means note-off. Returns the note sent, which its
- * note-off must name. */
-static smpl_t aubio_notes_set_note_on(fvec_t *notes, smpl_t pitch,
-                                      smpl_t level) {
+ * least 1: velocity 0 means note-off. */
+static void aubio_notes_set_note_on(fvec_t *notes, smpl_t note, smpl_t level) {
   smpl_t velocity = 127 + FLOOR(level);
-  notes->data[0] = MAX(0, MIN(127, pitch));
+  notes->data[0] = note;
   notes->data[1] = velocity >= 1 ? MIN(127, velocity) : 1;
-  return notes->data[0];
+}
+
+/** the level that tells whether the note that is on has ended, in dB. That of the
+ * last hop goes up and down with the wave when the hop is shorter than a period
+ * of the note, by more than 10 dB: then it is that of the last period */
+static smpl_t aubio_notes_level(const aubio_notes_t *o, smpl_t level) {
+  const fvec_t *samples = o->low_samples;
+  double period, sum = 0;
+  uint_t n, j;
+  if (o->curnote == 0)
+    return level;
+  period = o->samplerate / (double)aubio_miditofreq(o->curpitch);
+  if (period <= o->hop_size)
+    return level;
+  n = (uint_t)MIN(period + .5, samples->length);
+  for (j = samples->length - n; j < samples->length; j++) {
+    const double x = samples->data[j];
+    sum += x * x;
+  }
+  return sum > 0 ? (smpl_t)(10. * log10(sum / n)) : level;
+}
+
+/** end the note that is on, if any. Its sound does not count for the pitch of the
+ * next one: in the pitch windows it would outlast a short gap, and the same note
+ * would start again */
+static void aubio_notes_end(aubio_notes_t *o, fvec_t *notes) {
+  notes->data[2] = o->curnote;
+  // that note is off now: do not send its note-off again
+  o->curnote = 0;
+  fvec_zeros(o->low_samples);
+  aubio_pitch_reset(o->pitch);
 }
 
 /** end the note that is on, if any, and start the one of this pitch, if any */
 static void aubio_notes_start(aubio_notes_t *o, smpl_t pitch, smpl_t level,
                               fvec_t *notes) {
-  const smpl_t note = ROUND(pitch);
   notes->data[2] = o->curnote;
   o->lastpitch = o->curnote != 0 ? o->curpitch : 0;
-  o->curnote = note > 0 ? aubio_notes_set_note_on(notes, note, level) : 0;
+  o->curnote = MAX(0, MIN(127, ROUND(pitch)));
   o->curpitch = pitch;
+  if (o->curnote > 0)
+    aubio_notes_set_note_on(notes, o->curnote, level);
   o->since = 0;
   o->isready = 0;
   /* the release is measured from the start of the note */
-  o->last_onset_level = level;
+  o->last_onset_level = aubio_notes_level(o, level);
 }
 
 /** whether the last note started less than the minimum interval ago. The onset
@@ -414,9 +447,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
      * is silence, as it is for the onset and the pitch */
     fvec_push(o->levels, o->silence_threshold);
     o->isready = 0;
-    notes->data[2] = o->curnote;
-    // that note is off now: do not send its note-off again
-    o->curnote = 0;
+    aubio_notes_end(o, notes);
     return;
   }
   fvec_push(o->levels, curlevel);
@@ -424,13 +455,11 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   if (onset) {
     o->isready = 1;
     o->rise = 0;
-    o->last_onset_level = curlevel;
-  } else if (curlevel < o->last_onset_level - o->release_drop_level) {
-    // send note off
-    notes->data[2] = o->curnote;
-    // reset last_onset_level to silence_threshold
-    o->last_onset_level = o->silence_threshold;
-    o->curnote = 0;
+    o->last_onset_level = aubio_notes_level(o, curlevel);
+  } else if (o->curnote != 0 &&
+             aubio_notes_level(o, curlevel) <
+                 o->last_onset_level - o->release_drop_level) {
+    aubio_notes_end(o, notes);
     return;
   } else if (o->isready) {
     o->isready++;

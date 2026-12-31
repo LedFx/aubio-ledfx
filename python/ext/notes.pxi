@@ -138,7 +138,8 @@ cdef class notes:
 
     def set_release_drop(self, release_drop, /):
         """End a note once its level has dropped by this much since it started, in dB: 10
-        by default. Raises ValueError if it is not finite and above 0."""
+        by default. The level is that of a hop, or of a period of the note if that is
+        longer. Raises ValueError if it is not finite and above 0."""
         set_float(
             self, self.o, aubio_notes_set_release_drop, release_drop,
             "notes.set_release_drop()", "release_drop")

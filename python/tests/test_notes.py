@@ -156,6 +156,46 @@ class aubio_notes_start(TestCase):
                                        x, hop_size)
                     assert_equal([n for _, n in ons], midis)
 
+    def test_low_note_after_a_gap(self):
+        # a window that is long enough for a low note still held the note before a
+        # short silence, and that one came again
+        for samplerate, buf_size, hop_size in ((30000, 1024, 500), (30000, 2048, 500),
+                                               (30000, 4096, 500), (44100, 1024, 512),
+                                               (44100, 2048, 512), (44100, 1024, 256)):
+            o = notes('default', buf_size, hop_size, samplerate)
+            found = 0
+            for midis in ([45, 33], [43, 36], [38, 31], [47, 40], [57, 33], [33, 40]):
+                for gap in (.02, .035, .045, .06):
+                    x, starts = harmonic_notes(midis, samplerate, note_len=.35, gap=gap)
+                    o.reset()
+                    ons, _ = run_notes(o, x, hop_size)
+                    second = [n for i, n in ons if i + hop_size > starts[1]]
+                    assert second in ([], midis[1:]), (samplerate, buf_size, hop_size,
+                                                       midis, gap, second)
+                    found += len(second)
+            # the onset detection misses some starts after so short a gap
+            assert found > 10
+
+    def test_low_octave_legato(self):
+        # the note before the step came again in the longer window
+        samplerate, hop_size = 44100, 512
+        x = self.steps([40, 28], [-10, -10], .5, samplerate, 6)
+        ons, _ = run_notes(notes('default', 2048, hop_size, samplerate), x, hop_size)
+        assert_equal([n for _, n in ons], [40, 28])
+
+    def test_low_tone_lasts(self):
+        # a hop is a quarter of a period here, and the level of single hops goes up
+        # and down by more than the drop that ends a note
+        samplerate, hop_size = 44100, 256
+        for midi in range(28, 36):
+            for start in (8820, 8921):
+                x = np.r_[np.zeros(start, float_type),
+                          self.steps([midi], [-10], .6, samplerate, 6)]
+                ons, offs = run_notes(notes('default', 1024, hop_size, samplerate), x,
+                                      hop_size)
+                assert_equal([n for _, n in ons], [midi])
+                assert_equal(offs, [])
+
     def test_release_after_an_attack(self):
         # the level falls by 20 dB within 50 ms, before the note comes: later a drop
         # of 25 dB ends it

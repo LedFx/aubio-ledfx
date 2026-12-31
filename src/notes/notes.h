@@ -162,7 +162,8 @@ smpl_t aubio_notes_get_release_drop(const aubio_notes_t *o);
   This function sets the release_drop_level parameter, in dB. At each onset and
   when a note starts, the current level in dB is measured. If the measured level
   drops under that initial level - release_drop_level, then a note-off will be
-  emitted.
+  emitted. The level is that of the last hop, or of the last period of the note
+  if that is longer.
 
   Defaults to `10`, in dB.
 
