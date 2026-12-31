@@ -43,7 +43,7 @@ int LLVMFuzzerInitialize(int *argc, char ***argv) {
 }
 
 static void call_setter(aubio_tempo_t *o, const fuzz_call_t *call) {
-  switch (call->which % 11) {
+  switch (call->which % 12) {
   case 0:
     aubio_tempo_set_silence(o, call->value);
     break;
@@ -77,6 +77,11 @@ static void call_setter(aubio_tempo_t *o, const fuzz_call_t *call) {
   case 9:
     aubio_tempo_set_delay_s(o, call->value);
     break;
+  case 10:
+    /* a time that is taken, or any value */
+    aubio_tempo_set_hold_s(o, call->count & 1 ? (smpl_t)(call->count % 11)
+                                              : call->value);
+    break;
   default:
     aubio_tempo_set_delay_ms(o, call->value);
     break;
@@ -90,6 +95,8 @@ static void call_getters(aubio_tempo_t *o) {
   aubio_tempo_get_last_s(o);
   aubio_tempo_get_last_ms(o);
   aubio_tempo_get_silence(o);
+  aubio_tempo_get_hold_s(o);
+  aubio_tempo_is_holding(o);
   aubio_tempo_get_threshold(o);
   aubio_tempo_get_period(o);
   aubio_tempo_get_period_s(o);

@@ -298,6 +298,7 @@
         "get_delay_s": 0.0,
         "get_downbeat_activation": 0.0,
         "get_fast_response": 1,
+        "get_hold_s": 2.0,
         "get_last": 0,
         "get_last_ms": 0.0,
         "get_last_s": 0.0,
@@ -314,13 +315,15 @@
         "get_tatum_signature": 4,
         "get_threshold": 0.3,
         "is_beat": false,
+        "is_holding": false,
         "reset": null,
         "was_tatum": 0
       },
       "other_methods": [
         "set_bar_length", "set_delay", "set_delay_ms", "set_delay_s",
-        "set_fast_response", "set_phase_advance_ms", "set_phase_advance_s", "set_prior",
-        "set_silence", "set_tatum_signature", "set_threshold"
+        "set_fast_response", "set_hold_s", "set_phase_advance_ms",
+        "set_phase_advance_s", "set_prior", "set_silence", "set_tatum_signature",
+        "set_threshold"
       ]
     },
     "tss": {
@@ -581,7 +584,9 @@
       "tempo(samplerate=None)", "tempo(samplerate=1.5)", "tempo('nope', 2, 2, 'x')",
       "tempo(nope=1)", "setattr(tempo, '_nope', 1)", "tempo()()",
       "tempo().set_silence()", "tempo().set_silence('x')", "tempo().set_silence(None)",
-      "tempo().set_silence(silence=0.5)", "tempo().set_threshold()",
+      "tempo().set_silence(silence=0.5)", "tempo().set_hold_s()",
+      "tempo().set_hold_s('x')", "tempo().set_hold_s(None)",
+      "tempo().set_hold_s(seconds=0.5)", "tempo().set_threshold()",
       "tempo().set_threshold('x')", "tempo().set_threshold(None)",
       "tempo().set_threshold(threshold=0.5)", "tempo().set_phase_advance_s()",
       "tempo().set_phase_advance_s('x')", "tempo().set_phase_advance_s(None)",
@@ -919,6 +924,9 @@
     "ValueError: AUBIO ERROR: tempo: delay should be a finite time that fits in samples, got nan": [
       "tempo().set_delay_s(nan)", "tempo().set_delay_ms(nan)"
     ],
+    "ValueError: AUBIO ERROR: tempo: hold should be from 0 to 10 s, got -1": ["tempo().set_hold_s(-1)"],
+    "ValueError: AUBIO ERROR: tempo: hold should be from 0 to 10 s, got inf": ["tempo().set_hold_s(inf)"],
+    "ValueError: AUBIO ERROR: tempo: hold should be from 0 to 10 s, got nan": ["tempo().set_hold_s(nan)"],
     "ValueError: AUBIO ERROR: tempo: peak-picking threshold should be finite, got inf": ["tempo().set_threshold(inf)"],
     "ValueError: AUBIO ERROR: tempo: peak-picking threshold should be finite, got nan": ["tempo().set_threshold(nan)"],
     "ValueError: AUBIO ERROR: tempo: phase advance -0.001 s is not between 0 and 0.200 s": ["tempo().set_phase_advance_ms(-1)"],

@@ -56,6 +56,7 @@ CASES = {
             "set_tatum_signature": (6,),
             "set_delay": (100,),
             "set_silence": (-80,),
+            "set_hold_s": (1,),
             "set_prior": (100, 0.8),
         },
     ),

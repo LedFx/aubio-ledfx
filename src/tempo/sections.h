@@ -86,7 +86,8 @@
   another tempo object: the model was trained on its beats, those of "default"
   at the time. From the start of the 63 tracks, F of the drop starts is 0.75
   with it, 0.71 with "default" and 0.70 with "beatnn"; after another track it is
-  about the same with all three. It reads that object only through its getters,
+  about the same with all three. The beats that a tempo object only assumes in
+  silence, see aubio_tempo_set_hold_s(), aren't counted. It only reads that object,
   so the tempo object's own output is the same with or without this one. When
   the tempo object reports its beats early, with
   aubio_tempo_set_phase_advance_s(), each beat is analysed that much later,

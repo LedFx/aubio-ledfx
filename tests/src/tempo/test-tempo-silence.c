@@ -1,5 +1,6 @@
 /* In silence the phase, the pulse and the bar position stop with the beats, the
-   tempo stays, and all come back with the sound */
+   tempo stays, and all come back with the sound. For how the beat goes on before
+   that, see test-tempo-hold.c */
 #include <aubio.h>
 #include "utils_tests.h"
 
@@ -43,6 +44,7 @@ static int test_silence(const char_t *method, uint_t fast, smpl_t advance_s,
       aubio_tempo_set_fast_response(awake, fast) ||
       aubio_tempo_set_phase_advance_s(o, advance_s) ||
       aubio_tempo_set_phase_advance_s(awake, advance_s) ||
+      aubio_tempo_set_hold_s(o, 0) || aubio_tempo_set_hold_s(awake, 0) ||
       aubio_tempo_set_silence(o, -60) || aubio_tempo_set_silence(awake, -1000))
     return 1;
   tatum = aubio_tempo_get_last_tatum(o);

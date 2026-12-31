@@ -299,6 +299,11 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "AUBIO ERROR: tempo: phase advance 0.5 s is not between 0 and 0.2 s",
     ),
     (
+        "aubio.tempo().set_hold_s(-1)",
+        ValueError,
+        "AUBIO ERROR: tempo: hold should be from 0 to 10 s, got -1",
+    ),
+    (
         "onset.set_default_parameters('nope')",
         ValueError,
         "AUBIO ERROR: onset: 'nope' is not an onset method, should be default, hfc,"
