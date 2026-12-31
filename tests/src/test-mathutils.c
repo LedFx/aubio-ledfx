@@ -301,6 +301,120 @@ static int test_moving_thres_any_length(void) {
   return 0;
 }
 
+// a temporary vector shorter than the window is refused, and the input stays as
+// it is: it was written past its end
+static int test_moving_thres_short_tmp(void) {
+  const uint_t max = (uint_t)-1;
+  // the last ones have a window whose length does not fit in a uint_t: it came
+  // out as 0, 1 or 3
+  const uint_t windows[][2] = {{8, 7},
+                               {7, 8},
+                               {15, 0},
+                               {0, 15},
+                               {max, 0},
+                               {0, max},
+                               {max, 1},
+                               {1, max},
+                               {max, 3},
+                               {3, max},
+                               {max / 2 + 1, max / 2 + 1}};
+  const uint_t lengths[] = {0, 1, 3, 8, 14, 15};
+  fvec_t *vec = new_fvec(40);
+  uint_t w, k, i;
+  assert(vec);
+  for (i = 0; i < vec->length; i++) {
+    vec->data[i] = (smpl_t)(i + 1);
+  }
+  for (w = 0; w < sizeof(windows) / sizeof(windows[0]); w++) {
+    uint_t post = windows[w][0], pre = windows[w][1];
+    for (k = 0; k < sizeof(lengths) / sizeof(lengths[0]); k++) {
+      fvec_t empty = {0, NULL},
+             *tmp = lengths[k] ? new_fvec(lengths[k]) : &empty;
+      smpl_t thres = 1;
+      assert(tmp);
+      EXPECT_LOGGED(thres = fvec_moving_thres(vec, tmp, post, pre, 20));
+      assert(thres == 0);
+      EXPECT_LOGGED(thres = fvec_moving_thres(vec, tmp, post, pre, 0));
+      assert(thres == 0);
+      EXPECT_LOGGED(fvec_adapt_thres(vec, tmp, post, pre));
+      for (i = 0; i < vec->length; i++) {
+        assert(vec->data[i] == (smpl_t)(i + 1));
+      }
+      if (tmp != &empty)
+        del_fvec(tmp);
+    }
+  }
+  del_fvec(vec);
+  return 0;
+}
+
+// a position past the end of the vector is refused, and both vectors stay as
+// they are: it was read outside the vector
+static int test_moving_thres_position(void) {
+  const uint_t windows[][2] = {{8, 7}, {1, 1}, {3, 0}, {0, 3}, {0, 0}};
+  fvec_t *vec = new_fvec(10);
+  uint_t w, k, i;
+  assert(vec);
+  for (i = 0; i < vec->length; i++) {
+    vec->data[i] = (smpl_t)(i + 1);
+  }
+  for (w = 0; w < sizeof(windows) / sizeof(windows[0]); w++) {
+    uint_t post = windows[w][0], pre = windows[w][1];
+    const uint_t positions[] = {10, 11, 10 + post, 11 + post, 100, (uint_t)-1};
+    fvec_t *tmp = new_fvec(post + pre + 1);
+    assert(tmp);
+    fvec_set_all(tmp, -1);
+    for (k = 0; k < sizeof(positions) / sizeof(positions[0]); k++) {
+      smpl_t thres = 1;
+      EXPECT_LOGGED(thres =
+                        fvec_moving_thres(vec, tmp, post, pre, positions[k]));
+      assert(thres == 0);
+      for (i = 0; i < tmp->length; i++) {
+        assert(tmp->data[i] == -1);
+      }
+      for (i = 0; i < vec->length; i++) {
+        assert(vec->data[i] == (smpl_t)(i + 1));
+      }
+    }
+    // the last element is still inside
+    assert(fvec_moving_thres(vec, tmp, post, pre, 9) ==
+           sorted_moving_thres(vec->data, 10, post, pre, 9));
+    del_fvec(tmp);
+  }
+  del_fvec(vec);
+  return 0;
+}
+
+// an output shorter than the input is refused and stays as it is: it was
+// written past its end. A longer one keeps its last values
+static int test_autocorr_length(void) {
+  const uint_t lengths[] = {0, 1, 5, 9, 10, 11, 40};
+  fvec_t *in = new_fvec(10);
+  uint_t k, i;
+  assert(in);
+  fvec_set_all(in, 2);
+  for (k = 0; k < sizeof(lengths) / sizeof(lengths[0]); k++) {
+    fvec_t empty = {0, NULL}, *out = lengths[k] ? new_fvec(lengths[k]) : &empty;
+    assert(out);
+    for (i = 0; i < out->length; i++) {
+      out->data[i] = -1;
+    }
+    if (out->length < in->length) {
+      EXPECT_LOGGED(aubio_autocorr(in, out));
+    } else {
+      aubio_autocorr(in, out);
+    }
+    for (i = 0; i < out->length; i++) {
+      assert(out->data[i] ==
+             (out->length < in->length || i >= in->length ? -1 : 4));
+    }
+    if (out != &empty)
+      del_fvec(out);
+  }
+  del_fvec(in);
+  return 0;
+}
+
 int test_quadratic_peak_pos_flat(void) {
   fvec_t *x = new_fvec(3);
   fvec_set_all(x, 1.);
@@ -445,6 +559,12 @@ int main(void) {
   test_quadratic_peak_mag_last_half_sample();
   test_quadratic_peak_mag_no_position();
   test_moving_thres_any_length();
+  if (test_moving_thres_short_tmp())
+    return 1;
+  if (test_moving_thres_position())
+    return 1;
+  if (test_autocorr_length())
+    return 1;
   test_quadratic_peak_pos_flat();
   test_quadratic_peak_pos_outside();
   test_quadratic_peak_pos_inner();

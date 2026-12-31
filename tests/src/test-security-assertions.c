@@ -188,10 +188,8 @@ static void case_pitchyin(void) {
 }
 
 static void case_moving_thres(void) {
-  fvec_moving_thres(vec(10), vec(2), 1, 1, 5);
+  fvec_moving_thres(vec(10), vec(4), 1, 1, 5);
 }
-
-static void case_autocorr(void) { aubio_autocorr(vec(10), vec(9)); }
 
 static const struct {
   const char *name;
@@ -256,9 +254,7 @@ static const struct {
      "assertion failed: input->length / 2 == o->yin->length at ",
      "pitchyin.c:"},
     {"moving-thres", case_moving_thres,
-     "length check failed: got 2, expected 3 at ", "mathutils.c:"},
-    {"autocorr", case_autocorr,
-     "assertion failed: output->length >= input->length at ", "mathutils.c:"},
+     "length check failed: got 4, expected 3 at ", "mathutils.c:"},
 };
 
 int main(int argc, char **argv) {
