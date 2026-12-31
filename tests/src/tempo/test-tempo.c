@@ -457,18 +457,18 @@ int test_prior(void) {
   for (i = 0; i < 2; i++) {
     found = accented_bpm(methods[i], 174., .3, 0.);
     PRINT_MSG("%s, 174 bpm, weak backbeat: %.2f bpm\n", methods[i], found);
-    if (fabs(found - 87.) > 2.)
+    if (!(fabs(found - 87.) <= 2.))
       return 1;
     found = accented_bpm(methods[i], 174., .3, 170.);
     PRINT_MSG("%s, 174 bpm, weak backbeat, prior at 170: %.2f bpm\n",
               methods[i], found);
-    if (fabs(found - 174.) > 3.)
+    if (!(fabs(found - 174.) <= 3.))
       return 1;
   }
   /* where the hits are this much alike, each is a beat to "default" */
   found = accented_bpm("specflux", 170., .7, 90.);
   PRINT_MSG("85 bpm, strong half-beat, prior at 90: %.2f bpm\n", found);
-  if (fabs(found - 85.) > 2.)
+  if (!(fabs(found - 85.) <= 2.))
     return 1;
   return 0;
 }

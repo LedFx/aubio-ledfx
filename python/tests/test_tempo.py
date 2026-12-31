@@ -1106,7 +1106,9 @@ class aubio_tempo_phase_advance(TestCase):
         # the tracker's own tempo did not move. A first one found in the
         # silence between two clicks is told with the next beat, so earlier
         both = (a[:, 5] > 0) & (b[:, 5] > 0)
-        assert np.count_nonzero(both) >= np.count_nonzero(b[:, 5]) - 5
+        for bpm in (a[:, 5], b[:, 5]):
+            assert np.count_nonzero(both) >= np.count_nonzero(bpm) - 5
+        assert both.any()
         assert_equal(a[both, 5], b[both, 5])
         # the same beats, each the advance earlier, within a hop, and the
         # time of the beat itself unchanged; the last second is left out,

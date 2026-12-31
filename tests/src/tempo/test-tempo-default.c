@@ -179,7 +179,7 @@ static int test_metronome(void) {
       }
       PRINT_MSG("metronome of %.0f bpm at %d/%d: %.2f bpm\n", bpms[i],
                 at.samplerate, at.hop_size, (double)aubio_tempo_get_bpm(t));
-      if (fabs((double)aubio_tempo_get_bpm(t) / bpms[i] - 1.) > .02)
+      if (!(fabs((double)aubio_tempo_get_bpm(t) / bpms[i] - 1.) <= .02))
         err = 1;
       del_aubio_tempo(t);
     }
@@ -215,7 +215,7 @@ static int test_wide_prior(void) {
                             : 0;
         aubio_tempo_do(t, in, out);
       }
-      if (fabs((double)aubio_tempo_get_bpm(t) / bpms[i] - 1.) > .02) {
+      if (!(fabs((double)aubio_tempo_get_bpm(t) / bpms[i] - 1.) <= .02)) {
         PRINT_ERR("%.0f bpm with a width of %.1f: %.2f bpm\n", bpms[i],
                   (double)widths[w], (double)aubio_tempo_get_bpm(t));
         err = 1;

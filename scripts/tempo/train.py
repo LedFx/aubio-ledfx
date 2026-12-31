@@ -143,7 +143,12 @@ def smooth(x: F64, seconds: float, rate: float) -> F64:
 
 
 def filters(sr: int, win: int) -> F64:
-    """[bin, filter]: the triangles, the sum of each 1"""
+    """[bin, filter]: the triangles, the sum of each 1
+
+    At 44100 Hz with a window of 1024, one of PLAIN_AT, bin 0 has 0.30, 0.19 and
+    0.05 of the lowest three, which src/tempo/bandtracker.c leaves out. No other
+    setting here has any. The shipped weights were fitted and judged so: the next
+    fit should set out[0] to 0 before the division."""
     n = BANDS * PER_BAND
     bins, width = np.arange(win // 2 + 1) * sr / win, sr / win
     mid = LOWEST_HZ * (HIGHEST_HZ / LOWEST_HZ) ** (np.arange(-1, n + 1) / n)
@@ -302,8 +307,8 @@ def tempo_features(c: Clip, k: I64) -> F32:
     near /= np.where(power > 0, power, np.inf)[:, None, :, None]
     traits = c.traits[k][:, None, :] * OCTAVES[None, :, None]
     knots = np.broadcast_to(hats(), (len(k), TEMPOS, KNOTS))
-    return np.concatenate([near.reshape(len(k), TEMPOS, -1), knots, traits, traits * OCTAVES[None, :, None]],
-                          2).astype(np.float32)
+    near = near.reshape(len(k), TEMPOS, len(LAGGED) * len(MULTIPLES))
+    return np.concatenate([near, knots, traits, traits * OCTAVES[None, :, None]], 2).astype(np.float32)
 
 
 def phase_features(c: Clip, k: I64) -> F32:
@@ -408,6 +413,7 @@ def main(listing: str, header: str) -> None:
     for group, sound, marks in rows:
         with open(marks) as fi:
             beats = np.array([float(line.split()[0]) for line in fi if line.strip()], np.float64)
+        assert len(beats) > 1, marks
         root = roots(read(sound), home)
         counts[group] += 1
         clips.append(make_clip(group, root, beats, home))
@@ -430,7 +436,7 @@ def main(listing: str, header: str) -> None:
     print(counts, len(songs), "cuts", flush=True)
     sizes = {**counts, "made": len(plain)}
     shares = [SHARES[c.group] / sizes[c.group] for c in clips[:songs_from]]
-    cuts = [CUTS_SHARE * sum(shares) / len(songs)] * len(songs)
+    cuts = [CUTS_SHARE * sum(shares) / max(len(songs), 1)] * len(songs)
     more = [PLAIN_SHARE / len(plain)] * len(plain)
     tempo = fit([tempo_lessons(c) for c in clips + plain], shares + cuts + more, TEMPO_L2)
     phase = fit([phase_lessons(c) for c in clips[:songs_from]], shares, PHASE_L2)
