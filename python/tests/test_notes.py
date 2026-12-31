@@ -290,6 +290,54 @@ class aubio_notes_start(TestCase):
         assert_equal([n for _, n in ons], [60, 62])
         assert_equal([n for _, n in offs], [60])
 
+class aubio_notes_chords(TestCase):
+    """ of several notes at once, the pitch detection is seldom sure """
+
+    settings = [(30000, 1024, 500), (30000, 2048, 500), (44100, 1024, 512),
+                (44100, 2048, 512)]
+    # drawn at random: a plain triad has a common root, which is a clear pitch
+    chords = [
+        [52, 58, 61, 66], [45, 49, 63, 66], [60, 62, 63, 69],
+        [45, 56, 62, 65], [49, 63, 64, 67], [47, 53, 58, 72],
+        [45, 48, 63, 71], [55, 57, 60, 64], [54, 62, 63, 70],
+        [48, 54, 61, 67], [53, 54, 56, 58], [54, 58, 63, 68],
+        [54, 58, 60, 62], [51, 64, 67, 71], [54, 55, 66, 67],
+        [46, 47, 63, 66], [56, 66, 67, 69], [46, 55, 59, 72],
+        [53, 60, 69, 70], [46, 49, 64, 70], [57, 61, 65, 70],
+        [46, 50, 58, 68], [53, 61, 70, 71], [55, 56, 58, 63],
+    ]
+    length = .4
+
+    def signal(self, samplerate: int) -> np.ndarray:
+        """ the chords, one after the other, after 0.2 s of silence """
+        t = np.arange(int(self.length * samplerate)) / samplerate
+        env = .1 * np.minimum(1., t / .005) * np.exp(-4. * t)
+        parts = [np.zeros(int(.2 * samplerate))]
+        for chord in self.chords:
+            parts.append(env * sum(
+                np.sin(2 * np.pi * h * 440 * 2 ** ((m - 69) / 12) * t) / h
+                for m in chord for h in range(1, 7)))
+        return np.concatenate(parts).astype(float_type)
+
+    def test_most_chords_give_a_note(self) -> None:
+        for samplerate, buf_size, hop_size in self.settings:
+            ons, _ = run_notes(notes('default', buf_size, hop_size, samplerate),
+                               self.signal(samplerate), hop_size)
+            found = {int((i / samplerate - .2) / self.length) for i, _ in ons}
+            late = [n for n in range(8, len(self.chords)) if n in found]
+            assert len(late) >= 12, (samplerate, buf_size, late)
+
+    def test_reset(self) -> None:
+        """ after a reset, the chords before it don't count """
+        for samplerate, buf_size, hop_size in self.settings:
+            signal = self.signal(samplerate)
+            o = notes('default', buf_size, hop_size, samplerate)
+            first = run_notes(o, signal, hop_size)
+            again = run_notes(o, signal, hop_size)
+            assert again != first, (samplerate, buf_size)
+            o.reset()
+            assert_equal(run_notes(o, signal, hop_size), first)
+
 class aubio_notes_onset_method(TestCase):
     """ the method argument selects the onset detection function """
 

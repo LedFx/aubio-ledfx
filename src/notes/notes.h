@@ -84,6 +84,12 @@ void del_aubio_notes(aubio_notes_t *o);
   way back to a note less than 3 semitones away takes about 200 ms, unless the
   level has risen, so that a vibrato is not a string of notes. A wide one, of
   more than half a semitone up and down, can still give notes too many.
+
+  If the pitch was unclear after many of the last onsets, as in music with
+  several notes at once, a less clear one is enough, from 40 ms after an onset.
+  Then more onsets give a note, but only about half of all notes given in such
+  music are ones that sound.
+
   The output contains:
    - 0. the midi note found
    - 1. the note velocity
