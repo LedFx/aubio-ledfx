@@ -53,7 +53,8 @@ SEEN = "it has no threshold and describes the faintest sound, too"
 PERIODIC = "how periodic the window is, whatever its level: see get_confidence()"
 # (class or case, output or getter): why it isn't 0 at rest
 NOT_ZERO = {
-    **{(f"pitch {m}", "get_confidence"): PERIODIC for m in ("yinfft", "yin", "yinfast", "specacf")},
+    **{(f"pitch {m}", "get_confidence"): PERIODIC for m in ("yinfft", "yin", "yinfast", "specacf", "fcomb",
+                                                                       "schmitt")},
     ("onset superflux", "get_descriptor"): SEEN,
     ("notefinder", "get_level"): "in dB", ("notefinder", "get_positions"): "-1 is no note",
     ("notefinder", "get_spectrum"): SEEN,

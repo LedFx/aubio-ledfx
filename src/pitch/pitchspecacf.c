@@ -30,6 +30,17 @@
   lower, and a strong harmonic does */
 #define SPECACF_PEAK_RATIO 0.85
 
+/** with fewer periods than this in the buffer, the period is measured again on
+  the plain autocorrelation */
+#define SPECACF_SOME_PERIODS 8
+/** with fewer than this, the confidence is measured on it, too */
+#define SPECACF_FEW_PERIODS 3
+
+/** the confidence that a tolerance of 0 asks for */
+#define SPECACF_STRICTEST ((smpl_t)0.6)
+/** the tolerance of a new object */
+#define SPECACF_TOLERANCE ((smpl_t)0.5)
+
 /** pitch specacf structure */
 struct _aubio_pitchspecacf_t {
   fvec_t *win;       /**< temporal weighting window */
@@ -37,32 +48,59 @@ struct _aubio_pitchspecacf_t {
   fvec_t *winput;    /**< windowed input, then as many zeros */
   aubio_fft_t *fft;  /**< fft object to compute*/
   fvec_t *fftout;    /**< Fourier transform output */
-  fvec_t *sqrmag;    /**< square magnitudes */
+  fvec_t *sqrmag;    /**< square magnitudes, raised to a power */
+  fvec_t *power;     /**< square magnitudes */
   fvec_t *winacf;    /**< auto correlation function of the window */
   fvec_t *acf;       /**< auto correlation function, without the window's */
   smpl_t tol;        /**< tolerance */
   smpl_t confidence; /**< confidence */
 };
 
+/** put the cosine transform of the lower half of sqrmag in the first half of
+  fftout */
+static void aubio_pitchspecacf_transform(aubio_pitchspecacf_t *p) {
+  uint_t l, length = p->sqrmag->length;
+  smpl_t *sqrmag = p->sqrmag->data;
+  // with the upper half that mirrors the lower, the transform is real
+  for (l = 1; l < length / 2; l++) {
+    sqrmag[length - l] = sqrmag[l];
+  }
+  aubio_fft_do_complex(p->fft, p->sqrmag, p->fftout);
+}
+
 /** put the autocorrelation of winput in the first half of fftout. The zeros
   that fill the second half of winput keep its end from wrapping around to its
-  start */
-static void aubio_pitchspecacf_autocorrelate(aubio_pitchspecacf_t *p) {
+  start.
+
+  With compress, the power spectrum is raised to the power of 3/4: a strong
+  harmonic, or a second sound, then hides the others less. On speech, singing
+  and instruments with known pitch this found more of them right than the plain
+  spectrum */
+static void aubio_pitchspecacf_autocorrelate(aubio_pitchspecacf_t *p,
+                                             uint_t compress) {
   uint_t l, length = p->winput->length;
   const smpl_t *re_im = p->fftout->data;
   smpl_t *sqrmag = p->sqrmag->data;
   // get the real / imag parts of its fft
   aubio_fft_do_complex(p->fft, p->winput, p->fftout);
   // the imaginary part of bin l is in data[length - l]; the first bin and the
-  // one at half the sample rate have none. The upper half mirrors the lower, so
-  // that the transform below sees the whole, symmetric power spectrum
+  // one at half the sample rate have none
   sqrmag[0] = SQR(re_im[0]);
   sqrmag[length / 2] = SQR(re_im[length / 2]);
   for (l = 1; l < length / 2; l++) {
     sqrmag[l] = SQR(re_im[l]) + SQR(re_im[length - l]);
-    sqrmag[length - l] = sqrmag[l];
   }
-  aubio_fft_do_complex(p->fft, p->sqrmag, p->fftout);
+  if (compress) {
+    smpl_t *power = p->power->data;
+    for (l = 0; l <= length / 2; l++) {
+      // ABS changes nothing here, but tells the compiler that the root has no
+      // error to report, so that it can take several at a time
+      const smpl_t mag = SQRT(ABS(sqrmag[l]));
+      power[l] = sqrmag[l];
+      sqrmag[l] = mag * SQRT(ABS(mag));
+    }
+  }
+  aubio_pitchspecacf_transform(p);
 }
 
 aubio_pitchspecacf_t *new_aubio_pitchspecacf(uint_t bufsize) {
@@ -85,22 +123,25 @@ aubio_pitchspecacf_t *new_aubio_pitchspecacf(uint_t bufsize) {
   p->winput = new_fvec(2 * bufsize);
   p->fftout = new_fvec(2 * bufsize);
   p->sqrmag = new_fvec(2 * bufsize);
+  p->power = new_fvec(bufsize + 1);
   // at longer lags less than a tenth of the window's own autocorrelation is
   // left, and dividing by it would mostly raise the noise
   p->winacf = new_fvec((uint_t)(bufsize * 9. / 16.));
   p->acf = new_fvec((uint_t)(bufsize * 9. / 16.));
-  if (!p->win || !p->winput || !p->fftout || !p->sqrmag || !p->winacf ||
-      !p->acf)
+  if (!p->win || !p->winput || !p->fftout || !p->sqrmag || !p->power ||
+      !p->winacf || !p->acf)
     goto beach;
   for (l = 0; l < bufsize; l++) {
     p->winput->data[l] = p->win->data[l];
   }
   p->winsum = fvec_sum(p->win);
-  aubio_pitchspecacf_autocorrelate(p);
+  // not compressed: the window's compressed one falls below zero in the lags
+  // used here, and dividing by it would put peaks where the sound has none
+  aubio_pitchspecacf_autocorrelate(p, 0);
   for (l = 0; l < p->winacf->length; l++) {
     p->winacf->data[l] = p->fftout->data[l] / p->fftout->data[0];
   }
-  p->tol = 1.;
+  p->tol = SPECACF_TOLERANCE;
   p->confidence = 0.;
   return p;
 
@@ -127,6 +168,35 @@ static uint_t aubio_pitchspecacf_next_peak(const fvec_t *acf, uint_t *l) {
   return best + 1 < acf->length ? best : 0;
 }
 
+/** measure the peak at a lag again, on the plain autocorrelation. That of the
+  compressed spectrum falls faster than the window's: its peaks are too early, by
+  up to 7% when the buffer holds only two periods, and too low.
+
+  \param period gets the place of the peak
+  \param height gets its height, if the buffer holds few periods */
+static void aubio_pitchspecacf_refine(aubio_pitchspecacf_t *p, uint_t peak,
+                                      smpl_t *period, smpl_t *height) {
+  fvec_t *acf = p->acf;
+  const uint_t lo = 9 * peak / 10;
+  const uint_t hi = MIN(11 * peak / 10 + 1, acf->length - 1);
+  uint_t l, best = lo;
+  for (l = 0; l < p->power->length; l++) {
+    p->sqrmag->data[l] = p->power->data[l];
+  }
+  aubio_pitchspecacf_transform(p);
+  for (l = lo; l <= hi; l++) {
+    acf->data[l] = p->fftout->data[l] / p->fftout->data[0] / p->winacf->data[l];
+    if (acf->data[l] > acf->data[best])
+      best = l;
+  }
+  // no peak there: the first estimate stays
+  if (best == lo || best == hi)
+    return;
+  *period = fvec_quadratic_peak_pos(acf, best);
+  if (peak > p->win->length / SPECACF_FEW_PERIODS)
+    *height = MAX(*height, fvec_quadratic_peak_mag(acf, *period));
+}
+
 void aubio_pitchspecacf_do(aubio_pitchspecacf_t *p, const fvec_t *input,
                            fvec_t *output) {
   uint_t l, start, peak;
@@ -144,7 +214,7 @@ void aubio_pitchspecacf_do(aubio_pitchspecacf_t *p, const fvec_t *input,
   for (l = 0; l < input->length; l++) {
     p->winput->data[l] = p->win->data[l] * (input->data[l] - mean);
   }
-  aubio_pitchspecacf_autocorrelate(p);
+  aubio_pitchspecacf_autocorrelate(p, 1);
   energy = p->fftout->data[0];
   if (!(energy > 0))
     return;
@@ -167,8 +237,12 @@ void aubio_pitchspecacf_do(aubio_pitchspecacf_t *p, const fvec_t *input,
     smpl_t period = fvec_quadratic_peak_pos(acf, peak);
     height = fvec_quadratic_peak_mag(acf, period);
     if (height >= (smpl_t)SPECACF_PEAK_RATIO * highest) {
-      output->data[0] = period;
+      if (peak > input->length / SPECACF_SOME_PERIODS)
+        aubio_pitchspecacf_refine(p, peak, &period, &height);
       p->confidence = MIN(height, 1);
+      if (p->confidence > SPECACF_STRICTEST * (1 - p->tol))
+        // a period under 2 samples would be a pitch above half the sampling rate
+        output->data[0] = MAX(period, 2);
       return;
     }
   }
@@ -181,6 +255,7 @@ void del_aubio_pitchspecacf(aubio_pitchspecacf_t *p) {
   del_fvec(p->winput);
   del_aubio_fft(p->fft);
   del_fvec(p->sqrmag);
+  del_fvec(p->power);
   del_fvec(p->fftout);
   del_fvec(p->winacf);
   del_fvec(p->acf);

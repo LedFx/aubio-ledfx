@@ -1,7 +1,8 @@
 #! /usr/bin/env python
 
 from numpy.testing import TestCase, assert_equal
-from numpy import sin, arange, mean, median, isnan, pi, log2
+from numpy import sin, arange, mean, median, isnan, pi, log2, random, floating
+from numpy.typing import NDArray
 from aubio import fvec, pitch, freqtomidi, float_type
 
 class aubio_pitch_Good_Values(TestCase):
@@ -185,6 +186,44 @@ class aubio_pitch_confidence(TestCase):
         assert .9 < confidence <= 1., confidence
         _, confidence = self.sine_confidence('specacf', 2048, 512, 44100, 0.)
         assert_equal(confidence, 0.)
+
+class aubio_pitch_tolerance(TestCase):
+
+    methods = ['specacf', 'fcomb', 'schmitt']
+
+    def found_in(self, p: pitch, signal: NDArray[floating]) -> list[float]:
+        signal = signal.astype(float_type)
+        return [float(p(signal[i:i + p.hop_size])[0])
+                for i in range(0, len(signal), p.hop_size)][8:]
+
+    def test_noise(self):
+        """ specacf, fcomb and schmitt gave noise a pitch, whatever the tolerance """
+        noise = random.default_rng(1).uniform(-.5, .5, 512 * 60)
+        for method in self.methods:
+            p = pitch(method, 2048, 512, 44100)
+            assert_equal(p.get_tolerance(), .5)
+            found = self.found_in(p, noise)
+            assert sum(f > 0 for f in found) < len(found) / 5, (method, found)
+            p.reset()
+            p.set_tolerance(1)
+            assert_equal(p.get_tolerance(), 1)
+            found = self.found_in(p, noise)
+            assert sum(f > 0 for f in found) > .9 * len(found), (method, found)
+
+    def test_missing_fundamental(self):
+        """ a low note from a small speaker lacks its lowest harmonic """
+        t = arange(512 * 40, dtype=float_type) / 44100
+        h = arange(2, 6)[:, None]
+        signal = (.2 * sin(2 * pi * 110 * h * t + h * h)).sum(0)
+        for method in self.methods:
+            # also with the tolerances that suit yin, yinfft and callers of both
+            for tolerance in [None, .15, .8, .85]:
+                p = pitch(method, 2048, 512, 44100)
+                if tolerance is not None:
+                    p.set_tolerance(tolerance)
+                for f in self.found_in(p, signal):
+                    assert abs(f - 110) < 1, (method, tolerance, f)
+                assert p.get_confidence() > .7, method
 
 class aubio_pitch_pyinfft(TestCase):
 

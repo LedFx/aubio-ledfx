@@ -199,6 +199,8 @@ CHECK_PITCH(yinfft)
 CHECK_PITCH(pyinfft)
 CHECK_PITCH(mcomb)
 CHECK_PITCH(specacf)
+CHECK_PITCH(fcomb)
+CHECK_PITCH(schmitt)
 
 /* the methods themselves */
 #define CHECK_TOLERANCE(name)                                                  \
@@ -214,10 +216,14 @@ CHECK_PITCH(specacf)
 #define CREATE_pitchyinfast new_aubio_pitchyinfast(WIN)
 #define CREATE_pitchyinfft new_aubio_pitchyinfft(RATE, WIN)
 #define CREATE_pitchspecacf new_aubio_pitchspecacf(WIN)
+#define CREATE_pitchfcomb new_aubio_pitchfcomb(WIN, HOP)
+#define CREATE_pitchschmitt new_aubio_pitchschmitt(WIN)
 CHECK_TOLERANCE(pitchyin)
 CHECK_TOLERANCE(pitchyinfast)
 CHECK_TOLERANCE(pitchyinfft)
 CHECK_TOLERANCE(pitchspecacf)
+CHECK_TOLERANCE(pitchfcomb)
+CHECK_TOLERANCE(pitchschmitt)
 
 static uint_t bad_pitchpyinfft(aubio_pitchpyinfft_t *o, uint_t i) {
   return i ? NO_MORE : aubio_pitchpyinfft_set_lag(o, 1000000);
@@ -610,10 +616,14 @@ int main(void) {
   failed += check_pitch_pyinfft();
   failed += check_pitch_mcomb();
   failed += check_pitch_specacf();
+  failed += check_pitch_fcomb();
+  failed += check_pitch_schmitt();
   failed += check_pitchyin();
   failed += check_pitchyinfast();
   failed += check_pitchyinfft();
   failed += check_pitchspecacf();
+  failed += check_pitchfcomb();
+  failed += check_pitchschmitt();
   failed += check_pitchpyinfft();
   failed += check_notes();
   failed += check_tempo();

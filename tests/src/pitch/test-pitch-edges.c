@@ -8,7 +8,7 @@
 #define HOP 512
 #define RATE 44100
 // the window is full after WIN / HOP hops; one more, so that the frame before,
-// which fcomb and mcomb take phase differences against, is full too
+// which mcomb takes phase differences against, is full too
 #define FULL (WIN / HOP)
 // then three more windows: some results change from hop to hop
 #define HOPS (4 * FULL + 4)
@@ -25,11 +25,12 @@ static const char_t *methods[] = {"schmitt", "fcomb",  "mcomb",   "yin",
 // the output of a tone, on one hop with the window full of it
 static int check_tone(const char_t *method, double freq, smpl_t found) {
   if (!strcmp(method, "fcomb") || !strcmp(method, "mcomb")) {
-    // the two read the spectrum, and refine the peak bin (21.5 Hz wide) by its
-    // phase advance, which leaves under 1 Hz on a steady tone. mcomb picks a
-    // peak only in a bin with a neighbor on both sides, which the last bin,
-    // at half the sample rate, has not: it finds nothing there.
-    double want = !strcmp(method, "mcomb") && freq == RATE / 2. ? 0. : freq;
+    // the two read the spectrum, and find the place of the peak between the
+    // bins (21.5 Hz wide), mcomb by its phase advance and fcomb by the bins
+    // beside it, which leaves under 1 Hz on a steady tone. They pick a peak
+    // only in a bin with a neighbor on both sides, which the last bin, at half
+    // the sample rate, has not: they find nothing there.
+    double want = freq == RATE / 2. ? 0. : freq;
     if (!(fabs(found - want) <= 1.)) {
       PRINT_ERR("%s on %.1f Hz: found %f Hz, expected %.1f Hz\n", method, freq,
                 found, want);
@@ -44,9 +45,9 @@ static int check_tone(const char_t *method, double freq, smpl_t found) {
       return 1;
     }
   } else if (!strcmp(method, "schmitt")) {
-    // schmitt counts whole samples between threshold crossings, which can't
-    // resolve a period of little more than 2 samples (22005.9 Hz reads as
-    // 6630 Hz): only the bounds hold
+    // schmitt looks for a period near whole numbers of samples between
+    // threshold crossings, which can't resolve one of little more than 2: only
+    // the bounds hold
     if (!(found > 0. && found <= RATE / 2.)) {
       PRINT_ERR("%s on %.1f Hz: found %f Hz, expected above 0 and at most "
                 "%d Hz\n",
@@ -80,17 +81,13 @@ static int check_constant(const char_t *method, double level, smpl_t found,
   // A constant has no period, so which frequency a method reports is down to
   // rounding and only its bounds hold. The confidence has to say so: 0.01
   // leaves room for pyinfft, which keeps a small probability (1e-4) for a
-  // pitch in any signal. schmitt, fcomb and mcomb have no confidence and
-  // give 0.
-  int has_confidence = strcmp(method, "schmitt") && strcmp(method, "fcomb") &&
-                       strcmp(method, "mcomb");
-  // 1 Hz above half the sample rate: fcomb's peak can be the last bin, and is
-  // refined by its phase as in check_tone
-  if (!(found >= 0. && found <= RATE / 2. + 1.) ||
+  // pitch in any signal. mcomb has no confidence and gives 0.
+  int has_confidence = strcmp(method, "mcomb");
+  if (!(found >= 0. && found <= RATE / 2.) ||
       !(has_confidence ? confidence < .01 : confidence == 0.)) {
     PRINT_ERR("%s on a constant %g: found %f Hz, confidence %f, expected 0 to"
               " %d Hz and confidence %s\n",
-              method, level, found, confidence, RATE / 2 + 1,
+              method, level, found, confidence, RATE / 2,
               has_confidence ? "under 0.01" : "0");
     return 1;
   }

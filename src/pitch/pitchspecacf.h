@@ -23,9 +23,9 @@
   Pitch detection using spectral auto correlation
 
   This algorithm implements pitch detection by computing the autocorrelation
-  function as the cosine transform of the square spectral magnitudes, divided by
-  the autocorrelation of the window. The period is the lag of the first peak
-  that is at least 0.85 times as high as the highest one.
+  function as the cosine transform of the spectral magnitudes to the power 1.5,
+  divided by the autocorrelation of the window. The period is the lag of the
+  first peak that is at least 0.85 times as high as the highest one.
 
   The longest period it finds is 9/16 of the buffer: with 2048 samples at
   44100 Hz, notes down to about 39 Hz.
@@ -98,7 +98,7 @@ void del_aubio_pitchspecacf(aubio_pitchspecacf_t *o);
 
   \param o pitch detection object
 
-  \return tolerance parameter, which has no effect [default 1.]
+  \return tolerance parameter [default 0.5]
 
 */
 smpl_t aubio_pitchspecacf_get_tolerance(const aubio_pitchspecacf_t *o);
@@ -106,9 +106,12 @@ smpl_t aubio_pitchspecacf_get_tolerance(const aubio_pitchspecacf_t *o);
 /** set tolerance parameter for `specacf` pitch detection object
 
   \param o pitch detection object
-  \param tol tolerance parameter, which has no effect [default 1.]
+  \param tol how much noise a sound may have and still get a pitch, from 0 (only
+  clear notes) to 1 (any sound) [default 0.5]
 
   \return `1` on error, `0` on success
+
+  The output is 0 unless the confidence is over 0.6 * (1 - \p tol).
 
 */
 uint_t aubio_pitchspecacf_set_tolerance(aubio_pitchspecacf_t *o, smpl_t tol);
@@ -116,11 +119,10 @@ uint_t aubio_pitchspecacf_set_tolerance(aubio_pitchspecacf_t *o, smpl_t tol);
 /** get current confidence for `specacf` pitch detection object
 
   \param o pitch detection object
-  \return height of the autocorrelation peak at the period found, in [0, 1]:
-  about the share of the sound's energy that repeats with this period. Near 1
-  for a steady note, a little less when the buffer holds fewer than three of its
-  periods, about 0.5 when noise is as strong as the note, 0 when no period was
-  found
+  \return height of the autocorrelation peak at the period found, in [0, 1]. Near
+  1 for a steady note, a little less when the buffer holds fewer than three of
+  its periods, lower the stronger the noise is, 0 when no period was found. The
+  tolerance doesn't change it
 
 */
 smpl_t aubio_pitchspecacf_get_confidence(const aubio_pitchspecacf_t *o);
