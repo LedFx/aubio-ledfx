@@ -16,7 +16,9 @@ cdef class notes:
     overwritten by the next: copy it to keep it. A note comes as soon as its pitch
     is steady, mostly 50 to 120 ms after its start. The same note starts again only
     if the level has risen by 5 dB. A new pitch is a new note without an onset, too,
-    but a vibrato gives few notes too many. Silence, a hop quieter than
+    but a vibrato gives few notes too many. If the pitch was unclear after many of the
+    last onsets, as in music with several notes at once, a less clear one is enough:
+    about half of the notes are then ones that sound. Silence, a hop quieter than
     :meth:`set_silence` says or with NaN, infinity or a value beyond 1e10 in it, ends
     the note that is on, and one still to come doesn't start.
 

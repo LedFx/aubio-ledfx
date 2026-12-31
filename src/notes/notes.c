@@ -55,6 +55,18 @@
  * one */
 #define AUBIO_NOTES_CONFIDENCE ((smpl_t).7)
 #define AUBIO_NOTES_CONFIDENCE_CHANGE ((smpl_t).8)
+/** in music with several notes at once, the pitch detection is seldom sure of any
+ * of them, and yet many of its steady pitches are of notes that sound. So the
+ * confidence that is asked for goes down to the lower value as the share of the
+ * last onsets with a steady pitch that it wasn't sure of goes from the first to
+ * the second of these, */
+#define AUBIO_NOTES_CONFIDENCE_LOW .1
+#define AUBIO_NOTES_UNSURE_FROM .3
+#define AUBIO_NOTES_UNSURE_TO .5
+/** where the last onsets are about this many, */
+#define AUBIO_NOTES_UNSURE_ONSETS 8.
+/** and only from this long after an onset, in s: a sure pitch may still come */
+#define AUBIO_NOTES_UNSURE_TIME .04
 /** a tone this near to the note that is on, in semitones, is the same note */
 #define AUBIO_NOTES_SAME_RANGE ((smpl_t).7)
 /** the same note starts again if the level has risen by this much, in dB */
@@ -109,6 +121,12 @@ struct _aubio_notes_t {
   uint_t since;
   /** hops since an onset whose note is still to come, itself included, or 0 */
   uint_t isready;
+  /** since that onset: whether a pitch was steady, and whether the pitch
+   * detection was sure of one */
+  uint_t is_steady;
+  uint_t is_sure;
+  /** the share of the last onsets with a steady pitch that it wasn't sure of */
+  double unsure;
   /** the largest rise of the level since that onset, in dB */
   smpl_t rise;
   /** hops of a steady pitch that make a note after an onset, and without one,
@@ -227,6 +245,9 @@ void aubio_notes_reset(aubio_notes_t *o) {
   fvec_zeros(o->confidences);
   fvec_set_all(o->levels, AUBIO_NOTES_NO_LEVEL);
   o->isready = 0;
+  o->is_steady = 0;
+  o->is_sure = 0;
+  o->unsure = 0; /* as for one voice, until there are onsets */
   o->since = UINT_MAX;
   o->rise = 0;
   o->curnote = 0; /* no note is on */
@@ -432,6 +453,29 @@ static void aubio_notes_start(aubio_notes_t *o, smpl_t pitch, smpl_t level,
   o->last_onset_level = aubio_notes_level(o, level);
 }
 
+/** stop to wait for the note of an onset, if one is still to come, and keep whether
+ * the pitch detection was sure of a pitch after it */
+static void aubio_notes_end_onset(aubio_notes_t *o) {
+  if (o->isready != 0 && o->is_steady)
+    o->unsure +=
+        ((o->is_sure ? 0. : 1.) - o->unsure) / AUBIO_NOTES_UNSURE_ONSETS;
+  o->isready = 0;
+  o->is_steady = 0;
+  o->is_sure = 0;
+}
+
+/** how sure of a pitch the pitch detection has to be now, after an onset */
+static smpl_t aubio_notes_confidence(const aubio_notes_t *o) {
+  const double high = (double)AUBIO_NOTES_CONFIDENCE;
+  double share = (o->unsure - AUBIO_NOTES_UNSURE_FROM) /
+                 (AUBIO_NOTES_UNSURE_TO - AUBIO_NOTES_UNSURE_FROM);
+  if ((double)o->isready * o->hop_size <
+      AUBIO_NOTES_UNSURE_TIME * o->samplerate)
+    return AUBIO_NOTES_CONFIDENCE;
+  share = MAX(0., MIN(1., share));
+  return (smpl_t)(high - share * (high - AUBIO_NOTES_CONFIDENCE_LOW));
+}
+
 /** whether the last note started less than the minimum interval ago. The onset
  * object keeps to it between onsets, but not every note has one */
 static uint_t aubio_notes_is_too_soon(const aubio_notes_t *o) {
@@ -464,7 +508,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
      * note was still to come gives none. A block with a value that no sound has
      * is silence, as it is for the onset and the pitch */
     fvec_push(o->levels, o->silence_threshold);
-    o->isready = 0;
+    aubio_notes_end_onset(o);
     aubio_notes_end(o, notes);
     return;
   }
@@ -472,6 +516,7 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
   fvec_push(o->levels, level);
 
   if (onset) {
+    aubio_notes_end_onset(o);
     o->isready = 1;
     o->rise = 0;
     o->last_onset_level = level;
@@ -488,15 +533,23 @@ void aubio_notes_do(aubio_notes_t *o, const fvec_t *input, fvec_t *notes) {
     o->rise = MAX(o->rise, level - fvec_min(o->levels));
     if (o->rise < AUBIO_NOTES_REPEAT_RISE && aubio_notes_is_back(o))
       n = o->back;
+    if (o->isready >= o->steady) {
+      if (aubio_notes_steady_pitch(o, o->steady, 0) > 0)
+        o->is_steady = 1;
+      if (aubio_notes_steady_pitch(o, o->steady, AUBIO_NOTES_CONFIDENCE) > 0)
+        o->is_sure = 1;
+    }
     pitch = o->isready >= o->steady && !aubio_notes_is_too_soon(o)
-                ? aubio_notes_steady_pitch(o, n, AUBIO_NOTES_CONFIDENCE)
+                ? aubio_notes_steady_pitch(o, n, aubio_notes_confidence(o))
                 : 0;
     /* a swell or a slide of the note that is on is no new note */
     if (pitch > 0 && (o->curnote == 0 || aubio_notes_is_other(o, pitch) ||
-                      o->rise >= AUBIO_NOTES_REPEAT_RISE))
+                      o->rise >= AUBIO_NOTES_REPEAT_RISE)) {
+      aubio_notes_end_onset(o);
       aubio_notes_start(o, pitch, curlevel, notes);
-    else if (o->isready >= o->wait)
-      o->isready = 0;
+    } else if (o->isready >= o->wait) {
+      aubio_notes_end_onset(o);
+    }
   } else if (o->curnote != 0) {
     /* a change of pitch without an onset, as in a legato. A vibrato goes back
      * and forth between two pitches and stays at neither: the way back to the
