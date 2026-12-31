@@ -273,17 +273,22 @@ void aubio_bandtracker_set_fast(aubio_bandtracker_t *o, uint_t fast) {
 static double rayleigh(double x) { return log(x) - .5 * SQR(x); }
 
 /* The preference that was fitted, moved as the Rayleigh curve over the period
- * is from its peak at 120 bpm to centre_bpm, and narrowed as that is. A wide one
- * only moves it less: to flatten it as well left the slowest tempos preferred. */
+ * is from its peak at 120 bpm to centre_bpm, and narrowed as that is there. A wide
+ * one only moves it less: to flatten it as well left the slowest tempos preferred.
+ * So did the move to a slow centre, which grows with the period: past the
+ * centre it stays as it is there. */
 void aubio_bandtracker_set_prior(aubio_bandtracker_t *o, smpl_t centre_bpm,
                                  smpl_t width) {
+  const double centre = (double)centre_bpm;
   const double narrow = 1. / SQR((double)width);
   uint_t i;
   for (i = 0; i < TEMPOS; i++) {
-    const double own = rayleigh(tempo_period(i) * 2.);
-    const double there = rayleigh(tempo_period(i) * (double)centre_bpm / 60.);
+    const double period = tempo_period(i);
+    const double upto = centre_bpm < 120 ? MIN(period, 60. / centre) : period;
+    const double move = rayleigh(upto * centre / 60.) - rayleigh(upto * 2.);
+    const double there = rayleigh(period * centre / 60.);
     o->preference[i] =
-        PRIOR_SCALE * (narrow * (there - own) + MAX(narrow - 1., 0.) * own);
+        PRIOR_SCALE * (MIN(narrow, 1.) * move + MAX(narrow - 1., 0.) * there);
   }
 }
 

@@ -151,85 +151,78 @@ static int test_quiet_passage(void) {
   return err;
 }
 
-/* Bursts of noise, all alike. In a window of 23 ms they were read at half their
-   tempo from 132 bpm on, as all the correlations at that tempo are as high */
+/* What is read after 14 s of bursts of noise, all alike */
+static double metronome(setting_t at, double bpm, smpl_t centre, smpl_t width,
+                        uint_t *seed) {
+  const double period = 60. / bpm * at.samplerate;
+  fvec_t *in = new_fvec(at.hop_size), *out = new_fvec(1);
+  aubio_tempo_t *t =
+      new_aubio_tempo("default", at.win_size, at.hop_size, at.samplerate);
+  double found = 0.;
+  uint_t j, n = 0;
+  if (in && out && t && !aubio_tempo_set_prior(t, centre, width)) {
+    while (n < 14 * at.samplerate) {
+      for (j = 0; j < at.hop_size; j++, n++)
+        in->data[j] = fmod(n, period) < .009 * at.samplerate
+                          ? (smpl_t)(.5 * utils_lcg_noise(seed))
+                          : 0;
+      aubio_tempo_do(t, in, out);
+    }
+    found = (double)aubio_tempo_get_bpm(t);
+  }
+  PRINT_MSG("metronome of %.0f bpm at %d/%d, prior %.0f, %.1f: %.2f bpm\n", bpm,
+            at.samplerate, at.hop_size, (double)centre, (double)width, found);
+  if (t)
+    del_aubio_tempo(t);
+  if (in)
+    del_fvec(in);
+  if (out)
+    del_fvec(out);
+  return found;
+}
+
+/* In a window of 23 ms they were read at half their tempo from 132 bpm on, as all
+   the correlations at that tempo are as high */
 static int test_metronome(void) {
   const double bpms[] = {75., 98., 120., 132., 150., 174., 186.};
-  const setting_t settings[] = {cd, ledfx};
-  uint_t i, j, s, seed = 7;
+  uint_t i, seed = 7;
   int err = 0;
-  for (s = 0; s < 2; s++) {
-    const setting_t at = settings[s];
-    fvec_t *in = new_fvec(at.hop_size), *out = new_fvec(1);
-    if (!in || !out)
-      return 1;
-    for (i = 0; i < sizeof(bpms) / sizeof(bpms[0]); i++) {
-      const double period = 60. / bpms[i] * at.samplerate;
-      aubio_tempo_t *t =
-          new_aubio_tempo("default", at.win_size, at.hop_size, at.samplerate);
-      uint_t n = 0;
-      if (!t)
-        return 1;
-      while (n < 14 * at.samplerate) {
-        for (j = 0; j < at.hop_size; j++, n++)
-          in->data[j] = fmod(n, period) < .009 * at.samplerate
-                            ? (smpl_t)(.5 * utils_lcg_noise(&seed))
-                            : 0;
-        aubio_tempo_do(t, in, out);
-      }
-      PRINT_MSG("metronome of %.0f bpm at %d/%d: %.2f bpm\n", bpms[i],
-                at.samplerate, at.hop_size, (double)aubio_tempo_get_bpm(t));
-      if (!(fabs((double)aubio_tempo_get_bpm(t) / bpms[i] - 1.) <= .02))
-        err = 1;
-      del_aubio_tempo(t);
-    }
-    del_fvec(in);
-    del_fvec(out);
+  for (i = 0; i < sizeof(bpms) / sizeof(bpms[0]); i++) {
+    if (!(fabs(metronome(cd, bpms[i], 120, 1, &seed) / bpms[i] - 1.) <= .02))
+      err = 1;
+    if (!(fabs(metronome(ledfx, bpms[i], 120, 1, &seed) / bpms[i] - 1.) <= .02))
+      err = 1;
   }
   return err;
 }
 
-/* the metronomes above, with a preference so wide that it hardly counts: that is
-   none for the slowest tempos, which would read 100 bpm as 50. Not at 92 and 93
-   bpm, which are read as 46 for some noises at any width in this window. */
-static int test_wide_prior(void) {
+/* A preference so wide that it hardly counts, or for 90 bpm, is none for the
+   slowest tempos, which would read 100 bpm as 50. (Not at 92 and 93 bpm, which are
+   read as 46 for some noises at any width in this window.) A narrow one for a slow
+   tempo holds on both sides of it. */
+static int test_priors(void) {
   const double bpms[] = {96., 100., 108., 140., 184.};
-  const smpl_t widths[] = {(smpl_t)1.5, 2, 4};
-  uint_t i, j, w, seed = 7;
+  const smpl_t centres[] = {120, 120, 120, 90};
+  const smpl_t widths[] = {(smpl_t)1.5, 2, 4, 1};
+  uint_t i, w, seed = 7;
   int err = 0;
-  fvec_t *in = new_fvec(cd.hop_size), *out = new_fvec(1);
-  if (!in || !out)
-    return 1;
   for (i = 0; i < 5; i++) {
-    for (w = 0; w < 3; w++) {
-      const double period = 60. / bpms[i] * cd.samplerate;
-      aubio_tempo_t *t =
-          new_aubio_tempo("default", cd.win_size, cd.hop_size, cd.samplerate);
-      uint_t n = 0;
-      if (!t || aubio_tempo_set_prior(t, 120, widths[w]))
-        return 1;
-      while (n < 14 * cd.samplerate) {
-        for (j = 0; j < cd.hop_size; j++, n++)
-          in->data[j] = fmod(n, period) < .009 * cd.samplerate
-                            ? (smpl_t)(.5 * utils_lcg_noise(&seed))
-                            : 0;
-        aubio_tempo_do(t, in, out);
-      }
-      if (!(fabs((double)aubio_tempo_get_bpm(t) / bpms[i] - 1.) <= .02)) {
-        PRINT_ERR("%.0f bpm with a width of %.1f: %.2f bpm\n", bpms[i],
-                  (double)widths[w], (double)aubio_tempo_get_bpm(t));
+    /* one for 90 may halve 184 */
+    for (w = 0; w < (bpms[i] > 150. ? 3 : 4); w++) {
+      if (!(fabs(metronome(cd, bpms[i], centres[w], widths[w], &seed) /
+                     bpms[i] -
+                 1.) <= .02))
         err = 1;
-      }
-      del_aubio_tempo(t);
     }
   }
-  del_fvec(in);
-  del_fvec(out);
+  if (!(fabs(metronome(ledfx, 54., 70, (smpl_t).5, &seed) - 54.) <= 1.) ||
+      !(fabs(metronome(ledfx, 174., 90, (smpl_t).5, &seed) - 87.) <= 2.))
+    err = 1;
   return err;
 }
 
-/* How far the beats are from the kicks on average: at most 20 ms with any hop.
-   They were 36 ms early in hops of 2048, and 11 ms late in hops of 128. */
+/* How far the beats are from the kicks on average: at most 20 ms with hops of up to
+   2048. They were 36 ms early in hops of 2048, and 11 ms late in hops of 128. */
 static int test_latency(void) {
   const setting_t settings[] = {{30000, 500, 4096},
                                 {44100, 512, 1024},
@@ -275,7 +268,7 @@ static int test_latency(void) {
 int main(void) {
   int err = 0;
   err |= test_metronome();
-  err |= test_wide_prior();
+  err |= test_priors();
   err |= test_latency();
   err |= test_cut();
   err |= test_long_hops();
