@@ -54,6 +54,39 @@ static uint_t play(aubio_pitchpyinfft_t *p, fvec_t *buf, fvec_t *out,
   return bad;
 }
 
+// low sines in a short window: they were given 80 to 130 cents too high.
+// Rounding to 10 cents leaves 5
+static int check_low_notes(void) {
+  static const double notes[] = {82.4, 98., 110.};
+  fvec_t *in = new_fvec(2048), *out = new_fvec(1);
+  uint_t t, i, frame;
+  int failed = 0;
+  if (!in || !out)
+    return 1;
+  for (t = 0; t < sizeof(notes) / sizeof(notes[0]); t++) {
+    aubio_pitchpyinfft_t *p = new_aubio_pitchpyinfft(44100, 2048, 512);
+    double cents;
+    if (!p)
+      return 1;
+    for (frame = 0; frame < 20; frame++) {
+      for (i = 0; i < in->length; i++) {
+        in->data[i] = (smpl_t)(.3 * sin(2. * M_PI * notes[t] *
+                                        (frame * 512 + i) / 44100.));
+      }
+      aubio_pitchpyinfft_do(p, in, out);
+    }
+    cents = 1200. * log2(out->data[0] / notes[t]);
+    PRINT_MSG("%.1f Hz: %f Hz, %.1f cents off\n", notes[t], out->data[0],
+              cents);
+    if (!(fabs(cents) < 10.))
+      failed = 1;
+    del_aubio_pitchpyinfft(p);
+  }
+  del_fvec(in);
+  del_fvec(out);
+  return failed;
+}
+
 int main(void) {
   const uint_t lags[] = {0, 6};
   const smpl_t tones[] = {110., 220., 440., 1760., 3520.};
@@ -157,6 +190,8 @@ int main(void) {
       del_aubio_pitchpyinfft(p);
     }
   }
+
+  failed |= check_low_notes();
 
   del_fvec(buf);
   del_fvec(out);

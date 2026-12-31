@@ -40,6 +40,12 @@
   Hz, or 0 when the decoded state is unvoiced. The confidence is the filtered
   probability that the output frame is voiced.
 
+  The yin function of yinfft has its lowest point too early for a note of which
+  the window holds few periods, by 33 cents in the median from 80 to 110 Hz with
+  2048 samples at 44100 Hz. With a lag of 0 the bin given out is corrected for
+  it, as in yinfft. With a longer lag it is not, as the spectrum of the frame is
+  gone.
+
   The observation model and the transition matrix follow librosa.pyin
   (librosa/core/pitch.py and librosa/sequence.py, ISC licence):
 

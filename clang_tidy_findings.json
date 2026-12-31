@@ -75,10 +75,10 @@
     "bugprone-narrowing-conversions": 3
   },
   "src/pitch/pitchyinfft.c": {
-    "bugprone-narrowing-conversions": 5
+    "bugprone-narrowing-conversions": 1
   },
   "src/pitch/pitchyinfft_priv.h": {
-    "bugprone-narrowing-conversions": 4
+    "bugprone-narrowing-conversions": 8
   },
   "src/spectral/awhitening.h": {
     "bugprone-reserved-identifier": 1
