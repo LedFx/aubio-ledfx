@@ -449,7 +449,7 @@ int main(void) {
   EXPECT_LOGGED(if (new_aubio_pitch("default", win_s, hop_s, 0)) return 1);
   // yin needs a difference function of at least one lag
   EXPECT_LOGGED(if (new_aubio_pitch("yin", 1, 1, samplerate)) return 1);
-  // mcomb's adaptive threshold reads 16 bins around each spectral bin
+  // below 30 samples, the spectrum has no room for mcomb's combs
   EXPECT_LOGGED(if (new_aubio_pitch("mcomb", 16, 16, samplerate)) return 1);
   // the smallest buffer yin and mcomb accept runs (under ASan in CI)
   {

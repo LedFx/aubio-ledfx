@@ -15,7 +15,7 @@ cdef class pitch:
     :class:`pvoc`: it has no pitch, and counts as zeros in the window of the next.
 
     :meth:`set_tolerance` does nothing with `mcomb` and `pyinfft`.
-    :meth:`get_confidence` is always 0 with `mcomb`.
+    `mcomb` finds pitches from 1.5 * `samplerate` / `buf_size` Hz.
 
     `pyinfft` runs probabilistic YIN (pYIN) on the yin function of
     `yinfft`, and smooths the track with a hidden Markov model. It returns
@@ -82,9 +82,9 @@ cdef class pitch:
         With `yin`, `yinfast` and `yinfft` it is 1 minus the difference function at the
         period, with `pyinfft` the probability that there is a pitch, with `specacf`
         the height of the peak of the autocorrelation, with `fcomb` how well the peaks
-        of the spectrum fit its harmonics, and with `schmitt` how well the sound repeats
-        after one period. With `mcomb` it is always 0. set_silence() doesn't change it:
-        it can be high while the pitch is 0."""
+        of the spectrum fit its harmonics, with `schmitt` how well the sound repeats
+        after one period, and with `mcomb` how well the peaks of the spectrum fit the
+        pitch. set_silence() doesn't change it: it can be high while the pitch is 0."""
         with cython.critical_section(self):
             return aubio_pitch_get_confidence(self.o)
 

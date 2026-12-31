@@ -57,6 +57,66 @@ static int check_short_spectrum(void) {
   return failed;
 }
 
+#define RATE 44100
+
+// what mcomb gives after some seconds of a spectrum with peaks in two bins
+static double run(aubio_pitchmcomb_t *mcomb, uint_t hop_s, double seconds,
+                  uint_t bin, double level, uint_t other, double other_level) {
+  cvec_t *in_cvec = new_cvec(1024);
+  fvec_t *out_cands = new_fvec(1);
+  uint_t n = (uint_t)(seconds * RATE / hop_s) + 1;
+  double found = -1.;
+  if (in_cvec && out_cands) {
+    in_cvec->norm[bin] = (smpl_t)level;
+    in_cvec->norm[other] = (smpl_t)other_level;
+    in_cvec->norm[2 * other] = (smpl_t)(other_level * .3);
+    // broken, and to be passed over
+    in_cvec->norm[400] = NAN;
+    while (n--)
+      aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+    found = out_cands->data[0];
+  }
+  if (in_cvec)
+    del_cvec(in_cvec);
+  if (out_cands)
+    del_fvec(out_cands);
+  return found;
+}
+
+// the level of steady noise is followed, at the same speed for any hop
+static int test_steady_level(uint_t hop_s) {
+  aubio_pitchmcomb_t *mcomb = new_aubio_pitchmcomb(1024, hop_s);
+  int failed = 0;
+  if (!mcomb || aubio_pitchmcomb_set_samplerate(mcomb, RATE))
+    return 1;
+#define CHECK_BIN(found, bin)                                                  \
+  do {                                                                         \
+    const double got = (found);                                                \
+    if (fabs(got - (bin)) > 1.) {                                              \
+      PRINT_ERR("hop %u, line %d: %f, not %f\n", hop_s, __LINE__, got,         \
+                (double)(bin));                                                \
+      failed = 1;                                                              \
+    }                                                                          \
+  } while (0)
+  // a loud tone in bin 32 hides a note in bin 114 that begins 1 s later, but not
+  // one that begins 8 s later
+  CHECK_BIN(run(mcomb, hop_s, 1., 32, 5.5, 114, 0.), 32);
+  CHECK_BIN(run(mcomb, hop_s, 0., 32, 5.5, 114, 3.), 32);
+  aubio_pitchmcomb_reset(mcomb);
+  CHECK_BIN(run(mcomb, hop_s, 8., 32, 5.5, 114, 0.), 32);
+  CHECK_BIN(run(mcomb, hop_s, 0., 32, 5.5, 114, 3.), 114);
+  // it stays the pitch when only something faint is left without it
+  CHECK_BIN(run(mcomb, hop_s, 0., 32, 5.5, 114, 2.), 32);
+  // a note far above the noise isn't taken for it after 20 s: a softer one
+  // doesn't hide it
+  aubio_pitchmcomb_reset(mcomb);
+  CHECK_BIN(run(mcomb, hop_s, 8., 60, .1, 32, 0.), 60);
+  CHECK_BIN(run(mcomb, hop_s, 20., 32, 5.5, 114, 0.), 32);
+  CHECK_BIN(run(mcomb, hop_s, 0., 32, 5.5, 114, 3.), 32);
+  del_aubio_pitchmcomb(mcomb);
+  return failed;
+}
+
 int main(void) {
   uint_t n = 10;            // compute n times
   uint_t win_s = 1024;      // window size
@@ -77,8 +137,7 @@ int main(void) {
   del_cvec(in_cvec);
   del_fvec(out_cands);
 
-  // below 30 samples, the spectrum is shorter than the 16 bins the adaptive
-  // threshold takes around each bin: rejected
+  // below 30 samples, the spectrum has no room for a comb: rejected
   if (new_aubio_pitchmcomb(16, 16))
     return 1;
   if (new_aubio_pitchmcomb(28, 7))
@@ -105,13 +164,42 @@ int main(void) {
   cvec_norm_set_all(in_cvec, 1.);
   in_cvec->norm[30] = 10.;
   aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
-  if (!isfinite(out_cands->data[0]))
+  if (fabs(out_cands->data[0] - 30.) > 1e-3)
+    return 1;
+  // a broken bin elsewhere doesn't hide the peak
+  in_cvec->norm[100] = NAN;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (fabs(out_cands->data[0] - 30.) > 1e-3)
+    return 1;
+  // nor does it, with an infinite one, make the pitch NaN
+  in_cvec->norm[30] = INFINITY;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (!isfinite(out_cands->data[0]) ||
+      !isfinite(aubio_pitchmcomb_get_confidence(mcomb)))
+    return 1;
+  // hum at 86 Hz, louder than the two partials of a tone at 1292 Hz: it is
+  // the pitch until mcomb knows the frequencies
+  cvec_zeros(in_cvec);
+  in_cvec->norm[2] = 10.;
+  in_cvec->norm[30] = 5.;
+  in_cvec->norm[60] = 3.;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (fabs(out_cands->data[0] - 2.) > 1e-3)
+    return 1;
+  if (aubio_pitchmcomb_set_samplerate(mcomb, 44100))
+    return 1;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (fabs(out_cands->data[0] - 30.) > 1e-3)
     return 1;
   del_aubio_pitchmcomb(mcomb);
+
   del_cvec(in_cvec);
   del_fvec(out_cands);
 
   if (check_short_spectrum())
+    return 1;
+
+  if (test_steady_level(64) || test_steady_level(1024))
     return 1;
 
   aubio_cleanup();

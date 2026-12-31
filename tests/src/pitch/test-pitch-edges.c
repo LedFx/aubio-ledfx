@@ -7,8 +7,7 @@
 #define WIN 2048
 #define HOP 512
 #define RATE 44100
-// the window is full after WIN / HOP hops; one more, so that the frame before,
-// which mcomb takes phase differences against, is full too
+// the window is full after WIN / HOP hops, and one more
 #define FULL (WIN / HOP)
 // then three more windows: some results change from hop to hop
 #define HOPS (4 * FULL + 4)
@@ -26,10 +25,10 @@ static const char_t *methods[] = {"schmitt", "fcomb",  "mcomb",   "yin",
 static int check_tone(const char_t *method, double freq, smpl_t found) {
   if (!strcmp(method, "fcomb") || !strcmp(method, "mcomb")) {
     // the two read the spectrum, and find the place of the peak between the
-    // bins (21.5 Hz wide), mcomb by its phase advance and fcomb by the bins
-    // beside it, which leaves under 1 Hz on a steady tone. They pick a peak
-    // only in a bin with a neighbor on both sides, which the last bin, at half
-    // the sample rate, has not: they find nothing there.
+    // bins (21.5 Hz wide) by the bins beside it, which leaves under 1 Hz on a
+    // steady tone. They pick a peak only in a bin with a neighbor on both
+    // sides, which the last bin, at half the sample rate, has not: they find
+    // nothing there.
     double want = freq == RATE / 2. ? 0. : freq;
     if (!(fabs(found - want) <= 1.)) {
       PRINT_ERR("%s on %.1f Hz: found %f Hz, expected %.1f Hz\n", method, freq,
@@ -81,14 +80,11 @@ static int check_constant(const char_t *method, double level, smpl_t found,
   // A constant has no period, so which frequency a method reports is down to
   // rounding and only its bounds hold. The confidence has to say so: 0.01
   // leaves room for pyinfft, which keeps a small probability (1e-4) for a
-  // pitch in any signal. mcomb has no confidence and gives 0.
-  int has_confidence = strcmp(method, "mcomb");
-  if (!(found >= 0. && found <= RATE / 2.) ||
-      !(has_confidence ? confidence < .01 : confidence == 0.)) {
+  // pitch in any signal.
+  if (!(found >= 0. && found <= RATE / 2.) || !(confidence < .01)) {
     PRINT_ERR("%s on a constant %g: found %f Hz, confidence %f, expected 0 to"
-              " %d Hz and confidence %s\n",
-              method, level, found, confidence, RATE / 2,
-              has_confidence ? "under 0.01" : "0");
+              " %d Hz and confidence under 0.01\n",
+              method, level, found, confidence, RATE / 2);
     return 1;
   }
   return 0;

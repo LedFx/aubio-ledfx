@@ -63,10 +63,12 @@ extern "C" {
 
   \b \p mcomb : multiple-comb filter
 
-  This fundamental frequency estimation algorithm implements spectral
-  flattening, multi-comb filtering and peak histogramming.
+  The loudest peaks of the spectrum are each tried as the first partials of a
+  pitch, and the comb that most of the peaks fit is taken. Hum, rumble and steady
+  noise count less. The lowest pitch it finds is 1.5 * samplerate / buf_size.
+  See pitch/pitchmcomb.h.
 
-  This method was designed by Juan P. Bello and described in:
+  This method goes back to one by Juan P. Bello, described in:
 
   Juan-Pablo Bello. "Towards the Automated Analysis of Simple Polyphonic
   Music".  PhD thesis, Centre for Digital Music, Queen Mary University of
@@ -280,7 +282,7 @@ smpl_t aubio_pitch_get_silence(aubio_pitch_t *o);
     - `specacf`, `fcomb`, `schmitt`: see aubio_pitchspecacf_get_confidence(),
     aubio_pitchfcomb_get_confidence() and aubio_pitchschmitt_get_confidence()
     - `pyinfft`: the probability that the frame is voiced
-    - `mcomb`: always 0
+    - `mcomb`: see aubio_pitchmcomb_get_confidence()
 
   The silence threshold doesn't change it: it can be high while the pitch of a
   silent block is 0. Nor does the tolerance of specacf, fcomb and schmitt.

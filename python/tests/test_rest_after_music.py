@@ -69,6 +69,7 @@ SMALL = {
     ("tempo beatnn", "get_activation"): (.5, 5., NETWORK),
     ("tempo beatnn", "get_downbeat_activation"): (.5, 5., NETWORK),
     ("notefinder nn", "get_activations"): (.2, 0., NETWORK),
+    ("pitch mcomb", "get_confidence"): (.5, 0., "that of the noise, whose steady level it learns for some seconds"),
     ("pcen", "output"): (.2, 0., "its gain brings up the faintest sound, too"),
 }
 
