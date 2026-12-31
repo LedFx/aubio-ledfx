@@ -1,5 +1,66 @@
 # Changelog
 
+## [1.2.0](https://github.com/LedFx/aubio-ledfx/compare/v1.1.1...v1.2.0) (2026-12-31)
+
+
+### Features
+
+* give the frequencies of mel bands ([#289](https://github.com/LedFx/aubio-ledfx/issues/289)) ([3a27d7a](https://github.com/LedFx/aubio-ledfx/commit/3a27d7a5dd57fd279f70c3d919aca3651b375543))
+* **notes:** give the right note more often, and sooner ([#312](https://github.com/LedFx/aubio-ledfx/issues/312)) ([758accc](https://github.com/LedFx/aubio-ledfx/commit/758accc2141c547abd234b1fbe8e345b1dc17126))
+* **onset:** find more hits, and report fewer of them twice ([#309](https://github.com/LedFx/aubio-ledfx/issues/309)) ([cf3eda7](https://github.com/LedFx/aubio-ledfx/commit/cf3eda7e6f4c993c4287616a6bbb926f0f055e37))
+* **onset:** find more onsets with kl ([#318](https://github.com/LedFx/aubio-ledfx/issues/318)) ([541dff8](https://github.com/LedFx/aubio-ledfx/commit/541dff8da8e7a59b648136e9f3b51e103c7b309e))
+* **onset:** find more onsets, and sooner, with wphase ([#263](https://github.com/LedFx/aubio-ledfx/issues/263)) ([3a0edc8](https://github.com/LedFx/aubio-ledfx/commit/3a0edc84277e606081813f0471d330ea4405951d))
+* **pitch,tempo:** read the unit and the tatum signature back ([#285](https://github.com/LedFx/aubio-ledfx/issues/285)) ([eae56ee](https://github.com/LedFx/aubio-ledfx/commit/eae56ee799530008f1f1ab91a75cfd709f6ff14a))
+* **pitch:** find more pitches with mcomb ([#314](https://github.com/LedFx/aubio-ledfx/issues/314)) ([d1a3a07](https://github.com/LedFx/aubio-ledfx/commit/d1a3a07294efb25f41fcd4c8b7acb49fb88f48e2))
+* **pitch:** let the tolerance work in specacf, fcomb and schmitt ([#311](https://github.com/LedFx/aubio-ledfx/issues/311)) ([0b28042](https://github.com/LedFx/aubio-ledfx/commit/0b280422cd987b24acc45093c9ece2c51d6b613d))
+* **python:** add pcen.reset() and the getters of tss ([#295](https://github.com/LedFx/aubio-ledfx/issues/295)) ([806cfd5](https://github.com/LedFx/aubio-ledfx/commit/806cfd531ac436a634cb08d896ad41e405fca112))
+* **python:** add reset() to five classes, and tempo.was_tatum() ([#299](https://github.com/LedFx/aubio-ledfx/issues/299)) ([37d374d](https://github.com/LedFx/aubio-ledfx/commit/37d374defa1f7ce209bed729f74db221e7ea9c05))
+* **python:** convert arrays of mel, bins and notes, and add mel_frequencies() ([#306](https://github.com/LedFx/aubio-ledfx/issues/306)) ([8328d6c](https://github.com/LedFx/aubio-ledfx/commit/8328d6c58cb0f84b3dceba96a762d08310cb3db6))
+* **python:** one wheel for Python 3.11 and later ([#308](https://github.com/LedFx/aubio-ledfx/issues/308)) ([c2ac3ea](https://github.com/LedFx/aubio-ledfx/commit/c2ac3ea0c2bb15bbf5905e3dc7319866267ed12a))
+* **python:** read a digital_filter's coefficients back ([#307](https://github.com/LedFx/aubio-ledfx/issues/307)) ([328ac79](https://github.com/LedFx/aubio-ledfx/commit/328ac7988d2fea69eb9387b7f137e689be32a0ed))
+* start pvoc, onset, tempo, pitch and notes afresh with reset ([#287](https://github.com/LedFx/aubio-ledfx/issues/287)) ([10552c0](https://github.com/LedFx/aubio-ledfx/commit/10552c0c013a61fa4be5faab030b2dab8731e445))
+* **tempo:** find the beats of "default" in four bands ([#319](https://github.com/LedFx/aubio-ledfx/issues/319)) ([b5f1668](https://github.com/LedFx/aubio-ledfx/commit/b5f1668d4dfcefdef8b0f7e92ee4ede7ded8db4e))
+* **tempo:** keep the beat through a short silence ([#321](https://github.com/LedFx/aubio-ledfx/issues/321)) ([1e97c16](https://github.com/LedFx/aubio-ledfx/commit/1e97c161b0db18930aa736e6eeb51495d33257be))
+
+
+### Bug Fixes
+
+* change nothing when a setting is refused ([#275](https://github.com/LedFx/aubio-ledfx/issues/275)) ([ce9fdd6](https://github.com/LedFx/aubio-ledfx/commit/ce9fdd6f921f4347a2489842bccd7169b627c1fa))
+* **dct:** take the output as the input at every size ([#277](https://github.com/LedFx/aubio-ledfx/issues/277)) ([d4b4233](https://github.com/LedFx/aubio-ledfx/commit/d4b42336d9f6abf88d77005b01b44679599b6b6e))
+* **filterbank:** refuse NaN, infinity and unsorted bands as settings ([#283](https://github.com/LedFx/aubio-ledfx/issues/283)) ([60b83b3](https://github.com/LedFx/aubio-ledfx/commit/60b83b3c71fce00cbce1b7c1e114fba85379ea6f))
+* give the reason when an object can't be made ([#286](https://github.com/LedFx/aubio-ledfx/issues/286)) ([275afb4](https://github.com/LedFx/aubio-ledfx/commit/275afb4a15557244d57ecf5e37950280f0bcf649))
+* **notefinder:** give no folded chroma in silence ([#296](https://github.com/LedFx/aubio-ledfx/issues/296)) ([94652d5](https://github.com/LedFx/aubio-ledfx/commit/94652d5ef4bfbbe5c91afb56dcbe127b1dde6463))
+* **notefinder:** keep a high range within the bands ([#271](https://github.com/LedFx/aubio-ledfx/issues/271)) ([510786a](https://github.com/LedFx/aubio-ledfx/commit/510786a2f0556af9b751389da0a2d64481e84765))
+* **notes:** end no note before the first one ([#278](https://github.com/LedFx/aubio-ledfx/issues/278)) ([4784dd5](https://github.com/LedFx/aubio-ledfx/commit/4784dd5970a27e5b0a86159b3d88a1784d684153))
+* **notes:** end the note when silence comes ([#297](https://github.com/LedFx/aubio-ledfx/issues/297)) ([cddc0f6](https://github.com/LedFx/aubio-ledfx/commit/cddc0f6e1931103ac844ce27f8a4197f1b592c85))
+* **notes:** find more notes in music with several at once ([#320](https://github.com/LedFx/aubio-ledfx/issues/320)) ([26cbd44](https://github.com/LedFx/aubio-ledfx/commit/26cbd44f5bc8bd9367bdb1219a861b5f22123ac2))
+* **notes:** start a note again when it is hit again, and only then ([#317](https://github.com/LedFx/aubio-ledfx/issues/317)) ([87bc4f7](https://github.com/LedFx/aubio-ledfx/commit/87bc4f7be28d2a5a6ea067ec2e83770a4f0cc673))
+* **onset,tempo:** give 0 for a time before the start ([#280](https://github.com/LedFx/aubio-ledfx/issues/280)) ([9a70b1b](https://github.com/LedFx/aubio-ledfx/commit/9a70b1b84151fc84695a2fa6ce5bce24e0e425cb))
+* **onset:** give refused times in the unit they came in ([#270](https://github.com/LedFx/aubio-ledfx/issues/270)) ([6e3f323](https://github.com/LedFx/aubio-ledfx/commit/6e3f32393b66e1f27a2eca15c1b5230bdfe4ead4))
+* **onset:** switch the whitening on with any value but 0 ([#279](https://github.com/LedFx/aubio-ledfx/issues/279)) ([aa15a46](https://github.com/LedFx/aubio-ledfx/commit/aa15a46a28b32922bd0ef6266da22b0621f97993))
+* **pitch:** don't take the logarithm of 0 in fcomb ([#323](https://github.com/LedFx/aubio-ledfx/issues/323)) ([2dc2931](https://github.com/LedFx/aubio-ledfx/commit/2dc29314aaf9391031fb646f8466e17e37feb1b5))
+* **pitch:** read a block with NaN or infinity as silence ([#298](https://github.com/LedFx/aubio-ledfx/issues/298)) ([a157bab](https://github.com/LedFx/aubio-ledfx/commit/a157bab60755fb82d6565ee20bff75b895761317))
+* **pitch:** refuse an input of the wrong size ([#313](https://github.com/LedFx/aubio-ledfx/issues/313)) ([8de814d](https://github.com/LedFx/aubio-ledfx/commit/8de814d8919eddc898b0f7a2a8c1ce858af4adbb))
+* **pvoc:** give the sound back at its own level at every overlap ([#273](https://github.com/LedFx/aubio-ledfx/issues/273)) ([45fe63a](https://github.com/LedFx/aubio-ledfx/commit/45fe63aac8dd7e7a6a40bd2bb9b2e2e7403199b6))
+* **python:** let drums.reset() clear what its getters give ([#304](https://github.com/LedFx/aubio-ledfx/issues/304)) ([a09c1e7](https://github.com/LedFx/aubio-ledfx/commit/a09c1e7554abfcb0f77fca6970314cb31f624144))
+* **python:** say plainly what is wrong with an argument ([#269](https://github.com/LedFx/aubio-ledfx/issues/269)) ([4e26fac](https://github.com/LedFx/aubio-ledfx/commit/4e26facc3c66075743d9af3361b450199b16d223))
+* read a hop with NaN or infinity as silence in notes, onset and tempo ([#302](https://github.com/LedFx/aubio-ledfx/issues/302)) ([021d97b](https://github.com/LedFx/aubio-ledfx/commit/021d97bb759ac213ce05887194ab6e9d0d6c1db8))
+* refuse sizes that don't fit in three math functions ([#315](https://github.com/LedFx/aubio-ledfx/issues/315)) ([cf59bf7](https://github.com/LedFx/aubio-ledfx/commit/cf59bf78815f44127b5a856f771a7404cd8582bd))
+* say what is allowed when a setting is refused ([#288](https://github.com/LedFx/aubio-ledfx/issues/288)) ([e835c27](https://github.com/LedFx/aubio-ledfx/commit/e835c27baedf75882088a0e4ae5b394f29684ec3))
+* **sections:** count only the beats of the tempo object ([#274](https://github.com/LedFx/aubio-ledfx/issues/274)) ([478d989](https://github.com/LedFx/aubio-ledfx/commit/478d98996b822c719da5b3a3da75204fa9f3c7f7))
+* **spectral:** give the same bits from every object on macOS ([#310](https://github.com/LedFx/aubio-ledfx/issues/310)) ([bf286ac](https://github.com/LedFx/aubio-ledfx/commit/bf286ac084ccb08c07b9eae90ed7a6819a21c00e))
+* **spectral:** refuse NaN and infinity as settings of mfcc and tss ([#282](https://github.com/LedFx/aubio-ledfx/issues/282)) ([4fdf82a](https://github.com/LedFx/aubio-ledfx/commit/4fdf82abdd217369f18e20ee8e4768f3e763a242))
+* **spectral:** warn once of band edges that are the same ([#293](https://github.com/LedFx/aubio-ledfx/issues/293)) ([6a3edcf](https://github.com/LedFx/aubio-ledfx/commit/6a3edcf6cd18d5c0e1dd116b26b9caf413ed7ebf))
+* take 0.99 as smoothing, and handle zeros and lengths at the edges ([#284](https://github.com/LedFx/aubio-ledfx/issues/284)) ([81baae7](https://github.com/LedFx/aubio-ledfx/commit/81baae79bb39bef8a784dd4c712dc59c59a50874))
+* **tempo:** stop phase, pulse and bar position when the beats stop ([#300](https://github.com/LedFx/aubio-ledfx/issues/300)) ([450b99c](https://github.com/LedFx/aubio-ledfx/commit/450b99c1bc11e5d970e70c8c93ae17e84bb43e1b))
+* **tempo:** stop the tatums when the beats stop ([#292](https://github.com/LedFx/aubio-ledfx/issues/292)) ([1bd0ba6](https://github.com/LedFx/aubio-ledfx/commit/1bd0ba662678ebe2a3a00eb29a5325c632b37cc2))
+* **tempo:** take the bar position back with the phase ([#276](https://github.com/LedFx/aubio-ledfx/issues/276)) ([fc9408b](https://github.com/LedFx/aubio-ledfx/commit/fc9408badd8dd420872ea82f250b3512ac7cad0a))
+
+
+### Documentation
+
+* **notefinder:** say which quiet notes fall silent first ([#316](https://github.com/LedFx/aubio-ledfx/issues/316)) ([770f89e](https://github.com/LedFx/aubio-ledfx/commit/770f89e7ef018fbd58388ef97e5b4bb29298e78f))
+
 ## [1.1.1](https://github.com/LedFx/aubio-ledfx/compare/v1.1.0...v1.1.1) (2026-12-29)
 
 
