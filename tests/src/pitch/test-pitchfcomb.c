@@ -123,6 +123,56 @@ static int check_click(void) {
   return failed;
 }
 
+// an input longer than the object was made for is refused: it ran past the end
+// of its buffers. The object goes on as before
+static int check_wrong_length(void) {
+  const uint_t lengths[] = {2049, 2050, 9000};
+  uint_t k, i;
+  int failed = 0;
+  smpl_t expected, confidence;
+  aubio_pitchfcomb_t *o = new_aubio_pitchfcomb(2048, 512);
+  fvec_t *full = new_fvec(2048), *out = new_fvec(1);
+  if (!o || !full || !out)
+    return 1;
+  for (i = 0; i < full->length; i++) {
+    full->data[i] = (smpl_t)(.5 * sin(2. * M_PI * i / 50.));
+  }
+  aubio_pitchfcomb_do(o, full, out);
+  expected = out->data[0];
+  confidence = aubio_pitchfcomb_get_confidence(o);
+  if (!(expected > 0)) {
+    PRINT_ERR("a tone: found nothing\n");
+    failed = 1;
+  }
+  for (k = 0; k < sizeof(lengths) / sizeof(lengths[0]); k++) {
+    fvec_t empty = {0, NULL}, *in = lengths[k] ? new_fvec(lengths[k]) : &empty;
+    if (!in)
+      return 1;
+    for (i = 0; i < in->length; i++) {
+      in->data[i] = full->data[i % full->length];
+    }
+    EXPECT_LOGGED(aubio_pitchfcomb_do(o, in, out));
+    if (out->data[0] != 0 || aubio_pitchfcomb_get_confidence(o) != 0) {
+      PRINT_ERR("an input of %d: found %f, confidence %f\n", lengths[k],
+                out->data[0], aubio_pitchfcomb_get_confidence(o));
+      failed = 1;
+    }
+    aubio_pitchfcomb_do(o, full, out);
+    if (out->data[0] != expected ||
+        aubio_pitchfcomb_get_confidence(o) != confidence) {
+      PRINT_ERR("after an input of %d: found %f, not %f\n", lengths[k],
+                out->data[0], expected);
+      failed = 1;
+    }
+    if (in != &empty)
+      del_fvec(in);
+  }
+  del_aubio_pitchfcomb(o);
+  del_fvec(full);
+  del_fvec(out);
+  return failed;
+}
+
 int main(void) {
   int failed = 0;
   uint_t i = 0;
@@ -145,6 +195,7 @@ int main(void) {
   failed |= check_harmonics();
   failed |= check_click();
   failed |= check_tolerance();
+  failed |= check_wrong_length();
   aubio_cleanup();
   return failed;
 }

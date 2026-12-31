@@ -204,7 +204,11 @@ void aubio_pitchspecacf_do(aubio_pitchspecacf_t *p, const fvec_t *input,
   fvec_t *acf = p->acf;
   output->data[0] = 0.;
   p->confidence = 0.;
-  AUBIO_ASSERT_LENGTH(input, p->win->length);
+  if (input->length != p->win->length) {
+    AUBIO_ERR("pitchspecacf: expected an input of %d, got %d\n", p->win->length,
+              input->length);
+    return;
+  }
   // a constant offset would lift the whole autocorrelation above zero
   for (l = 0; l < input->length; l++) {
     mean += p->win->data[l] * input->data[l];

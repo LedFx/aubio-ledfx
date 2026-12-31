@@ -111,27 +111,35 @@ void aubio_pitchyinfast_do(aubio_pitchyinfast_t *o, const fvec_t *input,
   const uint_t length = yin->length;
   uint_t B = o->tmpdata->length;
   uint_t W = o->yin->length; // B / 2
-  const uint_t n = MIN(input->length, B);
   fvec_t tmp_slice, kernel_ptr;
   uint_t tau;
   sint_t period;
   smpl_t tmp2 = 0., mean, rounding, s0 = 0, s1 = 0, s2 = 0, s3 = 0;
   fvec_t *samples = o->tmpdata;
 
+  if (input->length < B) {
+    AUBIO_ERR("pitchyinfast: expected an input of at least %d, got %d\n", B,
+              input->length);
+    // no period, and no confidence in one
+    yin->data[0] = 1;
+    o->peak_pos = 0;
+    out->data[0] = 0;
+    return;
+  }
   // An offset changes no difference, but the two sums below, whose difference
   // would then be lost in their rounding. Four sums side by side are faster
   // than one
-  for (tau = 0; tau + 4 <= n; tau += 4) {
+  for (tau = 0; tau + 4 <= B; tau += 4) {
     s0 += input->data[tau];
     s1 += input->data[tau + 1];
     s2 += input->data[tau + 2];
     s3 += input->data[tau + 3];
   }
-  for (; tau < n; tau++) {
+  for (; tau < B; tau++) {
     s0 += input->data[tau];
   }
   mean = (s0 + s1 + s2 + s3) / (smpl_t)B;
-  for (tau = 0; tau < n; tau++) {
+  for (tau = 0; tau < B; tau++) {
     samples->data[tau] = input->data[tau] - mean;
   }
   // compute r_t(0) + r_t+tau(0)
