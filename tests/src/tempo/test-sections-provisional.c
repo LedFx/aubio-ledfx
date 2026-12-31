@@ -43,7 +43,7 @@ static seen_t run(const fvec_t *x, aubio_sections_t *s, uint_t stop,
                   fmat_t *outs, fvec_t *prob) {
   uint_t hop = PFIX_HOP, n, i, waiting = 0, nbeats = 0;
   seen_t r = {{0, 0, 0, 0}, {0, 0, 0, 0}, 0, 0, 0, 0.};
-  aubio_tempo_t *t = new_aubio_tempo("default", 4096, hop, PFIX_SR);
+  aubio_tempo_t *t = new_aubio_tempo("specflux", 4096, hop, PFIX_SR);
   fvec_t *in = new_fvec(hop), *tout = new_fvec(1);
   fvec_t *out = new_fvec(AUBIO_SECTIONS_NOUT);
   for (n = 0; (n + 1) * hop <= x->length; n++) {
@@ -188,7 +188,7 @@ int main(void) {
   // other rates and hops run
   {
     aubio_sections_t *s = new_aubio_sections(2048, 1024, 44100);
-    aubio_tempo_t *t = new_aubio_tempo("default", 4096, 1024, 44100);
+    aubio_tempo_t *t = new_aubio_tempo("specflux", 4096, 1024, 44100);
     fvec_t *in = new_fvec(1024), *tout = new_fvec(1);
     fvec_t *out = new_fvec(AUBIO_SECTIONS_NOUT);
     uint_t seed = 1;

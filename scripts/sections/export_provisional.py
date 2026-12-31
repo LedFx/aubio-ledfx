@@ -143,7 +143,7 @@ if __name__ == "__main__":
               ch.carr("pfix_events", "unsigned short", [v for e in events for v in e], ch.ints, 16)])
     print(len(f.roots), "trees; fixture:", len(hops), "hops with a probability, highest %.3f," % p.max(initial=0.0), "events", events)
     if "--check" in sys.argv:
-        t, s = aubio.tempo("default", fe.TEMPO_WIN, fe.HOP, fe.SR), aubio.sections(fe.WIN, fe.HOP, fe.SR)
+        t, s = aubio.tempo("specflux", fe.TEMPO_WIN, fe.HOP, fe.SR), aubio.sections(fe.WIN, fe.HOP, fe.SR)
         s.set_provisional(True)
         got: list[tuple[int, int]] = []
         c = np.zeros(len(x) // fe.HOP)

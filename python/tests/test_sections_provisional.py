@@ -31,7 +31,7 @@ def drop() -> Samples:
 def run(x: Samples, s: aubio.sections, lead: Samples | None = None) -> tuple[Samples, list[int], Samples]:
     """the outputs, the provisional state and its probability on each hop of
     x, for a new tempo object; s first hears lead"""
-    t = aubio.tempo("default", 4096, HOP, SR)
+    t = aubio.tempo("specflux", 4096, HOP, SR)
     if lead is not None:
         for i in range(0, len(lead) - HOP + 1, HOP):
             s(lead[i:i + HOP], t)

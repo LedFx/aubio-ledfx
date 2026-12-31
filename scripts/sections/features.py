@@ -82,7 +82,7 @@ def beat_features(x: npt.ArrayLike, sr: int = SR, hop: int = HOP, win: int = WIN
     seconds), its features (n, nfeat) and the outputs on that hop (n, NOUT)
     """
     y = np.ascontiguousarray(x, dtype=aubio.float_type)
-    t = aubio.tempo("default", tempo_win, hop, sr)
+    t = aubio.tempo("specflux", tempo_win, hop, sr)
     s = aubio.sections(win, hop, sr)
     tb: list[float] = []
     F: list[npt.NDArray[np.floating]] = []
