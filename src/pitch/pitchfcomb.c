@@ -38,6 +38,9 @@
 /** power of the highest peak that is only rounding, over that of the offset:
   -100 dB */
 #define FCOMB_ROUNDING ((smpl_t)1e-10)
+/** power that a peak's neighbour has at least, over that of the highest peak: 0
+  has no logarithm */
+#define FCOMB_LEAST ((smpl_t)1e-8)
 /** how far a peak may be from a harmonic: this many bins, and this share of its
   frequency, as the harmonics of a string lie a little too high */
 #define FCOMB_OFF_BINS ((smpl_t)0.35)
@@ -110,6 +113,9 @@ static uint_t aubio_pitchfcomb_peaks(const fvec_t *power,
   // nor is the rounding of an offset a sound, some -140 dB below it
   if (!(top > FCOMB_ROUNDING * (w[0] + w[1])) || !isfinite(top))
     return 0;
+  // nor is one so faint that this rounds to 0, some -400 dB in single precision
+  if (!(top * FCOMB_LEAST > 0))
+    return 0;
   for (k = 2; k + 1 < power->length; k++) {
     smpl_t l, m, r, curve;
     if (!(w[k] > top * FCOMB_FLOOR && w[k] > w[k - 1] && w[k] >= w[k + 1]))
@@ -130,9 +136,9 @@ static uint_t aubio_pitchfcomb_peaks(const fvec_t *power,
     }
     // the parabola through the logarithms of a peak and its neighbours has its
     // vertex where the tone is. They are kept from being 0
-    l = LOG(MAX(w[k - 1], top * (smpl_t)1e-8));
+    l = LOG(MAX(w[k - 1], top * FCOMB_LEAST));
     m = LOG(w[k]);
-    r = LOG(MAX(w[k + 1], top * (smpl_t)1e-8));
+    r = LOG(MAX(w[k + 1], top * FCOMB_LEAST));
     curve = l - 2 * m + r;
     // three nearly equal ones can have the same logarithm, and no vertex
     peaks[n].bin = (smpl_t)k + (curve < 0 ? (l - r) / (2 * curve) : 0);
