@@ -59,6 +59,9 @@
 #define AUBIO_NOTES_SAME_RANGE ((smpl_t).7)
 /** the same note starts again if the level has risen by this much, in dB */
 #define AUBIO_NOTES_REPEAT_RISE ((smpl_t)5.)
+/** in place of the level of a hop that was not there yet, in dB: above that of
+ * any sound, so that no rise is measured from it */
+#define AUBIO_NOTES_NO_LEVEL ((smpl_t)1000.)
 /** a vibrato goes back and forth between pitches less than this apart, in
  * semitones */
 #define AUBIO_NOTES_VIBRATO_RANGE ((smpl_t)3.)
@@ -214,7 +217,7 @@ void aubio_notes_reset(aubio_notes_t *o) {
   aubio_pitchyinfft_reset(o->low_pitch);
   fvec_zeros(o->pitches);
   fvec_zeros(o->confidences);
-  fvec_zeros(o->levels);
+  fvec_set_all(o->levels, AUBIO_NOTES_NO_LEVEL);
   o->isready = 0;
   o->since = UINT_MAX;
   o->rise = 0;
@@ -321,10 +324,16 @@ static uint_t aubio_notes_is_mixed(const aubio_notes_t *o, smpl_t pitch) {
   return nearest >= 2. && fabs(ratio / nearest - 1.) < .02;
 }
 
+/** the MIDI note of a pitch. They end at 127, and a pitch can be above that, from
+ * 12.9 kHz */
+static smpl_t aubio_notes_number(smpl_t pitch) {
+  return MAX(0, MIN(127, ROUND(pitch)));
+}
+
 /** whether this pitch is another note than the one that is on. A vibrato or a
  * slide within one note is not */
 static uint_t aubio_notes_is_other(const aubio_notes_t *o, smpl_t pitch) {
-  return ROUND(pitch) != o->curnote &&
+  return aubio_notes_number(pitch) != o->curnote &&
          ABS(pitch - o->curpitch) >= AUBIO_NOTES_SAME_RANGE;
 }
 
@@ -404,7 +413,7 @@ static void aubio_notes_start(aubio_notes_t *o, smpl_t pitch, smpl_t level,
                               fvec_t *notes) {
   notes->data[2] = o->curnote;
   o->lastpitch = o->curnote != 0 ? o->curpitch : 0;
-  o->curnote = MAX(0, MIN(127, ROUND(pitch)));
+  o->curnote = aubio_notes_number(pitch);
   o->curpitch = pitch;
   if (o->curnote > 0)
     aubio_notes_set_note_on(notes, o->curnote, level);

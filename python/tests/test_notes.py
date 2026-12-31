@@ -121,6 +121,19 @@ class aubio_notes_start(TestCase):
                                x.astype(float_type), hop_size)
             assert_equal([n for _, n in ons], expected)
 
+    def test_small_rise_above_0_db(self):
+        # the levels from before the first block counted as 0 dB: in a tone of 5 dB,
+        # a rise of 1.6 dB in the first 70 ms was one of 6.6 dB, and the note started
+        # again
+        samplerate, hop_size = 44100, 256
+        x = 2.5 * np.sin(2 * np.pi * 880 * np.arange(9000) / samplerate)
+        x[1800:] *= 1.2
+        o = notes('default', 1024, hop_size, samplerate)
+        for _ in range(2):
+            ons, _ = run_notes(o, x.astype(float_type), hop_size)
+            assert_equal([n for _, n in ons], [81])
+            o.reset()
+
     def steps(self, midis: list[int], levels: list[float], length: float,
               samplerate: int, partials: int = 1) -> np.ndarray:
         """ tones without a gap: each of these notes at these levels, in dB """
@@ -195,6 +208,17 @@ class aubio_notes_start(TestCase):
                                       hop_size)
                 assert_equal([n for _, n in ons], [midi])
                 assert_equal(offs, [])
+
+    def test_above_the_highest_note(self):
+        # 16 and 13 kHz are both above note 127: the step between them ended it and
+        # started it again
+        samplerate, hop_size = 96000, 512
+        f = np.repeat([16000., 13000.], samplerate // 2)
+        x = .3 * np.sin(2 * np.pi * np.cumsum(f) / samplerate)
+        ons, offs = run_notes(notes('default', 4096, hop_size, samplerate),
+                              x.astype(float_type), hop_size)
+        assert_equal([n for _, n in ons], [127])
+        assert_equal(offs, [])
 
     def test_release_after_an_attack(self):
         # the level falls by 20 dB within 50 ms, before the note comes: later a drop
