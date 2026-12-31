@@ -121,6 +121,20 @@ class aubio_notes_start(TestCase):
                                x.astype(float_type), hop_size)
             assert_equal([n for _, n in ons], expected)
 
+    def test_same_note_hit_again(self):
+        # each hit starts as loud as the first and decays by 13 dB. With 4096 the
+        # onset comes 100 ms after it, and only the first gave a note
+        samplerate, hop_size = 30000, 500
+        for midi in (45, 60, 67):
+            t = np.arange(int(.3 * samplerate)) / samplerate
+            hit = (self.steps([midi], [-10], .3, samplerate, 6) * np.exp(-5 * t) *
+                   np.minimum(1, t / .005))
+            x = np.r_[np.zeros(samplerate // 5), np.tile(hit, 4)].astype(float_type)
+            for buf_size in (1024, 4096):
+                ons, _ = run_notes(notes('default', buf_size, hop_size, samplerate),
+                                   x, hop_size)
+                assert_equal([n for _, n in ons], [midi] * 4)
+
     def test_small_rise_above_0_db(self):
         # the levels from before the first block counted as 0 dB: in a tone of 5 dB,
         # a rise of 1.6 dB in the first 70 ms was one of 6.6 dB, and the note started

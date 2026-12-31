@@ -59,6 +59,11 @@
 #define AUBIO_NOTES_SAME_RANGE ((smpl_t).7)
 /** the same note starts again if the level has risen by this much, in dB */
 #define AUBIO_NOTES_REPEAT_RISE ((smpl_t)5.)
+/** the level is looked at this far back for a rise, in s, or half the onset window
+ * and AUBIO_NOTES_RISE_MORE if that is longer: an onset comes that much after its
+ * sound */
+#define AUBIO_NOTES_RISE_TIME .07
+#define AUBIO_NOTES_RISE_MORE .04
 /** in place of the level of a hop that was not there yet, in dB: above that of
  * any sound, so that no rise is measured from it */
 #define AUBIO_NOTES_NO_LEVEL ((smpl_t)1000.)
@@ -130,6 +135,7 @@ static uint_t aubio_notes_hops(const aubio_notes_t *o, double seconds,
 aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
                                uint_t hop_size, uint_t samplerate) {
   aubio_notes_t *o = AUBIO_NEW(aubio_notes_t);
+  double rise_time;
 
   if (!o) {
     return NULL;
@@ -191,7 +197,9 @@ aubio_notes_t *new_aubio_notes(const char_t *method, uint_t buf_size,
   o->back = MAX(o->change, aubio_notes_hops(o, .12, 2) + 1);
   o->pitches = new_fvec(MAX(o->mixed, o->back));
   o->confidences = new_fvec(MAX(o->mixed, o->back));
-  o->levels = new_fvec(aubio_notes_hops(o, .07, 1) + 1);
+  rise_time = .5 * o->onset_buf_size / samplerate + AUBIO_NOTES_RISE_MORE;
+  rise_time = MAX(AUBIO_NOTES_RISE_TIME, rise_time);
+  o->levels = new_fvec(aubio_notes_hops(o, rise_time, 1) + 1);
 
   if (!o->onset_output || !o->pitch_output || !o->low_samples ||
       !o->low_pitch || !o->pitches || !o->confidences || !o->levels)
