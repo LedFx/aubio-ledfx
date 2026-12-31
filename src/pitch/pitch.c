@@ -114,6 +114,9 @@ static void aubio_pitch_do_pyinfft(aubio_pitch_t *p, const fvec_t *ibuf,
 static smpl_t aubio_pitch_conf_yin(void *p) {
   return aubio_pitchyin_get_confidence(p);
 }
+static smpl_t aubio_pitch_conf_mcomb(void *p) {
+  return aubio_pitchmcomb_get_confidence(p);
+}
 static smpl_t aubio_pitch_conf_yinfft(void *p) {
   return aubio_pitchyinfft_get_confidence(p);
 }
@@ -223,6 +226,8 @@ aubio_pitch_t *new_aubio_pitch(const char_t *pitch_mode, uint_t bufsize,
     if (!p->pv || !p->fftgrain || !p->p_object)
       goto beach;
     p->detect_cb = aubio_pitch_do_mcomb;
+    p->conf_cb = aubio_pitch_conf_mcomb;
+    aubio_pitchmcomb_set_samplerate(p->p_object, samplerate);
     break;
   case aubio_pitcht_fcomb:
     p->buf = new_fvec(bufsize);
@@ -528,7 +533,7 @@ void aubio_pitch_do(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
 
 /* do method for each algorithm */
 void aubio_pitch_do_mcomb(aubio_pitch_t *p, const fvec_t *ibuf, fvec_t *obuf) {
-  aubio_pvoc_do(p->pv, ibuf, p->fftgrain);
+  aubio_pvoc_do_norm(p->pv, ibuf, p->fftgrain);
   aubio_pitchmcomb_do(p->p_object, p->fftgrain, obuf);
   obuf->data[0] =
       aubio_bintofreq(obuf->data[0], (smpl_t)p->samplerate, (smpl_t)p->bufsize);

@@ -77,8 +77,7 @@ int main(void) {
   del_cvec(in_cvec);
   del_fvec(out_cands);
 
-  // below 30 samples, the spectrum is shorter than the 16 bins the adaptive
-  // threshold takes around each bin: rejected
+  // below 30 samples, the spectrum has no room for a comb: rejected
   if (new_aubio_pitchmcomb(16, 16))
     return 1;
   if (new_aubio_pitchmcomb(28, 7))
@@ -105,7 +104,32 @@ int main(void) {
   cvec_norm_set_all(in_cvec, 1.);
   in_cvec->norm[30] = 10.;
   aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
-  if (!isfinite(out_cands->data[0]))
+  if (fabs(out_cands->data[0] - 30.) > 1e-3)
+    return 1;
+  // a broken bin elsewhere doesn't hide the peak
+  in_cvec->norm[100] = NAN;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (fabs(out_cands->data[0] - 30.) > 1e-3)
+    return 1;
+  // nor does it, with an infinite one, make the pitch NaN
+  in_cvec->norm[30] = INFINITY;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (!isfinite(out_cands->data[0]) ||
+      !isfinite(aubio_pitchmcomb_get_confidence(mcomb)))
+    return 1;
+  // hum at 86 Hz, louder than the two partials of a tone at 1292 Hz: it is
+  // the pitch until mcomb knows the frequencies
+  cvec_zeros(in_cvec);
+  in_cvec->norm[2] = 10.;
+  in_cvec->norm[30] = 5.;
+  in_cvec->norm[60] = 3.;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (fabs(out_cands->data[0] - 2.) > 1e-3)
+    return 1;
+  if (aubio_pitchmcomb_set_samplerate(mcomb, 44100))
+    return 1;
+  aubio_pitchmcomb_do(mcomb, in_cvec, out_cands);
+  if (fabs(out_cands->data[0] - 30.) > 1e-3)
     return 1;
   del_aubio_pitchmcomb(mcomb);
   del_cvec(in_cvec);

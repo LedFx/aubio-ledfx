@@ -50,10 +50,6 @@
     "bugprone-macro-parentheses": 1,
     "bugprone-narrowing-conversions": 4
   },
-  "src/pitch/pitchmcomb.c": {
-    "bugprone-multi-level-implicit-pointer-conversion": 1,
-    "bugprone-narrowing-conversions": 14
-  },
   "src/pitch/pitchpyinfft.c": {
     "bugprone-implicit-widening-of-multiplication-result": 9,
     "bugprone-narrowing-conversions": 8

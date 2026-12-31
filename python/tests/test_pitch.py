@@ -1,6 +1,7 @@
 #! /usr/bin/env python
 
 from numpy.testing import TestCase, assert_equal
+import numpy as np
 from numpy import sin, arange, mean, median, isnan, pi, log2, random, floating
 from numpy.typing import NDArray
 from aubio import fvec, pitch, freqtomidi, float_type
@@ -319,11 +320,76 @@ class aubio_pitch_wrong_params(TestCase):
         p(fvec(1))
 
     def test_mcomb_small_buffer(self):
-        """ mcomb read past a spectrum shorter than its 16-bin threshold window """
+        """ mcomb refuses a window that is too short for its combs """
         with self.assertRaises(RuntimeError):
             pitch('mcomb', 16, 16, 44100)
         p = pitch('mcomb', 32, 16, 44100)
         p(sin(arange(16, dtype=float_type)).astype(float_type))
+
+class aubio_pitch_mcomb(TestCase):
+
+    settings = [(4096, 500, 30000), (2048, 256, 30000), (4096, 512, 44100), (2048, 512, 44100)]
+
+    def tone(self, freq: float, amplitudes: list[float],
+             setting: tuple[int, int, int]) -> np.ndarray:
+        """ half a second of a pitch, its partials with these amplitudes """
+        _, hop_size, samplerate = setting
+        t = arange(samplerate // 2 // hop_size * hop_size) / samplerate
+        # the phases are any that don't add up to a click
+        return np.sum([a * sin(2. * pi * freq * (k + 1) * t + k * k)
+                       for k, a in enumerate(amplitudes)], axis=0)
+
+    def run_hops(self, setting: tuple[int, int, int],
+                 signal: np.ndarray) -> np.ndarray:
+        """ pitch and confidence, once the window is full """
+        buf_size, hop_size, samplerate = setting
+        p = pitch('mcomb', buf_size, hop_size, samplerate)
+        p.set_silence(-200)
+        blocks = signal.astype(float_type).reshape(-1, hop_size)
+        out = np.array([(p(b)[0], p.get_confidence()) for b in blocks])
+        return out[buf_size // hop_size + 1:].T
+
+    def assert_pitch(self, setting: tuple[int, int, int], signal: np.ndarray,
+                     freq: float) -> np.ndarray:
+        found, confidence = self.run_hops(setting, signal)
+        cents = 1200 * np.abs(log2(np.maximum(found, 1.) / freq))
+        assert cents.max() < 10., (setting, freq, cents.max(), found[:5])
+        return confidence
+
+    def test_strong_upper_partial(self):
+        """ the pitch is found when a partial above the fifth is the loudest """
+        for setting in self.settings:
+            for freq in [130.81, 196., 261.63]:
+                self.assert_pitch(setting, self.tone(
+                    freq, [.1, .1, .08, .08, .1, .3, .1, .05], setting), freq)
+
+    def test_hum(self):
+        """ mains hum louder than the music isn't taken for the pitch """
+        for setting in self.settings:
+            for mains in [50., 60.]:
+                hum = self.tone(mains, [.3, .01, .1], setting)
+                for freq in [329.63, 440., 783.99]:
+                    self.assert_pitch(setting, hum + self.tone(
+                        freq, [.2, .12, .08, .04], setting), freq)
+
+    def test_low_notes(self):
+        """ the weighting against hum leaves low notes alone """
+        for freq in [41.2, 55., 98.]:
+            self.assert_pitch(self.settings[0], self.tone(freq, [.3, .15, .08, .04],
+                                                          self.settings[0]), freq)
+
+    def test_confidence(self):
+        """ the confidence was always 0 """
+        for setting in self.settings:
+            tone = self.tone(220., [.3, .2, .1, .05], setting)
+            noise = .2 * np.random.default_rng(1).standard_normal(len(tone))
+            assert self.assert_pitch(setting, tone, 220.).min() > .95
+            # partials beyond the comb's don't count, nor does the level
+            saw = self.tone(110., [.3 / k for k in range(1, 40)], setting)
+            assert self.assert_pitch(setting, saw, 110.).min() > .9
+            assert self.assert_pitch(setting, tone / 100, 220.).min() > .95
+            assert median(self.run_hops(setting, noise)[1]) < .5
+            assert_equal(self.run_hops(setting, 0 * tone), 0)
 
 class aubio_pitch_units(TestCase):
 

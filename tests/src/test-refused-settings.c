@@ -234,6 +234,14 @@ CHECK(pitchpyinfft, aubio_pitchpyinfft_t,
       length = 1; GET(aubio_pitchpyinfft_get_confidence(o));
       GET(aubio_pitchpyinfft_get_lag(o)), del_aubio_pitchpyinfft)
 
+static uint_t bad_pitchmcomb(aubio_pitchmcomb_t *o, uint_t i) {
+  return i ? NO_MORE : aubio_pitchmcomb_set_samplerate(o, 0);
+}
+CHECK(pitchmcomb, aubio_pitchmcomb_t, new_aubio_pitchmcomb(WIN, HOP),
+      aubio_pitchmcomb_set_samplerate(o, RATE),
+      aubio_pitchmcomb_do(o, grain, OUT(1));
+      length = 1; GET(aubio_pitchmcomb_get_confidence(o)), del_aubio_pitchmcomb)
+
 static uint_t bad_notes(aubio_notes_t *o, uint_t i) {
   switch (i) {
   case 0:
@@ -621,6 +629,7 @@ int main(void) {
   failed += check_pitchyin();
   failed += check_pitchyinfast();
   failed += check_pitchyinfft();
+  failed += check_pitchmcomb();
   failed += check_pitchspecacf();
   failed += check_pitchfcomb();
   failed += check_pitchschmitt();

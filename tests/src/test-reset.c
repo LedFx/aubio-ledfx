@@ -292,7 +292,8 @@ CHECK(pitchfcomb, aubio_pitchfcomb_t, new_aubio_pitchfcomb(WIN, HOP), (void)o,
       del_aubio_pitchfcomb)
 /* a spectrum, */
 CHECK(pitchmcomb, aubio_pitchmcomb_t, new_aubio_pitchmcomb(WIN, HOP), (void)o,
-      aubio_pitchmcomb_do(o, grain, OUT(1)), (void)0, aubio_pitchmcomb_reset,
+      aubio_pitchmcomb_do(o, grain, OUT(1)),
+      GET(aubio_pitchmcomb_get_confidence(o)), aubio_pitchmcomb_reset,
       del_aubio_pitchmcomb)
 /* and a lag */
 CHECK(pitchpyinfft, aubio_pitchpyinfft_t,

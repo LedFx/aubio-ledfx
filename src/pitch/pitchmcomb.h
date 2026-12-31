@@ -22,10 +22,18 @@
 
   Pitch detection using multiple-comb filter
 
-  This fundamental frequency estimation algorithm implements spectral
-  flattening, multi-comb filtering and peak histogramming.
+  The partials of a pitch are peaks of the spectrum, at whole multiples of its
+  frequency. Each of the loudest peaks is tried as one of the first partials,
+  which gives a comb each. The peaks on a comb's teeth count for it and those
+  between them against it, and the best comb is taken. The pitch is then
+  a weighted mean of what the peaks on the comb say. Each spectrum is judged on
+  its own.
 
-  This method was designed by Juan P. Bello and described in:
+  Partials closer than some 1.5 bins are one peak: the lowest pitch is
+  1.5 * samplerate / buf_size, so 32 Hz with 2048 samples at 44100 Hz. A lower
+  one gives no pitch or a wrong one.
+
+  This method goes back to one by Juan P. Bello, described in:
 
   Juan-Pablo Bello. "Towards the Automated Analysis of Simple Polyphonic
   Music".  PhD thesis, Centre for Digital Music, Queen Mary University of
@@ -50,7 +58,9 @@ typedef struct _aubio_pitchmcomb_t aubio_pitchmcomb_t;
   \param p pitch detection object as returned by new_aubio_pitchmcomb
   \param in_fftgrain input signal spectrum as computed by aubio_pvoc_do. One
   shorter than that of the size at creation is refused: \p out_cands is 0
-  \param out_cands pitch candidate frequenciess, in bins
+  \param out_cands the pitch, in bins, or 0 for none
+
+  Only the magnitudes of the spectrum are read, not its phases.
 
 */
 void aubio_pitchmcomb_do(aubio_pitchmcomb_t *p, const cvec_t *in_fftgrain,
@@ -61,13 +71,38 @@ void aubio_pitchmcomb_do(aubio_pitchmcomb_t *p, const cvec_t *in_fftgrain,
   \param buf_size length of the FFT that made the spectrum, from 30 to
   2147483647. Only the lower limit is checked. Any size in that range will do,
   as no FFT is made here.
-  \param hop_size step size between two consecutive analysis instant, at least 1
+  \param hop_size step size between two consecutive analysis instant, at least
+  1. It doesn't change the result.
 
   \return a new object, or NULL if a size is refused or memory can't be
   allocated
 
 */
 aubio_pitchmcomb_t *new_aubio_pitchmcomb(uint_t buf_size, uint_t hop_size);
+
+/** say at which rate the signal was sampled
+
+  \param p pitch detection object as returned by new_aubio_pitchmcomb
+  \param samplerate sampling rate of the signal, in Hz, from 1
+
+  \return 0 if successful, non-zero otherwise
+
+  Then the partials below some 200 Hz count less in the choice of the pitch, so
+  that hum and rumble don't pass for one. Without this call, all count alike.
+
+*/
+uint_t aubio_pitchmcomb_set_samplerate(aubio_pitchmcomb_t *p,
+                                       uint_t samplerate);
+
+/** get the confidence of the last pitch
+
+  \param p pitch detection object as returned by new_aubio_pitchmcomb
+
+  \return how well the peaks of the spectrum, up to the tenth partial, fit the
+  pitch: from 0 (also when there is no pitch) to 1
+
+*/
+smpl_t aubio_pitchmcomb_get_confidence(const aubio_pitchmcomb_t *p);
 
 /** forget the input so far
 
