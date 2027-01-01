@@ -90,7 +90,8 @@ Threads
 
 Different objects can be used by different threads at the same time. On
 ordinary Python the GIL still lets only one of them compute at a time: the
-objects keep it during a call.
+objects keep it during a call. Only :class:`livebeat` lets go of it, as it takes
+far longer than the others.
 
 The wheels for free-threaded Python (3.14t and 3.15t, added in aubio-ledfx
 1.1) leave the GIL off, so threads compute at the same time, each with its
@@ -100,7 +101,8 @@ An object keeps state between calls: a :class:`tempo` its beat history, a
 :class:`pvoc` its last window. Threads that share one do not crash, as its
 calls run one after another, but their blocks mix into one stream and the
 results are of no use. Give each thread its own objects, or keep the calls in
-order with a lock.
+order with a lock. A :class:`livebeat` that another thread is calling raises a
+RuntimeError instead of waiting.
 
 An object reuses its output arrays (``a = o(x); b = o(y)`` gives ``a is b``),
 so another thread's call overwrites the values you are reading. With a shared

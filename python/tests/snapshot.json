@@ -6,7 +6,7 @@
     "window", "zero_crossing_rate"
   ],
   "ufuncs": ["freqtomidi", "miditofreq", "unwrap2pi"],
-  "others": ["float_type"],
+  "others": ["float_type", "livebeat"],
   "classes": {
     "chroma": {
       "attributes": {"buf_size": 1024, "samplerate": 44100},

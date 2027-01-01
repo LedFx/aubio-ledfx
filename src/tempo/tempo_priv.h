@@ -20,8 +20,8 @@
 
 /** \file
 
-  Private: what aubio_sections_t needs to know, and what lets the tests reach
-  long running times. Not installed (see src/meson.build).
+  Private: what aubio_sections_t and aubio_livebeat_t need to know, and what
+  lets the tests reach long running times. Not installed (see src/meson.build).
 
 */
 
@@ -34,6 +34,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** for how long the beat goes on in silence, in seconds, and the longest: here
+    and in aubio_livebeat_t */
+#define AUBIO_TEMPO_HOLD 2
+#define AUBIO_TEMPO_HOLD_MAX 10
 
 /** 1 if the last aubio_tempo_do() found a beat, else 0
 

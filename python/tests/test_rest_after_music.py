@@ -16,6 +16,7 @@ from collections.abc import Callable
 import numpy as np
 import numpy.typing as npt
 import pytest
+from livebeat_model import made_up_model
 
 import aubio
 
@@ -43,6 +44,10 @@ HELD = {
     ("tempo", "get_last_tatum"): LAST,
     ("tempo", "get_bpm"): SONG, ("tempo", "get_period"): SONG, ("tempo", "get_period_s"): SONG,
     ("tempo", "get_bar_beat"): SONG, ("tempo", "get_bar_position"): SONG, ("tempo", "get_bar_confidence"): SONG,
+    ("livebeat", "get_last"): LAST, ("livebeat", "get_last_s"): LAST,
+    ("livebeat", "get_last_ms"): LAST, ("livebeat", "get_count"): "a count",
+    ("livebeat", "get_bpm"): SONG, ("livebeat", "get_period_s"): SONG,
+    ("livebeat", "get_position"): "the last beat, as get_bar_position() of tempo",
     ("onset", "get_last"): LAST, ("onset", "get_last_s"): LAST, ("onset", "get_last_ms"): LAST,
     ("sections", "output"): SONG, ("sections", "get_probability"): SONG, ("sections", "get_intensity"): SONG,
     ("sections", "get_riser"): SONG, ("sections", "get_section"): SONG, ("sections", "get_breakdown"): SONG,
@@ -68,6 +73,8 @@ SMALL = {
     # it goes on with the rhythm for 3 or 4 s
     **{(f"tempo beatnn{hold}", f"get_{name}"): (.5, 5., NETWORK) for hold in ("", " no hold")
        for name in ("activation", "downbeat_activation")},
+    # the made-up one hardly hears whether there is sound
+    ("livebeat", "get_activation"): (1., 0., NETWORK),
     ("notefinder nn", "get_activations"): (.2, 0., NETWORK),
     ("pitch mcomb", "get_confidence"): (.5, 0., "that of the noise, whose steady level it learns for some seconds"),
     ("pcen", "output"): (.2, 0., "its gain brings up the faintest sound, too"),
@@ -197,6 +204,11 @@ def make_sections() -> Made:
     return o, step
 
 
+def make_livebeat() -> Made:
+    o = aubio.livebeat(made_up_model(), HOP, SR)
+    return o, lambda hop: {"output": as_values(o(hop))}
+
+
 def make_pvoc() -> Made:
     o = aubio.pvoc(1024, HOP)
 
@@ -265,6 +277,8 @@ CASES = [
     # a few snares come in the first 0.8 s, see drums.h
     Case("drums", make_drums, .8),
     Case("sections", make_sections, .6),
+    # it goes on for 2 s, see set_hold_s()
+    Case("livebeat", make_livebeat, 2.1),
     Case("pvoc", make_pvoc),
     *(Case(f"specdesc {m}", of_spectra("specdesc", 1024, m, 1024))
       for m in [*ONSETS[:-1], "centroid", "spread", "skewness", "kurtosis", "slope", "decrease", "rolloff",

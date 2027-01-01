@@ -50,7 +50,10 @@ UNKNOWN_DESCRIPTOR = (
     " decrease, rolloff, flatness."
 )
 CHANGED |= {
-    case: (f"RuntimeError: AUBIO ERROR: {said}", "says what is wrong with which argument")
+    case: (
+        f"RuntimeError: AUBIO ERROR: {said}",
+        "says what is wrong with which argument",
+    )
     for case, said in {
         "fft(win_s=1)": "fft: got size 1, but can not be < 2",
         "fft(win_s=True)": "fft: got size 1, but can not be < 2",
@@ -295,12 +298,18 @@ class Snapshot(TypedDict):
 # ------------------------------------------------------------- what aubio has
 
 PUBLIC = {name: x for name, x in vars(_aubio).items() if not name.startswith("_")}
-CLASSES = {name: x for name, x in sorted(PUBLIC.items()) if isinstance(x, type)}
+# can't be made without a file that isn't here: test_livebeat.py has its calls
+NEEDS_A_MODEL = "livebeat"
+CLASSES = {
+    name: x
+    for name, x in sorted(PUBLIC.items())
+    if isinstance(x, type) and name != NEEDS_A_MODEL
+}
 UFUNCS = sorted(name for name, x in PUBLIC.items() if isinstance(x, np.ufunc))
 FUNCTIONS = sorted(
     name
     for name, x in PUBLIC.items()
-    if callable(x) and name not in CLASSES and name not in UFUNCS
+    if callable(x) and name not in (*CLASSES, *UFUNCS, NEEDS_A_MODEL)
 )
 
 
@@ -541,6 +550,8 @@ def cases() -> list[str]:
         "window('hanning')",
     ]
     for name, parameters in signatures().items():
+        if name.startswith(NEEDS_A_MODEL):
+            continue
         if name in CLASSES:
             found += constructor_cases(name, parameters)
             found += attribute_cases(name)

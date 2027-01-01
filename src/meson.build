@@ -45,6 +45,8 @@ aubio_sources += files(
   'tempo/bandtracker.c',
   'tempo/beatnn.c',
   'tempo/beattracking.c',
+  'tempo/livebeat.c',
+  'tempo/livebeat_base.c',
   'tempo/sections.c',
   'tempo/tempo.c',
   'temporal/a_weighting.c',
@@ -97,13 +99,43 @@ ooura_lib = static_library('aubio_ooura',
 )
 aubio_extra_objects += ooura_lib.extract_all_objects(recursive: false)
 
+# The network of tempo/livebeat.c, once more for the vector instructions that only
+# some x86 processors have. It asks the processor before it uses them.
+livebeat_c_args = []
+if host_machine.cpu_family() == 'x86_64'
+  if cc.get_argument_syntax() == 'msvc'
+    livebeat_simd = {'avx2': ['/arch:AVX2'], 'avx512': ['/arch:AVX512']}
+  else
+    livebeat_simd = {
+      'avx2': ['-mavx2', '-mfma', '-mf16c'],
+      'avx512': ['-mavx2', '-mfma', '-mf16c', '-mavx512f', '-mprefer-vector-width=512'],
+    }
+  endif
+  foreach name, args : livebeat_simd
+    if cc.has_multi_arguments(args)
+      livebeat_lib = static_library('aubio_livebeat_' + name,
+        files('tempo/livebeat_' + name + '.c'),
+        c_args: ['-DHAVE_CONFIG_H'] + args,
+        include_directories: [aubio_inc, config_inc],
+        dependencies: math_dep,
+        gnu_symbol_visibility: 'hidden',
+        override_options: ['optimization=3'],
+        pic: true,
+        install: false,
+      )
+      aubio_extra_objects += livebeat_lib.extract_all_objects(recursive: false)
+      livebeat_c_args += '-DLIVEBEAT_HAVE_' + name.to_upper()
+    endif
+  endforeach
+endif
+
 # Build library objects
 aubio_lib_objects = static_library('aubio_objects',
   aubio_sources,
   objects: aubio_extra_objects,
   include_directories: [aubio_inc, config_inc],
   dependencies: dependencies,
-  c_args: ['-DHAVE_CONFIG_H'] + strict_c_args + numeric_c_args,
+  c_args: ['-DHAVE_CONFIG_H'] + livebeat_c_args + strict_c_args + numeric_c_args,
   pic: true,
   install: false,
 )
@@ -164,6 +196,7 @@ subdir_headers = [
   'spectral/specdesc.h',
   'spectral/tss.h',
   'tempo/beattracking.h',
+  'tempo/livebeat.h',
   'tempo/sections.h',
   'tempo/tempo.h',
   'temporal/a_weighting.h',

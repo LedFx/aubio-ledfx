@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 import numpy as np
 import pytest
+from livebeat_model import made_up_model
 
 import aubio
 
@@ -31,6 +32,7 @@ NAMES: dict[str, object] = {
     "drums": aubio.drums(),
     "fft": aubio.fft(),
     "filterbank": aubio.filterbank(),
+    "livebeat": aubio.livebeat(made_up_model()),
     "mfcc": aubio.mfcc(),
     "onset": aubio.onset(),
     "sections": aubio.sections(),
@@ -302,6 +304,31 @@ ROWS: list[tuple[str, type[Exception], str]] = [
         "aubio.tempo().set_hold_s(-1)",
         ValueError,
         "AUBIO ERROR: tempo: hold should be from 0 to 10 s, got -1",
+    ),
+    (
+        "aubio.livebeat()",
+        TypeError,
+        "livebeat() missing argument 'model'",
+    ),
+    (
+        "aubio.livebeat('nope')",
+        TypeError,
+        "livebeat() argument 'model' must be bytes, not str",
+    ),
+    (
+        "aubio.livebeat(b'nope')",
+        RuntimeError,
+        "AUBIO ERROR: livebeat: this is not a model",
+    ),
+    (
+        "livebeat.set_hold_s(11)",
+        ValueError,
+        "AUBIO ERROR: livebeat: hold should be from 0 to 10 s, got 11",
+    ),
+    (
+        "livebeat(hop[:3])",
+        ValueError,
+        "input of livebeat must have length 512, not 3",
     ),
     (
         "onset.set_default_parameters('nope')",

@@ -16,6 +16,9 @@ Analysis
 .. autoclass:: tempo
   :members:
 
+.. autoclass:: livebeat
+  :members:
+
 .. autoclass:: sections
   :members:
 

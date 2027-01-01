@@ -62,6 +62,7 @@ foreach name : [
   'pitch.pxi',
   'pvoc.pxi',
   'sections.pxi',
+  'livebeat.pxi',
   'shared.pxi',
   'specdesc.pxi',
   'tempo.pxi',
