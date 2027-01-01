@@ -107,8 +107,8 @@ MSAN_SYMBOLIZER_PATH=$(clang --print-prog-name=llvm-symbolizer) \
 ## Fuzzing
 
 The libFuzzer harnesses in [`fuzz`](fuzz) make up arguments and audio and give
-them to the library, built with ASan and UBSan. There are four: `specdesc`
-(spectral descriptors), `onset`, `pitch` and `tempo`.
+them to the library, built with ASan and UBSan. There are five: `specdesc`
+(spectral descriptors), `onset`, `pitch`, `tempo` and `livebeat`.
 [`fuzz.yml`](../.github/workflows/fuzz.yml) runs each for 10 minutes once a week,
 and when started by hand (`gh workflow run Fuzzing`).
 
@@ -122,7 +122,7 @@ uv run --no-sync meson compile -C builddir_fuzz
 ASAN_OPTIONS=quarantine_size_mb=32 builddir_fuzz/tests/fuzz/fuzz-pitch -seed=1 -max_total_time=600 -use_cmp=0 -len_control=0 -max_len=4096 -timeout=10 -rss_limit_mb=1024 -malloc_limit_mb=64
 ```
 
-`uv run --no-sync meson test -C builddir_fuzz --suite fuzz` runs all four for a
+`uv run --no-sync meson test -C builddir_fuzz --suite fuzz` runs all five for a
 few seconds each.
 
 The limits:

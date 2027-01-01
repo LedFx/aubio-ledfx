@@ -20,6 +20,7 @@ from typing import NamedTuple
 
 import numpy as np
 import pytest
+from livebeat_model import made_up_model
 from test_snapshot import overloads
 
 import aubio
@@ -234,6 +235,9 @@ CASES = {
     "pcen()": Case(lambda: aubio.pcen(SIZE), [samples, swapped]),
     "pitch()": Case(
         lambda: aubio.pitch("schmitt", SIZE, SIZE, 44100), [samples, swapped]
+    ),
+    "livebeat()": Case(
+        lambda: aubio.livebeat(made_up_model(), SIZE, 44100), [samples, swapped]
     ),
     "pvoc()": Case(lambda: aubio.pvoc(SIZE, SIZE), [samples, swapped]),
     "pvoc().rdo": Case(lambda: aubio.pvoc(SIZE, SIZE).rdo, [spectrum]),

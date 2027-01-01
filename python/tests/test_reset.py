@@ -8,6 +8,7 @@ from typing import NamedTuple
 
 import numpy as np
 import pytest
+from livebeat_model import made_up_model
 from numpy.typing import NDArray
 
 import aubio
@@ -82,6 +83,9 @@ CASES = {
         lambda: aubio.sections(*AUDIO),
         {"set_silence": (-60,), "set_provisional": (1,)},
     ),
+    "livebeat": Case(
+        lambda: aubio.livebeat(made_up_model(), HOP, SAMPLERATE), {"set_hold_s": (1,)}
+    ),
     "digital_filter": Case(
         lambda: aubio.digital_filter(7), {"set_a_weighting": (SAMPLERATE,)}
     ),
@@ -132,7 +136,7 @@ def results(of: object, samples: Array) -> list[object]:
         else:
             assert callable(of)
             given = of(np.abs(hop) if isinstance(of, aubio.pcen) else hop)
-        found += [given.tolist(), values(of)]
+        found += [given if isinstance(given, bool) else given.tolist(), values(of)]
     return found
 
 

@@ -252,6 +252,25 @@ cdef extern from "aubio.h" nogil:
         aubio_sections_provisional_started
         aubio_sections_provisional_confirmed
         aubio_sections_provisional_withdrawn
+    ctypedef struct aubio_livebeat_t
+    aubio_livebeat_t *new_aubio_livebeat(
+        const void *model, uint_t size, uint_t hop_size, uint_t samplerate)
+    void del_aubio_livebeat(aubio_livebeat_t *)
+    void aubio_livebeat_do(aubio_livebeat_t *, const fvec_t *input)
+    uint_t aubio_livebeat_get_count(const aubio_livebeat_t *)
+    uint_t aubio_livebeat_get_last(const aubio_livebeat_t *)
+    smpl_t aubio_livebeat_get_last_s(const aubio_livebeat_t *)
+    smpl_t aubio_livebeat_get_last_ms(const aubio_livebeat_t *)
+    double aubio_livebeat_get_position(const aubio_livebeat_t *)
+    smpl_t aubio_livebeat_get_period_s(const aubio_livebeat_t *)
+    smpl_t aubio_livebeat_get_bpm(const aubio_livebeat_t *)
+    smpl_t aubio_livebeat_get_confidence(const aubio_livebeat_t *)
+    smpl_t aubio_livebeat_get_activation(const aubio_livebeat_t *)
+    void aubio_livebeat_reset(aubio_livebeat_t *)
+    uint_t aubio_livebeat_set_hold_s(aubio_livebeat_t *, smpl_t seconds)
+    smpl_t aubio_livebeat_get_hold_s(const aubio_livebeat_t *)
+    uint_t aubio_livebeat_is_holding(const aubio_livebeat_t *)
+
     ctypedef struct aubio_sections_t
     aubio_sections_t *new_aubio_sections(
         uint_t buf_size, uint_t hop_size, uint_t samplerate)

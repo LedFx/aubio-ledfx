@@ -21,6 +21,7 @@
 #define AUBIO_UNSTABLE 1
 #include "aubio.h"
 #include "tempo/beatnn.h"
+#include "tempo/livebeat_model.h"
 #include "utils_tests.h"
 #include <limits.h>
 #include <sys/types.h>
@@ -391,6 +392,12 @@ TRY_SET(tempo_set_fast_response, aubio_tempo_t,
 TRY(beatnn, aubio_beatnn_t, new_aubio_beatnn(HOP, RATE),
     RUN(3, 1, aubio_beatnn_do(o, noise(HOP)); sum += aubio_beatnn_get_beat(o)),
     del_aubio_beatnn)
+static uint8_t *model; /* made before any allocation fails */
+TRY(livebeat, aubio_livebeat_t,
+    new_aubio_livebeat(model, MODEL_SIZE, HOP, RATE),
+    RUN(20, 1, aubio_livebeat_do(o, noise(HOP));
+        sum += aubio_livebeat_get_activation(o));
+    RESET(aubio_livebeat_reset(o)), del_aubio_livebeat)
 TRY(beattracking, aubio_beattracking_t, new_aubio_beattracking(WIN, HOP, RATE),
     RUN(3, WIN / 4, aubio_beattracking_do(o, noise(WIN), &out)),
     del_aubio_beattracking)
@@ -449,6 +456,7 @@ static int try_delete_null(const char_t *mode) {
   del_aubio_beattracking(NULL);
   del_aubio_beatnn(NULL);
   del_aubio_tempo(NULL);
+  del_aubio_livebeat(NULL);
   del_aubio_sections(NULL);
   del_aubio_notes(NULL);
   del_aubio_notefinder(NULL);
@@ -529,6 +537,7 @@ static const case_t cases[] = {
     CASE(beatnn),
     CASE(tempo),
     MODE(tempo, "beatnn"),
+    CASE(livebeat),
     CASE(sections),
     CASE(notes),
     CASE(notefinder),
@@ -648,11 +657,13 @@ int main(void) {
   uint_t i, failed = 0;
   aubio_log_set_function(count_errors, NULL);
   still = new_aubio_tempo("default", WIN, HOP, RATE);
-  if (!still)
+  model = make_livebeat_model();
+  if (!still || !model)
     return 1;
   for (i = 0; i < N_CASES; i++)
     failed += check_in_child(&cases[i]);
   del_aubio_tempo(still);
+  free(model);
   PRINT_MSG("%d of %d cases failed\n", failed, (uint_t)N_CASES);
   return failed != 0;
 }

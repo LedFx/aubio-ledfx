@@ -2,6 +2,7 @@
 #include <aubio.h>
 #include "aubio_priv.h"
 #include "utils_tests.h"
+#include "tempo/livebeat_model.h"
 
 /* A setter that returns non-zero has changed nothing. Of two objects that hear
  * the same, one is given the values that its setters refuse, one more every few
@@ -316,6 +317,27 @@ CHECK(tempo, aubio_tempo_t, new_aubio_tempo("default", WIN, HOP, RATE),
       GET(aubio_tempo_get_prior_width(o));
       GET(aubio_tempo_get_fast_response(o)), del_aubio_tempo)
 
+static uint8_t *model; /* of livebeat */
+static uint_t bad_livebeat(aubio_livebeat_t *o, uint_t i) {
+  switch (i) {
+  case 0:
+    return aubio_livebeat_set_hold_s(o, (smpl_t)NAN);
+  case 1:
+    return aubio_livebeat_set_hold_s(o, -1);
+  case 2:
+    return aubio_livebeat_set_hold_s(o, 11);
+  default:
+    return NO_MORE;
+  }
+}
+CHECK(livebeat, aubio_livebeat_t,
+      new_aubio_livebeat(model, MODEL_SIZE, HOP, RATE),
+      aubio_livebeat_set_hold_s(o, 3), aubio_livebeat_do(o, in);
+      GET(aubio_livebeat_get_hold_s(o)); GET(aubio_livebeat_get_count(o));
+      GET(aubio_livebeat_get_last(o)); GET(aubio_livebeat_get_position(o));
+      GET(aubio_livebeat_get_bpm(o)); GET(aubio_livebeat_get_confidence(o));
+      GET(aubio_livebeat_get_activation(o)), del_aubio_livebeat)
+
 static aubio_tempo_t *beats; /* only read */
 static uint_t bad_sections(aubio_sections_t *o, uint_t i) {
   return i ? NO_MORE : aubio_sections_set_silence(o, 1);
@@ -615,7 +637,8 @@ int main(void) {
   frame = new_fvec(WIN);
   grain = new_cvec(WIN);
   beats = new_aubio_tempo("default", WIN, HOP, RATE);
-  if (!in || !frame || !grain || !beats)
+  model = make_livebeat_model();
+  if (!in || !frame || !grain || !beats || !model)
     return 1;
   failed += check_onset();
   failed += check_pitch_yin();
@@ -636,6 +659,7 @@ int main(void) {
   failed += check_pitchpyinfft();
   failed += check_notes();
   failed += check_tempo();
+  failed += check_livebeat();
   failed += check_sections();
   failed += check_drums();
   failed += check_notefinder();
@@ -650,6 +674,7 @@ int main(void) {
   failed += check_filter();
   failed += check_peakpicker();
   failed += check_parameter();
+  free(model);
   del_aubio_tempo(beats);
   del_cvec(grain);
   del_fvec(frame);

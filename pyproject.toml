@@ -253,6 +253,7 @@ search-path = [
     "python/demos",
     "scripts",
     "scripts/drums",
+    "scripts/livebeat",
     "scripts/notefinder",
     "scripts/numerics",
     "scripts/sections",

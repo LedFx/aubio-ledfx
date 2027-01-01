@@ -53,10 +53,6 @@ static const double aubio_tempo_bar_edges[AUBIO_TEMPO_BAR_BANDS + 1] = {
  * float, that product overflows and takes the beat with it. */
 #define AUBIO_TEMPO_THRESHOLD_MAX ((smpl_t)18446744073709551616.)
 
-/* for how long the beat goes on in silence, in seconds, and the longest */
-#define AUBIO_TEMPO_HOLD 2
-#define AUBIO_TEMPO_HOLD_MAX 10
-
 /* what a phase that runs on evenly gives: the beats, and their rest in silence */
 typedef struct {
   smpl_t phase;       /** beat phase at the end of the hop, [0, 1), 0: none */

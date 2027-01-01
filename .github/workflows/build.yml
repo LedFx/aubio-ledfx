@@ -513,6 +513,12 @@ jobs:
           uv run --no-sync meson setup builddir -Dtests=true -Dpython=false $SETUP
           uv run --no-sync meson compile -C builddir
           uv run --no-sync meson test -C builddir --print-errorlogs
+      # aubio.livebeat has a network for each instruction set, and its test skips
+      # those that the runner's processor doesn't have. Each runner has AVX2.
+      - name: The instruction sets that livebeat was tested on
+        run: |
+          grep -h 'livebeat ran on' builddir/meson-logs/testlog.txt
+          grep -q 'livebeat ran on avx2' builddir/meson-logs/testlog.txt
 
   # The C tests again, under AddressSanitizer and UBSan, under UBSan in a
   # release build (optimized code can behave differently), under Valgrind, and

@@ -72,6 +72,8 @@ test_sources = files(
   'src/tempo/test-tempo-silence.c',
   'src/tempo/test-tempo-tatum.c',
   'src/tempo/test-sections.c',
+  'src/tempo/test-livebeat.c',
+  'src/tempo/test-livebeat-clock.c',
   'src/tempo/test-sections-provisional.c',
   'src/tempo/test-tempo.c',
   # Temporal tests
@@ -103,10 +105,11 @@ foreach test_src : test_sources
 
   # Under Valgrind (build.yml's sanitizers job) most of the slowest tests took 64
   # to 126 s each, by the runner: --timeout-multiplier=10 gives them 300 s.
-  # tempo-hold took 203 s on one runner and more than 300 s on another. fft-sizes,
-  # which sweeps every FFT size, needs more than 30 s in other builds too.
+  # tempo-hold took 203 s on one runner and more than 300 s on another, and
+  # livebeat can take as long. fft-sizes, which sweeps every FFT size, needs more
+  # than 30 s in other builds too.
   test(test_name, test_exe,
-    timeout: test_name in ['fft-sizes', 'tempo-hold'] ? 75 : 30)
+    timeout: test_name in ['fft-sizes', 'livebeat', 'tempo-hold'] ? 75 : 30)
 endforeach
 
 # Not in test_sources: each case ends in an abort that only the assertions

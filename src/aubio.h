@@ -196,6 +196,7 @@ extern "C" {
 #include "onset/drums.h"
 #include "tempo/tempo.h"
 #include "tempo/sections.h"
+#include "tempo/livebeat.h"
 #include "notes/notes.h"
 #include "notes/notefinder.h"
 #include "utils/parameter.h"
