@@ -54,7 +54,7 @@ static void steady(uint_t n) { /* 120 bpm */
 }
 
 int main(void) {
-  uint_t i;
+  uint_t i, k;
   begin();
   assert(position(3.) == 0.);
   steady(10); /* until 5.5 s */
@@ -131,6 +131,22 @@ int main(void) {
   assert(!aubio_livebeat_is_holding(&o));
   assert(fabs(position(7.1) - 12.2) < .03);
 
+  /* and it doesn't count that beat again if the hold has just ended */
+  for (i = 0; i < 2; i++) {
+    steady(10);
+    aubio_livebeat_set_hold_s(&o, 2);
+    quiet_until(i ? 7.55 : 7.5);
+    assert(o.resting == i && aubio_livebeat_get_count(&o) == 14);
+    o.quiet = 0;
+    o.b[0] = 0.f;
+    o.b[1] = 3.f;
+    o.b[2] = 0.f;
+    o.nframes = (unsigned long long)(7.54 * RATE / STEP + .5) - AHEAD;
+    find_beat(&o);
+    assert(!o.resting && aubio_livebeat_get_count(&o) == 14);
+    assert(fabs(position(7.54) - 13.) < .1);
+  }
+
   /* at its end it rests */
   steady(10);
   aubio_livebeat_set_hold_s(&o, (smpl_t)1.9);
@@ -160,6 +176,15 @@ int main(void) {
       assert(fabs(off_beat(position(at + .78) - .975)) < .01);
   }
   assert(fabs((double)aubio_livebeat_get_bpm(&o) - 75.) < .01);
+
+  /* it counts the first beats at any tempo */
+  for (k = 40; k <= 240; k += 20) {
+    begin();
+    for (i = 0; i < 8; i++) {
+      beat(1. + 60. / k * i);
+      assert(near_to(position(1. + 60. / k * i), i));
+    }
+  }
 
   /* a pause isn't the time between two beats */
   steady(2);
@@ -198,7 +223,7 @@ int main(void) {
   /* whatever the hold and the hop, each beat that is told in silence is said to
      be assumed, also when the hold ends in the same call */
   for (i = 0; i < 200; i++) {
-    uint_t told = 10, k;
+    uint_t told = 10;
     steady(10);
     o.hop = 100 + 97 * i;
     aubio_livebeat_set_hold_s(&o, (smpl_t)(.25 * (1 + i % 16)));

@@ -27,6 +27,7 @@ cdef class livebeat:
         cdef list sizes
         if not args and "model" in kwargs:
             args = (kwargs.pop("model"),)
+        check_names(args, kwargs, "livebeat()", ("model", "hop_size", "samplerate"))
         if not args:
             raise TypeError("livebeat() missing argument 'model'")
         if type(args[0]) is not bytes:

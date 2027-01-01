@@ -74,10 +74,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   n_blocks = (uint_t)((double)MAX_FRAMES * samplerate / 50 / hop_size);
   if (n_blocks > 4096)
     n_blocks = 4096;
-  if (n_blocks < 1)
-    n_blocks = 1;
-  if (samplerate < 1000 || way < 128)
-    n_blocks = 1 + n_blocks % 8; /* most take a few, to try many */
+  /* most take a few, to try many. None if one is too much sound already */
+  if ((samplerate < 1000 || way < 128) && n_blocks > 8)
+    n_blocks = 1 + n_blocks % 8;
   block = new_fvec(hop_size);
   fuzz_signal_init(&signal, &in);
   for (i = 0; i < n_blocks; i++) {

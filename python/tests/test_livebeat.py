@@ -4,6 +4,7 @@ import copy
 import pickle
 import sys
 import threading
+import time
 import weakref
 
 import numpy as np
@@ -68,6 +69,8 @@ def test_it_needs_a_model() -> None:
         aubio.livebeat()  # type: ignore[call-arg]
     with pytest.raises(TypeError, match="must be bytes, not str"):
         aubio.livebeat("model")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match=r"at most 3 arguments \(4 given\)"):
+        aubio.livebeat(model, HOP, SAMPLERATE, 0)  # type: ignore[call-arg]
     for wrong in (b"", model[:-2], model + b"xx", b"x" + model[1:]):
         with pytest.raises(RuntimeError, match="not a model"):
             aubio.livebeat(wrong)
@@ -182,16 +185,18 @@ def test_only_one_thread_at_a_time() -> None:
             except RuntimeError as error:
                 refused.append(str(error))
 
-    threads = [threading.Thread(target=play) for _ in range(4)]
     before = sys.getswitchinterval()
     sys.setswitchinterval(1e-6)
+    end = time.monotonic() + 30
     try:
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
+        while not (done and refused) and time.monotonic() < end:
+            threads = [threading.Thread(target=play) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
     finally:
         sys.setswitchinterval(before)
     assert done
-    assert set(refused) <= {"another thread is calling this aubio.livebeat"}
+    assert set(refused) == {"another thread is calling this aubio.livebeat"}
     assert np.isfinite(o.get_activation())

@@ -111,8 +111,19 @@ if host_machine.cpu_family() == 'x86_64'
       'avx512': ['-mavx2', '-mfma', '-mf16c', '-mavx512f', '-mprefer-vector-width=512'],
     }
   endif
+  # GCC 7 has the flags, but can't ask the processor for VBMI2.
+  livebeat_asks = {
+    'avx2': '',
+    'avx512': '''int main(void) {
+      __builtin_cpu_init();
+      return __builtin_cpu_supports("avx512vbmi2");
+    }''',
+  }
   foreach name, args : livebeat_simd
-    if cc.has_multi_arguments(args)
+    if cc.has_multi_arguments(args) and (
+      cc.get_id() == 'msvc' or livebeat_asks[name] == ''
+      or cc.compiles(livebeat_asks[name], name: 'the compiler knows the name avx512vbmi2')
+    )
       livebeat_lib = static_library('aubio_livebeat_' + name,
         files('tempo/livebeat_' + name + '.c'),
         c_args: ['-DHAVE_CONFIG_H'] + args,

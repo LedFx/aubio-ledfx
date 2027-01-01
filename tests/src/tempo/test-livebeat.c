@@ -132,8 +132,10 @@ int main(void) {
       const reference_t *r = references + k;
       float d;
       o = new_aubio_livebeat_simd(m, MODEL_SIZE, HOP, r->samplerate, names[i]);
-      if (!o)
+      if (!o) { /* not on this processor: then at neither rate */
+        assert(k == 0);
         break;
+      }
       d = run(o, r, out);
       most = d > most ? d : most;
       del_aubio_livebeat(o);

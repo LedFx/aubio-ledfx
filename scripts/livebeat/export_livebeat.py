@@ -1,4 +1,4 @@
-"""Write the model file of aubio.livebeat from a checkpoint of Beat This! Live.
+"""Write the model file of aubio.livebeat from the checkpoint of Beat This! Live Zero.
 
 usage: PYTHONPATH=beat_this_live python export_livebeat.py CHECKPOINT OUT.bin
 
@@ -36,7 +36,9 @@ def load(path: str) -> tuple[BeatThis, int]:
 
 
 def main() -> None:
-    model, _ = load(sys.argv[1])
+    model, late = load(sys.argv[1])
+    if late != 3:  # AHEAD in src/tempo/livebeat.c, and the frame after a peak
+        sys.exit(f"aubio's beats would be wrong by {(late - 3) * 20} ms: not Live Zero")
     layout.fold_norms(model)
     w = layout.read(model).numpy().astype("<f4")
     spectrum = LogMelSpect().spect_class

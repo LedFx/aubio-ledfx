@@ -140,10 +140,12 @@ static int x86_level(void) {
      the system saves if there is AVX2 */
   if (!__get_cpuid(1, &a, &b, &c, &d) || !(c & 0x20000000u))
     return 0;
-  return __builtin_cpu_supports("avx512f") &&
-                 __builtin_cpu_supports("avx512vbmi2")
-             ? 2
-             : 1;
+#ifdef LIVEBEAT_HAVE_AVX512
+  if (__builtin_cpu_supports("avx512f") &&
+      __builtin_cpu_supports("avx512vbmi2"))
+    return 2;
+#endif
+  return 1;
 #endif
 }
 #endif
@@ -373,18 +375,20 @@ static void set_clock(aubio_livebeat_t *o) {
   uint_t even;
   double beat = o->beats[0], period = mean_period(o, &even), gain = .5;
   double at = clock_position(o, beat);
-  if (o->resting) { /* the first beat after it goes on from there */
+  if (o->resting) { /* the first beat after it goes on from there, unless it is
+                       the last one that was assumed */
     o->resting = o->strays = 0;
-    o->clock_beats = o->rest_at + 1.;
+    o->clock_beats = o->rest_at + (o->assumed ? 0. : 1.);
     o->clock_at = beat;
     if (period > 0.)
       o->clock_period = period;
     return;
   }
-  if (o->count == 1)
-    at = 0.;
-  if (o->count <= 4) {
+  if (o->count <= 4) { /* until now it ran at a tempo that was only a guess */
     gain = 1.;
+    at = o->count == 1 ? 0.
+         : period > 0. ? o->clock_beats + (beat - o->clock_at) / period
+                       : o->clock_beats + 1.;
   } else if (fabs(off_beat(at)) > .25) {
     int agree =
         o->strays && fabs(off_beat((beat - o->stray) / o->clock_period)) < .15;
