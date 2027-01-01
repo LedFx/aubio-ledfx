@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/LedFx/aubio-ledfx/compare/v1.2.0...v1.3.0) (2027-01-01)
+
+
+### Features
+
+* **tempo:** add livebeat, the beat tracker of Beat This! Live ([#325](https://github.com/LedFx/aubio-ledfx/issues/325)) ([87fe0c5](https://github.com/LedFx/aubio-ledfx/commit/87fe0c590f8b76444befb22901958bd4c825df35))
+
 ## [1.2.0](https://github.com/LedFx/aubio-ledfx/compare/v1.1.1...v1.2.0) (2026-12-31)
 
 
